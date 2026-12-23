@@ -54,6 +54,30 @@ describe('city', () => {
   });
 });
 
+describe('palace', () => {
+  const { left, right } = PRIPYAT.palace!;
+  const long = Math.hypot(right[0] - left[0], right[1] - left[1]);
+  const u = [(right[0] - left[0]) / long, (right[1] - left[1]) / long];
+  /** Metres along the front and out from it. */
+  const at = (a: number, o: number) => ({ x: left[0] + u[0] * a - u[1] * o, z: left[1] + u[1] * a + u[0] * o });
+
+  it('can be walked up to, under its balcony, by the steps in the middle', () => {
+    const w = makeWorld(), from = at(25, 14), to = at(25, -1);
+    w.monsters.length = 0;
+    w.x = from.x; w.z = from.z;
+    const low = w.terrain.floorAt(w.x, w.z);
+    run(w, 6, { forward: 1, yaw: facing(w, to) });
+    expect((w.x - from.x) * u[1] - (w.z - from.z) * u[0]).toBeGreaterThan(14);
+    expect(w.terrain.floorAt(w.x, w.z)).toBeGreaterThan(low + 0.4);
+  });
+
+  it('keeps people off the terrace wall, but lets nobody get stuck behind it', () => {
+    const w = makeWorld(), out = w.terrain.distancesTo(w.x, w.z), wall = at(10, 7.1), behind = at(10, 3);
+    expect(w.terrain.isBlocked(wall.x, wall.z)).toBe(true);
+    expect(w.terrain.nextStep(behind.x, behind.z, out)).not.toBeNull();
+  });
+});
+
 describe('ground', () => {
   const { ground } = city;
 

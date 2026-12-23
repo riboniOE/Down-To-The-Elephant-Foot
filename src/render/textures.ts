@@ -163,6 +163,19 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     streaks(g, r, 24, 'rgba(50,35,20,.4)');
     for (let i = 0; i < 4; i++) crack(g, r, 'rgba(25,22,20,.7)', 34);
   }],
+  slots: [S * 2, S, (g, r) => {
+    // White slabs with one square hole each: the upper floors of the shops and the post office.
+    grime(g, r, [154, 152, 143], 18, 14, 0.06);
+    for (let x = 0; x < 2; x++) {
+      const wx = x * S + 16;
+      g.fillStyle = '#86847a'; g.fillRect(wx - 2, 15, 36, 32);
+      g.fillStyle = '#090c0d'; g.fillRect(wx, 17, 32, 28);
+      if (r() < 0.4) { g.fillStyle = 'rgba(110,132,126,.45)'; g.beginPath(); g.moveTo(wx, 45); g.lineTo(wx, 24); g.lineTo(wx + 12, 36); g.lineTo(wx + 26, 45); g.fill(); }
+      g.fillStyle = 'rgba(24,22,18,.6)'; g.fillRect(x * S, 0, 1, S);
+    }
+    streaks(g, r, 20, 'rgba(50,38,22,.45)');
+    for (let i = 0; i < 3; i++) crack(g, r, 'rgba(25,22,20,.7)', 30);
+  }],
   gable: [S * 2, S * 2, (g, r) => {
     // Large concrete panels with tarred joints: end walls and the fence around the centre.
     grime(g, r, [138, 135, 123], 22, 46, 0.15);
@@ -171,6 +184,19 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(94,70,48,.35)'; g.fillRect(r() * 100, r() * 110, 8 + r() * 18, 5 + r() * 12); }
     streaks(g, r, 26, 'rgba(44,34,20,.45)');
     for (let i = 0; i < 6; i++) crack(g, r, 'rgba(25,22,20,.8)', 44);
+  }],
+  ribs: [S * 2, S * 2, (g, r) => {
+    // Tall white strips of concrete, stained from the top down: the blank walls of the public buildings.
+    grime(g, r, [156, 153, 142], 20, 10, 0.03);
+    for (let x = 0; x < 6; x++) {
+      const px = Math.round((x * S) / 3), n = r() * 0.12;
+      g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${n})` : `rgba(255,246,215,${n})`; g.fillRect(px, 0, 22, S * 2);
+      g.fillStyle = 'rgba(26,24,20,.55)'; g.fillRect(px, 0, 1, S * 2);
+      g.fillStyle = 'rgba(255,255,240,.16)'; g.fillRect(px + 1, 0, 1, S * 2);
+    }
+    g.fillStyle = 'rgba(26,24,20,.35)'; g.fillRect(0, 0, S * 2, 1);
+    streaks(g, r, 60, 'rgba(58,44,26,.38)');
+    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(96,84,62,.35)'; g.fillRect(r() * 110, r() * 110, 4 + r() * 12, 8 + r() * 18); }
   }],
   dark: [S, S, (g, r) => {
     // Shop windows in deep shade, most of them broken.
@@ -204,7 +230,7 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
 
 /** World size covered by one repeat of each texture. */
 export const TILE: Record<Surface, [number, number]> = {
-  panel: [12, 15], office: [6, 6], gable: [6, 6], concrete: [3, 3], fence: [2.7, 2.7],
+  panel: [12, 15], office: [6, 6], slots: [6.4, 4.2], gable: [6, 6], ribs: [6, 6], concrete: [3, 3], fence: [2.7, 2.7],
   glass: [4, 4.6], dark: [4, 4.4], brick: [3, 3], metal: [1.5, 1.5], planks: [3, 3], sludge: [3, 3], roof: [3, 3],
 };
 
@@ -238,7 +264,7 @@ const soil: Record<'grass' | 'mud' | 'paving' | 'asphalt', (g: Ctx, rnd: () => n
     for (let i = 0; i < 5; i++) crack(g, r, 'rgba(20,20,16,.8)', 46);
   },
   asphalt(g, r) {
-    grime(g, r, [50, 53, 58], 26, 40, 0.16);
+    grime(g, r, [64, 67, 71], 26, 40, 0.07);
     // Newer patches, and moss that follows the cracks.
     for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(28,28,28,.4)'; g.fillRect(r() * 90, r() * 90, 14 + r() * 26, 10 + r() * 22); }
     for (let i = 0; i < 9; i++) { crack(g, r, 'rgba(84,96,46,.75)', 60); crack(g, r, 'rgba(14,14,13,.9)', 70); }
@@ -298,11 +324,11 @@ export function foliage(kind: 'needles' | 'leaves' | 'column', color: RGB, seed:
         g.strokeStyle = tone();
         g.beginPath(); g.moveTo(32 + (x - 32) * 0.35, y - 2); g.lineTo(x, y + 3 + r() * 2); g.stroke();
       }
-    } else for (let i = 0; i < (kind === 'column' ? 2300 : 520); i++) {
+    } else for (let i = 0; i < (kind === 'column' ? 3000 : 520); i++) {
       const h = r() * 62, y = h * tall, a = r() * 6.28;
       const wide = kind === 'column' ? 7 + 21 * Math.sin(Math.min(1, h / 40) * 1.57) : 30 * Math.sqrt(Math.max(0, 1 - ((h - 32) / 31) ** 2));
       // Gaps between the branches let the sky through.
-      if (Math.sin(y * 0.4 + a) > 0.6) continue;
+      if (Math.sin(y * 0.4 + a) > (kind === 'column' ? 0.75 : 0.6)) continue;
       g.fillStyle = tone();
       g.fillRect(32 + Math.cos(a) * wide * Math.sqrt(r()), y, 1 + r() * 1.6, 1 + r() * 1.6);
     }
@@ -328,6 +354,28 @@ export function crestTexture(): THREE.CanvasTexture {
   }, 5);
 }
 
+/** The round mosaic on the end wall of the post office: a blue flower with a sun in it. */
+export function mosaicTexture(): THREE.CanvasTexture {
+  return canvas(64, 64, (g, r) => {
+    g.clearRect(0, 0, 64, 64);
+    const disc = (radius: number, color: string) => { g.fillStyle = color; g.beginPath(); g.arc(32, 32, radius, 0, 7); g.fill(); };
+    disc(31, '#1f4a6e'); disc(28, '#3f7fa6');
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * 6.283;
+      g.fillStyle = i % 2 ? '#a8cbd6' : '#24587f';
+      g.beginPath(); g.ellipse(32 + Math.cos(a) * 17, 32 + Math.sin(a) * 17, 10, 4, a, 0, 7); g.fill();
+    }
+    disc(8, '#c98a2c'); disc(5, '#a8402a');
+    // The small tiles, some of which have fallen.
+    for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
+      if (Math.hypot(x - 32, y - 32) > 31) continue;
+      const n = r();
+      g.fillStyle = n < 0.07 ? 'rgba(150,146,134,.95)' : `rgba(0,0,0,${n * 0.35})`;
+      g.fillRect(x, y, 2, 2);
+    }
+  }, 8);
+}
+
 /** The trefoil that warns of radiation. */
 export function warningTexture(): THREE.CanvasTexture {
   return canvas(64, 64, (g, r) => {
@@ -341,13 +389,13 @@ export function warningTexture(): THREE.CanvasTexture {
   }, 6);
 }
 
-export function signTexture(lines: string[], ink: string, paper: string | null, w = 256, h = 64): THREE.CanvasTexture {
+export function signTexture(lines: string[], ink: string, paper: string | null, w = 256, h = 64, italic = false): THREE.CanvasTexture {
   return canvas(w, h, (g, r) => {
     if (paper) { g.fillStyle = paper; g.fillRect(0, 0, w, h); }
     g.fillStyle = ink;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     const size = (h / lines.length) * 0.8;
-    g.font = `bold ${size}px Arial, sans-serif`;
+    g.font = `${italic ? 'italic ' : ''}bold ${size}px Arial, sans-serif`;
     lines.forEach((line, i) => g.fillText(line, w / 2, (h / lines.length) * (i + 0.55), w - 12));
     if (paper) streaks(g, r, 26, 'rgba(90,50,20,.7)');
   }, 77);

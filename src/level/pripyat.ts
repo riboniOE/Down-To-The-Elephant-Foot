@@ -1,4 +1,9 @@
 import type { LevelSource } from './city';
+import type { Spot } from './shapes';
+
+/** The central square and the park, which the map does not outline. */
+const SQUARE: Spot[] = [[4, -22], [40, -28], [70, -8], [88, 20], [82, 98], [50, 118], [-14, 142], [-36, 92], [-52, 56], [-70, 26]];
+const PARK: Spot[] = [[-126, -214], [-62, -226], [-44, -168], [-57, -113], [-116, -88], [-146, -130]];
 
 /**
  * Chapter one, on the real centre of Pripyat. Buildings and streets come from
@@ -26,11 +31,20 @@ export const PRIPYAT: LevelSource = {
   ],
   /** Squares the map does not outline. Weeds have broken through them. */
   plazas: [
-    [[4, -22], [40, -28], [70, -8], [88, 20], [82, 98], [50, 118], [-14, 142], [-36, 92], [-52, 56], [-70, 26]],
-    [[-126, -214], [-62, -226], [-44, -168], [-57, -113], [-116, -88], [-146, -130]],
+    SQUARE, PARK,
   ],
+  asphalt: [{ outline: SQUARE, turn: 0.603 }, { outline: PARK, turn: 0.55 }],
   /** The two ends of the front of the Palace of Culture, on the side of the square. */
-  palace: { left: [-42.8, 11.8], right: [3.8, -20.3] },
+  palace: {
+    left: [-42.8, 11.8], right: [3.8, -20.3],
+    gym: [[-36.2, -78.1], [-72.7, -53.1], [-61.4, -36.7], [-41.1, -50.7], [-25, -61.7]],
+  },
+  shops: [[-53.1, 78.4], [-67.4, 57.3]],
+  blank: {
+    Post: [[[-141.7, 115.7], [-130.9, 108.5]]],
+    'City Administration': [[[126.9, -63.2], [134.7, -51.8]], [[174.5, -79.1], [166.7, -90.4]]],
+    Polissya: [[[103.4, -26.5], [114.5, -34.1]], [[85.6, -76.1], [74.5, -68.6]]],
+  },
   sludge: [
     [[88, 196], [101, 187], [113, 189], [131, 183], [143, 196], [139, 208], [121, 211], [112, 219], [95, 212]],
     [[-112, -186], [-103, -190], [-98, -183], [-104, -177], [-113, -179]],
@@ -75,9 +89,19 @@ export const PRIPYAT: LevelSource = {
         + 'The warm stone in the middle keeps our torch lit without a battery.',
     },
   ],
+  /** Poplars that were planted in rows of small gardens, and stand taller than the palace now. */
+  poplars: [
+    [-31, 18], [-27, 22], [-34, 24], [-22, 17], [-18, 26], [-6, 18], [-2, 13], [3, 17], [2, 8], [14, -6], [18, -9], [12, -12],
+    [-44, 30], [-48, 36], [-42, 40], [-36, 34], [-52, 28], [60, 10], [66, 6], [63, 15], [-28, 74], [-32, 80], [-26, 83], [-30, 66],
+    // Behind the big wheel.
+    [-60, -216], [-54, -209], [-49, -200], [-70, -229], [-79, -226], [-90, -224], [-102, -222], [-113, -219], [-46, -190], [-41, -180], [-131, -206], [-137, -190],
+  ],
+  flagpoles: [[-14, 32], [-11.5, 30.3], [-9, 28.6], [-6.5, 26.9], [-4, 25.2]],
   signs: [
     { lines: ['ПРИПЯТЬ', '1970'], at: [158, 266], y: 2, width: 5, height: 1.9, turn: 0.72, board: true },
-    { lines: ['ЭНЕРГЕТИК'], at: [-17.4, -1.2], y: 13.9, width: 19, height: 3.4, turn: 0.603, dark: true, lean: -0.16 },
+    { lines: ['ДВОРЕЦ КУЛЬТУРЫ'], at: [-28.7, 2.2], y: 12.95, width: 20, height: 1.5, turn: 0.603, dark: true, ink: '#d6d2c4' },
+    // The real letters are a slanted script, in which a small T looks like an m.
+    { lines: ['энергеmик'], at: [-9.2, -11.3], y: 13.8, width: 19, height: 3.4, turn: 0.603, dark: true, ink: '#a34a26', italic: true },
     { lines: ['ГОТЕЛЬ ПОЛІССЯ'], at: [89.2, -47.6], y: 25.4, width: 26, height: 3, turn: -0.97, dark: true },
     { lines: ['РЕСТОРАН'], at: [-58.7, 66.7], y: 10.6, width: 11.5, height: 2.3, turn: 2.165, dark: true },
     { lines: ['ХАЙ БУДЕ АТОМ РОБІТНИКОМ,', 'А НЕ СОЛДАТОМ'], at: [-174, 158], y: 31, width: 76, height: 8, turn: 2.15, dark: true },

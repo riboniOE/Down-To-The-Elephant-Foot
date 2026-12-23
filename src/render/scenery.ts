@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAROUSEL, type Entity, type Level } from '../level/city';
+import { CAROUSEL, SWINGS, type Entity, type Level } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
-import { crestTexture, grimeTexture, signTexture, warningTexture } from './textures';
+import { crestTexture, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
 /** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
 const HORIZON = 640;
@@ -19,6 +19,7 @@ export const MAT = {
   dark: paint([34, 34, 36], 3),
   bark: paint([58, 48, 40], 4),
   yellow: paint([186, 142, 38], 5),
+  bright: paint([226, 176, 26], 13),
   blue: paint([72, 98, 116], 6),
   olive: paint([84, 88, 56], 7),
   white: paint([176, 172, 158], 8),
@@ -93,8 +94,8 @@ function ferrisWheel(): THREE.Group {
   const g = new THREE.Group();
   const R = 12, hub = 14.5, TUBS = 20;
   for (const z of [-0.9, 0.9]) {
-    for (const [r, thick] of [[R, 0.13], [R * 0.62, 0.07]]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, thick, 4, 40), MAT.steel);
+    for (const [r, thick] of [[R, 0.09], [2.7, 0.2]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, thick, 4, 40), r < R ? MAT.rust : MAT.steel);
       ring.position.set(0, hub, z);
       ring.castShadow = true;
       g.add(ring);
@@ -118,10 +119,12 @@ function ferrisWheel(): THREE.Group {
     const tilt = Math.sin(i * 5.3) * 0.12, tub = new THREE.Group();
     tub.position.set(x, y, 0);
     tub.rotation.z = tilt;
-    rod(tub, MAT.yellow, v(0, -2.15, 0), v(0, -1.35, 0), 0.62, 0.82, 8);
+    rod(tub, MAT.bright, v(0, -2.25, 0), v(0, -1.4, 0), 0.72, 0.95, 9);
     rod(tub, MAT.dark, v(0, -2.2, 0), v(0, -2.14, 0), 0.05, 0.62, 8);
     rod(tub, MAT.steel, v(0, -2.1, 0), v(0, -0.15, 0), 0.05, 0.05, 4);
-    rod(tub, MAT.yellow, v(0, -0.4, 0), v(0, 0, 0), 1.02, 0.05, 8);
+    // The canopy is a deep round hood.
+    rod(tub, MAT.bright, v(0, -0.62, 0), v(0, -0.12, 0), 1.05, 0.98, 9);
+    rod(tub, MAT.bright, v(0, -0.12, 0), v(0, 0.12, 0), 0.98, 0.05, 9);
     g.add(tub);
   }
   return g;
@@ -138,6 +141,28 @@ function carousel(): THREE.Group {
     box(g, i % 2 ? MAT.blue : MAT.yellow, [0.5, 0.08, 0.5], [x * 5.2, 1.2, z * 5.2]);
     box(g, i % 2 ? MAT.blue : MAT.yellow, [0.5, 0.5, 0.08], [x * 5.2, 1.45, z * 5.2 + 0.22]);
   }
+  return g;
+}
+
+/** The swing boats: two frames, with one boat still hanging. */
+function swingBoats(): THREE.Group {
+  const g = new THREE.Group();
+  for (const z of [-2.2, 2.2]) {
+    for (const x of [-1.7, 1.7]) rod(g, MAT.rust, v(x, -0.4, z), v(0, 5.2, z), 0.12, 0.1, 5);
+    rod(g, MAT.rust, v(-0.9, 2.5, z), v(0.9, 2.5, z), 0.07, 0.07, 4);
+  }
+  rod(g, MAT.rust, v(0, 5.2, -3), v(0, 5.2, 3), 0.13, 0.13, 6);
+  // The wheels that the boats hung from.
+  for (const z of [-1.1, 1.1]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 4, 12), MAT.dark);
+    ring.position.set(0, 5.5, z);
+    g.add(ring);
+  }
+  for (const s of [-1, 1]) rod(g, MAT.steel, v(0, 5.2, 1.1), v(0.5 + s * 1.2, 1.5, 1.1), 0.04, 0.04, 4);
+  box(g, MAT.bright, [2.6, 0.45, 0.95], [0.6, 1.2, 1.1], [0, 0, 0.1]);
+  for (const s of [-1, 1]) box(g, MAT.red, [0.7, 0.4, 0.9], [0.6 + s * 1.5, 1.42 + s * 0.13, 1.1], [0, 0, 0.1 + s * 0.6]);
+  // The other one lies where it fell.
+  box(g, MAT.bright, [2.6, 0.45, 0.95], [-0.7, 0.2, -1.3], [0.5, 0.4, 0.15]);
   return g;
 }
 
@@ -197,6 +222,15 @@ function lampPost(): THREE.Group {
   rod(g, MAT.concrete, v(0, -0.3, 0), v(0, 7, 0), 0.16, 0.1);
   rod(g, MAT.steel, v(0, 6.9, 0), v(1.7, 7.3, 0), 0.06);
   box(g, MAT.steel, [0.7, 0.16, 0.3], [1.9, 7.3, 0]);
+  return g;
+}
+
+/** One of the masts for the flags of the first of May. */
+function flagpole(): THREE.Group {
+  const g = new THREE.Group();
+  box(g, MAT.concrete, [0.7, 0.5, 0.7], [0, 0, 0]);
+  rod(g, MAT.white, v(0, 0, 0), v(0, 9.5, 0), 0.055, 0.035, 6);
+  box(g, MAT.rust, [0.14, 0.14, 0.14], [0, 9.5, 0]);
   return g;
 }
 
@@ -447,6 +481,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       g.add(m);
       place(g, e, e.turn);
     }
+    if (e.kind === 'flagpole') place(flagpole(), e, e.turn);
     if (e.kind === 'signal') place(trafficLight(), e, e.turn);
     if (e.kind === 'fallen') {
       const post = new THREE.Group(), fallen = lampPost();
@@ -483,6 +518,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const { wheel } = level.source;
   if (wheel) place(ferrisWheel(), { x: wheel.at[0], z: wheel.at[1] }, wheel.turn);
   if (wheel) place(carousel(), CAROUSEL);
+  if (wheel) place(swingBoats(), SWINGS, wheel.turn);
   if (wheel) [MAT.red, MAT.yellow, MAT.blue, MAT.red, MAT.yellow, MAT.blue].forEach((m, i) => {
     const along = (i - 2.5) * 3.7, out = (i % 3 - 1) * 2.6;
     place(bumperCar(m), { x: -128.2 + along * 0.494 + out * 0.87, z: -115 + along * 0.87 - out * 0.494 }, i * 1.9);
@@ -496,6 +532,13 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     m.rotation.y = c.turn;
     scene.add(m);
     for (const s of [-2, 2]) rod(still, MAT.steel, v(c.x + Math.cos(c.turn) * s, c.y - 4, c.z - Math.sin(c.turn) * s), v(c.x + Math.cos(c.turn) * s, c.y + 1.5, c.z - Math.sin(c.turn) * s), 0.1);
+  }
+  for (const c of level.mosaics) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), new THREE.MeshLambertMaterial({ map: mosaicTexture(), alphaTest: 0.5 }));
+    m.position.set(c.x, c.y, c.z);
+    m.rotation.y = c.turn;
+    m.receiveShadow = true;
+    scene.add(m);
   }
   for (const s of level.source.signs) {
     if (!s.dark || s.lines.length > 1) continue;
@@ -542,7 +585,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(s.width, s.height),
       new THREE.MeshBasicMaterial({
-        map: signTexture(s.lines, s.dark ? '#3a1710' : '#f4ead0', paper, 1024, Math.round((1024 * s.height) / s.width)),
+        map: signTexture(s.lines, s.ink ?? (s.dark ? '#3a1710' : '#f4ead0'), paper, 1024, Math.round((1024 * s.height) / s.width), s.italic),
         color: paper ? 0x808080 : 0xb0a890, transparent: !paper, side: paper ? THREE.DoubleSide : THREE.FrontSide,
       }),
     );
