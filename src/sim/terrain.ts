@@ -7,6 +7,8 @@ type Solid = Prism & Box;
 
 /** Size of the squares used for path-finding. */
 const STEP = 2;
+/** Size of the squares that posts are sorted into. */
+const GROUP = 8;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 function boxed<T extends { outline: Spot[] }>(p: T): T & Box {
@@ -28,6 +30,8 @@ export class Terrain {
   private readonly east: Uint8Array;
   private readonly south: Uint8Array;
   private readonly queue: Int32Array;
+  /** Trunks, cars and lamps by the square they are near, because a forest has thousands of them. */
+  private readonly posts = new Map<number, Level['posts']>();
   doorShut = true;
 
   constructor(readonly level: Level) {
@@ -60,6 +64,18 @@ export class Terrain {
     for (const s of this.solids) wall(s, 1);
     for (const p of level.posts) mark(p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r, 1, (x, z) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6);
     wall(this.door, 2);
+    for (const p of level.posts) {
+      const reach = p.r + 5, at = (n: number) => Math.floor(n / GROUP);
+      for (let i = at(p.x - reach); i <= at(p.x + reach); i++) for (let k = at(p.z - reach); k <= at(p.z + reach); k++) {
+        const key = i * 4096 + k, list = this.posts.get(key);
+        if (list) list.push(p); else this.posts.set(key, [p]);
+      }
+    }
+  }
+
+  /** Every post within a few metres of a place, and some more. */
+  private postsNear(x: number, z: number): Level['posts'] {
+    return this.posts.get(Math.floor(x / GROUP) * 4096 + Math.floor(z / GROUP)) ?? [];
   }
 
   private centre(cell: number): Spot {
@@ -116,7 +132,7 @@ export class Terrain {
     for (const s of this.bodies()) {
       if (s.y0 < feet + 2.2 && s.y1 > feet + 0.6 && x > s.x0 - reach && x < s.x1 + reach && z > s.z0 - reach && z < s.z1 + reach) near.push(s);
     }
-    const posts = this.level.posts.filter((p) => Math.abs(p.x - x) < reach + p.r && Math.abs(p.z - z) < reach + p.r);
+    const posts = this.postsNear(x, z).filter((p) => Math.abs(p.x - x) < reach + p.r && Math.abs(p.z - z) < reach + p.r);
     for (let i = 0; i < steps; i++) {
       x += dx / steps;
       z += dz / steps;
@@ -263,6 +279,11 @@ export class Terrain {
   /** Whether a body, not only its middle, can walk a straight line. */
   private clear(ax: number, az: number, bx: number, bz: number): boolean {
     const l = Math.hypot(bx - ax, bz - az) || 1, n = Math.ceil(l / 0.5);
+    // Thin trunks can stand between the middles of two squares.
+    for (let i = 1; i <= n; i++) {
+      const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
+      if (this.postsNear(x, z).some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6)) return false;
+    }
     for (const side of [0, -0.5, 0.5]) {
       const ox = (-(bz - az) / l) * side, oz = ((bx - ax) / l) * side;
       let last = -1;

@@ -1,10 +1,9 @@
-import type { Line } from './story';
+import { CITY_STORY, type Line, type Story } from './story';
 import type { World } from './sim/world';
-import { objective } from './story';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { artefact: 'Take the Everember', door: 'Open the door', note: 'Read' };
+const PROMPTS = { door: 'Open the door', note: 'Read' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -18,6 +17,7 @@ export class Hud {
   private toastTime = 0;
   private hitTime = 0;
   calm = false;
+  story: Story = CITY_STORY;
   onLine: () => void = () => {};
 
   constructor() {
@@ -61,8 +61,8 @@ export class Hud {
     bar('dose', w.suit.rads, w.suit.rads > 70);
     $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = ` / ${w.reserve}`;
-    $('objective').textContent = objective(w);
-    const prompt = w.usable ? PROMPTS[w.usable] : '';
+    $('objective').textContent = this.story.objective(w);
+    const prompt = w.usable === 'artefact' ? this.story.artefact.prompt : w.usable ? PROMPTS[w.usable] : '';
     $('prompt').textContent = prompt && `E  ${prompt}`;
     $('use').textContent = prompt;
     $('use').hidden = !prompt;
@@ -103,11 +103,11 @@ export class Hud {
       this.hold = 1.8 + next.text.length * 0.035;
       this.onLine();
     }
-    const { who, text } = this.current;
+    const { who, text, clear } = this.current;
     this.shown = Math.min(text.length, this.shown + dt * 42);
     let visible = text.slice(0, Math.floor(this.shown));
     // Interference eats letters while a line arrives; the finished line is always readable.
-    if (this.shown < text.length && w.interference > 0.25 && who === 'VERA') {
+    if (this.shown < text.length && w.interference > 0.25 && who === 'VERA' && !clear) {
       visible = visible.replace(/[a-z]/g, (c) => (Math.random() < w.interference * 0.25 ? '░' : c));
     }
     box.firstElementChild!.textContent = who;

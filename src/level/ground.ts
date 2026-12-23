@@ -1,8 +1,19 @@
 import { seeded } from '../random';
-import { distanceTo, inside, nearestOn, type Spot } from './shapes';
+import { distanceTo, inside, nearestOn, project, type Spot } from './shapes';
 
 /** Land heights on a square grid, in metres above the central square. */
 export interface Heights { from: number; step: number; side: number; v: number[] }
+
+/** An earth bank that carries a road up to a bridge and down again. */
+export interface Bank {
+  line: Spot[];
+  /** Height above the land at places along the line, both in metres. */
+  rise: [s: number, height: number][];
+  /** Between these two places the road is on the bridge and the land stays low. */
+  gap: [from: number, to: number];
+  /** Half the width of the level top. */
+  half: number;
+}
 
 /** Everything that shapes the ground. */
 export interface GroundPlan {
@@ -21,6 +32,9 @@ export interface GroundPlan {
   pads: { at: Spot; r: number }[];
   /** Shallow bowls pressed into the ground by anomalies. */
   bowls: Spot[];
+  bank?: Bank;
+  /** Long mounds over filled trenches. */
+  ridges?: Spot[][];
   /** Places that heaps and potholes must leave alone. */
   keep: Spot[];
 }
@@ -109,8 +123,11 @@ export class Ground {
       // Roots and frost have lifted the slabs.
       y += (1 - soft) * open * ((rolling(x, z + 900, 24) * 0.16 + rolling(x, z + 900, 7) * 0.1) + (street > 0 ? rolling(x + 900, z, 2.6) * 0.05 : 0));
       y -= 1.15 * (1 - smooth(0.4, 3.2, ditch[i])) * smooth(0, 3, hard) * open;
-      this.heights[i] = y;
+      this.heights[i] = y + this.raised(x, z);
     });
+    const ridge = new Float32Array(n).fill(FAR);
+    for (const [a, b] of plan.ridges ?? []) this.nearLine(ridge, a, b, 0);
+    this.each((i, x, z) => { if (ridge[i] < 5) this.heights[i] += (2.1 + rolling(x, z, 5) * 0.25) * (1 - smooth(0.6, 5, ridge[i])); });
 
     this.scatter();
     for (const [x, z] of plan.bowls) this.press(x, z, 3, 0.32, 0.5);
@@ -144,6 +161,19 @@ export class Ground {
       top = Math.max(top, this.heights[i]);
     });
     this.top = Math.max(top, ...plan.heights.v) + 0.3;
+  }
+
+  /** How much the road bank adds to the land. */
+  private raised(x: number, z: number): number {
+    const { bank } = this.plan;
+    if (!bank) return 0;
+    const { s, far } = project(bank.line, x, z), { rise, gap, half } = bank;
+    if (far > 40 || (s > gap[0] && s < gap[1])) return 0;
+    let i = 0;
+    while (i < rise.length && rise[i][0] < s) i++;
+    if (i === 0 || i === rise.length) return 0;
+    const [a, b] = [rise[i - 1], rise[i]], high = mix(a[1], b[1], smooth(a[0], b[0], s));
+    return high * (1 - smooth(half, half + high * 2.6 + 0.01, far));
   }
 
   /** The bare land from the height measurements, a smooth curve through their grid. */
@@ -256,7 +286,9 @@ export class Ground {
     const rnd = seeded(31), { bounds: b, keep, basins, sludge } = this.plan;
     const clear = (x: number, z: number, r: number) =>
       keep.every((p) => Math.hypot(p[0] - x, p[1] - z) > r + 3)
-      && [...basins, ...sludge].every((p) => distanceTo(p, x, z) > r + 2);
+      && [...basins, ...sludge].every((p) => distanceTo(p, x, z) > r + 2)
+      && !(this.plan.ridges ?? []).some((l) => project(l, x, z).far < r + 6)
+      && this.raised(x, z) < 0.3;
     for (let i = 0; i < 1500 && this.mounds.length < 16; i++) {
       const x = mix(b.x0, b.x1, rnd()), z = mix(b.z0, b.z1, rnd()), r = 6.5 + rnd() * 4;
       const ways = Math.min(this.distance('street', x, z), this.distance('hard', x, z));

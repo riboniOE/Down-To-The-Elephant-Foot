@@ -44,6 +44,11 @@ function paintPlan(level: Level): THREE.CanvasTexture {
       g.stroke();
     }
   }
+  g.strokeStyle = EARTH;
+  g.lineWidth = 4;
+  for (const r of level.rails) { line(r); g.stroke(); }
+  g.lineWidth = 7;
+  for (const r of level.source.ridges ?? []) { line(r); g.stroke(); }
   for (const b of level.beds) area(b, GRASS);
   g.fillStyle = EARTH;
   for (const s of level.source.sludge) { area(s, EARTH); g.lineWidth = 3; g.strokeStyle = EARTH; g.stroke(); }
@@ -74,6 +79,7 @@ function groundMaterial(level: Level): THREE.MeshLambertMaterial {
     uniforms.holeV.value = side(c);
   }
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.addEventListener('dispose', () => { for (const u of Object.values(uniforms)) if (u.value instanceof THREE.Texture) u.value.dispose(); });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -201,6 +207,7 @@ export function buildGround(level: Level): GroundView {
 
 /** Rain water in potholes and in the two pools of the square. It mirrors the sky. */
 export function buildWater(level: Level): { mesh: THREE.Mesh; update(time: number): void } {
+  const { reactor } = level.source, far = Math.hypot(...reactor);
   const position: number[] = [];
   for (const { x, z, r, y } of level.ground.puddles) {
     for (let i = 0; i < 12; i++) {
@@ -231,7 +238,7 @@ export function buildWater(level: Level): { mesh: THREE.Mesh; update(time: numbe
       vec2 wave = vec2(sin(at.x * 5.0 + time * 1.1 + sin(at.z * 3.0)), sin(at.z * 6.0 - time * 0.9 + sin(at.x * 4.0))) * 0.025;
       vec3 r = normalize(vec3(d.x + wave.x, -d.y, d.z + wave.y));
       vec3 c = mix(vec3(0.42, 0.29, 0.14), vec3(0.10, 0.125, 0.125), smoothstep(0.0, 0.5, r.y));
-      c += vec3(0.42, 0.20, 0.05) * pow(max(dot(r, normalize(vec3(0.841, 0.16, 0.541))), 0.0), 7.0);
+      c += vec3(0.42, 0.20, 0.05) * pow(max(dot(r, normalize(vec3(${(reactor[0] / far).toFixed(3)}, 0.16, ${(reactor[1] / far).toFixed(3)}))), 0.0), 7.0);
       float skim = pow(1.0 - max(r.y, 0.0), 3.0);
       gl_FragColor = vec4(mix(vec3(0.03, 0.028, 0.02), c, 0.35 + 0.65 * skim), 0.72 + 0.25 * skim);
       \n#include <fog_fragment>\n }`,
@@ -239,9 +246,34 @@ export function buildWater(level: Level): { mesh: THREE.Mesh; update(time: numbe
   return { mesh, update(time) { uniforms.time.value = time; } };
 }
 
+/** Sleepers and rusty rails. */
+export function buildRails(level: Level, wood: (at: Spot) => Triangles, steel: (at: Spot) => Triangles): void {
+  const { ground } = level, HALF = 0.76;
+  for (const line of level.rails) for (const [a, b] of pieces(line, 1.5)) {
+    const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (Math.hypot(x, z) > 330 || l < 0.1) continue;
+    const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, y = ground.at(x, z);
+    wood([x, z]).box(x - dx * 0.13, y - 0.1, z - dz * 0.13, dx, dz, 2.6, 0.2, 0.26, 3, [0.62, 0.52, 0.42]);
+    for (const s of [-HALF, HALF]) {
+      const at = (p: Spot, side: number, up: number): [number, number, number] => [p[0] - dz * side, ground.at(...p) + up, p[1] + dx * side];
+      const rail = steel([x, z]), rust = [0.62, 0.42, 0.3];
+      rail.quad(at(a, s + 0.04, 0.27), at(b, s + 0.04, 0.27), at(b, s - 0.04, 0.27), at(a, s - 0.04, 0.27), [0, 0, 1, 0.1], [0.85, 0.7, 0.6]);
+      rail.quad(at(a, s + 0.04, 0.08), at(b, s + 0.04, 0.08), at(b, s + 0.04, 0.27), at(a, s + 0.04, 0.27), [0, 0, 1, 0.1], rust);
+      rail.quad(at(b, s - 0.04, 0.08), at(a, s - 0.04, 0.08), at(a, s - 0.04, 0.27), at(b, s - 0.04, 0.27), [0, 0, 1, 0.1], rust);
+    }
+  }
+}
+
 /** Kerb stones, the edges of lawns and pools, and what is left of the road paint. */
 export function buildStreets(level: Level, stone: (at: Spot) => Triangles, paint: (at: Spot) => Triangles): void {
-  const { ground, bounds: b } = level;
+  const { bounds: b } = level;
+  const roadway = level.decks.filter((d) => d.road);
+  /** The ground, or the bridge above it. */
+  const ground = {
+    basins: level.ground.basins,
+    distance: (...a: Parameters<typeof level.ground.distance>) => level.ground.distance(...a),
+    at: (x: number, z: number) => roadway.find((d) => inside(d.outline, x, z))?.y ?? level.ground.at(x, z),
+  };
   const near = (x: number, z: number, more: number) => x > b.x0 - more && x < b.x1 + more && z > b.z0 - more && z < b.z1 + more;
   const odd = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
   const KERB = [1.25, 1.25, 1.2];

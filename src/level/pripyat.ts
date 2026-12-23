@@ -17,6 +17,8 @@ export const PRIPYAT: LevelSource = {
     [-60, -240], [-135, -215], [-165, -130], [-155, -70], [-135, -10], [-150, 60], [-140, 110], [-125, 165],
     [-95, 215], [-70, 245], [-5, 245], [70, 252],
   ],
+  reactor: [2930, 1890],
+  stage: (_, z) => (z < 115 ? 1 : 0),
   /** Fences inside the area. The gap between the two is the way into the park. */
   fences: [
     [[-158, -75], [-110, -78], [-60, -110]],
