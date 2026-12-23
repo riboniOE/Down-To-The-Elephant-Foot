@@ -1,0 +1,300 @@
+import * as THREE from 'three';
+import { Sound } from './audio';
+import { Hud } from './hud';
+import { Input } from './input';
+import { parseLevel, type LevelSource } from './level/format';
+import { AnomalyView, Likho } from './render/actors';
+import { Effects } from './render/effects';
+import { buildLevelMesh } from './render/levelMesh';
+import { Post } from './render/post';
+import { buildArtefact, buildDoor, buildPickup, buildScenery, type Scenery } from './render/scenery';
+import { WeaponView } from './render/weapon';
+import { RULES, World, type GameEvent } from './sim/world';
+import { BEATS } from './story';
+
+const PICKED = {
+  medkit: 'Medkit: wounds treated', ammo: '+20 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
+};
+
+/** Connects the rules in sim/ to pictures, sound and the HUD. */
+export class Game {
+  world!: World;
+  readonly sound = new Sound();
+  readonly hud = new Hud();
+  readonly input: Input;
+  calm = false;
+  onEnd: (won: boolean) => void = () => {};
+
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly post: Post;
+  private readonly camera = new THREE.PerspectiveCamera(74, 1, 0.08, 700);
+  private readonly weapon = new WeaponView();
+  private scene!: THREE.Scene;
+  private scenery!: Scenery;
+  private effects!: Effects;
+  private headlamp!: THREE.SpotLight;
+  private door!: THREE.Group;
+  private artefact!: THREE.Group;
+  private artefactLight!: THREE.PointLight;
+  private pickups: THREE.Group[] = [];
+  private anomalies: AnomalyView[] = [];
+  private likhos = new Map<number, Likho>();
+  private bolts = new Map<number, THREE.Mesh>();
+  private played = new Set<string>();
+  private shake = 0;
+  private hurt = 0;
+  private time = 0;
+  private beep = 0;
+  private stepSide = 1;
+
+  constructor(canvas: HTMLCanvasElement, private readonly source: LevelSource) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.autoClear = false;
+    this.post = new Post(this.renderer);
+    this.input = new Input(canvas);
+    this.hud.onLine = () => this.sound.radio();
+    addEventListener('resize', () => this.resize());
+    this.restart();
+    this.resize();
+  }
+
+  restart(): void {
+    if (this.scene) this.dispose();
+    this.world = new World(parseLevel(this.source));
+    const w = this.world;
+    this.input.yaw = 0;
+    this.input.pitch = 0;
+    this.input.clear();
+    this.hud.reset();
+    this.played.clear();
+    this.likhos.clear();
+    this.bolts.clear();
+    this.shake = this.hurt = 0;
+    this.post.uniforms.dead.value = 0;
+
+    const scene = (this.scene = new THREE.Scene());
+    scene.fog = new THREE.FogExp2(0x4a3a22, 0.0135);
+    scene.add(new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5));
+    const sun = new THREE.DirectionalLight(0xffa860, 3);
+    const middle = new THREE.Vector3(54, 0, 46);
+    sun.position.copy(middle).add(new THREE.Vector3(-46, 62, 26));
+    sun.target.position.copy(middle);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 190 });
+    sun.shadow.normalBias = 0.12;
+    scene.add(sun, sun.target, buildLevelMesh(w.level));
+
+    this.scenery = buildScenery(w.level, scene);
+    this.effects = new Effects(scene);
+    this.headlamp = new THREE.SpotLight(0xffe2b8, 60, 34, 0.6, 0.7, 1.4);
+    scene.add(this.headlamp, this.headlamp.target);
+
+    this.door = buildDoor();
+    this.door.position.set(w.door.x, 0, w.door.z);
+    this.artefact = buildArtefact();
+    this.artefactLight = new THREE.PointLight(0xffa850, 6, 12);
+    this.artefact.add(this.artefactLight);
+    scene.add(this.door, this.artefact);
+    this.pickups = w.pickups.map((p) => {
+      const g = buildPickup(p.kind);
+      scene.add(g);
+      return g;
+    });
+    this.anomalies = w.anomalies.map((a) => {
+      const view = new AnomalyView(a);
+      scene.add(view.root);
+      return view;
+    });
+    this.renderer.shadowMap.needsUpdate = true;
+    // Prepare every material now, so nothing stutters when it first comes into view.
+    for (const m of w.monsters) this.likho(m.id);
+    this.renderer.setRenderTarget(this.post.target);
+    this.renderer.compile(scene, this.camera);
+    this.renderer.compile(this.weapon.scene, this.weapon.camera);
+    this.renderer.setRenderTarget(null);
+  }
+
+  private likho(id: number): Likho {
+    let view = this.likhos.get(id);
+    if (!view) {
+      view = new Likho();
+      this.likhos.set(id, view);
+      this.scene.add(view.root);
+    }
+    return view;
+  }
+
+  private dispose(): void {
+    this.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
+      o.geometry.dispose();
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+    });
+    this.scene.clear();
+  }
+
+  private resize(): void {
+    this.post.resize(innerWidth, innerHeight);
+    for (const c of [this.camera, this.weapon.camera]) {
+      c.aspect = innerWidth / innerHeight;
+      c.updateProjectionMatrix();
+    }
+  }
+
+  /** Advances the game and draws it. */
+  frame(dt: number, playing: boolean): void {
+    const w = this.world;
+    this.time += dt;
+    if (playing) {
+      w.update(dt, this.input.read(dt));
+      for (const e of w.events) this.react(e);
+      for (const beat of BEATS) {
+        if (this.played.has(beat.id) || !beat.when(w)) continue;
+        this.played.add(beat.id);
+        this.hud.say(beat.lines, beat.id !== 'start');
+      }
+      this.hud.calm = this.calm;
+      this.hud.update(w, dt);
+      this.sound.update(w, w.dose, w.interference);
+      this.detect(dt);
+    }
+    this.draw(dt);
+  }
+
+  /** The detector beeps faster as the artefact gets closer. */
+  private detect(dt: number): void {
+    const w = this.world;
+    if (w.artefact.taken) return;
+    const closeness = Math.max(0, 1 - w.distance(w.artefact) / 45);
+    this.beep -= dt;
+    if (closeness > 0 && this.beep <= 0) {
+      this.sound.detector(closeness);
+      this.beep = 1.9 - closeness * 1.6;
+    }
+  }
+
+  private react(e: GameEvent): void {
+    const w = this.world, fx = this.effects, s = this.sound;
+    switch (e.type) {
+      case 'shot': {
+        s.shot();
+        this.weapon.shot();
+        this.shake = Math.max(this.shake, 0.25);
+        const muzzle = new THREE.Vector3(0.28, -0.22, -1.1).applyQuaternion(this.camera.quaternion).add(this.camera.position);
+        fx.shot(muzzle, e.to);
+        if (e.hit === 'wall') {
+          s.impact(e.to);
+          const push = { x: e.normal.x * 2.5, y: e.normal.y * 2.5 + 1, z: e.normal.z * 2.5 };
+          fx.burst(e.to, 9, 0xffc060, 3.5, 0.04, 0.45, 9, push);
+          fx.burst(e.to, 8, 0x8a8478, 1.4, 0.09, 0.8, 4, push);
+        } else if (e.hit === 'monster') {
+          this.hud.hit();
+          fx.burst(e.to, 14, 0x5a1a10, 3, 0.07, 0.7);
+          const m = w.monsters.reduce((a, b) => (Math.hypot(a.x - e.to.x, a.z - e.to.z) < Math.hypot(b.x - e.to.x, b.z - e.to.z) ? a : b));
+          this.likhos.get(m.id)?.hit();
+        }
+        break;
+      }
+      case 'dry': s.dry(); break;
+      case 'reload': s.reload(); break;
+      case 'throw': s.throwBolt(); this.weapon.thrown(); break;
+      case 'step': s.step(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
+      case 'hurt': s.hurt(); this.hurt = 1; this.shake = 0.8; break;
+      case 'clink': s.clink(e.at); fx.burst(e.at, 3, 0xffd080, 1.2, 0.03, 0.3); break;
+      case 'anomalyFire': s.anomalyFire(e.at); break;
+      case 'anomalyCrush':
+        s.anomalyCrush(e.at);
+        fx.burst(e.at, 45, 0x9a8f78, 9, 0.1, 0.9, 7);
+        this.shake = Math.max(this.shake, 0.9 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 16));
+        break;
+      case 'alert': s.alert(e.at); break;
+      case 'growl': s.growl(e.at); break;
+      case 'monsterHurt': s.monsterHurt(e.at); break;
+      case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
+      case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); break;
+      case 'note': {
+        const note = this.source.notes[e.index];
+        s.pickup();
+        this.hud.say([{ who: note.title.toUpperCase(), text: note.text }], true);
+        break;
+      }
+      case 'artefact': s.artefact(); this.hud.toast('Everember: power restored over time, radiation too'); this.scenery.flash(); break;
+      case 'doorLocked': s.denied(); this.hud.toast('No current. The door needs a power source'); break;
+      case 'doorOpen': s.door(w.door); break;
+      case 'dead': case 'won': s.end(e.type === 'won'); this.onEnd(e.type === 'won'); break;
+    }
+  }
+
+  private draw(dt: number): void {
+    const w = this.world, t = this.time, cam = this.camera;
+    this.shake = Math.max(0, this.shake - dt * 2.2);
+    this.hurt = Math.max(0, this.hurt - dt * 1.8);
+    const shake = this.calm ? 0 : this.shake * this.shake * 0.06;
+    const dead = w.status === 'dead' ? 1 : 0;
+    const deadMix = this.post.uniforms.dead;
+    deadMix.value += (dead - deadMix.value) * Math.min(1, dt * 2);
+    cam.position.set(w.x, w.y + RULES.eye - deadMix.value * 1.4, w.z);
+    cam.rotation.set(
+      w.pitch + (Math.random() - 0.5) * shake,
+      w.yaw + (Math.random() - 0.5) * shake,
+      this.stepSide * Math.min(1, w.speed / 5) * 0.004 + deadMix.value * 0.6, 'YXZ',
+    );
+    cam.updateMatrixWorld();
+
+    // The headlamp flickers when the electronics are disturbed.
+    this.headlamp.position.copy(cam.position);
+    this.headlamp.target.position.copy(cam.getWorldDirection(new THREE.Vector3())).add(cam.position);
+    const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
+    this.headlamp.intensity = w.suit.powered ? 60 * flicker : 0;
+
+    for (const m of w.monsters) this.likho(m.id).update(m, dt, t);
+    w.anomalies.forEach((a, i) => this.anomalies[i].update(a, dt, t));
+    w.pickups.forEach((p, i) => {
+      const g = this.pickups[i];
+      g.visible = !p.taken;
+      g.position.set(p.x, p.y + 0.6 + Math.sin(t * 2 + i) * 0.08, p.z);
+      g.rotation.y = t * 1.2;
+    });
+    const seen = new Set<number>();
+    for (const b of w.bolts) {
+      let mesh = this.bolts.get(b.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 6), new THREE.MeshBasicMaterial({ color: 0xffe6b0 }));
+        this.bolts.set(b.id, mesh);
+        this.scene.add(mesh);
+      }
+      seen.add(b.id);
+      mesh.position.set(b.x, b.y, b.z);
+      if (b.vx || b.vz) mesh.rotation.set(t * 14, t * 9, 0);
+    }
+    for (const [id, mesh] of this.bolts) if (!seen.has(id)) { this.scene.remove(mesh); this.bolts.delete(id); }
+
+    this.artefact.position.set(w.artefact.x, 1.15 + Math.sin(t * 1.4) * 0.12, w.artefact.z);
+    this.artefact.rotation.set(t * 0.5, t * 0.8, 0);
+    this.artefact.scale.setScalar(w.artefact.taken ? 0.0001 : 1);
+    this.artefactLight.intensity = w.artefact.taken ? 0 : 6 + Math.sin(t * 3) * 2;
+    this.door.position.y = w.door.open * 3.9;
+
+    this.scenery.update(t, cam.position);
+    this.effects.update(dt);
+    const cell = w.level.cells[w.grid.cellIndexAt(w.x, w.z)];
+    this.weapon.update(w, dt, cell.light < 1);
+
+    const u = this.post.uniforms;
+    u.time.value = t % 1000;
+    u.noise.value = this.calm ? w.interference * 0.2 : w.interference;
+    u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
+    this.renderer.setRenderTarget(this.post.target);
+    this.renderer.clear();
+    this.renderer.render(this.scene, cam);
+    if (!dead) {
+      this.renderer.clearDepth();
+      this.renderer.render(this.weapon.scene, this.weapon.camera);
+    }
+    this.post.show();
+  }
+}

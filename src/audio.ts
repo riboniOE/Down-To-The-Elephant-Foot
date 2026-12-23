@@ -1,0 +1,171 @@
+type P = { x: number; z: number };
+
+/** Every sound is synthesised here, so the game ships no audio files. */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private hiss!: GainNode;
+  private noise!: AudioBuffer;
+  private nextClick = 0;
+  private ear = { x: 0, z: 0, yaw: 0 };
+  muted = false;
+
+  /** Browsers only allow sound after a click or a key press. */
+  start(): void {
+    if (this.ctx) { void this.ctx.resume(); return; }
+    const ctx = (this.ctx = new AudioContext());
+    this.master = ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.6;
+    const squash = ctx.createDynamicsCompressor();
+    this.master.connect(squash).connect(ctx.destination);
+    this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    // Wind.
+    const wind = this.loop('bandpass', 260, 0.8, 0.12);
+    this.wobble(wind.filter.frequency, 0.07, 130);
+    this.wobble(wind.gain.gain, 0.11, 0.05);
+    // A low chord that never resolves.
+    for (const [f, g] of [[41.2, 0.09], [43.7, 0.06], [61.9, 0.035], [87.3, 0.012]]) {
+      const o = ctx.createOscillator(), a = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; a.gain.value = g;
+      const low = ctx.createBiquadFilter();
+      low.frequency.value = 190;
+      o.connect(low).connect(a).connect(this.master);
+      this.wobble(a.gain, 0.03 + f / 2000, g * 0.6);
+      o.start();
+    }
+    // Radio static, turned up by interference.
+    this.hiss = this.loop('highpass', 1800, 0.5, 0).gain;
+  }
+
+  pause(): void { void this.ctx?.suspend(); }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.6, this.ctx.currentTime, 0.03);
+  }
+
+  private loop(type: BiquadFilterType, freq: number, q: number, level: number) {
+    const ctx = this.ctx!;
+    const s = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    s.buffer = this.noise; s.loop = true;
+    filter.type = type; filter.frequency.value = freq; filter.Q.value = q;
+    gain.gain.value = level;
+    s.connect(filter).connect(gain).connect(this.master);
+    s.start();
+    return { filter, gain };
+  }
+
+  private wobble(param: AudioParam, rate: number, depth: number): void {
+    const o = this.ctx!.createOscillator(), g = this.ctx!.createGain();
+    o.frequency.value = rate; g.gain.value = depth;
+    o.connect(g).connect(param);
+    o.start();
+  }
+
+  /** Volume and left-right position of something in the world. */
+  private out(at: P | undefined, level: number): AudioNode {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    if (!at) { g.gain.value = level; g.connect(this.master); return g; }
+    const dx = at.x - this.ear.x, dz = at.z - this.ear.z, d = Math.hypot(dx, dz);
+    g.gain.value = level / (1 + d * d * 0.012);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = d < 0.5 ? 0 : ((dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / d) * 0.8;
+    g.connect(pan).connect(this.master);
+    return g;
+  }
+
+  private tone(type: OscillatorType, from: number, to: number, time: number, level: number, at?: P, delay = 0): void {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + delay, o = ctx.createOscillator(), e = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + time);
+    e.gain.setValueAtTime(0, t);
+    e.gain.linearRampToValueAtTime(1, t + 0.005);
+    e.gain.exponentialRampToValueAtTime(0.001, t + time);
+    o.connect(e).connect(this.out(at, level));
+    o.start(t); o.stop(t + time);
+  }
+
+  private burst(type: BiquadFilterType, from: number, to: number, time: number, level: number, at?: P, delay = 0, q = 1): void {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), e = ctx.createGain();
+    s.buffer = this.noise;
+    f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + time);
+    e.gain.setValueAtTime(1, t);
+    e.gain.exponentialRampToValueAtTime(0.001, t + time);
+    s.connect(f).connect(e).connect(this.out(at, level));
+    s.start(t, Math.random()); s.stop(t + time);
+  }
+
+  update(ear: { x: number; z: number; yaw: number }, dose: number, interference: number): void {
+    this.ear = ear;
+    const ctx = this.ctx; if (!ctx) return;
+    this.hiss.gain.setTargetAtTime(interference * interference * 0.13, ctx.currentTime, 0.08);
+    // A Geiger counter clicks at random, more often in a stronger field.
+    const rate = 0.35 + dose * 9;
+    while (this.nextClick < ctx.currentTime + 0.05) {
+      if (this.nextClick < ctx.currentTime - 0.1) this.nextClick = ctx.currentTime;
+      const delay = Math.max(0, this.nextClick - ctx.currentTime);
+      this.tone('square', 2100, 900, 0.012, 0.1, undefined, delay);
+      this.nextClick += -Math.log(1 - Math.random()) / rate;
+    }
+  }
+
+  shot(): void {
+    this.burst('lowpass', 5200, 180, 0.3, 0.8);
+    this.tone('sawtooth', 900, 45, 0.2, 0.45);
+    this.tone('sine', 130, 35, 0.32, 0.7);
+    this.tone('square', 2600, 5200, 0.14, 0.03, undefined, 0.17);
+  }
+  dry(): void { this.tone('square', 320, 200, 0.04, 0.15); }
+  reload(): void {
+    this.burst('bandpass', 1500, 700, 0.09, 0.4, undefined, 0.1, 3);
+    this.burst('bandpass', 900, 1900, 0.1, 0.5, undefined, 0.75, 3);
+    this.tone('square', 190, 90, 0.07, 0.25, undefined, 1.25);
+  }
+  impact(at: P): void { this.burst('bandpass', 3400, 700, 0.12, 0.35, at, 0, 2); this.tone('triangle', 2900, 1300, 0.09, 0.12, at); }
+  throwBolt(): void { this.burst('bandpass', 500, 1400, 0.16, 0.18); }
+  clink(at: P): void { this.tone('triangle', 3700, 2900, 0.11, 0.3, at); this.tone('triangle', 5300, 4400, 0.07, 0.18, at); }
+  step(): void {
+    this.tone('sine', 85, 38, 0.13, 0.4);
+    this.burst('lowpass', 750, 160, 0.09, 0.16);
+    this.tone('sawtooth', 190, 280, 0.1, 0.012, undefined, 0.09);
+  }
+  hurt(): void { this.burst('lowpass', 1500, 120, 0.24, 0.7); this.tone('square', 150, 50, 0.22, 0.28); }
+  growl(at: P): void {
+    const f = 62 + Math.random() * 28;
+    this.tone('sawtooth', f, f * 0.55, 0.9, 0.4, at);
+    this.tone('sawtooth', f * 1.52, f * 0.7, 0.8, 0.25, at, 0.03);
+    this.burst('bandpass', 420, 210, 0.85, 0.4, at, 0, 5);
+  }
+  alert(at: P): void {
+    this.tone('sawtooth', 210, 620, 0.5, 0.3, at);
+    this.tone('sawtooth', 223, 90, 1, 0.3, at, 0.35);
+    this.burst('bandpass', 800, 1700, 0.7, 0.45, at, 0, 6);
+  }
+  monsterHurt(at: P): void { this.tone('sawtooth', 330, 120, 0.22, 0.35, at); this.burst('lowpass', 1200, 200, 0.13, 0.5, at); }
+  monsterDead(at: P): void {
+    this.tone('sawtooth', 270, 38, 1.2, 0.45, at);
+    this.burst('bandpass', 1000, 150, 1.1, 0.5, at, 0, 3);
+  }
+  anomalyFire(at: P): void { this.tone('sine', 55, 420, 0.9, 0.7, at); this.burst('bandpass', 180, 2300, 0.9, 0.6, at, 0, 4); }
+  anomalyCrush(at: P): void { this.tone('sine', 160, 24, 0.8, 1.2, at); this.burst('lowpass', 3000, 70, 0.6, 1, at); }
+  pickup(): void { this.tone('square', 520, 520, 0.07, 0.1); this.tone('square', 780, 780, 0.1, 0.1, undefined, 0.07); }
+  denied(): void { this.tone('square', 160, 150, 0.12, 0.2); this.tone('square', 130, 120, 0.18, 0.2, undefined, 0.14); }
+  door(at: P): void {
+    this.burst('lowpass', 420, 260, 2.2, 0.9, at, 0, 5);
+    this.tone('sawtooth', 58, 74, 2.2, 0.4, at);
+    this.tone('sine', 90, 30, 0.5, 1, at, 2.1);
+  }
+  artefact(): void { [262, 311, 392, 523, 622].forEach((f, i) => this.tone('sine', f, f * 1.003, 2.4, 0.16, undefined, i * 0.13)); }
+  radio(): void { this.burst('bandpass', 1900, 2600, 0.12, 0.16, undefined, 0, 2); this.tone('square', 1250, 1250, 0.05, 0.04, undefined, 0.1); }
+  detector(closeness: number): void { this.tone('sine', 640 + closeness * 700, 640 + closeness * 700, 0.07, 0.09); }
+  end(won: boolean): void { (won ? [196, 233, 294, 349] : [110, 104, 98, 55]).forEach((f, i) => this.tone('triangle', f, f, 2.6, 0.25, undefined, i * 0.4)); }
+}

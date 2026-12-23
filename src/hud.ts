@@ -1,0 +1,113 @@
+import type { Line } from './story';
+import type { World } from './sim/world';
+import { objective } from './story';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
+const PROMPTS = { artefact: 'E  Take the Everember', door: 'E  Open the door', note: 'E  Read' };
+
+/** The readouts inside the helmet. */
+export class Hud {
+  private readonly root = $('hud');
+  private readonly marks: HTMLElement[];
+  private readonly echo: HTMLElement[];
+  private readonly lines: Line[] = [];
+  private current: Line | null = null;
+  private shown = 0;
+  private hold = 0;
+  private toastTime = 0;
+  private hitTime = 0;
+  calm = false;
+  onLine: () => void = () => {};
+
+  constructor() {
+    this.marks = MARKS.map((m) => {
+      const s = document.createElement('span');
+      s.textContent = m || '|';
+      if (!m) s.style.opacity = '.4';
+      $('strip').append(s);
+      return s;
+    });
+    this.echo = Array.from({ length: 8 }, () => {
+      const i = document.createElement('i');
+      $('echo').append(i);
+      return i;
+    });
+  }
+
+  show(on: boolean): void { this.root.hidden = !on; }
+  /** Urgent lines, such as warnings, go ahead of whatever is still waiting. */
+  say(lines: Line[], urgent = false): void {
+    if (urgent) { this.lines.unshift(...lines); this.hold = Math.min(this.hold, 0.8); }
+    else this.lines.push(...lines);
+  }
+  toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
+  hit(): void { this.hitTime = 0.12; }
+
+  reset(): void { this.lines.length = 0; this.current = null; this.toastTime = 0; }
+
+  update(w: World, dt: number): void {
+    const bar = (id: string, value: number, low: boolean) => {
+      const el = $(id);
+      (el.firstElementChild as HTMLElement).style.width = `${value}%`;
+      el.classList.toggle('low', low);
+      $(`${id}Number`).textContent = String(Math.ceil(value));
+    };
+    bar('health', w.suit.health, w.suit.health < 30);
+    ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
+    bar('power', w.suit.power, w.suit.power < 20);
+    bar('dose', w.suit.rads, w.suit.rads > 70);
+    $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
+    $('reserve').textContent = ` / ${w.reserve}`;
+    $('objective').textContent = objective(w);
+    $('prompt').textContent = w.usable ? PROMPTS[w.usable] : '';
+
+    const width = $('strip').parentElement!.clientWidth;
+    // Yaw grows to the left, compass bearings grow to the right.
+    const offset = (bearing: number) => {
+      const d = bearing + w.yaw;
+      return (Math.atan2(Math.sin(d), Math.cos(d)) / Math.PI) * width * 1.1;
+    };
+    this.marks.forEach((m, i) => { m.style.transform = `translateX(calc(${offset((i / 16) * Math.PI * 2)}px - 50%))`; });
+    const goal = offset(Math.atan2(w.goal.x - w.x, -(w.goal.z - w.z)));
+    $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
+
+    const near = w.artefact.taken ? 8 : Math.round(8 * Math.max(0, 1 - w.distance(w.artefact) / 70));
+    this.echo.forEach((el, i) => el.classList.toggle('on', i < near));
+
+    // The readouts jump about in strong interference.
+    const n = this.calm ? 0 : w.interference;
+    this.root.style.transform = n > 0.3 && Math.random() < n * 0.35
+      ? `translate(${(Math.random() - 0.5) * 9 * n}px, ${(Math.random() - 0.5) * 6 * n}px)` : '';
+    this.root.style.opacity = String(1 - (n > 0.5 && Math.random() < 0.08 ? 0.45 : 0));
+
+    this.toastTime -= dt;
+    $('toast').classList.toggle('on', this.toastTime > 0);
+    this.hitTime -= dt;
+    $('crosshair').classList.toggle('hit', this.hitTime > 0);
+    this.updateRadio(w, dt);
+  }
+
+  private updateRadio(w: World, dt: number): void {
+    const box = $('radio');
+    if (!this.current) {
+      const next = this.lines.shift();
+      if (!next) { box.classList.remove('on'); return; }
+      this.current = next;
+      this.shown = 0;
+      this.hold = 1.8 + next.text.length * 0.035;
+      this.onLine();
+    }
+    const { who, text } = this.current;
+    this.shown = Math.min(text.length, this.shown + dt * 42);
+    let visible = text.slice(0, Math.floor(this.shown));
+    // Interference eats letters while a line arrives; the finished line is always readable.
+    if (this.shown < text.length && w.interference > 0.25 && who === 'VERA') {
+      visible = visible.replace(/[a-z]/g, (c) => (Math.random() < w.interference * 0.25 ? '░' : c));
+    }
+    box.firstElementChild!.textContent = who;
+    box.lastElementChild!.textContent = visible;
+    box.classList.add('on');
+    if (this.shown >= text.length && (this.hold -= dt) <= 0) this.current = null;
+  }
+}

@@ -1,0 +1,66 @@
+import type { World } from './sim/world';
+
+export interface Line { who: string; text: string }
+
+/** Radio lines, each played once when its moment comes. Order is priority. */
+export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[] = [
+  {
+    id: 'start',
+    when: () => true,
+    lines: [
+      { who: 'VERA', text: 'Sapper, this is Vera. Your suit is awake, so I will take it that you are too.' },
+      { who: 'VERA', text: 'Ten years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
+      { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. Start with the pump station, north side of the city.' },
+    ],
+  },
+  {
+    id: 'sludge',
+    when: (w) => w.dose > 1.5 && !w.artefact.taken,
+    lines: [
+      { who: 'VERA', text: 'That clicking is your Geiger counter. Do not stop in the green. Cross it and keep walking.' },
+    ],
+  },
+  {
+    id: 'monster',
+    when: (w) => w.monsters.some((m) => m.state === 'chase'),
+    lines: [{ who: 'VERA', text: 'Static on your line means a Likho is near. One eye. Aim for it.' }],
+  },
+  {
+    id: 'anomaly',
+    when: (w) => w.anomalies.some((a) => w.distance(a) < 11),
+    lines: [
+      { who: 'VERA', text: 'Stop. See the grit turning in the air? That will fold you in half, armour and all.' },
+      { who: 'VERA', text: 'Throw a bolt into it. Once it has fired it sleeps for five seconds. Then run.' },
+    ],
+  },
+  {
+    id: 'ring',
+    when: (w) => !w.artefact.taken && w.distance(w.artefact) < 14,
+    lines: [{ who: 'VERA', text: 'There, inside the ring. An Everember. It gives current and never runs down. We need it for the station door.' }],
+  },
+  {
+    id: 'taken',
+    when: (w) => w.artefact.taken,
+    lines: [
+      { who: 'VERA', text: 'It is feeding your suit. It is also poisoning you, slowly. Nothing here is a gift.' },
+      { who: 'VERA', text: 'And they heard it. Get out of the ring and up to the pump station. Move.' },
+    ],
+  },
+  {
+    id: 'door',
+    when: (w) => w.door.opening,
+    lines: [
+      { who: 'VERA', text: 'The door is taking the current. Those stairs lead into the old service tunnels, towards the plant.' },
+      { who: 'VERA', text: 'I lose you once you are under the concrete. Follow the hum, Sapper. Down.' },
+    ],
+  },
+];
+
+export function objective(w: World): string {
+  if (!w.artefact.taken) return 'Find a power source: the Everember, under the big wheel';
+  if (!w.door.opening) return 'Take the Everember to the pump station door';
+  return 'Go down the stairs';
+}
+
+export const ENDING = 'The stairs go on for longer than the plans allow. Far below, something hums the note your '
+  + 'artefact hums. Three kilometres of tunnel lie between you and the Elephant’s Foot.';

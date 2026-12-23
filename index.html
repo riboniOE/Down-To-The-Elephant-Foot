@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Down To The Elephant’s Foot</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23140f08'/><circle cx='8' cy='8' r='4' fill='%23ffb347'/></svg>">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud" hidden>
+    <div class="visor"></div>
+    <div class="top">
+      <div class="compass"><div id="strip"></div><i id="goal"></i><b></b></div>
+      <div id="objective"></div>
+    </div>
+    <div class="crosshair" id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="radio"><b></b><span></span></div>
+    <div id="toast"></div>
+    <div class="panel left">
+      <div class="row"><label>Body</label><div class="bar" id="health"><i></i><s></s></div><output id="healthNumber"></output></div>
+      <div class="row"><label>Power</label><div class="bar" id="power"><i></i></div><output id="powerNumber"></output></div>
+      <div class="row"><label>Dose</label><div class="bar" id="dose"><i></i></div><output id="doseNumber"></output></div>
+    </div>
+    <div class="panel right">
+      <div class="ammo"><b id="magazine"></b><span id="reserve"></span></div>
+      <div class="gun">Gvozd coil rifle</div>
+      <div class="detector"><label>Echo</label><div id="echo"></div></div>
+    </div>
+  </div>
+  <main id="menu">
+    <div class="sheet">
+      <h1 id="title">Down To The Elephant’s Foot</h1>
+      <h2 id="subtitle">Chapter I: The Dead City</h2>
+      <p id="message">Pripyat, ten years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.</p>
+      <button id="play">Enter the Zone</button>
+      <dl>
+        <div><dt>W A S D</dt><dd>Walk</dd></div>
+        <div><dt>Mouse</dt><dd>Look (or left and right arrows)</dd></div>
+        <div><dt>Left click</dt><dd>Fire (or space)</dd></div>
+        <div><dt>Right click</dt><dd>Throw a bolt (or Q)</dd></div>
+        <div><dt>Shift</dt><dd>Sprint, uses power</dd></div>
+        <div><dt>R</dt><dd>Reload</dd></div>
+        <div><dt>E</dt><dd>Take, read, open</dd></div>
+        <div><dt>M</dt><dd>Sound on or off</dd></div>
+        <div><dt>Esc</dt><dd>Pause</dd></div>
+      </dl>
+      <div class="options">
+        <label>Mouse speed <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+        <label><input id="calm" type="checkbox"> Less flicker and screen shake</label>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
