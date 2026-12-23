@@ -2,7 +2,7 @@
 export type Spot = [x: number, z: number];
 
 export type Surface =
-  | 'panel' | 'office' | 'gable' | 'glass' | 'dark' | 'brick' | 'concrete' | 'fence' | 'metal' | 'planks' | 'sludge' | 'roof';
+  | 'panel' | 'office' | 'slots' | 'ribs' | 'gable' | 'glass' | 'dark' | 'brick' | 'concrete' | 'fence' | 'metal' | 'planks' | 'sludge' | 'roof';
 
 /** A solid block: an outline on the ground, stretched from y0 up to y1. */
 export interface Prism {

@@ -1,7 +1,7 @@
 import { seeded } from '../random';
 import { Ground, STREET, rolling, type Bank, type Heights } from './ground';
 import { buildBridge, buildSpan, type Bridge } from './bridge';
-import { buildBumperCars, buildHotel, buildPalace, buildShops } from './landmarks';
+import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
 import {
   block, circle, distanceTo, inside, middle, nearestOn, pieces, project, square, strip,
   type Deck, type Hollow, type Prism, type Spot,
@@ -9,7 +9,7 @@ import {
 
 export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
-  | Tree | StreetThing | Vehicle | Wagon | 'leshy';
+  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy';
 /** What grows in the city after ten years without people. */
 export type Tree = 'bare' | 'birch' | 'poplar' | 'pine' | 'bush' | 'dead' | 'snag';
 export type Vehicle = 'bus' | 'truck';
@@ -23,6 +23,8 @@ export interface Sign {
   board?: boolean; dark?: boolean;
   /** Tilt of old letters that are about to fall, in radians. */
   lean?: number;
+  /** Colour of the letters, and whether they slope. */
+  ink?: string; italic?: boolean;
 }
 export interface RadiationZone { at: Spot; radius: number; rate: number }
 
@@ -52,7 +54,13 @@ export interface LevelSource {
   stage: (x: number, z: number) => number;
   fences: Spot[][];
   plazas: Spot[][];
-  palace?: { left: Spot; right: Spot };
+  /** Which of them are laid with asphalt; `turn` is the direction of the joints. */
+  asphalt?: { outline: Spot[]; turn: number }[];
+  palace?: { left: Spot; right: Spot; /** The sports hall behind, starting with its glass wall. */ gym: Spot[] };
+  /** The restaurant wall of the shopping centre, with its stair tower on the right. */
+  shops?: [Spot, Spot];
+  /** End walls without windows, by the name of the building, from left to right. */
+  blank?: Record<string, [Spot, Spot][]>;
   sludge: Spot[][];
   radiation: RadiationZone[];
   wheel?: { at: Spot; turn: number };
@@ -85,6 +93,9 @@ export interface LevelSource {
   barrels: Spot[];
   notes: { at: Spot; title: string; text: string }[];
   signs: Sign[];
+  /** Places for old poplars and flagpoles on the square. */
+  poplars?: Spot[];
+  flagpoles?: Spot[];
 }
 
 export interface Level {
@@ -104,6 +115,7 @@ export interface Level {
   crossings: { x: number; z: number; turn: number; width: number }[];
   /** The coats of arms on the two tall blocks. */
   crests: { x: number; y: number; z: number; turn: number }[];
+  mosaics: { x: number; y: number; z: number; turn: number }[];
   entities: Entity[];
   /** Large things far from the player, straight from the map. */
   marks: { kind: string; at: Spot }[];
@@ -116,6 +128,8 @@ export interface Level {
 
 /** The swing carousel of the park, on its wooden platform. */
 export const CAROUSEL = { x: -105.2, z: -169 };
+/** The swing boats beside it. */
+export const SWINGS = { x: -105, z: -153 };
 
 const WHEEL = /Circular Overview|Chamomile/;
 const PUBLIC = /Palace|Polissia|Cinema|Shopping|Rainbow|Café|Cafe|Post|General Customer|Store/;
@@ -132,7 +146,7 @@ const isHard = (level: Level, x: number, z: number): boolean => level.ground.cov
   }));
 
 export function buildCity(map: MapData, source: LevelSource): Level {
-  const prisms: Prism[] = [], decks: Deck[] = [], posts: Level['posts'] = [], crests: Level['crests'] = [];
+  const prisms: Prism[] = [], decks: Deck[] = [], posts: Level['posts'] = [], crests: Level['crests'] = [], mosaics: Level['mosaics'] = [];
   const rnd = seeded(7);
   const { corner, along } = source.station;
   const xs = source.perimeter.map((p) => p[0]), zs = source.perimeter.map((p) => p[1]);
@@ -173,11 +187,14 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     const p = b.p as Spot[], name = b.name ?? '';
     const wide = p.map((o) => o[0]), deep = p.map((o) => o[1]);
     const size = Math.min(Math.max(...wide) - Math.min(...wide), Math.max(...deep) - Math.min(...deep));
-    const grey = 0.82 + rnd() * 0.3, warm = (rnd() - 0.5) * 0.12;
+    // Public buildings were faced with white stone.
+    const white = PUBLIC.test(name) || OFFICES.test(name) ? 0.24 : 0;
+    const grey = 0.82 + white + rnd() * 0.3, warm = (rnd() - 0.5) * 0.12;
     const tint: Prism['tint'] = [grey + warm, grey, grey - warm];
     const base = baseOf(p), [mx, mz] = middle(p);
     if (b.kind === 'busstop') { buildBusStop(p, base, prisms); continue; }
-    if (b.kind === 'roof' || name === 'Colonnade') {
+    if (name === 'Colonnade') { buildColonnade(p, base, prisms); continue; }
+    if (b.kind === 'roof') {
       // Awnings of a few metres read as rubble, so they are left out.
       if (size < 8) continue;
       if (b.kind === 'roof' && Math.hypot(mx + 127, mz + 116) < 8) { buildBumperCars(p, base, prisms, decks); continue; }
@@ -195,8 +212,14 @@ export function buildCity(map: MapData, source: LevelSource): Level {
       prisms.push(block(p, DEEP, 2.5, 'metal', [0.7, 0.95, 1], base), block(p, 2.5, 2.75, 'roof', tint, base));
       continue;
     }
-    if (name === 'Shopping center') { buildShops(p, base, prisms); continue; }
-    if (name === 'Polissya') { buildHotel(p, base, prisms); continue; }
+    if (name === 'Shopping center' && source.shops) { buildShops(p, source.shops, base, prisms); continue; }
+    const ends = Object.entries(source.blank ?? {}).find(([n]) => name.startsWith(n))?.[1];
+    if (ends && name !== 'Polissya') {
+      buildHall(p, ends, b.levels === 3 ? 14.2 : 18.4, base, prisms);
+      if (name.startsWith('Post')) mosaics.push(hangOn(ends[0], base + 7.4));
+      continue;
+    }
+    if (name === 'Polissya') { buildHotel(p, ends ?? [], base, prisms); continue; }
     const flats = b.levels >= 4 && !OFFICES.test(name) && b.kind !== 'school' && b.kind !== 'college';
     const height = b.levels >= 4 ? b.levels * 3 : b.levels * 4 + 0.6;
     const side = PUBLIC.test(name) ? 'glass' : flats ? 'panel' : b.levels >= 3 ? 'office' : 'brick';
@@ -216,10 +239,10 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     const [x, z] = middle(d.p as Spot[]);
     const under = [...prisms].reverse().find((b) => b.y0 < b.base && b.side !== 'brick' && inside(b.outline, x, z));
     if (!under) continue;
-    const up = under.floors ? 2.6 : (d.levels ?? 1) * (under.side === 'office' ? 3 : 3.4);
+    const up = under.floors ? 2.6 : (d.levels ?? 1) * (under.side === 'office' ? 3 : under.side === 'dark' ? 4 : 3.4);
     const y1 = under.floors ? under.y1 - under.base + up : up;
     if (under.base + y1 > under.y1 + 0.5 && y1 < 60) {
-      prisms.push(block(d.p as Spot[], under.y1 - under.base, y1, under.floors ? 'concrete' : under.side === 'dark' ? 'glass' : under.side, under.tint, under.base));
+      prisms.push(block(d.p as Spot[], under.y1 - under.base, y1, under.floors ? 'concrete' : under.side === 'dark' ? 'gable' : under.side, under.tint, under.base));
     }
   }
   if (source.palace) buildPalace(source.palace, ground, prisms, decks);
@@ -312,7 +335,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   }
 
   const level: Level = {
-    source, ground, prisms, hollows, decks, door, posts, roads, rails, paving, beds, crossings, crests, bounds,
+    source, ground, prisms, hollows, decks, door, posts, roads, rails, paving, beds, crossings, crests, mosaics, bounds,
     start: { ...source.start, y: ground.at(...source.start.at) },
     exit: { x: ex, z: ez },
     entities: [],
@@ -342,7 +365,7 @@ function buildBusStop(p: Spot[], base: number, prisms: Prism[]): void {
 }
 
 const POST: Partial<Record<EntityKind, number>> = {
-  bare: 0.35, dead: 0.26, snag: 0.26, birch: 0.22, poplar: 0.45, pine: 0.3, car: 1.35, lamp: 0.2, barrel: 0.45, phone: 0.6, bin: 0.35, letterbox: 0.3, signal: 0.2, warning: 0.12,
+  bare: 0.35, dead: 0.26, snag: 0.26, birch: 0.22, poplar: 0.45, pine: 0.3, car: 1.35, lamp: 0.2, barrel: 0.45, phone: 0.6, bin: 0.35, letterbox: 0.3, signal: 0.2, warning: 0.12, flagpole: 0.12,
 };
 
 function add(level: Level, kind: EntityKind, [x, z]: Spot, size: number, turn: number): void {
@@ -363,6 +386,7 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   put('note', source.notes.map((n) => n.at));
   put('barrel', source.barrels);
   put('car', source.cars);
+  put('flagpole', source.flagpoles ?? []);
   put('leshy', source.leshies ?? []);
   for (const { kind, at: [x, z], turn } of source.vehicles ?? []) {
     add(level, kind, [x, z], 1, turn);
@@ -384,7 +408,7 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   for (const lx of [-6, 6]) for (const lz of [-2.5, 2.5]) {
     posts.push({ x: at[0] + Math.cos(turn) * lx + Math.sin(turn) * lz, z: at[1] - Math.sin(turn) * lx + Math.cos(turn) * lz, r: 0.5 });
   }
-  posts.push({ ...CAROUSEL, r: 0.9 });
+  posts.push({ ...CAROUSEL, r: 0.9 }, { ...SWINGS, r: 2 });
 }
 
 /** Length, width and height of what stands on the road, in metres. */
@@ -466,6 +490,7 @@ function placeTrees(level: Level, rnd: () => number, rows: Spot[][], clearOf: (x
       add(level, 'poplar', p, 0.8 + rnd() * 0.45, rnd() * 6.28);
     }
   }
+  for (const p of level.source.poplars ?? []) if (clearOf(...p, 3) && !crowded(level, p, 1)) add(level, 'poplar', p, 0.75 + rnd() * 0.35, rnd() * 6.28);
   const xs = dead?.map((p) => p[0]) ?? [], zs = dead?.map((p) => p[1]) ?? [];
   const x0 = Math.min(...xs), z0 = Math.min(...zs), wide = Math.max(...xs) - x0, deep = Math.max(...zs) - z0;
   for (let i = 0; i < (dead ? 7600 : 5200); i++) {
@@ -489,6 +514,8 @@ function placeTrees(level: Level, rnd: () => number, rows: Spot[][], clearOf: (x
     // Each kind has its own groves.
     const grove = rolling(x, z, 60) + (pick - 0.5) * 1.1;
     const kind: Tree = grove > 0.3 ? 'pine' : grove > -0.2 ? 'birch' : grove > -0.42 ? 'bush' : 'bare';
+    // Poplars seeded themselves all over the city.
+    if (level.source.wheel && kind !== 'pine' && (pick * 10) % 1 < 0.42) { add(level, 'poplar', p, 0.5 + size * 0.55, pick * 60); continue; }
     add(level, kind, p, kind === 'bare' ? 0.7 + size * 0.7 : 0.6 + size * 0.7, pick * 60);
   }
   // Nobody trims the shrubs along the walls any more.

@@ -71,7 +71,7 @@ export class Woods {
         const y = 2.4 + i * 1.25, a = i * 2.4;
         rod(g, MAT.bark, v(0, y, 0), v(Math.cos(a) * 1.1, y + 3, Math.sin(a) * 1.1), 0.09, 0.03, 3);
       }
-      cards(g, column, 4.2, 14.5, 2.6, 2, rnd());
+      cards(g, column, 5.2, 15.4, 1.7, 2, rnd());
       return g;
     };
     const pine = () => {

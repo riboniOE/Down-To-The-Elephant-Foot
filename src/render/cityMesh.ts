@@ -14,7 +14,7 @@ const DETAILED = 70;
 
 const WHITE = [1, 1, 1];
 /** Walls are cut into whole windows of this width. */
-const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3, dark: 4 };
+const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3, slots: 3.2, dark: 4 };
 /** End walls of flats up to this width have no windows. */
 const GABLE = 15;
 
@@ -152,7 +152,9 @@ export function buildCityMesh(level: Level): CityView {
     if (b.open && b.y1 - b.y0 > 2) { wire(b, chunk('metal', at)); continue; }
     if (b.open) { railing(b, chunk('metal', at)); continue; }
     sides(pick, b);
-    flat(chunk(b.side === 'metal' ? 'metal' : 'roof', at), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof', b.tint, 1);
+    flat(chunk(b.side === 'metal' ? 'metal' : 'roof', at), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof',
+      // Tar stays dark, however white the walls are.
+      b.side === 'metal' ? b.tint : b.tint.map((c) => Math.min(c, 0.9)), 1);
     if (b.y0 > b.base + 1) flat(chunk('concrete', at), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
     const near = at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
     if (b.floors && near) flatsDetails(b, pick);

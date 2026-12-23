@@ -12,7 +12,8 @@ const PLAN = 1280, PLAN_PIXELS = 2048;
 /** Ground tiles farther away than this are drawn with a sixteenth of the triangles. */
 const NEAR = 78, COARSE = 4;
 
-/** A plan of the city in plain colours: red is asphalt, green is paving, blue is bare earth, black is grass. */
+/** A plan of the city in plain colours: red is asphalt, green is paving, blue is bare earth, black is grass.
+ * Red and green together are asphalt with moss on it. */
 function paintPlan(level: Level): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = PLAN_PIXELS;
@@ -25,7 +26,7 @@ function paintPlan(level: Level): THREE.CanvasTexture {
   const line = (p: Spot[]) => { g.beginPath(); p.forEach(([x, z]) => g.lineTo(x, z)); };
   const area = (p: Spot[], color: string) => { line(p); g.closePath(); g.fillStyle = color; g.fill(); };
   const blob = (x: number, z: number, r: number) => { g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
-  const EARTH = '#0000ff', PAVING = '#00ff00', ASPHALT = '#ff0000', GRASS = '#000';
+  const EARTH = '#0000ff', PAVING = '#00ff00', ASPHALT = '#ff0000', GRASS = '#000', MOSS = '#ffff00';
 
   // Trodden earth along the fence, under the heaps and in the ditches.
   g.fillStyle = EARTH;
@@ -35,6 +36,16 @@ function paintPlan(level: Level): THREE.CanvasTexture {
     blob((ax + bx) / 2, (az + bz) / 2, 1.4 + rolling(ax, az, 9) * 1.2);
   }
   for (const p of level.paving) area(p, PAVING);
+  for (const { outline, turn } of level.source.asphalt ?? []) {
+    area(outline, ASPHALT);
+    // Moss follows the joints of the asphalt, which was laid in large fields.
+    const cos = Math.cos(turn), sin = Math.sin(turn);
+    g.fillStyle = MOSS;
+    for (let a = -260; a < 260; a += 0.8) for (let b = -258; b < 260; b += 9) for (const [u, w] of [[a, b], [b, a]]) {
+      const x = u * cos + w * sin, z = w * cos - u * sin, thick = rolling(x, z, 11) + rolling(z + 40, x, 5) * 0.5;
+      if (thick > 0.15 && inside(outline, x, z)) blob(x, z, Math.min(1.5, 0.3 + (thick - 0.15) * 1.8));
+    }
+  }
   for (const wide of [false, true]) {
     for (const r of level.roads) {
       if (r.width > STREET !== wide) continue;
@@ -102,6 +113,7 @@ uniform vec2 holeAt, holeU, holeV;`)
   soil = mix(soil, texture2D(mudMap, place / 6.0).rgb, bare);
   soil = mix(soil, texture2D(pavingMap, place / 6.0).rgb, stone * (1.0 - bare));
   soil = mix(soil, texture2D(asphaltMap, place / 6.0).rgb, tar * (1.0 - bare));
+  soil = mix(soil, vec3(0.018, 0.028, 0.004) + texture2D(grassMap, place / 3.0).rgb * vec3(0.55, 0.8, 0.4), tar * stone * (1.0 - bare));
   // The same picture at a much larger size breaks up the repetition.
   diffuseColor.rgb *= soil * (0.85 + 9.0 * far.g);`);
   };
@@ -136,7 +148,7 @@ export function buildGround(level: Level): GroundView {
   const side = TILE_CELLS + 1, count = side * side + side * 4, wide = ground.cols + 1, size = TILE_CELLS * CELL;
   const fine = tileTriangles(1), coarse = tileTriangles(COARSE);
   const tiles: { x: number; z: number; near: THREE.Mesh; far: THREE.Mesh }[] = [];
-  const h = ground.heights;
+  const h = ground.heights, bleached = level.source.asphalt ?? [];
 
   for (let tz = 0; tz < ground.rows; tz += TILE_CELLS) for (let tx = 0; tx < ground.cols; tx += TILE_CELLS) {
     const position = new Float32Array(count * 3), normal = new Int8Array(count * 3), color = new Uint8Array(count * 3);
@@ -153,7 +165,9 @@ export function buildGround(level: Level): GroundView {
       const hollow = Math.max(-0.25, Math.min(0.18, (y - around) * 1.3));
       const street = ground.street[i];
       const gutter = street > -1.2 && street < 0.6 ? 0.8 : 1;
-      const tone = (0.5 + 0.5 * smooth(0, 2.6, ground.wall[i])) * gutter * (0.78 + hollow + rolling(x, z, 11) * 0.09 + rolling(x, z, 3.1) * 0.07);
+      const tone = (0.5 + 0.5 * smooth(0, 2.6, ground.wall[i])) * gutter * (0.78 + hollow + rolling(x, z, 11) * 0.09 + rolling(x, z, 3.1) * 0.07)
+        // The old asphalt of the squares has bleached.
+        * (bleached.some((s) => inside(s.outline, x, z)) ? 1.3 : 1);
       const moss = Math.max(0, rolling(x + 70, z - 40, 14)) * 0.22;
       color.set([tone * (1 - moss), tone, tone * (1 - moss)].map((v) => Math.max(0, Math.min(255, v * 235))), n * 3);
     };

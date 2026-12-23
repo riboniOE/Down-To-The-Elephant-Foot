@@ -64,7 +64,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How map data becomes a city | `src/level/city.ts` |
 | Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
 | The railway bridge | `src/level/bridge.ts` |
-| The palace, the hotel, the shops and the bumper cars | `src/level/landmarks.ts` |
+| The palace, the colonnade, the hotel, the city hall, the post office, the shops and the bumper cars | `src/level/landmarks.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
 | Trees | `src/render/trees.ts` |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
