@@ -84,6 +84,9 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The credit on the start screen has to stay.
 The map gives outlines and floor counts. Building fronts, ruins, fences and trees are invented.
 
+Land heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), made from SRTM data courtesy of the
+U.S. Geological Survey.
+
 ## Check a change
 
 ```bash
