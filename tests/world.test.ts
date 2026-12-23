@@ -5,6 +5,7 @@ import mapData from '../src/level/pripyat-map.json';
 import { inside } from '../src/level/shapes';
 import { Suit } from '../src/sim/suit';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
+import { PART, eyeAt, helicopterAt } from '../src/sim/flight';
 
 const DT = 1 / 60;
 const city: Level = buildCity(mapData as MapData, PRIPYAT);
@@ -252,4 +253,39 @@ describe('story', () => {
     expect(w.suit.rads).toBeLessThan(90);
     console.log('walk', Math.round(w.time), 's, dose', Math.round(w.suit.rads), 'health', Math.round(w.suit.health));
   }, 30_000);
+});
+
+describe('opening', () => {
+  const { start } = PRIPYAT;
+
+  it('keeps the helicopter and the camera clear of buildings and trees', () => {
+    const w = makeWorld();
+    for (let t = 0; t < PART.land; t += 0.05) {
+      const h = helicopterAt(t, start), eye = eyeAt(t, start);
+      expect(eye.y).toBeGreaterThan(0.5);
+      // Everything under the rotor stays at least three metres below the wheels.
+      for (const b of city.prisms) {
+        if (b.y1 < h.y - 5.5) continue;
+        for (const [dx, dz] of [[0, 0], [11, 0], [-11, 0], [0, 11], [0, -11]]) {
+          expect(inside(b.outline, h.x + dx, h.z + dz), `at ${t.toFixed(1)} s`).toBe(false);
+        }
+        expect(inside(b.outline, eye.x, eye.z) && eye.y < b.y1).toBe(false);
+      }
+    }
+    expect(w.terrain.isBlocked(...start.at)).toBe(false);
+  });
+
+  it('ends exactly where the player takes over, without jumps on the way down', () => {
+    const w = makeWorld(), end = eyeAt(PART.end, start);
+    expect(end.x).toBeCloseTo(w.x);
+    expect(end.y).toBeCloseTo(RULES.eye);
+    expect(end.z).toBeCloseTo(w.z);
+    expect(end.yaw).toBeCloseTo(w.yaw);
+    expect(end.pitch).toBeCloseTo(0);
+    for (let t = PART.hover + 2 * DT; t < PART.end; t += DT) {
+      const a = eyeAt(t - DT, start), b = eyeAt(t, start);
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), `at ${t.toFixed(2)} s`).toBeLessThan(0.75);
+      expect(Math.abs(a.pitch - b.pitch), `at ${t.toFixed(2)} s`).toBeLessThan(0.09);
+    }
+  });
 });

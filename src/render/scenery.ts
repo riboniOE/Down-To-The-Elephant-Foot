@@ -13,7 +13,7 @@ const paint = (rgb: [number, number, number], seed: number) =>
 export const glow = (color: number, strength = 1) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength) });
 
-const MAT = {
+export const MAT = {
   rust: paint([112, 66, 42], 1),
   steel: paint([92, 96, 98], 2),
   dark: paint([34, 34, 36], 3),
@@ -38,7 +38,7 @@ export function box(
   return m;
 }
 
-function rod(parent: THREE.Object3D, material: THREE.Material, a: THREE.Vector3, b: THREE.Vector3, r0: number, r1 = r0, sides = 6): THREE.Mesh {
+export function rod(parent: THREE.Object3D, material: THREE.Material, a: THREE.Vector3, b: THREE.Vector3, r0: number, r1 = r0, sides = 6): THREE.Mesh {
   const d = b.clone().sub(a);
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), sides, 1, true), material);
   m.position.copy(a).addScaledVector(d, 0.5);
@@ -47,10 +47,10 @@ function rod(parent: THREE.Object3D, material: THREE.Material, a: THREE.Vector3,
   parent.add(m);
   return m;
 }
-const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 /** Joins everything that never moves into one mesh per material, which is far quicker to draw. */
-function freeze(group: THREE.Object3D): THREE.Group {
+export function freeze(group: THREE.Object3D): THREE.Group {
   group.updateMatrixWorld(true);
   const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
   group.traverse((o) => {
@@ -300,7 +300,6 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
 
   const plant = powerPlant();
   plant.scale.setScalar(1.5);
-  plant.position.set(REACTOR.x * 640, -6, REACTOR.z * 640);
   plant.rotation.y = Math.atan2(-REACTOR.x, -REACTOR.z);
   scene.add(plant);
 
@@ -332,6 +331,8 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;
+      // It is kilometres away, so walking does not bring it closer or to one side.
+      plant.position.set(camera.x + REACTOR.x * 640, -6, camera.z + REACTOR.z * 640);
       uniforms.flash.value = Math.max(0, uniforms.flash.value - (time - last) * 0.5);
       last = time;
       flickers.forEach((l, i) => { l.intensity = bases[i] * (0.8 + 0.2 * Math.sin(time * 11 + i) * Math.sin(time * 7.3)); });

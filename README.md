@@ -32,6 +32,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Shift | Sprint (uses power) |
 | R / E | Reload / take, read, open |
 | M / Esc | Sound / pause |
+| Enter | Skip the opening flight |
 
 ## Change the game
 
@@ -41,6 +42,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | How map data becomes a city | `src/level/city.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
 | Radio lines and objectives | `src/story.ts` |
+| The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |
 | Creatures and anomalies | `src/render/actors.ts` |
 | Sounds | `src/audio.ts` |

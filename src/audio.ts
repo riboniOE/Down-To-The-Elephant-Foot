@@ -6,6 +6,7 @@ export class Sound {
   private master!: GainNode;
   private hiss!: GainNode;
   private noise!: AudioBuffer;
+  private air: { chop: AudioParam; turbine: AudioParam; rush: AudioParam } | null = null;
   private nextClick = 0;
   private ear = { x: 0, z: 0, yaw: 0 };
   muted = false;
@@ -117,6 +118,38 @@ export class Sound {
       this.nextClick += -Math.log(1 - Math.random()) / rate;
     }
   }
+
+  /** Rotor blades and rushing air during the opening, both 0 to 1. */
+  flight(rotor: number, wind: number): void {
+    const ctx = this.ctx; if (!ctx) return;
+    if (!this.air) {
+      if (!rotor && !wind) return;
+      const chop = this.loop('lowpass', 230, 1.5, 0), turbine = this.loop('bandpass', 2400, 14, 0), rush = this.loop('bandpass', 900, 0.6, 0);
+      // The blades cut the noise into beats.
+      const beat = ctx.createGain(), o = ctx.createOscillator(), depth = ctx.createGain();
+      beat.gain.value = 0.5; o.type = 'sawtooth'; o.frequency.value = 12.5; depth.gain.value = 0.5;
+      o.connect(depth).connect(beat.gain);
+      o.start();
+      chop.gain.disconnect();
+      chop.gain.connect(beat).connect(this.master);
+      this.air = { chop: chop.gain.gain, turbine: turbine.gain.gain, rush: rush.gain.gain };
+    }
+    const to = (p: AudioParam, level: number) => p.setTargetAtTime(level, ctx.currentTime, 0.06);
+    to(this.air.chop, rotor * 1.6);
+    to(this.air.turbine, rotor * 0.16);
+    to(this.air.rush, wind * wind * 0.7);
+  }
+  jolt(): void { this.burst('lowpass', 500, 60, 0.6, 0.9); [0, 0.3, 0.6, 0.9].forEach((d) => this.tone('square', 880, 860, 0.14, 0.07, undefined, d)); }
+  title(): void {
+    for (const f of [36.7, 55, 73.6, 110.4]) this.tone('sawtooth', f, f * 0.985, 4, 0.2);
+    this.burst('lowpass', 900, 60, 2.2, 0.5);
+  }
+  land(): void {
+    this.tone('sine', 120, 20, 1.1, 1.3);
+    this.burst('lowpass', 2600, 60, 0.9, 1.2);
+    this.burst('bandpass', 1600, 300, 0.5, 0.5, undefined, 0.12, 3);
+  }
+  suitOn(): void { [220, 330, 440].forEach((f, i) => this.tone('square', f, f, 0.09, 0.07, undefined, i * 0.12)); this.tone('sawtooth', 60, 240, 0.9, 0.08); }
 
   shot(): void {
     this.burst('lowpass', 5200, 180, 0.3, 0.8);

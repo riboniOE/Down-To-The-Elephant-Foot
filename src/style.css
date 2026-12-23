@@ -50,6 +50,22 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #echo i { width: 7px; height: 12px; background: #3a2b14; }
 #echo i.on { background: #fff0c0; box-shadow: 0 0 6px var(--amber); }
 
+/* The opening flight: film bars, the pilot's lines and the title. */
+#intro { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#intro::before, #intro::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: height .5s; }
+#intro::before { top: 0; } #intro::after { bottom: 0; }
+#intro.open::before, #intro.open::after { height: 0; }
+#intro.open #introSkip { opacity: 0; }
+#introBlack { position: absolute; inset: 0; background: #000; }
+#introTitle { position: absolute; left: 0; right: 0; top: 50%; padding: 0 4vw; text-align: center; opacity: 0; transform: translateY(-50%) scale(1.25);
+  font: 700 clamp(44px, 11vw, 190px)/.92 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-shadow: 0 0 42px rgba(255, 130, 30, .65), 0 4px 0 #3a1a08; }
+#introTitle small { display: block; margin-bottom: .25em; font-size: .36em; color: var(--amber); }
+#introTitle.on { opacity: 1; transform: translateY(-50%) scale(1); transition: opacity .35s, transform 4.6s cubic-bezier(.1, .7, .3, 1); }
+#introLine { position: absolute; left: 50%; bottom: calc(9vh + 26px); transform: translateX(-50%); width: min(760px, 86vw); text-align: center; font-size: 17px; color: #ffe9c8; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
+#introLine b { display: block; font-size: 12px; color: var(--amber); }
+#introSkip { position: absolute; right: 26px; bottom: calc(4.5vh - 9px); z-index: 1; font-size: 12px; color: #b08c58; }
+@media (prefers-reduced-motion: reduce) { #introTitle, #introTitle.on { transform: translateY(-50%); transition: opacity .35s; } }
+
 #menu { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 24px;
   background: linear-gradient(90deg, rgba(10, 8, 5, .9), rgba(10, 8, 5, .55)); }
 .sheet { width: min(620px, 100%); }

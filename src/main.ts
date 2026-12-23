@@ -19,7 +19,7 @@ try {
 
 let playing = false;
 /** Set when the run is over: where the next one begins. */
-let next: 'start' | 'checkpoint' | null = null;
+let next: 'opening' | 'start' | 'checkpoint' | null = null;
 
 function openMenu(subtitle: string, message: string, button: string): void {
   playing = false;
@@ -33,15 +33,22 @@ function openMenu(subtitle: string, message: string, button: string): void {
 }
 
 function resume(): void {
-  if (next) { game.restart(next === 'checkpoint'); next = null; }
+  if (next) { game.restart(next === 'checkpoint', next === 'opening'); next = null; }
   menu.hidden = true;
-  game.hud.show(true);
   game.sound.start();
-  game.input.enabled = true;
+  if (!game.intro) land();
   playing = true;
   play.blur();
   void game.input.capture();
 }
+
+/** The player has the controls from here on. */
+function land(): void {
+  game.hud.show(true);
+  game.input.clear();
+  game.input.enabled = true;
+}
+game.onLanded = land;
 
 function pause(): void {
   if (!playing) return;
@@ -50,7 +57,7 @@ function pause(): void {
 }
 
 game.onEnd = (won) => {
-  next = !won && game.world.saved ? 'checkpoint' : 'start';
+  next = !won && game.world.saved ? 'checkpoint' : won ? 'opening' : 'start';
   playing = false;
   game.input.enabled = false;
   const w = game.world;
@@ -67,6 +74,10 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape') pause();
+  if (playing && game.intro && !e.repeat && (e.code === 'Enter' || e.code === 'Space')) {
+    e.preventDefault();
+    game.skipIntro();
+  }
   if (e.code === 'KeyM') game.sound.setMuted(!game.sound.muted);
 });
 

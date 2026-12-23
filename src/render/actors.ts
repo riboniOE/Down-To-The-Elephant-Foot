@@ -17,6 +17,8 @@ export class Likho {
   private readonly eye: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private phase = Math.random() * 6;
   private flinch = 0;
+  /** How far the head is tilted up. */
+  gaze = 0;
 
   constructor() {
     this.root.add(this.body);
@@ -86,6 +88,7 @@ export class Likho {
     this.arms[1].rotation.set(hang + swing * 0.4 + raise, 0, 0.12);
     this.body.position.y = m.moving ? Math.abs(Math.cos(this.phase)) * 0.08 : Math.sin(time * 1.6 + this.phase) * 0.02;
     this.body.rotation.x = (m.moving ? -0.12 : 0) + this.flinch * 0.4;
+    this.head.rotation.x = this.gaze;
     this.head.rotation.z = Math.sin(time * 0.9 + this.phase) * 0.18;
     this.head.rotation.y = m.state === 'idle' ? Math.sin(time * 0.5 + this.phase) * 0.7 : 0;
     this.eye.material.color.setRGB(2.5, 0.35, 0.1).multiplyScalar(0.75 + 0.25 * Math.sin(time * 9 + this.phase));

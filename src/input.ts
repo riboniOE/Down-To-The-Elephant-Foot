@@ -14,6 +14,8 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (!this.enabled || e.metaKey) return;
       if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
+      // Space may still be held from skipping the opening.
+      if (e.repeat && e.code === 'Space') return;
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });

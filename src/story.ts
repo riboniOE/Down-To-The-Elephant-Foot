@@ -2,13 +2,21 @@ import type { World } from './sim/world';
 
 export interface Line { who: string; text: string }
 
+/** Spoken during the opening flight: when, and for how many seconds. */
+export const INTRO_LINES: (Line & { at: number; for: number })[] = [
+  { at: 1.2, for: 4.4, who: 'PILOT', text: 'Pripyat ahead. That light behind us is the reactor. I do not look at it. You should not either.' },
+  { at: 6.6, for: 4, who: 'PILOT', text: 'The square. Look down, Sapper. They hear the rotor.' },
+  { at: 11, for: 4.4, who: 'PILOT', text: 'One eye each, and all of them on us. My instruments are going.' },
+  { at: 16.3, for: 2.9, who: 'PILOT', text: 'This is as low as I go. The suit will take the fall. Go!' },
+];
+
 /** Radio lines, each played once when its moment comes. Order is priority. */
 export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[] = [
   {
     id: 'start',
     when: () => true,
     lines: [
-      { who: 'VERA', text: 'Sapper, this is Vera. Your suit is awake, so I will take it that you are too.' },
+      { who: 'VERA', text: 'Sapper, this is Vera. The street has a new hole in it and your suit still answers, so I will call that a landing.' },
       { who: 'VERA', text: 'Ten years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
       { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. Start with the pump station by the central square, up this avenue.' },
     ],

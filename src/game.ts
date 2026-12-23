@@ -4,12 +4,14 @@ import { Hud } from './hud';
 import { Input } from './input';
 import type { Level } from './level/city';
 import { AnomalyView, Likho } from './render/actors';
+import { Intro } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh } from './render/cityMesh';
 import { Post } from './render/post';
 import { buildArtefact, buildDoor, buildPickup, buildScenery, type Scenery } from './render/scenery';
 import { WeaponView } from './render/weapon';
 import { RULES, World, type GameEvent } from './sim/world';
+import { SQUARE, type Cue } from './sim/flight';
 import { BEATS } from './story';
 
 const PICKED = {
@@ -23,6 +25,9 @@ export class Game {
   readonly hud = new Hud();
   readonly input: Input;
   calm = false;
+  /** The opening flight, while it has not been played out. */
+  intro: Intro | null = null;
+  onLanded: () => void = () => {};
   onEnd: (won: boolean) => void = () => {};
 
   private readonly renderer: THREE.WebGLRenderer;
@@ -59,12 +64,12 @@ export class Game {
     this.input = new Input(canvas);
     this.hud.onLine = () => this.sound.radio();
     addEventListener('resize', () => this.resize());
-    this.restart();
+    this.restart(false, true);
     this.resize();
   }
 
-  /** Starts over, or from the last checkpoint. */
-  restart(fromCheckpoint = false): void {
+  /** Starts over, with or without the opening flight, or from the last checkpoint. */
+  restart(fromCheckpoint = false, opening = false): void {
     const saved = fromCheckpoint ? this.world.saved : null;
     if (this.scene) this.dispose();
     this.world = new World(this.level);
@@ -115,6 +120,8 @@ export class Game {
       scene.add(view.root);
       return view;
     });
+    this.intro = opening ? new Intro(w.level.source.start, (cue) => this.cue(cue)) : null;
+    if (this.intro) scene.add(this.intro.root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.likho(m.id);
     this.renderer.setRenderTarget(this.post.target);
@@ -154,7 +161,8 @@ export class Game {
   frame(dt: number, playing: boolean): void {
     const w = this.world;
     this.time += dt;
-    if (playing) {
+    if (playing && this.intro) this.fly(this.intro, dt);
+    else if (playing) {
       w.update(dt, this.input.read(dt));
       for (const e of w.events) this.react(e);
       for (const beat of BEATS) {
@@ -169,6 +177,40 @@ export class Game {
       this.detect(dt);
     }
     this.draw(dt);
+  }
+
+  /** One frame of the opening, in place of the game. */
+  private fly(intro: Intro, dt: number): void {
+    const w = this.world;
+    intro.update(dt, this.camera, this.calm);
+    const { rotor, wind } = intro.loudness;
+    this.sound.flight(rotor, wind);
+    this.sound.update({ x: intro.focus.x, z: intro.focus.z, yaw: this.camera.rotation.y }, 0, intro.noise);
+    if (intro.suitOn) this.hud.update(w, dt);
+    if (intro.done) this.skipIntro();
+  }
+
+  private cue(cue: Cue): void {
+    const s = this.sound, { x, z } = this.world;
+    if (cue === 'alert') s.alert(SQUARE);
+    if (cue === 'jolt') s.jolt();
+    if (cue === 'jump') s.throwBolt();
+    if (cue === 'title') s.title();
+    if (cue === 'suit') { s.suitOn(); this.hud.show(true); }
+    if (cue === 'land') {
+      s.land();
+      this.effects.burst({ x, y: 0.2, z }, 90, 0x9a8f78, 9, 0.16, 1.4, 6, { x: 0, y: 2, z: 0 });
+    }
+  }
+
+  /** Ends the opening, at its end or earlier, and hands over the controls. */
+  skipIntro(): void {
+    if (!this.intro) return;
+    this.intro.end(this.camera);
+    this.scene.remove(this.intro.root);
+    this.intro = null;
+    this.sound.flight(0, 0);
+    this.onLanded();
   }
 
   /** The detector beeps faster as the artefact gets closer. */
@@ -255,8 +297,10 @@ export class Game {
     const dead = w.status === 'dead' ? 1 : 0;
     const deadMix = this.post.uniforms.dead;
     deadMix.value += (dead - deadMix.value) * Math.min(1, dt * 2);
-    cam.position.set(w.x, w.y + RULES.eye - deadMix.value * 1.4, w.z);
-    cam.rotation.set(
+    // Until the player lands, the opening holds the camera.
+    const flying = this.intro && this.intro.time > 0 ? this.intro : null;
+    if (!flying) cam.position.set(w.x, w.y + RULES.eye - deadMix.value * 1.4, w.z);
+    if (!flying) cam.rotation.set(
       w.pitch + (Math.random() - 0.5) * shake,
       w.yaw + (Math.random() - 0.5) * shake,
       this.stepSide * Math.min(1, w.speed / 5) * 0.004 + deadMix.value * 0.6, 'YXZ',
@@ -267,9 +311,15 @@ export class Game {
     this.headlamp.position.copy(cam.position);
     this.headlamp.target.position.copy(cam.getWorldDirection(new THREE.Vector3())).add(cam.position);
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
-    this.headlamp.intensity = w.suit.powered ? 34 * flicker : 0;
+    this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker : 0;
 
-    for (const m of w.monsters) this.likho(m.id).update(m, dt, t);
+    for (const m of w.monsters) {
+      const view = this.likho(m.id);
+      view.update(m, dt, t);
+      // The opening brings its own creatures.
+      if (flying) view.root.visible = false;
+      else if (m.state !== 'dead') view.root.visible = true;
+    }
     w.anomalies.forEach((a, i) => this.anomalies[i].update(a, dt, t));
     w.pickups.forEach((p, i) => {
       const g = this.pickups[i];
@@ -300,17 +350,20 @@ export class Game {
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
     this.weapon.update(w, dt, w.y < -0.2);
-    this.grass.update(w.x, w.z);
-    this.moveSun(w.x, w.z);
+    const { x, z } = flying ? flying.focus : w;
+    this.grass.update(x, z);
+    this.moveSun(x, z);
+    this.weapon.scene.position.y = flying ? -flying.lowered * 0.7 : 0;
 
     const u = this.post.uniforms;
     u.time.value = t % 1000;
-    u.noise.value = this.calm ? w.interference * 0.2 : w.interference;
+    const noise = flying ? flying.noise : w.interference;
+    u.noise.value = this.calm ? noise * 0.2 : noise;
     u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.clear();
     this.renderer.render(this.scene, cam);
-    if (!dead) {
+    if (!dead && (!flying || flying.suitOn)) {
       this.renderer.clearDepth();
       this.renderer.render(this.weapon.scene, this.weapon.camera);
     }
