@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { CELL, STREET, TILE_CELLS, rolling, smooth } from '../level/ground';
-import { inside, middle, pieces, type Spot } from '../level/shapes';
+import { inside, pieces, type Spot } from '../level/shapes';
 import { groundTextures } from './textures';
 import { Triangles } from './triangles';
 
@@ -230,13 +230,11 @@ export function buildWater(level: Level): { mesh: THREE.Mesh; update(time: numbe
     }
   }
   for (const { outline, y } of level.ground.basins) {
-    const [mx, mz] = middle(outline);
-    outline.forEach(([ax, az], i) => {
-      const [bx, bz] = outline[(i + 1) % outline.length];
-      const clockwise = (ax - mx) * (bz - mz) - (az - mz) * (bx - mx) > 0;
-      const [p, q] = clockwise ? [[bx, bz], [ax, az]] : [[ax, az], [bx, bz]];
-      position.push(mx, y, mz, p[0], y, p[1], q[0], y, q[1]);
-    });
+    for (const face of THREE.ShapeUtils.triangulateShape(outline.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
+      const [a, b, c] = face.map((i) => outline[i]);
+      const clockwise = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
+      for (const [x, z] of clockwise ? [a, c, b] : [a, b, c]) position.push(x, y, z);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));

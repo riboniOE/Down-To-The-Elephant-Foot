@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { CHAPTERS } from '../src/chapters';
+import { buildCity } from '../src/level/city';
+import { PLANT } from '../src/level/plant';
+import plantMap from '../src/level/plant-map.json';
+import { inside } from '../src/level/shapes';
+import { IDLE, World, type Controls } from '../src/sim/world';
+
+const DT = 1 / 60;
+const { map, source, story } = CHAPTERS[2];
+const plan = PLANT.night!;
+const level = buildCity(map, source);
+const makeWorld = () => new World(level, () => 0.5);
+type Place = { x: number; z: number };
+const facing = (w: World, p: Place) => Math.atan2(-(p.x - w.x), -(p.z - w.z));
+const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
+  const seen: string[] = [];
+  for (let t = 0; t < seconds; t += DT) {
+    w.update(DT, { ...IDLE, yaw: w.yaw, pitch: w.pitch, ...c });
+    seen.push(...w.events.map((e) => e.type));
+  }
+  return seen;
+};
+const put = (w: World, x: number, z: number) => { w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z); };
+/** Lets the clock run until the night has come. */
+const nightAt = (x: number, z: number) => {
+  const w = makeWorld();
+  w.monsters.length = w.anomalies.length = 0;
+  put(w, x, z);
+  run(w, plan.first + plan.siren + 0.3);
+  expect(w.dark).toBe(true);
+  return w;
+};
+
+describe('plant map', () => {
+  it('holds no names, and not the steel arch of 2016', () => {
+    expect(plantMap.source).toContain('OpenStreetMap');
+    for (const b of plantMap.buildings) expect(Object.keys(b).sort()).toEqual(['id', 'kind', 'levels', 'p']);
+    for (const r of plantMap.roads) expect(Object.keys(r).sort()).toEqual(['kind', 'p', 'width']);
+    for (const d of plantMap.details) expect(Object.keys(d).sort()).toEqual(['kind', 'p']);
+    expect(plantMap.buildings.some((b) => inside(b.p as [number, number][], -90, 60))).toBe(false);
+  });
+});
+
+describe('plant level', () => {
+  it('puts nothing inside a wall or out of reach', () => {
+    const w = makeWorld();
+    w.terrain.doorShut = false;
+    const dist = w.terrain.distancesTo(w.x, w.z);
+    const spots = [...PLANT.ambush, ...PLANT.hagAmbush!, ...PLANT.way!].map(([x, z]) => ({ x, z }));
+    const bad: string[] = [];
+    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
+      if (w.terrain.isBlocked(p.x, p.z)) bad.push(`${JSON.stringify(p)} is in a wall`);
+      if (!w.terrain.nextStep(p.x, p.z, dist)) bad.push(`${JSON.stringify(p)} is out of reach`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('never lets the player through the wire or into Block Four', () => {
+    for (const [x, z] of [PLANT.start.at, [-80, -100], [-60, 40], [0, 160], [150, 250]]) {
+      const w = makeWorld();
+      w.monsters.length = w.anomalies.length = 0;
+      put(w, x, z);
+      for (let i = 0; i < 6; i++) {
+        w.suit.health = w.suit.power = 100; w.suit.rads = 0;
+        run(w, 4, { forward: 1, strafe: 0.4, sprint: true, yaw: i * 2.1 });
+        expect(w.terrain.isBlocked(w.x, w.z)).toBe(false);
+        expect(inside(PLANT.perimeter, w.x, w.z), `outside at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).toBe(true);
+        expect(w.x > -37 && w.x < 57 && w.z > -63 && w.z < 131).toBe(false);
+      }
+    }
+  });
+});
+
+describe('the returning night', () => {
+  it('announces itself, burns in the open, and ends', () => {
+    const w = makeWorld();
+    w.monsters.length = w.anomalies.length = 0;
+    put(w, 0, -150);
+    const seen = run(w, plan.first + plan.siren + plan.dark + 0.5);
+    expect(seen.filter((e) => ['siren', 'night', 'day'].includes(e))).toEqual(['siren', 'night', 'day']);
+    expect(w.suit.rads).toBeGreaterThan(20);
+    expect(w.suit.dead).toBe(false);
+    expect(w.dark).toBe(false);
+  });
+
+  it('spares whoever stands behind something solid', () => {
+    const w = nightAt(-42, 90);
+    expect(w.shaded).toBe(true);
+    expect(w.dose).toBeLessThan(1);
+  });
+
+  it('has a shadow within a few seconds of every place on the way', () => {
+    const w = makeWorld(), top = level.ground.at(...plan.at) + plan.y;
+    const safe = (x: number, z: number) => !w.terrain.isBlocked(x, z) && !w.terrain.canSee(x, w.terrain.floorAt(x, z) + 1.2, z, plan.at[0], top, plan.at[1]);
+    const goals = [...PLANT.way!, PLANT.artefact];
+    for (const [gx, gz] of goals) {
+      const dist = w.terrain.distancesTo(gx, gz);
+      for (let i = 0; i < 400 && w.distance({ x: gx, z: gz }) > 3; i++) {
+        const next = w.terrain.nextStep(w.x, w.z, dist)!;
+        put(w, next.x, next.z);
+        let near = 99;
+        for (let r = 0; r <= 34 && near > r; r += 1.5) for (let a = 0; a < 6.28; a += r ? 1.5 / r : 7) if (safe(w.x + Math.cos(a) * r, w.z + Math.sin(a) * r)) near = r;
+        expect(near, `no shadow near ${w.x.toFixed(0)}, ${w.z.toFixed(0)}`).toBeLessThan(34);
+      }
+    }
+  });
+
+  it('wakes the hags, who are helpless heaps by day', () => {
+    const w = makeWorld();
+    w.monsters.length = w.anomalies.length = 0;
+    put(w, -10, -150);
+    const hag = w.spawn(-10, -140, 'hag');
+    run(w, 5);
+    expect([hag.x, hag.z]).toEqual([-10, -140]);
+    expect(hag.state).toBe('idle');
+    run(w, plan.first + plan.siren - 4 + 2);
+    expect(hag.state).not.toBe('idle');
+    expect(run(w, 5)).toContain('strike');
+  });
+
+  it('stays once the Minute is taken, also after a checkpoint', () => {
+    const w = makeWorld();
+    w.monsters.length = w.anomalies.length = 0;
+    put(w, w.artefact.x, w.artefact.z);
+    run(w, DT, { use: true });
+    expect(w.dark).toBe(true);
+    w.monsters.length = 0;
+    put(w, 96, 148);
+    run(w, 40);
+    expect(w.dark).toBe(true);
+    expect(w.saved).not.toBeNull();
+    const again = makeWorld();
+    again.load(w.saved!);
+    run(again, 1);
+    expect(again.dark).toBe(true);
+  });
+});
+
+describe('the third chapter', () => {
+  it('can be finished from start to exit, and every line is spoken', () => {
+    const w = makeWorld();
+    w.monsters.length = w.pickups.length = 0;
+    const spoken = new Set<string>();
+    const listen = () => { for (const b of story.beats) if (b.when(w)) spoken.add(b.id); };
+    const steer = (to: Place) => {
+      w.monsters.length = 0;
+      w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1 });
+      listen();
+    };
+    const walkTo = (goal: Place, near: number) => {
+      const dist = w.terrain.distancesTo(goal.x, goal.z, w.anomalies);
+      for (let i = 0; i < 60 * 300 && w.status === 'playing' && w.distance(goal) > near; i++) steer(w.distance(goal) < 3 ? goal : w.terrain.nextStep(w.x, w.z, dist) ?? goal);
+      if (w.status === 'playing') expect(w.distance(goal), `stuck at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).toBeLessThan(near + 0.1);
+    };
+    const cross = (a: Place & { state: string }, from: Place, to: Place) => {
+      walkTo(from, 0.3);
+      run(w, DT, { yaw: facing(w, a), pitch: -0.4, bolt: true });
+      for (let i = 0; i < 180 && a.state !== 'dormant'; i++) run(w, DT);
+      expect(a.state).toBe('dormant');
+      while (w.distance(a) > 0.3) steer(a);
+      while (w.distance(to) > 0.4) steer(to);
+      expect(w.suit.health).toBeGreaterThan(30);
+    };
+    // This walker looks neither for the loose anomalies nor for shadows, so it is given iodine at each checkpoint.
+    w.anomalies.splice(0, w.anomalies.length - 8);
+    PLANT.way!.forEach(([x, z], i) => { walkTo({ x, z }, 2); run(w, 0.2); expect(w.goal, `after stop ${i}`).not.toEqual({ x, z }); expect(w.suit.rads).toBeLessThan(90); w.suit.rads = 0; });
+    const south = w.anomalies.reduce((a, b) => (b.z > a.z ? b : a)), clearing = { x: south.x, z: south.z + 3.5 };
+    walkTo({ x: south.x, z: south.z + 9 }, 1);
+    cross(south, clearing, w.artefact);
+    w.suit.rads = 0;
+    run(w, DT, { use: true });
+    listen();
+    expect(w.artefact.taken).toBe(true);
+    cross(south, w.artefact, clearing);
+    walkTo({ x: w.door.x, z: w.door.z + 2.4 }, 0.5);
+    run(w, DT, { use: true });
+    expect(w.door.opening).toBe(true);
+    listen();
+    run(w, 2.5);
+    walkTo(w.exit, 0.5);
+    expect(w.status).toBe('won');
+    expect(w.suit.rads).toBeLessThan(90);
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'hag').sort());
+    console.log('walk', Math.round(w.time), 's, last dose', Math.round(w.suit.rads));
+  }, 30_000);
+});

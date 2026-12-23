@@ -180,3 +180,90 @@ export const ROAD_STORY: Story = {
   artefact: { prompt: 'Take the Hush', toast: 'Hush: half the radiation, and no more warnings' },
   doorLocked: 'Two sockets. You carry one stone',
 };
+
+/** Chapter three. The voices of the night shift belong to the night of the accident, and nobody can answer them. */
+const PLANT_BEATS: Beat[] = [
+  {
+    id: 'siren',
+    when: (w) => w.night?.phase === 'siren',
+    hush: true,
+    lines: [
+      { who: 'VERA', text: 'A siren? Get something solid between you and the reactor. A wall, a wagon, anything. Now!' },
+      { who: 'SUIT', text: 'Clock reads 01:23:40. No siren here has had power for ten years.' },
+    ],
+  },
+  {
+    id: 'night',
+    when: (w) => w.dark,
+    lines: [{ who: 'SUIT', text: 'Date: 26 April 1986. The reactor is open. Where its light falls on you, it burns. Stay in the shadow.' }],
+  },
+  {
+    id: 'start',
+    when: () => true,
+    lines: [
+      { who: 'SUIT', text: 'North side of the plant. Both stones are back in lead, so your warnings work again. So does the dose.' },
+      { who: 'THE VOICE', clear: true, text: 'You came. The way down begins in the turbine hall, on my other side. Walk round me, Sapper.' },
+    ],
+  },
+  {
+    id: 'day',
+    when: (w) => !!w.night && w.night.count > 0 && w.night.phase === 'day',
+    lines: [
+      { who: 'VERA', text: 'It repeats. The same minute for ten years, and now you are in it. Move by day. Hide when you hear the siren.' },
+    ],
+  },
+  {
+    id: 'hag',
+    when: (w) => w.monsters.some((m) => m.kind === 'hag' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 30),
+    lines: [{ who: 'SUIT', text: 'Nochnitsa, the night hag. By day she is a heap of ash. Shoot the ash before she gets up.' }],
+  },
+  {
+    id: 'engines',
+    when: (w) => w.reached >= 1 && !w.artefact.taken,
+    lines: [
+      { who: 'NIGHT SHIFT', clear: true, text: 'This is the plant. The roof of the turbine hall is on fire. Block Three as well. Send everyone.' },
+      { who: 'VERA', text: 'That call is ten years old. They came, all of them. Those are their engines. Leave them be.' },
+    ],
+  },
+  {
+    id: 'south',
+    when: (w) => w.reached >= 2 && !w.artefact.taken,
+    lines: [
+      { who: 'VERA', text: 'The door by the transformers was welded shut that summer. It is only open on the night itself.' },
+      { who: 'THE VOICE', clear: true, text: 'Then make the night stay. By the pump house lies a stone that holds one minute still.' },
+    ],
+  },
+  {
+    id: 'ring',
+    when: (w) => !w.artefact.taken && w.distance(w.artefact) < 14,
+    lines: [{ who: 'VERA', text: 'That is the Minute. Take it, and the night does not end again. Look for your next shadow before you touch it.' }],
+  },
+  {
+    id: 'taken',
+    hush: true,
+    when: (w) => w.artefact.taken,
+    lines: [
+      { who: 'SUIT', text: 'Clock stopped at 01:23:58. The night is holding. The hags are up, and they will not lie down again.' },
+      { who: 'THE VOICE', clear: true, text: 'Now the door remembers that it was open. Come in.' },
+    ],
+  },
+  {
+    id: 'door',
+    when: (w) => w.door.opening,
+    lines: [{ who: 'VERA', text: 'I can hear them on your radio, Sapper. The whole night shift. They are still trying to save it.' }],
+  },
+];
+
+export const PLANT_STORY: Story = {
+  opening: 'The heating main has brought you to the north side of the power plant. Block Four stands between you and the way in, and somewhere a clock is about to strike the same minute again.',
+  beats: PLANT_BEATS,
+  objective: (w) => {
+    if (w.artefact.taken) return w.door.opening ? 'Go down the stairs' : 'Reach the door of the turbine hall. Stay in the shadow';
+    if (w.reached >= 2) return 'Find the Minute, by the pump house at the channel';
+    return w.reached === 1 ? 'Go south along the wall of the shelter' : 'Go round Block Four, to the turbine hall';
+  },
+  ending: 'The door closes behind you, and it is a door from 1986. Lamps burn on the stairs. Below, voices read numbers to each other, '
+    + 'quick and calm. Under the voices something hums, and now it is close.',
+  artefact: { prompt: 'Take the Minute', toast: 'The Minute: the night stays' },
+  doorLocked: 'Welded shut in 1986. It was only open on the night itself',
+};

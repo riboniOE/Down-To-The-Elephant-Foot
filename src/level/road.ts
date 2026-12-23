@@ -3,7 +3,7 @@ import { along, type Spot } from './shapes';
 
 /**
  * Chapter two, on the real road from Pripyat to the power plant. Roads, railway lines
- * and buildings come from OpenStreetMap (road-map.json, made by tools/import-road.py).
+ * and buildings come from OpenStreetMap (road-map.json, made by tools/import-land.py).
  *
  * A place is [x, z]: metres east and south of the middle of this chapter, which lies
  * 1060 m east and 1360 m south of the square of chapter one.

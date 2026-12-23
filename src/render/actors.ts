@@ -152,6 +152,80 @@ export class Leshy {
   }
 }
 
+const ashen = new THREE.MeshLambertMaterial({ map: grimeTexture([96, 94, 92], 24) });
+
+/** The Nochnitsa: a night hag from Slavic folklore. By day a heap of ash, at night a tall figure made of it. */
+export class Hag {
+  readonly root = new THREE.Group();
+  private readonly heap = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly arms: THREE.Group[] = [];
+  private readonly shreds: THREE.Mesh[] = [];
+  private readonly eyes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private up = 0;
+  private flinch = 0;
+
+  constructor() {
+    this.root.add(this.heap, this.body);
+    rod(this.heap, ashen, v(0, -0.1, 0), v(0, 0.55, 0), 0.95, 0.12, 9);
+    for (let i = 0; i < 5; i++) rod(this.heap, ashen, v(Math.cos(i * 1.3) * 0.6, -0.1, Math.sin(i * 1.3) * 0.6), v(Math.cos(i * 1.3) * 0.55, 0.22, Math.sin(i * 1.3) * 0.55), 0.45, 0.08, 6);
+    // Something that could be a hand sticks out.
+    for (let i = 0; i < 4; i++) rod(this.heap, bone, v(0.32 + i * 0.05, 0.25, 0.2), v(0.42 + i * 0.07, 0.62 - Math.abs(i - 1.5) * 0.07, 0.24), 0.018, 0.01, 4);
+
+    rod(this.body, cloth, v(0, 0.15, 0), v(0, 1.5, 0), 0.52, 0.27, 9);
+    rod(this.body, cloth, v(0, 1.5, 0), v(0, 2.1, -0.06), 0.27, 0.34, 9);
+    rod(this.body, cloth, v(0, 2.1, -0.06), v(0, 2.72, -0.16), 0.33, 0.06, 9);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), ashen);
+    face.position.set(0, 2.24, -0.24);
+    face.scale.set(0.85, 1.25, 0.7);
+    this.body.add(face);
+    box(this.body, MAT.dark, [0.09, 0.2, 0.05], [0, 2.1, -0.37]);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), glow(0xbfe6ff, 1.6));
+      eye.position.set(s * 0.08, 2.3, -0.36);
+      this.body.add(eye);
+      this.eyes.push(eye);
+      const arm = new THREE.Group();
+      arm.position.set(s * 0.3, 1.95, -0.05);
+      rod(arm, cloth, v(0, 0, 0), v(s * 0.2, -0.85, -0.2), 0.12, 0.17, 6);
+      rod(arm, bone, v(s * 0.2, -0.8, -0.2), v(s * 0.2, -1.2, -0.34), 0.045, 0.035, 5);
+      for (let i = 0; i < 4; i++) rod(arm, bone, v(s * 0.2, -1.2, -0.34), v(s * (0.11 + i * 0.06), -1.6, -0.46), 0.018, 0.006, 3);
+      this.body.add(arm);
+      this.arms.push(arm);
+    }
+    for (let i = 0; i < 9; i++) {
+      const shred = box(this.body, i % 2 ? cloth : ashen, [0.16, 0.75, 0.03], [Math.cos(i * 0.7) * 0.46, 0.35, Math.sin(i * 0.7) * 0.46], [0, -i * 0.7 + 1.57, 0]);
+      this.shreds.push(shred);
+    }
+  }
+
+  hit(): void { this.flinch = 1; }
+
+  update(m: Monster, dt: number, time: number, dark: boolean): void {
+    this.root.position.set(m.x, m.y, m.z);
+    this.root.rotation.y = m.yaw;
+    this.flinch = Math.max(0, this.flinch - dt * 5);
+    if (m.state === 'dead') {
+      // She falls apart, and the wind takes the rest.
+      this.up = Math.max(0, this.up - dt * 1.8);
+      this.root.visible = m.timer < 9;
+      this.heap.scale.set(1.2, Math.max(0.02, 1 - m.timer / 9), 1.2);
+    } else {
+      this.up = Math.max(0, Math.min(1, this.up + (dark ? dt * 1.6 : -dt * 2.2)));
+      this.heap.scale.set(1, 1 - this.up * 0.85, 1);
+    }
+    this.body.visible = this.up > 0.01;
+    this.body.scale.set(0.5 + this.up * 0.5, Math.max(0.01, this.up), 0.5 + this.up * 0.5);
+    const attack = m.state === 'attack' ? 1 - m.timer / 0.45 : 0, float = m.moving ? 0.12 : 0.04;
+    this.body.position.y = float + Math.sin(time * 2.3 + m.id) * 0.05;
+    this.body.rotation.x = (m.moving ? -0.22 : 0) + this.flinch * 0.4;
+    const reach = m.state === 'chase' ? 0.9 : 0.1;
+    this.arms.forEach((a, i) => { a.rotation.set(reach + attack * 1.4 + Math.sin(time * 3 + i * 2) * 0.12, 0, (i ? 1 : -1) * 0.1); });
+    this.shreds.forEach((s, i) => { s.rotation.x = Math.sin(time * 4 + i * 1.9) * 0.25 + (m.moving ? 0.35 : 0); });
+    for (const eye of this.eyes) eye.material.color.setRGB(0.75, 0.9, 1).multiplyScalar(m.state === 'dead' ? 0 : 1.7);
+  }
+}
+
 /** Nearly invisible: turning grit, bent air and a dark patch give it away. */
 export class AnomalyView {
   readonly root = new THREE.Group();

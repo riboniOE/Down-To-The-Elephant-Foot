@@ -27,6 +27,8 @@ export interface GroundPlan {
   buildings: Spot[][];
   ditches: Spot[][];
   basins: Spot[][];
+  /** Wide water between banks. */
+  channel?: Spot[];
   sludge: Spot[][];
   /** Places that have to be level, because something wide stands there. */
   pads: { at: Spot; r: number }[];
@@ -49,6 +51,8 @@ export const TILE_CELLS = 48;
 /** Streets wider than this have kerbs, lamps and potholes; narrower ones are footpaths. */
 export const STREET = 4.5;
 const FAR = 99;
+/** How deep the water of a channel lies below its banks, how far down the bed is, and how wide the banks are. */
+const WATERLINE = 2.6, BED = 4, BANK = 9;
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 /** 0 below a, 1 above b, and a soft curve in between. */
@@ -88,6 +92,8 @@ export class Ground {
   readonly mounds: { x: number; z: number; r: number }[] = [];
   /** No ground is higher than this. */
   readonly top: number;
+  /** The box around the channel and its banks. */
+  private readonly wet: [number, number, number, number] | null = null;
 
   constructor(private readonly plan: GroundPlan) {
     const size = TILE_CELLS * CELL, margin = 30, b = plan.bounds;
@@ -96,6 +102,12 @@ export class Ground {
     this.cols = (Math.ceil((b.x1 + margin) / size) * size - this.x0) / CELL;
     this.rows = (Math.ceil((b.z1 + margin) / size) * size - this.z0) / CELL;
     const n = (this.cols + 1) * (this.rows + 1);
+    if (plan.channel) {
+      const xs = plan.channel.map((p) => p[0]), zs = plan.channel.map((p) => p[1]);
+      const banks = plan.channel.map(([x, z]) => this.land(x, z)).sort((p, q) => p - q);
+      this.basins.push({ outline: plan.channel, y: banks[Math.floor(banks.length / 4)] - WATERLINE });
+      this.wet = [Math.min(...xs) - BANK, Math.min(...zs) - BANK, Math.max(...xs) + BANK, Math.max(...zs) + BANK];
+    }
     this.heights = new Float32Array(n);
     this.street = new Float32Array(n).fill(FAR);
     this.hard = new Float32Array(n).fill(FAR);
@@ -178,6 +190,12 @@ export class Ground {
 
   /** The bare land from the height measurements, a smooth curve through their grid. */
   land(x: number, z: number): number {
+    const y = this.measured(x, z), w = this.wet;
+    if (!w || x < w[0] || z < w[1] || x > w[2] || z > w[3]) return y;
+    return mix(this.basins[0].y + WATERLINE - BED, y, smooth(0, BANK, distanceTo(this.plan.channel!, x, z)));
+  }
+
+  private measured(x: number, z: number): number {
     const { from, step, side, v } = this.plan.heights;
     const at = (n: number) => Math.max(0, Math.min(side - 1.001, (n - from) / step));
     const gx = at(x), gz = at(z), i = Math.floor(gx), k = Math.floor(gz);

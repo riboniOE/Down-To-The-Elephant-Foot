@@ -2,7 +2,7 @@
 export type Spot = [x: number, z: number];
 
 export type Surface =
-  | 'panel' | 'office' | 'slots' | 'ribs' | 'gable' | 'glass' | 'dark' | 'brick' | 'concrete' | 'fence' | 'metal' | 'planks' | 'sludge' | 'roof';
+  | 'panel' | 'office' | 'slots' | 'ribs' | 'gable' | 'glass' | 'dark' | 'brick' | 'concrete' | 'fence' | 'metal' | 'planks' | 'sludge' | 'roof' | 'plate' | 'sash' | 'cast';
 
 /** A solid block: an outline on the ground, stretched from y0 up to y1. */
 export interface Prism {
@@ -20,7 +20,12 @@ export interface Prism {
   unseen?: boolean;
   /** Storeys of flats, which get balconies, entrances and things on the roof. */
   floors?: number;
+  /** Part of the shelter over reactor four, which is not there on the night of the accident. */
+  shelter?: boolean;
 }
+
+/** A leaning sheet, such as a roof: four corners, anticlockwise when seen from outside. Nobody can walk up there, so it stops nothing. */
+export interface Slope { p: [number, number, number][]; side: Surface; tint: [number, number, number]; shelter?: boolean }
 
 /** Ground that is not at street level. */
 export interface Hollow { outline: Spot[]; y: number }

@@ -4,12 +4,12 @@ import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
 import { buildCity, type Level } from './level/city';
-import { AnomalyView, Leshy, Likho } from './render/actors';
+import { AnomalyView, Hag, Leshy, Likho } from './render/actors';
 import { Intro } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { Post } from './render/post';
-import { buildArtefact, buildDoor, buildPickup, buildScenery, type Scenery } from './render/scenery';
+import { RELIC, buildArtefact, buildDoor, buildPickup, buildScenery, type Relic, type Scenery } from './render/scenery';
 import { WeaponView } from './render/weapon';
 import { RULES, World, type GameEvent } from './sim/world';
 import { SQUARE, type Cue } from './sim/flight';
@@ -50,12 +50,16 @@ export class Game {
   private grass!: Grass;
   private sun!: THREE.DirectionalLight;
   private headlamp!: THREE.SpotLight;
+  private sky!: THREE.HemisphereLight;
+  /** How far the night of the accident has come up, 0 to 1. */
+  private dark = 0;
+  private uncovered = false;
   private door!: THREE.Group;
   private artefact!: THREE.Group;
   private artefactLight!: THREE.PointLight;
   private pickups: THREE.Group[] = [];
   private anomalies: AnomalyView[] = [];
-  private creatures = new Map<number, Likho | Leshy>();
+  private creatures = new Map<number, Likho | Leshy | Hag>();
   private bolts = new Map<number, THREE.Mesh>();
   private played = new Set<string>();
   private shake = 0;
@@ -118,12 +122,16 @@ export class Game {
 
     const scene = (this.scene = new THREE.Scene());
     scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, 0.0044);
-    scene.add(new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5));
+    this.sky = new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5);
+    scene.add(this.sky);
+    this.dark = w.dark ? 1 : 0;
     const sun = new THREE.DirectionalLight(0xffa860, 3);
     this.sun = sun;
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 420 });
+    // Block Four throws longer shadows than anything in the city.
+    const wide = w.level.source.plant ? 170 : 120;
+    Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 1, far: 300 + wide });
     sun.shadow.normalBias = 0.2;
     scene.add(sun, sun.target, this.city.root, this.grass.mesh);
 
@@ -135,8 +143,9 @@ export class Game {
     this.door = buildDoor();
     this.door.position.set(w.door.x, w.level.door.base, w.door.z);
     this.door.rotation.y = w.level.door.turn;
-    this.artefact = buildArtefact(this.level.source.hush);
-    this.artefactLight = new THREE.PointLight(this.level.source.hush ? 0x9ad8ff : 0xffa850, 6, 12);
+    const relic: Relic = this.level.source.night ? 'minute' : this.level.source.hush ? 'hush' : 'everember';
+    this.artefact = buildArtefact(relic);
+    this.artefactLight = new THREE.PointLight(RELIC[relic][2], 6, 12);
     this.artefact.add(this.artefactLight);
     scene.add(this.door, this.artefact);
     this.pickups = w.pickups.map((p) => {
@@ -159,10 +168,10 @@ export class Game {
     this.renderer.setRenderTarget(null);
   }
 
-  private creature({ id, kind }: World['monsters'][number]): Likho | Leshy {
+  private creature({ id, kind }: World['monsters'][number]): Likho | Leshy | Hag {
     let view = this.creatures.get(id);
     if (!view) {
-      view = kind === 'leshy' ? new Leshy() : new Likho();
+      view = kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : new Likho();
       this.creatures.set(id, view);
       this.scene.add(view.root);
     }
@@ -170,6 +179,9 @@ export class Game {
   }
 
   private dispose(): void {
+    this.city.uncover(false);
+    this.uncovered = false;
+    this.sound.roar(0);
     this.scene.remove(this.city.root, this.grass.mesh);
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
@@ -208,6 +220,7 @@ export class Game {
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
       this.sound.update(w, w.dose, w.interference);
+      this.sound.roar(w.dark ? (w.shaded ? 0.45 : 1) : 0);
       this.detect(dt);
     }
     this.draw(dt);
@@ -306,6 +319,10 @@ export class Game {
         break;
       case 'alert': if (!w.hushed) s.alert(e.at); break;
       case 'growl': if (!w.hushed) s.growl(e.at); break;
+      case 'wail': s.wail(e.at); break;
+      case 'siren': s.siren(this.level.source.night!.siren); break;
+      case 'night': s.explosion(); this.shake = 1; this.scenery.flash(); break;
+      case 'day': s.dawn(); break;
       case 'creak': s.creak(e.at); break;
       case 'monsterHurt': s.monsterHurt(e.at); break;
       case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
@@ -326,17 +343,45 @@ export class Game {
 
   /** Shadows are drawn only around the player, and again only after some walking. */
   private moveSun(x: number, z: number): void {
-    const { position, target } = this.sun;
-    if (Math.hypot(target.position.x - x, target.position.z - z) < 14 && position.y > 1) return;
+    const { position, target } = this.sun, plan = this.level.source.night, night = !!plan && this.uncovered;
+    // At night the light is the reactor's, so its direction changes with every step.
+    if (Math.hypot(target.position.x - x, target.position.z - z) < (night ? 1.5 : 14) && position.y > 1 && this.sun.userData.night === night) return;
+    this.sun.userData.night = night;
     target.position.set(x, 0, z);
     position.set(x - 62, 120, z + 150);
+    if (plan) position.set(x - 74, 143, z + 179);
+    if (night) {
+      const from = new THREE.Vector3(plan.at[0] - x, plan.y, plan.at[1] - z).normalize().multiplyScalar(230);
+      position.set(x + from.x, from.y, z + from.z);
+    }
     this.sun.updateMatrixWorld();
     target.updateMatrixWorld();
     this.renderer.shadowMap.needsUpdate = true;
   }
 
+  /** Turns the day into the night of the accident, and back. */
+  private nightfall(dt: number): void {
+    const w = this.world, { night } = w;
+    if (!night) return;
+    // The night shows through before it comes.
+    const hint = night.phase === 'siren' && !this.calm ? 0.16 * (1 - Math.cos(this.time * 4)) * (1 - night.timer / this.level.source.night!.siren) : 0;
+    this.dark += ((w.dark ? 1 : hint) - this.dark) * Math.min(1, dt * (w.dark && !this.calm ? 9 : 2.4));
+    const k = this.dark, mix = (a: number, b: number) => new THREE.Color(a).lerp(new THREE.Color(b), k);
+    const open = k > 0.5;
+    if (open !== this.uncovered) { this.uncovered = open; this.city.uncover(open); }
+    this.scenery.dark = k;
+    (this.scene.fog as THREE.FogExp2).color.copy(mix(this.level.source.haze ?? 0x5a472a, 0x0c1620));
+    this.sky.color.copy(mix(0xa99a78, 0x35506a));
+    this.sky.groundColor.copy(mix(0x4a4030, 0x2a2622));
+    this.sky.intensity = 1.5 + k * 1.1;
+    this.sun.color.set(open ? 0xbfe0ff : 0xffa860);
+    // The light changes its place in the middle, while it is at its weakest.
+    this.sun.intensity = Math.abs(k - 0.5) * 2 * (open ? 6 : 3);
+  }
+
   private draw(dt: number): void {
     const w = this.world, t = this.time, cam = this.camera;
+    this.nightfall(dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     const shake = this.calm ? 0 : this.shake * this.shake * 0.06;
@@ -361,7 +406,7 @@ export class Game {
 
     for (const m of w.monsters) {
       const view = this.creature(m);
-      view.update(m, dt, t);
+      view.update(m, dt, t, w.dark);
       // The opening brings its own creatures.
       if (flying || w.distance(m) > SEEN) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;

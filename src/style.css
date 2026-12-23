@@ -27,6 +27,13 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
   background: rgba(15, 11, 6, .74); border-left: 3px solid var(--amber); font-size: 15px; color: #ffe2b4; opacity: 0; transition: opacity .25s; }
 #radio.on { opacity: 1; }
 #radio b { display: block; font-size: 12px; color: var(--amber); }
+/* The clock of the night that comes back. */
+#alarm { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); padding: 6px 16px; display: none; align-items: baseline; gap: 14px; white-space: nowrap;
+  background: rgba(15, 11, 6, .74); border: 1px solid var(--amber); color: #ffe2b4; }
+#alarm.on { display: flex; }
+#alarm b { font-size: 20px; }
+#alarm.safe { border-color: #6fc8e8; color: #c9ecfa; }
+#alarm.burning { border-color: var(--bad); color: #fff; background: rgba(120, 26, 8, .8); }
 #toast { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); color: #fff3cf; opacity: 0; transition: opacity .3s; }
 #toast.on { opacity: 1; }
 .panel { position: absolute; bottom: 48px; padding: 12px 16px; background: rgba(18, 13, 7, .66); border: 1px solid #4d3a1f; border-radius: 6px; }

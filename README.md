@@ -1,13 +1,16 @@
 # Down To The Elephant's Foot
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl ten years after the explosion.
-The first chapter takes place in the real city centre, the second on the real road to the power plant, both at true scale.
+The first chapter takes place in the real city centre, the second on the real road to the power plant, the third around
+reactor four itself, all at true scale.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
 down to the Elephant's Foot under reactor four.
 
 ![Pripyat](docs/screenshot.jpg)
 
 ![The Red Forest](docs/chapter-two.jpg)
+
+![Block Four, on the night that comes back](docs/chapter-three.jpg)
 
 ## Play
 
@@ -60,11 +63,14 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
 | The same for chapter two | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
+| The same for chapter three, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
 | Which chapters there are, and their order | `src/chapters.ts` |
 | How map data becomes a city | `src/level/city.ts` |
 | Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
 | The railway bridge | `src/level/bridge.ts` |
 | The palace, the colonnade, the hotel, the city hall, the post office, the shops and the bumper cars | `src/level/landmarks.ts` |
+| The turbine hall, block three and the shelter over reactor four | `src/level/blockFour.ts` |
+| The open reactor, the stack and the pipes | `src/render/plant.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
 | Trees | `src/render/trees.ts` |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
@@ -90,7 +96,8 @@ The buildings and streets come from [OpenStreetMap](https://www.openstreetmap.or
 npm run import-map
 ```
 
-`src/level/road-map.json` holds the road to the power plant, for chapter two. It is OpenStreetMap data too, read from the
+`src/level/road-map.json` holds the road to the power plant, for chapter two, and `src/level/plant-map.json` the plant itself,
+for chapter three. They are OpenStreetMap data too, read from the
 [Overture Maps](https://docs.overturemaps.org/) releases. To fetch it again you need [Python](https://www.python.org):
 
 ```bash
@@ -98,7 +105,8 @@ pip install pyarrow shapely numpy pillow
 ```
 
 ```bash
-python tools/import-road.py
+python tools/import-land.py road
+python tools/import-land.py plant
 ```
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org),
@@ -111,6 +119,10 @@ In chapter two the avenue, the bridge, the railway lines, the woods' outline and
 bridge and its bank, the vehicles, the wagons, the trenches and the last stretch of the heating main are invented. The valve house stands on
 a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The plant on the horizon
 is in its true direction, but drawn larger than life.
+
+In chapter three the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
+The steel arch that has covered reactor four since 2016 is left out, and the older shelter stands in its place. Its map outline is real;
+its height and shape, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
 
 Land heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), made from SRTM data courtesy of the
 U.S. Geological Survey.

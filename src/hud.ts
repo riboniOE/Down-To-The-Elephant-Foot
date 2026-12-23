@@ -86,6 +86,17 @@ export class Hud {
       ? `translate(${(Math.random() - 0.5) * 9 * n}px, ${(Math.random() - 0.5) * 6 * n}px)` : '';
     this.root.style.opacity = String(1 - (n > 0.5 && Math.random() < 0.08 ? 0.45 : 0));
 
+    const { night } = w, dark = w.dark, alarm = $('alarm');
+    alarm.classList.toggle('on', !!night && night.phase !== 'day');
+    if (night && night.phase !== 'day') {
+      alarm.classList.toggle('burning', w.burning);
+      alarm.classList.toggle('safe', w.shaded);
+      const plan = w.level.source.night!;
+      // The button was pressed at 01:23:40, and the reactor blew up a few seconds later.
+      const second = dark ? Math.min(58, 48 + plan.dark - night.timer) : 40 + (1 - night.timer / plan.siren) * 8;
+      alarm.firstElementChild!.textContent = `01:23:${Math.floor(Number.isFinite(night.timer) ? second : 58)}`;
+      alarm.lastElementChild!.textContent = w.burning ? 'In the light: get into the shadow' : w.shaded ? 'In the shadow: stay here' : 'Hide from the reactor';
+    }
     this.toastTime -= dt;
     $('toast').classList.toggle('on', this.toastTime > 0);
     this.hitTime -= dt;

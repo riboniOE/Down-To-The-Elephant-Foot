@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, SWINGS, type Entity, type Level } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
+import { buildPlant } from './plant';
 import { crestTexture, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
 /** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
@@ -270,6 +271,39 @@ function truck(): THREE.Group {
   return g;
 }
 
+/** A fire engine of the eighties, with its ladder on the roof. */
+function fireEngine(): THREE.Group {
+  const g = new THREE.Group();
+  box(g, MAT.red, [2.3, 1.2, 1.9], [0, 1.7, 2.2]);
+  box(g, MAT.dark, [2.15, 0.6, 1.92], [0, 2, 2.22]);
+  box(g, MAT.red, [2.3, 0.14, 1.9], [0, 2.4, 2.2]);
+  box(g, MAT.white, [2.34, 0.18, 6], [0, 1.45, 0.1]);
+  box(g, MAT.red, [2.3, 1.5, 4.6], [0, 1.75, -1.1]);
+  box(g, MAT.red, [1.6, 0.8, 0.7], [0, 1.25, 3.4]);
+  box(g, MAT.steel, [2.4, 0.22, 0.14], [0, 0.75, 3.8]);
+  for (const x of [-0.8, 0.8]) box(g, MAT.white, [0.28, 0.28, 0.06], [x, 1.2, 3.77]);
+  for (const x of [-1.17, 1.17]) for (const z of [-2.6, -1.1, 0.4]) box(g, MAT.steel, [0.04, 0.9, 1.2], [x, 1.8, z]);
+  for (const x of [-0.45, 0.45]) box(g, MAT.steel, [0.08, 0.1, 5.4], [x, 2.75, -0.6]);
+  for (let i = 0; i < 9; i++) box(g, MAT.steel, [0.9, 0.05, 0.06], [0, 2.75, -3.1 + i * 0.62]);
+  for (const x of [-0.6, 0.6]) rod(g, MAT.blue, v(x, 2.45, 2.3), v(x, 2.75, 2.3), 0.13, 0.1, 8);
+  // One hose is still coupled.
+  rod(g, MAT.white, v(1.1, 0.9, -3.2), v(1.5, 0.1, -4.4), 0.07, 0.07, 5);
+  rod(g, MAT.white, v(1.5, 0.06, -4.4), v(0.4, 0.06, -7.6), 0.07, 0.07, 5);
+  wheels(g, 1, [-2.5, -1.4, 2.3], 0.52);
+  return g;
+}
+
+/** One of the transformers that took the plant's current out into the country. */
+function transformer(): THREE.Group {
+  const g = new THREE.Group();
+  box(g, MAT.concrete, [4.4, 0.5, 7.6], [0, 0, 0]);
+  box(g, MAT.steel, [2.4, 3, 5.4], [0, 1.75, 0]);
+  for (const x of [-1.6, 1.6]) for (let i = 0; i < 9; i++) box(g, MAT.steel, [0.7, 2.4, 0.14], [x, 1.7, -2.4 + i * 0.6]);
+  rod(g, MAT.steel, v(0, 4, -2.4), v(0, 4, 1.6), 0.45, 0.45, 9);
+  for (const z of [-1.6, 0, 1.6]) for (let i = 0; i < 4; i++) rod(g, i % 2 ? MAT.white : MAT.rust, v(0.7, 3.2 + i * 0.4, z), v(0.8, 3.6 + i * 0.4, z), 0.24, 0.16, 7);
+  return g;
+}
+
 function wheels(g: THREE.Group, x: number, along: number[], r: number): void {
   for (const s of [-x, x]) for (const z of along) {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.32, 10), MAT.dark);
@@ -409,7 +443,7 @@ function powerPlant(): THREE.Group {
 
 const SKY_VERTEX = `varying vec3 dir; void main() {
   dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`;
-const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform vec2 reactor;
+const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -424,9 +458,12 @@ void main() {
   vec2 p = d.xz / (h + 0.16) * 1.3 + time * 0.008;
   float cloud = noise(p) * 0.55 + noise(p * 2.3 + 7.0) * 0.3 + noise(p * 5.1) * 0.15;
   c = mix(c, c * 0.4 + vec3(0.02, 0.025, 0.02), smoothstep(0.42, 0.75, cloud) * smoothstep(0.02, 0.2, h));
+  // On the night of the accident the sky was clear and black, and lit from below.
+  vec3 stars = vec3(step(0.9975, hash(floor(d.xz / (h + 0.3) * 170.0)))) * 0.5 * smoothstep(0.1, 0.4, h);
+  c = mix(c, vec3(0.012, 0.02, 0.034) + stars + vec3(0.30, 0.13, 0.05) * pow(glow, 5.0), dark);
   // A pale column stands over the reactor.
   float beam = exp(-pow((r.x / max(-r.y, 0.05) + 0.0375) * 34.0, 2.0)) * step(r.y, 0.0) * (1.0 - h);
-  c += vec3(0.10, 0.22, 0.08) * beam * (0.7 + 0.3 * noise(vec2(d.y * 14.0 - time * 0.6, 0.0))) * (1.0 + flash * 3.0);
+  c += mix(vec3(0.10, 0.22, 0.08), vec3(0.10, 0.18, 0.26), dark) * beam * (0.7 + 0.3 * noise(vec2(d.y * 14.0 - time * 0.6, 0.0))) * (1.0 + flash * 3.0);
   gl_FragColor = vec4(c, 1.0); }`;
 
 /** Places of one kind of thing that the map knows about. */
@@ -434,6 +471,8 @@ const map = (level: Level, kind: string) => level.marks.filter((m) => m.kind ===
 
 export interface Scenery {
   update(time: number, camera: THREE.Vector3): void;
+  /** 0 by day, 1 in the night of the accident. */
+  dark: number;
   /** Lights the reactor's column for a moment. */
   flash(): void;
 }
@@ -469,6 +508,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     if (e.kind === 'car') lay(car(rnd), e, e.turn, 1.6);
     if (e.kind === 'bus') lay(bus(rnd), e, e.turn, 3);
     if (e.kind === 'truck') lay(truck(), e, e.turn, 2.4);
+    if (e.kind === 'engine') lay(fireEngine(), e, e.turn, 2.4);
+    if (e.kind === 'transformer') place(transformer(), e, e.turn);
+    if (e.kind === 'wagon') place(boxcar(), e, e.turn);
     if (e.kind === 'phone') place(phoneBooth(), e, e.turn);
     if (e.kind === 'bench') lay(bench(), e, e.turn);
     if (e.kind === 'bin') lay(bin(), e, e.turn);
@@ -597,14 +639,16 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     }
   }
 
-  const plant = new THREE.Group().add(freeze(powerPlant()));
-  scene.add(plant);
+  // The horizon has no plant when the player stands in front of the real one.
+  const plant = new THREE.Group();
+  if (!level.source.plant) scene.add(plant.add(freeze(powerPlant())));
+  const near = level.source.plant ? buildPlant(level, scene) : null;
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 24, 16),
     new THREE.ShaderMaterial({
       vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide,
-      depthWrite: false, uniforms: { time: { value: 0 }, flash: { value: 0 }, reactor: { value: new THREE.Vector2(1, 0) } },
+      depthWrite: false, uniforms: { time: { value: 0 }, flash: { value: 0 }, dark: { value: 0 }, reactor: { value: new THREE.Vector2(1, 0) } },
     }),
   );
   sky.frustumCulled = false;
@@ -625,9 +669,12 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const uniforms = (sky.material as THREE.ShaderMaterial).uniforms;
   let last = 0;
   return {
+    dark: 0,
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;
+      uniforms.dark.value = this.dark;
+      near?.update(time, this.dark);
       // Always in its true direction. It is larger than life, and grows on the way there.
       const [rx, rz] = level.source.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz);
       plant.position.set(camera.x + (dx / far) * HORIZON, -6, camera.z + (dz / far) * HORIZON);
@@ -687,12 +734,18 @@ export function buildPickup(kind: PickupKind): THREE.Group {
   return g;
 }
 
-/** A dark stone wrapped in slow rings of light: warm for the Everember, cold for the Hush. */
-export function buildArtefact(hush = false): THREE.Group {
+export type Relic = 'everember' | 'hush' | 'minute';
+/** The light of each artefact: its stone, its rings and what it throws on the ground. */
+export const RELIC: Record<Relic, [stone: number, rings: number, light: number]> = {
+  everember: [0xff8a20, 0xffc060, 0xffa850], hush: [0x1c2c3a, 0x9ad8ff, 0x9ad8ff], minute: [0xf4f0ff, 0xb48aff, 0xc8a8ff],
+};
+
+/** A stone wrapped in slow rings of light. */
+export function buildArtefact(relic: Relic): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), glow(hush ? 0x1c2c3a : 0xff8a20, 1.1)));
+  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), glow(RELIC[relic][0], 1.1)));
   for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4 + i * 0.1, 0.018, 4, 24), glow(hush ? 0x9ad8ff : 0xffc060, 0.8));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4 + i * 0.1, 0.018, 4, 24), glow(RELIC[relic][1], 0.8));
     ring.rotation.set(i * 1.1, i * 0.7, 0);
     g.add(ring);
   }

@@ -226,12 +226,47 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     for (let i = 0; i < 34; i++) { g.strokeStyle = `rgba(170,230,70,${r() * 0.5})`; g.beginPath(); g.arc(r() * S, r() * S, 1 + r() * 5, 0, 7); g.stroke(); }
   }],
   roof: [S, S, (g, r) => { grime(g, r, [48, 47, 44], 18); }],
+  plate: [S * 2, S * 2, (g, r) => {
+    // Steel sheets on the shelter of reactor four: grey paint, seams, and rust that runs down from every bolt.
+    grime(g, r, [122, 116, 106], 20, 50, 0.16);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const px = x * 32, py = y * 32;
+      g.fillStyle = r() < 0.3 ? `rgba(120,66,34,${0.06 + r() * 0.16})` : `rgba(${r() < 0.5 ? '0,0,0' : '220,215,200'},${r() * 0.12})`;
+      g.fillRect(px, py, 32, 32);
+      g.fillStyle = 'rgba(24,20,16,.7)'; g.fillRect(px, py, 32, 1); g.fillRect(px, py, 1, 32);
+      g.fillStyle = 'rgba(255,250,230,.13)'; g.fillRect(px + 1, py + 1, 31, 1);
+    }
+    streaks(g, r, 80, 'rgba(104,60,32,.3)');
+  }],
+  cast: [S * 2, S * 2, (g, r) => {
+    // Very large concrete walls. Without strong blotches, because the picture repeats many times on them.
+    grime(g, r, [134, 131, 120], 20, 60, 0.05);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 2; x++) {
+      const px = x * S + (y % 2) * 32, n = r() * 0.13;
+      for (const o of [0, -S * 2]) {
+        g.fillStyle = r() < 0.6 ? `rgba(0,0,0,${n})` : `rgba(255,246,220,${n})`; g.fillRect(px + o, y * 16, S, 16);
+        g.fillStyle = 'rgba(24,22,18,.45)'; g.fillRect(px + o, y * 16, 1, 16); g.fillRect(px + o, y * 16, S, 1);
+      }
+    }
+    streaks(g, r, 46, 'rgba(52,40,26,.36)');
+  }],
+  sash: [S * 2, S * 2, (g, r) => {
+    // The tall windows of the turbine hall, one bay of six metres.
+    grime(g, r, [140, 138, 128], 18, 30, 0.12);
+    g.fillStyle = '#0b1012'; g.fillRect(14, 10, 100, 104);
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) {
+      const px = 14 + x * 16.7, py = 10 + y * 20.8;
+      if (r() < 0.72) { g.fillStyle = `rgba(${92 + r() * 50},${112 + r() * 40},${104 + r() * 30},${0.35 + r() * 0.4})`; g.fillRect(px, py, 16.7, 20.8); }
+      g.fillStyle = '#6f6d62'; g.fillRect(px, 10, 1.6, 104); g.fillRect(14, py, 100, 1.6);
+    }
+    streaks(g, r, 26, 'rgba(60,38,20,.45)');
+  }],
 };
 
 /** World size covered by one repeat of each texture. */
 export const TILE: Record<Surface, [number, number]> = {
   panel: [12, 15], office: [6, 6], slots: [6.4, 4.2], gable: [6, 6], ribs: [6, 6], concrete: [3, 3], fence: [2.7, 2.7],
-  glass: [4, 4.6], dark: [4, 4.4], brick: [3, 3], metal: [1.5, 1.5], planks: [3, 3], sludge: [3, 3], roof: [3, 3],
+  glass: [4, 4.6], dark: [4, 4.4], brick: [3, 3], metal: [1.5, 1.5], planks: [3, 3], sludge: [3, 3], roof: [3, 3], plate: [12, 12], sash: [6, 8], cast: [12, 12],
 };
 
 /** What the ground is made of. Each picture covers six metres. */

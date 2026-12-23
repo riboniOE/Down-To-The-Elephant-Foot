@@ -1,8 +1,10 @@
 """
-Fetches the land between Pripyat and the power plant and writes src/level/road-map.json, for chapter two.
+Fetches the land of the later chapters: the road to the power plant (src/level/road-map.json, chapter two)
+or the plant itself (src/level/plant-map.json, chapter three).
 
     pip install pyarrow shapely numpy pillow
-    python tools/import-road.py
+    python tools/import-land.py road
+    python tools/import-land.py plant
 
 The map comes from OpenStreetMap by way of the Overture Maps releases, which can be read piece by piece.
 Map data (c) OpenStreetMap contributors, Overture Maps Foundation, available under the Open Database License.
@@ -13,6 +15,7 @@ import io
 import json
 import math
 import re
+import sys
 import urllib.request
 from pathlib import Path
 
@@ -24,8 +27,12 @@ import shapely
 from PIL import Image
 from shapely.geometry import box
 
-# The square of Pripyat, and the middle of this chapter in metres east and south of it.
-LAT, LON, MIDDLE, REACH = 51.4066, 30.057, (1060, 1360), 640
+AREA_NAME = sys.argv[1] if len(sys.argv) > 1 else ''
+if AREA_NAME not in ('road', 'plant'):
+    sys.exit('Say which land to fetch: road or plant')
+PLANT = AREA_NAME == 'plant'
+# The square of Pripyat, and the middle of the chapter in metres east and south of it. For the plant that is reactor four.
+LAT, LON, MIDDLE, REACH = 51.4066, 30.057, (2930, 1890) if PLANT else (1060, 1360), 640
 EAST, SOUTH = math.cos(math.radians(LAT)) * 111_320, 111_320
 BUCKET = 'overturemaps-us-west-2'
 WIDTH = {'tertiary': 9, 'residential': 7, 'unclassified': 8, 'living_street': 5, 'service': 4, 'track': 2.8, 'path': 1.6, 'footway': 2.4}
@@ -70,10 +77,33 @@ listing = read(f'https://{BUCKET}.s3.amazonaws.com/?list-type=2&prefix=release/&
 release = sorted(re.findall(r'<CommonPrefixes><Prefix>(release/[^<]+)</Prefix>', listing))[-1]
 
 buildings, roads, rails, pylons = [], [], [], []
-for row, shape in fetch(release, 'theme=buildings/type=building', ['num_floors']):
+# Everything that stood high when the land was measured from space, and hides the ground there.
+tall = []
+
+
+def kind_of(name):
+    """
+    What a building of the plant is, by its name on the map. The names themselves are not kept.
+    None is for the steel arch that has covered reactor four since 2016, and for the ruin inside the shelter.
+    """
+    for pattern, kind in [('Укриття-2|IV енергоблок|Steel Structure', None), ('Укриття', 'shelter'), ('III енергоблок', 'block3'),
+                          ('Машинна зала', 'hall'), ('енергоблок|Блок', 'block'), ('Насосна станція', 'pump')]:
+        if re.search(pattern, name):
+            # The turbine hall carries the numbers of all four reactors.
+            return 'hall' if 'Машинна зала' in name else kind
+    return 'yes'
+
+
+for row, shape in fetch(release, 'theme=buildings/type=building', ['num_floors', 'names', 'height']):
+    kind = kind_of((row['names'] or {}).get('primary') or '') if PLANT else 'yes'
+    if PLANT and shape.area > 2500:
+        tall.append(shape)
+    if kind is None:
+        continue
     for part in parts(shape):
         if AREA.intersects(part):
-            buildings.append({'id': 0, 'levels': row['num_floors'] or 1, 'kind': 'yes', 'p': points(part.exterior)[:-1]})
+            levels = row['num_floors'] or (max(1, round(row['height'] / 4)) if PLANT and row['height'] else 1)
+            buildings.append({'id': 0, 'levels': levels, 'kind': kind, 'p': points(part.exterior)[:-1]})
 buildings.sort(key=lambda b: b['p'][0])
 for i, b in enumerate(buildings):
     b['id'] = i
@@ -86,9 +116,18 @@ for row, shape in fetch(release, 'theme=transportation/type=segment', ['subtype'
 for row, shape in fetch(release, 'theme=base/type=infrastructure', ['class']):
     if row['class'] == 'power_tower' and AREA.contains(shape):
         pylons.append({'kind': 'pylon', 'p': [[round(shape.x, 1), round(shape.y, 1)]]})
+    if PLANT and row['class'] == 'storage_tank' and AREA.contains(shape):
+        pylons.append({'kind': 'tank', 'p': points(shape.exterior)[:-1]})
+    if PLANT and row['class'] == 'pipeline':
+        pylons += [{'kind': 'pipe', 'p': p} for p in lines(shape)]
+if PLANT:
+    # The channel that brought cooling water to the pumps.
+    for row, shape in fetch(release, 'theme=base/type=water', ['class']):
+        if row['class'] == 'reservoir':
+            pylons += [{'kind': 'channel', 'p': points(p.exterior)[:-1]} for p in parts(shape.intersection(AREA))]
 roads.sort(key=lambda r: r['p'])
 rails.sort()
-pylons.sort(key=lambda d: d['p'])
+pylons.sort(key=lambda d: (d['kind'], d['p']) if PLANT else d['p'])
 
 
 def heights():
@@ -107,14 +146,20 @@ def heights():
         f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{zoom}/{x}/{y}.png'))).convert('RGB'), dtype=float)
         for x in range(x0, x1 + 1)]) for y in range(y0, y1 + 1)]) @ [256, 1, 1 / 256] - 32768
     ys, xs = np.mgrid[:land.shape[0], :land.shape[1]]
+    # The big buildings of the plant were measured as hills, so the ground around them is used in their place.
+    bare = ~shapely.contains_xy(shapely.union_all(tall).buffer(90), (xs + x0 * size - cx) * metres, (ys + y0 * size - cy) * metres) if tall else 1
 
     def at(x, z):
         far = ((xs + x0 * size - cx) * metres - x) ** 2 + ((ys + y0 * size - cy) * metres - z) ** 2
-        weight = np.exp(-far / (2 * smooth ** 2)) * (far < (2.3 * smooth) ** 2)
+        weight = np.exp(-far / (2 * smooth ** 2)) * (far < (2.3 * smooth) ** 2) * bare
+        if weight.sum() < 1:
+            weight = np.exp(-far / (2 * (3 * smooth) ** 2)) * bare
         return float((land * weight).sum() / weight.sum())
 
     zero, side = at(0, 0), REACH * 2 // step + 1
-    grid = [round(at(i * step - REACH, k * step - REACH) - zero, 2) for k in range(side) for i in range(side)]
+    # Close to the plant even the ground was measured too high, and the real yard is level.
+    level = lambda x, z: 0.2 + 0.8 * min(1, shapely.distance(shapely.union_all(tall), shapely.Point(x, z)) / 250) if tall else 1
+    grid = [round((at(x, z) - zero) * level(x, z), 2) for z in range(-REACH, REACH + 1, step) for x in range(-REACH, REACH + 1, step)]
     return {'from': -REACH, 'step': step, 'side': side, 'v': grid}
 
 
@@ -124,5 +169,5 @@ text = ',\n'.join([
     '"buildings":' + rows(buildings), '"roads":' + rows(roads), '"rails":' + rows(rails), '"paving":[]',
     '"details":' + rows(pylons), '"heights":' + json.dumps(heights(), separators=(',', ':')) + '}\n',
 ])
-Path(__file__).parent.parent.joinpath('src/level/road-map.json').write_text(text, encoding='utf-8')
-print(f'{release}: {len(buildings)} buildings, {len(roads)} roads and tracks, {len(rails)} railway lines, {len(pylons)} pylons')
+Path(__file__).parent.parent.joinpath(f'src/level/{AREA_NAME}-map.json').write_text(text, encoding='utf-8')
+print(f'{release}: {len(buildings)} buildings, {len(roads)} roads and tracks, {len(rails)} railway lines, {len(pylons)} other things')
