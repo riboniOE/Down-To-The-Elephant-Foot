@@ -67,7 +67,8 @@ export class Game {
     this.post = new Post(this.renderer);
     this.input = new Input(canvas);
     this.hud.onLine = () => this.sound.radio();
-    addEventListener('resize', () => this.resize());
+    // Watches the picture itself: iPhones report a turned screen before its new size is known.
+    new ResizeObserver(() => this.resize()).observe(canvas);
     this.restart(false, true);
     this.resize();
   }
@@ -154,9 +155,11 @@ export class Game {
   }
 
   private resize(): void {
-    this.post.resize(innerWidth, innerHeight);
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    if (!clientWidth || !clientHeight) return;
+    this.post.resize(clientWidth, clientHeight);
     for (const c of [this.camera, this.weapon.camera]) {
-      c.aspect = innerWidth / innerHeight;
+      c.aspect = clientWidth / clientHeight;
       c.updateProjectionMatrix();
     }
   }

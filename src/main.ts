@@ -1,3 +1,4 @@
+import { fillScreen, watchScreen } from './fullscreen';
 import { Game } from './game';
 import { buildCity, type MapData } from './level/city';
 import { PRIPYAT } from './level/pripyat';
@@ -50,14 +51,6 @@ function resume(): void {
   else void game.input.capture();
 }
 
-/** Phones: the whole screen, on its side. iPhones refuse both, and the page then asks for a turn. */
-async function fillScreen(): Promise<void> {
-  try {
-    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await (screen.orientation as unknown as { lock(to: string): Promise<void> }).lock('landscape');
-  } catch { /* Play on in the page. */ }
-}
-
 /** The player has the controls from here on. */
 function land(): void {
   game.hud.show(true);
@@ -88,6 +81,8 @@ game.onEnd = (won) => {
 
 play.addEventListener('click', resume);
 $('pause').addEventListener('click', pause);
+$('fill').addEventListener('click', () => void fillScreen());
+watchScreen();
 $('introSkip').addEventListener('click', () => { if (playing) game.skipIntro(); });
 touch.onChange = () => { game.touch = touch.active; };
 touch.onChange();
