@@ -34,6 +34,16 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | M / Esc | Sound / pause |
 | Enter | Skip the opening flight |
 
+## Put it on the web
+
+`.github/workflows/pages.yml` tests, builds and publishes the game to GitHub Pages after every change on `main`.
+It does nothing until Pages is turned on: in the repository on GitHub, open Settings, then Pages, and set the source to
+"GitHub Actions". Then run "Publish the game" once from the Actions tab.
+
+GitHub Pages works for private repositories only on a paid plan. The published game is public either way.
+
+For any other web host, run `npm run build` and upload what is in the `dist` folder.
+
 ## Change the game
 
 | To change | Edit |
