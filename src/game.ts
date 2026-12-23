@@ -6,7 +6,7 @@ import type { Level } from './level/city';
 import { AnomalyView, Likho } from './render/actors';
 import { Intro } from './render/intro';
 import { Effects } from './render/effects';
-import { Grass, buildCityMesh } from './render/cityMesh';
+import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { Post } from './render/post';
 import { buildArtefact, buildDoor, buildPickup, buildScenery, type Scenery } from './render/scenery';
 import { WeaponView } from './render/weapon';
@@ -17,6 +17,9 @@ import { BEATS } from './story';
 const PICKED = {
   medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
 };
+
+/** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
+const SEEN = 130;
 
 /** Connects the rules in sim/ to pictures, sound and the HUD. */
 export class Game {
@@ -41,7 +44,9 @@ export class Game {
   private scene!: THREE.Scene;
   private scenery!: Scenery;
   private effects!: Effects;
-  private grass!: Grass;
+  /** The city never changes, so it is built once and kept when the game starts over. */
+  private readonly city: CityView;
+  private readonly grass: Grass;
   private sun!: THREE.DirectionalLight;
   private headlamp!: THREE.SpotLight;
   private door!: THREE.Group;
@@ -69,6 +74,8 @@ export class Game {
     this.hud.onLine = () => this.sound.radio();
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
     new ResizeObserver(() => this.resize()).observe(canvas);
+    this.city = buildCityMesh(level);
+    this.grass = new Grass(level);
     this.restart(false, true);
     this.resize();
   }
@@ -99,17 +106,15 @@ export class Game {
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 420 });
     sun.shadow.normalBias = 0.2;
-    scene.add(sun, sun.target, buildCityMesh(w.level));
-    this.grass = new Grass(w.level);
-    scene.add(this.grass.mesh);
+    scene.add(sun, sun.target, this.city.root, this.grass.mesh);
 
-    this.scenery = buildScenery(w.level, scene);
+    this.scenery = buildScenery(w.level, scene, (x, z) => w.terrain.floorAt(x, z));
     this.effects = new Effects(scene);
     this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
 
     this.door = buildDoor();
-    this.door.position.set(w.door.x, 0, w.door.z);
+    this.door.position.set(w.door.x, w.level.door.base, w.door.z);
     this.door.rotation.y = w.level.door.turn;
     this.artefact = buildArtefact();
     this.artefactLight = new THREE.PointLight(0xffa850, 6, 12);
@@ -121,11 +126,11 @@ export class Game {
       return g;
     });
     this.anomalies = w.anomalies.map((a) => {
-      const view = new AnomalyView(a);
+      const view = new AnomalyView(a, w.terrain.floorAt(a.x, a.z));
       scene.add(view.root);
       return view;
     });
-    this.intro = opening ? new Intro(w.level.source.start, (cue) => this.cue(cue)) : null;
+    this.intro = opening ? new Intro(w.level.start, (x, z) => w.terrain.floorAt(x, z), (cue) => this.cue(cue)) : null;
     if (this.intro) scene.add(this.intro.root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.likho(m.id);
@@ -146,6 +151,7 @@ export class Game {
   }
 
   private dispose(): void {
+    this.scene.remove(this.city.root, this.grass.mesh);
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
       o.geometry.dispose();
@@ -211,7 +217,7 @@ export class Game {
   }
 
   private cue(cue: Cue): void {
-    const s = this.sound, { x, z } = this.world;
+    const s = this.sound, { x, y, z } = this.world;
     if (cue === 'alert') s.alert(SQUARE);
     if (cue === 'jolt') s.jolt();
     if (cue === 'jump') s.throwBolt();
@@ -219,7 +225,7 @@ export class Game {
     if (cue === 'suit') { s.suitOn(); this.hud.show(true); }
     if (cue === 'land') {
       s.land();
-      this.effects.burst({ x, y: 0.2, z }, 90, 0x9a8f78, 9, 0.16, 1.4, 6, { x: 0, y: 2, z: 0 });
+      this.effects.burst({ x, y: y + 0.2, z }, 90, 0x9a8f78, 9, 0.16, 1.4, 6, { x: 0, y: 2, z: 0 });
     }
   }
 
@@ -337,10 +343,13 @@ export class Game {
       const view = this.likho(m.id);
       view.update(m, dt, t);
       // The opening brings its own creatures.
-      if (flying) view.root.visible = false;
+      if (flying || w.distance(m) > SEEN) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;
     }
-    w.anomalies.forEach((a, i) => this.anomalies[i].update(a, dt, t));
+    w.anomalies.forEach((a, i) => {
+      this.anomalies[i].update(a, dt, t);
+      this.anomalies[i].root.visible = w.distance(a) < SEEN;
+    });
     w.pickups.forEach((p, i) => {
       const g = this.pickups[i];
       g.visible = !p.taken;
@@ -361,17 +370,18 @@ export class Game {
     }
     for (const [id, mesh] of this.bolts) if (!seen.has(id)) { this.scene.remove(mesh); this.bolts.delete(id); }
 
-    this.artefact.position.set(w.artefact.x, 1.15 + Math.sin(t * 1.4) * 0.12, w.artefact.z);
+    this.artefact.position.set(w.artefact.x, w.terrain.floorAt(w.artefact.x, w.artefact.z) + 1.15 + Math.sin(t * 1.4) * 0.12, w.artefact.z);
     this.artefact.rotation.set(t * 0.5, t * 0.8, 0);
     this.artefact.scale.setScalar(w.artefact.taken ? 0.0001 : 1);
     this.artefactLight.intensity = w.artefact.taken ? 0 : 6 + Math.sin(t * 3) * 2;
-    this.door.position.y = w.door.open * 3.3;
+    this.door.position.y = w.level.door.base + w.door.open * 3.3;
 
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
-    this.weapon.update(w, dt, w.y < -0.2);
+    this.weapon.update(w, dt, w.terrain.inStairwell(w.x, w.z));
     const { x, z } = flying ? flying.focus : w;
     this.grass.update(x, z);
+    this.city.update(cam.position.x, cam.position.z, t);
     this.moveSun(x, z);
     this.weapon.scene.position.y = flying ? -flying.lowered * 0.7 : 0;
 

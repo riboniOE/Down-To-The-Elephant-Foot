@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCity, type Level, type MapData } from '../src/level/city';
 import { PRIPYAT } from '../src/level/pripyat';
 import mapData from '../src/level/pripyat-map.json';
-import { inside } from '../src/level/shapes';
+import { distanceTo, inside } from '../src/level/shapes';
 import { Suit } from '../src/sim/suit';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
 import { PART, eyeAt, helicopterAt } from '../src/sim/flight';
@@ -51,6 +51,50 @@ describe('city', () => {
   it('keeps the way down shut until the door opens', () => {
     const w = makeWorld();
     expect(w.terrain.nextStep(w.exit.x, w.exit.z, w.terrain.distancesTo(w.x, w.z))).toBeNull();
+  });
+});
+
+describe('ground', () => {
+  const { ground } = city;
+
+  it('rises and falls like the real land, without steps too high to walk', () => {
+    let low = Infinity, high = -Infinity, steepest = 0;
+    for (let x = city.bounds.x0; x < city.bounds.x1; x += 1.7) for (let z = city.bounds.z0; z < city.bounds.z1; z += 1.7) {
+      if (!inside(PRIPYAT.perimeter, x, z) || ground.distance('wall', x, z) < 1 || ground.basins.some((b) => distanceTo(b.outline, x, z) < 2)) continue;
+      const y = ground.at(x, z);
+      low = Math.min(low, y); high = Math.max(high, y);
+      steepest = Math.max(steepest, Math.abs(ground.at(x + 0.5, z) - y), Math.abs(ground.at(x, z + 0.5) - y));
+    }
+    expect(high - low).toBeGreaterThan(4);
+    expect(steepest).toBeLessThan(0.5);
+  });
+
+  it('carries everything that lies on it', () => {
+    const w = makeWorld();
+    for (const p of [...w.pickups, ...w.monsters]) {
+      expect(p.y).toBeCloseTo(w.terrain.floorAt(p.x, p.z));
+      const hit = w.terrain.raycast(p.x, p.y + 2, p.z, 0, -1, 0, 5);
+      expect(hit!.y).toBeCloseTo(p.y, 1);
+    }
+  });
+
+  it('stops shots and looks at a mound', () => {
+    const w = makeWorld(), m = ground.mounds[0], side = m.r + 1;
+    const y = Math.max(ground.at(m.x - side, m.z), ground.at(m.x + side, m.z)) + 0.4;
+    expect(w.terrain.canSee(m.x - side, y, m.z, m.x + side, y, m.z)).toBe(false);
+    expect(w.terrain.canSee(m.x - side, y + 6, m.z, m.x + side, y + 6, m.z)).toBe(true);
+  });
+
+  it('is level where the stairs begin', () => {
+    const w = makeWorld();
+    expect(w.terrain.floorAt(w.door.x + 1.5, w.door.z - 1)).toBeCloseTo(city.door.base, 1);
+    expect(w.terrain.floorAt(w.exit.x, w.exit.z)).toBeLessThan(city.door.base - 2.4);
+  });
+});
+
+describe('map', () => {
+  it('holds outlines and kinds of small things, and no texts about them', () => {
+    for (const d of mapData.details) expect(['kind', 'p', 'levels']).toEqual(expect.arrayContaining(Object.keys(d)));
   });
 });
 
@@ -121,7 +165,8 @@ describe('weapon', () => {
       const w = arena();
       const m = w.spawn(w.x + 0.8, w.z - 18);
       w.aimHelp = help;
-      w.pitch = -0.03;
+      w.y = w.terrain.floorAt(w.x, w.z);
+      w.pitch = Math.atan2(m.y + 1.4 - w.y - RULES.eye, 18);
       run(w, DT, { fire: true });
       expect(m.hp < 100).toBe(help > 0);
     }
@@ -160,7 +205,7 @@ describe('path-finding', () => {
       for (let t = 0; t < 120 && Math.hypot(x - to.x, z - to.z) > 3; t += DT, left = Math.hypot(x - to.x, z - to.z)) {
         const next = w.terrain.nextStep(x, z, dist)!;
         const d = Math.hypot(next.x - x, next.z - z) || 1;
-        ({ x, z } = w.terrain.move(x, z, ((next.x - x) / d) * 5 * DT, ((next.z - z) / d) * 5 * DT, RULES.radius, 0));
+        ({ x, z } = w.terrain.move(x, z, ((next.x - x) / d) * 5 * DT, ((next.z - z) / d) * 5 * DT, RULES.radius, w.terrain.floorAt(x, z)));
       }
       expect(left, `stuck at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(3.2);
     }
@@ -267,7 +312,7 @@ describe('story', () => {
 });
 
 describe('opening', () => {
-  const { start } = PRIPYAT;
+  const { start } = city;
 
   it('keeps the helicopter and the camera clear of buildings and trees', () => {
     const w = makeWorld();
@@ -289,7 +334,7 @@ describe('opening', () => {
   it('ends exactly where the player takes over, without jumps on the way down', () => {
     const w = makeWorld(), end = eyeAt(PART.end, start);
     expect(end.x).toBeCloseTo(w.x);
-    expect(end.y).toBeCloseTo(RULES.eye);
+    expect(end.y).toBeCloseTo(w.y + RULES.eye);
     expect(end.z).toBeCloseTo(w.z);
     expect(end.yaw).toBeCloseTo(w.yaw);
     expect(end.pitch).toBeCloseTo(0);

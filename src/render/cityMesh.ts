@@ -1,45 +1,27 @@
 import * as THREE from 'three';
-import { isHard, nearby, type Level } from '../level/city';
-import { distanceTo, inside, middle, strip, type Prism, type Spot, type Surface } from '../level/shapes';
+import type { Level } from '../level/city';
+import { rolling } from '../level/ground';
+import { distanceTo, inside, middle, turning, type Prism, type Spot, type Surface } from '../level/shapes';
+import { buildGround, buildStreets, buildWater } from './groundMesh';
 import { TILE, grassBlades, surfaceMaterials } from './textures';
+import { Triangles } from './triangles';
+import { Woods } from './trees';
 
 /** Side of the squares the city is cut into, so that what is out of view is not drawn. */
-const CHUNK = 160;
-/** How far the ground reaches. The haze hides its edge. */
-const LAND = 900;
-
-class Triangles {
-  position: number[] = []; normal: number[] = []; uv: number[] = []; color: number[] = [];
-
-  vertex(p: number[], n: number[], u: number, v: number, c: number[], shade: number): void {
-    this.position.push(...p);
-    this.normal.push(...n);
-    this.uv.push(u, v);
-    this.color.push(c[0] * shade, c[1] * shade, c[2] * shade);
-  }
-
-  mesh(material: THREE.Material): THREE.Mesh {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.color, 3));
-    const m = new THREE.Mesh(g, material);
-    m.receiveShadow = true;
-    return m;
-  }
-}
+const CHUNK = 120;
+/** Balconies and other small parts are only built this far from the playable area. */
+const DETAILED = 70;
 
 const WHITE = [1, 1, 1];
 /** Walls are cut into whole windows of this width. */
-const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4 };
+const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3, dark: 4 };
+/** End walls of flats up to this width have no windows. */
+const GABLE = 15;
 
-function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: Surface, tint: number[], shade: number, holes: Spot[][] = []): void {
+function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: Surface, tint: number[], shade: number): void {
   const [tw, th] = TILE[surface];
-  const v2 = (list: Spot[]) => list.map(([x, z]) => new THREE.Vector2(x, z));
-  const points = [outline, ...holes].flat();
-  for (const face of THREE.ShapeUtils.triangulateShape(v2(outline), holes.map(v2))) {
-    const [a, b, c] = face.map((i) => points[i]);
+  for (const face of THREE.ShapeUtils.triangulateShape(outline.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
+    const [a, b, c] = face.map((i) => outline[i]);
     const clockwise = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
     for (const [x, z] of clockwise === up ? [a, c, b] : [a, b, c]) {
       out.vertex([x, y, z], [0, up ? 1 : -1, 0], x / tw, z / th, tint, shade);
@@ -47,95 +29,177 @@ function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: 
   }
 }
 
-function sides(out: Triangles, b: Prism): void {
-  const [tw, th] = TILE[b.side];
-  let area = 0;
-  for (let i = 0; i < b.outline.length; i++) {
-    const [ax, az] = b.outline[i], [bx, bz] = b.outline[(i + 1) % b.outline.length];
-    area += ax * bz - bx * az;
-  }
-  const ring = area > 0 ? [...b.outline].reverse() : b.outline;
+/** The walls of a block. `pick` finds the triangles that a surface belongs to. */
+function sides(pick: (surface: Surface) => Triangles, b: Omit<Prism, 'open'>): void {
+  const ring = turning(b.outline) > 0 ? [...b.outline].reverse() : b.outline;
   let u = 0;
   for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
     const l = Math.hypot(bx - ax, bz - az);
     if (l < 0.01) continue;
-    const window = WINDOW[b.side];
+    const surface = b.floors && l > 6 && l < GABLE ? 'gable' : b.side;
+    const out = pick(surface), [tw, th] = TILE[surface], window = WINDOW[surface];
     const u1 = u + (window ? Math.max(window, Math.round(l / window) * window) : l);
     const n = [-(bz - az) / l, 0, (bx - ax) / l];
     // Walls darken towards the ground, where damp and dirt collect.
-    const cuts = [b.y0, ...[0, 1.6].filter((y) => y > b.y0 && y < b.y1), b.y1];
-    const shade = (y: number) => (y < -0.3 ? 0.45 : y < 1 ? 0.6 : 1);
+    const cuts = [b.y0, ...[b.base, b.base + 1.6].filter((y) => y > b.y0 && y < b.y1), b.y1];
+    const shade = (y: number) => (y < b.base - 0.3 ? 0.45 : y < b.base + 1 ? 0.62 : 1);
     for (let k = 1; k < cuts.length; k++) {
       const y0 = cuts[k - 1], y1 = cuts[k];
       const corners: [number, number, number, number][] = [
         [ax, y0, az, u], [bx, y0, bz, u1], [bx, y1, bz, u1], [ax, y0, az, u], [bx, y1, bz, u1], [ax, y1, az, u],
       ];
-      for (const [x, y, z, uu] of corners) out.vertex([x, y, z], n, uu / tw, y / th, b.tint, shade(y));
+      for (const [x, y, z, uu] of corners) out.vertex([x, y, z], n, uu / tw, (y - b.base) / th, b.tint, shade(y));
     }
     u = u1;
   }
 }
 
+/** Two bars and a post in place of a solid block. */
+function railing(b: Prism, out: Triangles): void {
+  const [p, q, , s] = b.outline, x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2;
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (s[0] - p[0]) / 0.08, nz = (s[1] - p[1]) / 0.08;
+  // Both faces, back to back.
+  for (const [mx, mz] of [[nx, nz], [-nx, -nz]]) {
+    for (const y of [b.y1 - 0.08, (b.y0 + b.y1) / 2]) out.box(x, y, z, mx, mz, l, 0.07, 0.04, 1.5, b.tint);
+    out.box(p[0], b.y0 - 0.4, p[1], mx, mz, 0.09, b.y1 - b.y0 + 0.42, 0.05, 1.5, b.tint);
+  }
+}
+
+/** Balconies, entrances, a parapet and vents: what turns a box into a block of flats. */
+function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles): void {
+  const ring = turning(b.outline) > 0 ? [...b.outline].reverse() : b.outline;
+  const odd = (n: number) => Math.abs(Math.sin(n * 91.7 + b.outline[0][0]) * 43758.5) % 1;
+  const wall = pick('concrete'), metal = pick('metal'), dark = pick('dark');
+  const floors = b.floors!, pale = b.tint.map((c) => c * 1.25);
+  let seed = 1;
+  ring.forEach(([ax, az], i) => {
+    const [bx, bz] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, bz - az);
+    if (l < 1) return;
+    const dx = (bx - ax) / l, dz = (bz - az) / l, nx = -dz, nz = dx;
+    // Parapet along the roof.
+    wall.box((ax + bx) / 2 - nx * 0.15, b.y1 - 0.1, (az + bz) / 2 - nz * 0.15, nx, nz, l + 0.3, 0.6, 0.3, 3, pale);
+    if (l < GABLE) return;
+    const bays = Math.round(l / 3), bay = l / bays;
+    // Entrances are on one side only, as in the real courtyards.
+    const yard = nx * 0.55 + nz * 0.83 > 0;
+    for (let k = 0; k < bays; k++) {
+      const x = ax + dx * bay * (k + 0.5), z = az + dz * bay * (k + 0.5);
+      if (yard && k % 6 === 3) {
+        dark.box(x, b.base - 0.6, z, nx, nz, 1.9, 3, 0.06, 4, [0.8, 0.8, 0.8]);
+        wall.box(x, b.base + 2.45, z, nx, nz, 3, 0.18, 1.7, 3, pale, true);
+        wall.box(x + dx * 1.3, b.base - 1.2, z + dz * 1.3, nx, nz, 0.2, 3.7, 1.5, 3, pale);
+        wall.box(x, b.base - 1.2, z, nx, nz, 2.4, 1.25, 1.5, 3, pale);
+      } else if (k % 6 === 1 || k % 6 === 4) {
+        for (let f = 1; f < floors; f++) {
+          const pickOne = odd(seed++), y = b.base + f * 3 - 0.12;
+          if (pickOne < 0.05) continue;
+          const paint = pickOne < 0.3 ? [0.62, 0.86, 0.84] : pickOne < 0.45 ? [1.05, 0.82, 0.5] : pickOne < 0.55 ? [0.9, 0.5, 0.42] : pale;
+          wall.box(x, y, z, nx, nz, bay * 0.94, 0.16, 0.95, 3, pale, true);
+          (pickOne < 0.55 ? metal : wall).box(x + nx * 0.88, y + 0.16, z + nz * 0.88, nx, nz, bay * 0.94, 0.95, 0.07, 3, paint);
+          for (const s of [-1, 1]) wall.box(x + dx * s * bay * 0.45, y, z + dz * s * bay * 0.45, nx, nz, 0.09, pickOne > 0.86 ? 2.7 : 1.1, 0.92, 3, pale);
+          // Some people had glazed their balcony.
+          if (pickOne > 0.86) dark.box(x, y + 1.05, z, nx, nz, bay * 0.86, 1.65, 0.86, 4, [1.3, 1.3, 1.3]);
+        }
+      }
+    }
+  });
+  // Vents and aerials along the middle of the roof.
+  const [p, q] = ring.map((a, i) => [a, ring[(i + 1) % ring.length]])
+    .reduce((m, e) => (Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) > Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]) ? e : m));
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l;
+  for (let along = 5, i = 0; along < l; along += 8 + odd(i) * 5, i++) {
+    const x = p[0] + nz * along - nx * 5, z = p[1] - nx * along - nz * 5;
+    if (!inside(b.outline, x, z)) continue;
+    if (i % 3) wall.box(x, b.y1, z, nx, nz, 1.1, 1.2, 0.8, 3, pale);
+    else metal.box(x, b.y1, z, nx, nz, 0.07, 3 + odd(i) * 2, 0.07, 1.5, [0.5, 0.45, 0.4]);
+  }
+}
+
+export interface CityView {
+  root: THREE.Group;
+  /** Chooses what to draw around a place. */
+  update(x: number, z: number, time: number): void;
+}
+
 /** Turns outlines on the map into walls, roofs, streets and ground. */
-export function buildCityMesh(level: Level): THREE.Group {
+export function buildCityMesh(level: Level): CityView {
   const materials = surfaceMaterials();
-  const group = new THREE.Group();
+  const root = new THREE.Group();
   const chunks = new Map<string, Triangles>();
-  const chunk = (surface: Surface, [x, z]: Spot): Triangles => {
-    const key = `${surface}/${Math.floor(x / CHUNK)}/${Math.floor(z / CHUNK)}`;
+  const chunk = (kind: string, [x, z]: Spot): Triangles => {
+    const key = `${kind}/${Math.floor(x / CHUNK)}/${Math.floor(z / CHUNK)}`;
     let t = chunks.get(key);
     if (!t) chunks.set(key, (t = new Triangles()));
     return t;
   };
+  const { bounds: box } = level;
   for (const b of level.prisms) {
-    const at = middle(b.outline);
-    sides(chunk(b.side, at), b);
-    flat(chunk('roof', at), b.outline, b.y1, true, 'roof', b.tint, 1);
-    if (b.y0 > 1) flat(chunk('concrete', at), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
+    const at = middle(b.outline), pick = (surface: Surface) => chunk(surface, at);
+    if (b.open) { railing(b, chunk('metal', at)); continue; }
+    sides(pick, b);
+    flat(chunk(b.side === 'metal' ? 'metal' : 'roof', at), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof', b.tint, 1);
+    if (b.y0 > b.base + 1) flat(chunk('concrete', at), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
+    const near = at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
+    if (b.floors && near) flatsDetails(b, pick);
+  }
+  for (const d of level.decks) {
+    const at = middle(d.outline), base = d.y - 0.3;
+    sides((surface) => chunk(surface, at), { outline: d.outline, y0: d.y - 2, y1: d.y, side: 'concrete', tint: [1.4, 1.4, 1.35], base });
+    flat(chunk(d.side, at), d.outline, d.y, true, d.side, [1.25, 1.25, 1.2], 1);
   }
   for (const h of level.hollows) {
     const at = middle(h.outline);
-    sides(chunk('concrete', at), { outline: h.outline, y0: -5, y1: h.y, side: 'concrete', tint: [1, 1, 1] });
+    sides((surface) => chunk(surface, at), { outline: h.outline, y0: h.y - 5, y1: h.y, side: 'concrete', tint: [1, 1, 1], base: h.y + 9 });
     flat(chunk('concrete', at), h.outline, h.y, true, 'concrete', WHITE, 0.6);
   }
+  for (const s of level.ground.ponds) flat(chunk('sludge', middle(s.outline)), s.outline, s.y, true, 'sludge', WHITE, 1);
+  buildStreets(level, (at) => chunk('kerb', at), (at) => chunk('paint', at));
+
+  // Road paint lies on the ground, so it is pulled a little towards the viewer.
+  const paint = materials.concrete.clone();
+  paint.polygonOffset = true;
+  paint.polygonOffsetFactor = paint.polygonOffsetUnits = -2;
   for (const [key, t] of chunks) {
-    const m = t.mesh(materials[key.split('/')[0] as Surface]);
-    m.castShadow = true;
-    group.add(m);
+    if (t.empty) continue;
+    const kind = key.split('/')[0];
+    const m = t.mesh(kind === 'paint' ? paint : kind === 'kerb' ? materials.concrete : materials[kind as Surface]);
+    m.castShadow = kind !== 'paint' && kind !== 'kerb' && kind !== 'sludge';
+    root.add(m);
   }
 
-  // Ground layers lie on top of each other, so each one is pushed back a little less than the last.
-  const layer = (surface: Surface, order: number, fill: (t: Triangles) => void) => {
-    const material = materials[surface].clone();
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = material.polygonOffsetUnits = order;
-    const t = new Triangles();
-    fill(t);
-    group.add(t.mesh(material));
+  const ground = buildGround(level), water = buildWater(level), woods = new Woods(level);
+  root.add(ground.root, water.mesh, woods.root, rubble(level));
+  return {
+    root,
+    update(x, z, time) {
+      ground.update(x, z);
+      woods.update(x, z);
+      water.update(time % 1000);
+    },
   };
-  const stairwell = level.hollows.length
-    ? [[level.hollows[0].outline[0], level.hollows[0].outline[1], level.hollows.at(-1)!.outline[2], level.hollows.at(-1)!.outline[3]]]
-    : [];
-  layer('grass', 4, (t) => flat(t, [[-LAND, -LAND], [LAND, -LAND], [LAND, LAND], [-LAND, LAND]], 0, true, 'grass', WHITE, 1, stairwell));
-  layer('paving', 3, (t) => { for (const p of [...level.paving, ...level.source.plazas]) flat(t, p, 0.01, true, 'paving', WHITE, 1); });
-  const streets = (t: Triangles, wide: boolean, y: number, surface: Surface) => {
-    for (const r of level.roads) {
-      if (r.width > 3 !== wide) continue;
-      for (let i = 1; i < r.p.length; i++) {
-        const [a, b] = [r.p[i - 1], r.p[i]];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (l < 0.1) continue;
-        // A little longer than needed, which fills the bends.
-        const ex = ((b[0] - a[0]) / l) * r.width * 0.3, ez = ((b[1] - a[1]) / l) * r.width * 0.3;
-        flat(t, strip([a[0] - ex, a[1] - ez], [b[0] + ex, b[1] + ez], r.width), y, true, surface, WHITE, 1);
-      }
+}
+
+/** Broken concrete that sticks out of the overgrown heaps. */
+function rubble(level: Level): THREE.InstancedMesh {
+  const { heaps } = level.ground, EACH = 6;
+  const material = surfaceMaterials().concrete;
+  material.vertexColors = false;
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, heaps.length * EACH);
+  const o = new THREE.Object3D();
+  heaps.forEach((h, n) => {
+    for (let i = 0; i < EACH; i++) {
+      const k = Math.abs(Math.sin(n * 17.3 + i * 5.7) * 9871.3) % 1, a = i * 2.2 + n, r = h.r * (0.15 + k * 0.55);
+      const x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
+      o.position.set(x, level.ground.at(x, z) + 0.05, z);
+      o.rotation.set(k * 1.1 - 0.4, a * 3, k * 2);
+      o.scale.set(0.4 + k * 1.3, 0.16 + k * 0.12, 0.35 + ((k * 7) % 1) * 0.6);
+      o.updateMatrix();
+      mesh.setMatrixAt(n * EACH + i, o.matrix);
     }
-  };
-  layer('paving', 2, (t) => streets(t, false, 0.02, 'paving'));
-  layer('asphalt', 1, (t) => streets(t, true, 0.03, 'asphalt'));
-  layer('sludge', 0, (t) => { for (const s of level.source.sludge) flat(t, s, 0.05, true, 'sludge', WHITE, 1); });
-  return group;
+  });
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
 }
 
 /** Tall dry grass that grows wherever the viewer is, and nowhere else. */
@@ -146,7 +210,8 @@ export class Grass {
   private at: Spot = [1e9, 1e9];
   /** What grows on each square metre or so, worked out once. */
   private readonly known = new Map<number, boolean>();
-  private readonly tiles = new Map<string, ReturnType<typeof nearby>>();
+  private readonly dry = new THREE.Color(0xb0a884);
+  private readonly green = new THREE.Color(0x86b070);
 
   constructor(private readonly level: Level) {
     const blade = new THREE.PlaneGeometry(1.5, 1).translate(0, 0.45, 0);
@@ -156,7 +221,7 @@ export class Grass {
     // Both faces are real, because a double-sided material would turn the back's normals down.
     const faces = [...blade.index!.array];
     blade.setIndex([...faces, ...faces.reverse()]);
-    const material = new THREE.MeshLambertMaterial({ map: grassBlades(), alphaTest: 0.5, color: 0x8c9c78 });
+    const material = new THREE.MeshLambertMaterial({ map: grassBlades(), alphaTest: 0.5, color: 0xffffff });
     const side = Math.ceil((Grass.REACH * 2) / Grass.SPACING) + 1;
     this.mesh = new THREE.InstancedMesh(blade, material, side * side);
     this.mesh.frustumCulled = false;
@@ -168,15 +233,16 @@ export class Grass {
     let yes = this.known.get(key);
     if (yes === undefined) {
       const x = i * Grass.SPACING, z = k * Grass.SPACING;
-      const tx = Math.floor(x / 24), tz = Math.floor(z / 24);
-      let tile = this.tiles.get(`${tx}/${tz}`);
-      if (!tile) this.tiles.set(`${tx}/${tz}`, (tile = nearby(this.level, tx * 24 + 12, tz * 24 + 12, 13)));
-      const weed = Math.abs(Math.sin(i * 57.3 + k * 113.9) * 9173.7) % 1 < 0.13;
-      yes = !isHard(tile, x, z)
-        && (weed || !this.level.source.plazas.some((s) => inside(s, x, z)))
-        && !this.level.source.sludge.some((s) => distanceTo(s, x, z) < 0.5)
+      const { ground, source, decks } = this.level;
+      const hard = ground.distance('hard', x, z), street = ground.distance('street', x, z);
+      const weed = Math.abs(Math.sin(i * 57.3 + k * 113.9) * 9173.7) % 1;
+      // Weeds stand in every crack of the paving, and even in the streets.
+      yes = (street > 0.45 ? hard > 0.35 || weed < 0.12 : weed < 0.025)
+        && ground.distance('wall', x, z) > 0.2
+        && !ground.basins.some((s) => inside(s.outline, x, z))
+        && !source.sludge.some((s) => distanceTo(s, x, z) < 0.4)
         && !this.level.hollows.some((h) => distanceTo(h.outline, x, z) < 1.8)
-        && !tile.prisms.some((b) => b.y0 < 1 && inside(b.outline, x, z));
+        && !decks.some((d) => inside(d.outline, x, z));
       this.known.set(key, yes);
     }
     return yes;
@@ -186,22 +252,26 @@ export class Grass {
     if (Math.hypot(x - this.at[0], z - this.at[1]) < 5) return;
     this.at = [x, z];
     const { SPACING, REACH } = Grass;
-    const o = new THREE.Object3D();
+    const o = new THREE.Object3D(), tone = new THREE.Color();
     let count = 0;
     for (let i = Math.ceil((x - REACH) / SPACING); i * SPACING < x + REACH; i++) {
       for (let k = Math.ceil((z - REACH) / SPACING); k * SPACING < z + REACH; k++) {
         const h = Math.abs(Math.sin(i * 127.1 + k * 311.7) * 43758.5) % 1, h2 = (h * 97.3) % 1, h3 = (h * 541.7) % 1;
         const d = Math.hypot(i * SPACING - x, k * SPACING - z);
         if (d > REACH || !this.grows(i, k)) continue;
-        o.position.set((i + h - 0.5) * SPACING, 0, (k + h2 - 0.5) * SPACING);
+        const px = (i + h - 0.5) * SPACING, pz = (k + h2 - 0.5) * SPACING;
+        const patch = rolling(px, pz, 13);
+        o.position.set(px, this.level.ground.at(px, pz) - 0.05, pz);
         o.rotation.y = h3 * Math.PI;
         // Shrinking towards the rim hides where the grass stops.
-        o.scale.setScalar((0.5 + h2 * 0.75) * Math.min(1, (REACH - d) / 12 + 0.15));
+        o.scale.setScalar((0.55 + h2 * 0.7 + patch * 0.3) * Math.min(1, (REACH - d) / 12 + 0.15));
         o.updateMatrix();
+        this.mesh.setColorAt(count, tone.lerpColors(this.dry, this.green, Math.min(1, Math.max(0, 0.45 + patch * 0.7 + (h3 - 0.5) * 0.5))));
         this.mesh.setMatrixAt(count++, o.matrix);
       }
     }
     this.mesh.count = count;
     this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }

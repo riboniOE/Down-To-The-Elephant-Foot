@@ -5,7 +5,8 @@
  */
 export interface Pose { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }
 export interface Eye extends Pose { fov: number }
-export interface Start { at: [number, number]; yaw: number }
+/** `y` is the height of the ground at the landing place. */
+export interface Start { at: [number, number]; yaw: number; y: number }
 
 /** When each part begins, in seconds. */
 export const PART = { arrive: 0, circle: 6, hover: 16, fall: 19.4, land: 25.2, end: 27.4 };
@@ -77,12 +78,12 @@ export function eyeAt(t: number, start: Start): Eye {
     // Down at the street, up at the helicopter, and down again for the landing.
     const up = ease((s - 0.35) / 0.9), down = ease((s - 3.9) / 1.1);
     return {
-      x, z, yaw, y: mix(HIGH + 0.35, 0.8, k ** 1.7),
+      x, z, yaw, y: mix(HIGH + 0.35, start.y + 0.8, k ** 1.7),
       pitch: mix(mix(-0.95, 1.36, up), -1.25, down), roll: Math.sin(s * 1.3) * 0.12 * (1 - down), fov: 74,
     };
   }
   const k = ease((t - PART.land - 0.5) / (PART.end - PART.land - 0.6));
-  return { x, z, yaw, y: mix(0.8, STANDING, k), pitch: mix(-1.25, 0, k), roll: 0, fov: 74 };
+  return { x, z, yaw, y: start.y + mix(0.8, STANDING, k), pitch: mix(-1.25, 0, k), roll: 0, fov: 74 };
 }
 
 export type Cue = 'alert' | 'jolt' | 'jump' | 'title' | 'land' | 'suit';

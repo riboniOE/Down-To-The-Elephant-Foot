@@ -58,6 +58,10 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs | `src/level/pripyat.ts` (places are metres east and south of the central square) |
 | How map data becomes a city | `src/level/city.ts` |
+| Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
+| The palace, the hotel, the shops and the bumper cars | `src/level/landmarks.ts` |
+| Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
+| Trees | `src/render/trees.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
 | Radio lines and objectives | `src/story.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
@@ -82,7 +86,9 @@ npm run import-map
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The credit on the start screen has to stay.
-The map gives outlines and floor counts. Building fronts, ruins, fences and trees are invented.
+The map gives outlines, floor counts, tree rows, pools, lawns, ditches, crossings and small things such as phone booths.
+Building fronts, ruins, fences, single trees, potholes and burial mounds are invented. So are the small hills, which are
+rougher than the real, gentle land.
 
 Land heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), made from SRTM data courtesy of the
 U.S. Geological Survey.
