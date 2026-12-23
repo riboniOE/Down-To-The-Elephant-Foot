@@ -2,7 +2,7 @@
 export type Spot = [x: number, z: number];
 
 export type Surface =
-  | 'panel' | 'glass' | 'brick' | 'concrete' | 'fence' | 'asphalt' | 'grass' | 'paving' | 'sludge' | 'roof';
+  | 'panel' | 'office' | 'gable' | 'glass' | 'dark' | 'brick' | 'concrete' | 'fence' | 'metal' | 'planks' | 'sludge' | 'roof';
 
 /** A solid block: an outline on the ground, stretched from y0 up to y1. */
 export interface Prism {
@@ -12,20 +12,30 @@ export interface Prism {
   side: Surface;
   /** Colour multiplier for the walls. */
   tint: [number, number, number];
+  /** Height of the ground it stands on. y0 and y1 count from the square, as everything else does. */
+  base: number;
+  /** Bars and rails: they stop a body, but not a look or a shot. */
+  open?: boolean;
+  /** Storeys of flats, which get balconies, entrances and things on the roof. */
+  floors?: number;
 }
 
 /** Ground that is not at street level. */
 export interface Hollow { outline: Spot[]; y: number }
+/** A low platform to step onto. */
+export interface Deck { outline: Spot[]; y: number; side: Surface }
 
+/** y0 and y1 are metres above `base` here. */
 export const block = (
-  outline: Spot[], y0: number, y1: number, side: Surface, tint: Prism['tint'] = [1, 1, 1],
-): Prism => ({ outline, y0, y1, side, tint });
+  outline: Spot[], y0: number, y1: number, side: Surface, tint: Prism['tint'] = [1, 1, 1], base = 0,
+): Prism => ({ outline, y0: base + y0, y1: base + y1, side, tint, base });
 
 export function inside(outline: Spot[], x: number, z: number): boolean {
   let odd = false;
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-    const [ax, az] = outline[i], [bx, bz] = outline[j];
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) odd = !odd;
+    // Asked millions of times while the city is built, so most edges have to be ruled out quickly.
+    const a = outline[i], b = outline[j];
+    if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) odd = !odd;
   }
   return odd;
 }
@@ -66,3 +76,42 @@ export const square = (x: number, z: number, size: number): Spot[] => {
   const h = size / 2;
   return [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
 };
+
+/** Twice the area of an outline; the sign tells which way round it runs. */
+export function turning(outline: Spot[]): number {
+  let area = 0;
+  outline.forEach(([ax, az], i) => {
+    const [bx, bz] = outline[(i + 1) % outline.length];
+    area += ax * bz - bx * az;
+  });
+  return area;
+}
+
+/** The same outline with every wall moved outwards, or inwards for a negative distance. */
+export function grow(outline: Spot[], by: number): Spot[] {
+  const side = turning(outline) > 0 ? 1 : -1;
+  const out = (a: Spot, b: Spot): Spot => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [((b[1] - a[1]) / l) * side, (-(b[0] - a[0]) / l) * side];
+  };
+  return outline.map((p, i) => {
+    const m = out(outline[(i + outline.length - 1) % outline.length], p), n = out(p, outline[(i + 1) % outline.length]);
+    // Very sharp corners would shoot far out, so they are held back.
+    const k = by / Math.max(0.35, 1 + m[0] * n[0] + m[1] * n[1]);
+    return [p[0] + (m[0] + n[0]) * k, p[1] + (m[1] + n[1]) * k];
+  });
+}
+
+/** Cuts a line into pieces of about `size` metres. */
+export function pieces(line: Spot[], size: number): [Spot, Spot][] {
+  const out: [Spot, Spot][] = [];
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / size));
+    const at = (k: number): Spot => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+    for (let k = 0; k < n; k++) out.push([at(k), at(k + 1)]);
+  }
+  return out;
+}
+
+export const circle = (x: number, z: number, r: number, corners = 16): Spot[] =>
+  Array.from({ length: corners }, (_, i) => [x + Math.cos((i / corners) * Math.PI * 2) * r, z + Math.sin((i / corners) * Math.PI * 2) * r]);

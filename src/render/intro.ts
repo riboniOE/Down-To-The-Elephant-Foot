@@ -17,7 +17,7 @@ export class Intro {
   private readonly pack: { view: Likho; m: Monster; dx: number; dz: number }[] = [];
   private jolt = 0;
 
-  constructor(private readonly start: Start, private readonly onCue: (cue: Cue) => void) {
+  constructor(private readonly start: Start, private readonly floor: (x: number, z: number) => number, private readonly onCue: (cue: Cue) => void) {
     this.root.add(this.heli.root);
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4, r = 3 + (i % 4) * 2.6;
@@ -100,6 +100,7 @@ export class Intro {
         m.x += (tx / d) * step;
         m.z += (tz / d) * step;
       }
+      m.y = this.floor(m.x, m.z);
       if (m.state === 'chase') m.yaw = Math.atan2(-(heli.x - m.x), -(heli.z - m.z));
       view.gaze = m.state === 'chase' ? 0.7 : 0;
       view.update(m, dt, t);

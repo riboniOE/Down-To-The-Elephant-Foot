@@ -114,6 +114,7 @@ export class World {
     const { start, artefact } = level.source;
     [this.x, this.z] = start.at;
     this.yaw = start.yaw;
+    this.y = this.terrain.floorAt(this.x, this.z);
     this.artefact = { x: artefact[0], z: artefact[1], taken: false };
     this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
     this.exit = level.exit;
@@ -122,7 +123,7 @@ export class World {
       else if (kind === 'anomaly') this.anomalies.push({ x, z, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, read: false });
       else if (kind === 'medkit' || kind === 'ammo' || kind === 'iodine' || kind === 'power') {
-        this.pickups.push({ kind, x, z, y: 0, taken: false });
+        this.pickups.push({ kind, x, z, y: this.terrain.floorAt(x, z), taken: false });
       }
     }
   }
@@ -142,6 +143,7 @@ export class World {
   load(saved: Saved): void {
     const { health, power, rads, ...rest } = structuredClone(saved);
     Object.assign(this, rest);
+    this.y = this.terrain.floorAt(this.x, this.z);
     Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads });
     this.nextId = Math.max(this.nextId, ...this.monsters.map((m) => m.id + 1));
     // Give the player a moment before anything is close enough to strike.
@@ -372,12 +374,12 @@ export class World {
       if (a.state === 'armed') {
         // A bolt lying on the ground no longer counts: only movement wakes it.
         const touched = near(a, this, RULES.anomalyTrigger)
-          || this.bolts.some((b) => (b.vx || b.vy || b.vz) && b.y < 3 && near(a, b, RULES.anomalyTrigger))
+          || this.bolts.some((b) => (b.vx || b.vy || b.vz) && b.y < this.terrain.floorAt(a.x, a.z) + 3 && near(a, b, RULES.anomalyTrigger))
           || this.monsters.some((m) => m.state !== 'dead' && near(a, m, RULES.anomalyTrigger));
         if (!touched) continue;
         a.state = 'firing';
         a.timer = RULES.anomalyFuse;
-        this.events.push({ type: 'anomalyFire', at: { x: a.x, y: 1, z: a.z } });
+        this.events.push({ type: 'anomalyFire', at: { x: a.x, y: this.terrain.floorAt(a.x, a.z) + 1, z: a.z } });
       } else if (a.state === 'firing') {
         const pull = (p: { x: number; z: number; y: number }, r: number, strength: number) => {
           const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
@@ -392,7 +394,7 @@ export class World {
         if (a.timer > 0) continue;
         a.state = 'dormant';
         a.timer = RULES.anomalyRest;
-        this.events.push({ type: 'anomalyCrush', at: { x: a.x, y: 1.2, z: a.z } });
+        this.events.push({ type: 'anomalyCrush', at: { x: a.x, y: this.terrain.floorAt(a.x, a.z) + 1.2, z: a.z } });
         if (near(a, this, 2)) {
           this.suit.hurt(RULES.anomalyDamage);
           this.events.push({ type: 'hurt' });

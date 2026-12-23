@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, type Entity, type Level } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
-import { grimeTexture, signTexture } from './textures';
+import { crestTexture, grimeTexture, signTexture, warningTexture } from './textures';
 
 /** Real compass direction from the square to the reactor, three kilometres away. */
 const REACTOR = { x: 0.841, z: 0.541 };
@@ -69,21 +69,6 @@ export function freeze(group: THREE.Object3D): THREE.Group {
   return out;
 }
 
-function tree(rnd: () => number): THREE.Group {
-  const g = new THREE.Group();
-  const grow = (from: THREE.Vector3, dir: THREE.Vector3, len: number, r: number, depth: number): void => {
-    const to = from.clone().addScaledVector(dir, len);
-    rod(g, MAT.bark, from, to, r, r * 0.65, 4);
-    if (depth === 0) return;
-    for (let i = 0; i < 3; i++) {
-      const d = dir.clone().add(v((rnd() - 0.5) * 1.7, rnd() * 0.5, (rnd() - 0.5) * 1.7)).normalize();
-      grow(to, d, len * (0.55 + rnd() * 0.2), r * 0.6, depth - 1);
-    }
-  };
-  grow(v(0, -0.2, 0), v((rnd() - 0.5) * 0.2, 1, (rnd() - 0.5) * 0.2).normalize(), 3.1, 0.27, 3);
-  return g;
-}
-
 function car(rnd: () => number): THREE.Group {
   const g = new THREE.Group();
   const body = rnd() < 0.5 ? MAT.blue : MAT.rust;
@@ -100,29 +85,44 @@ function car(rnd: () => number): THREE.Group {
     w.position.set(x, 0.3, z);
     g.add(w);
   }
-  g.rotation.set(0, 0.5 + rnd() * 2.2, 0.03);
   return g;
 }
 
-/** The unused wheel of the Pripyat amusement park, seen from all over the level. */
+/** The wheel of the Pripyat amusement park, which never opened: yellow tubs under canopies on heavy brown legs. */
 function ferrisWheel(): THREE.Group {
   const g = new THREE.Group();
-  const R = 12, hub = 14.5;
-  for (const z of [-0.8, 0.8]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.13, 5, 40), MAT.steel);
-    ring.position.set(0, hub, z);
-    ring.castShadow = true;
-    g.add(ring);
-    for (const side of [-1, 1]) rod(g, MAT.steel, v(side * 6, 0, z * 3.1), v(0, hub, z * 1.3), 0.2);
+  const R = 12, hub = 14.5, TUBS = 20;
+  for (const z of [-0.9, 0.9]) {
+    for (const [r, thick] of [[R, 0.13], [R * 0.62, 0.07]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, thick, 4, 40), MAT.steel);
+      ring.position.set(0, hub, z);
+      ring.castShadow = true;
+      g.add(ring);
+    }
+    for (const side of [-1, 1]) {
+      rod(g, MAT.rust, v(side * 6, -0.5, z * 2.8), v(0, hub, z * 1.5), 0.42, 0.3, 4);
+      rod(g, MAT.rust, v(side * 3.1, 7, z * 2.1), v(0, 4, z * 2.4), 0.13, 0.13, 4);
+      box(g, MAT.concrete, [1.7, 0.9, 1.7], [side * 6, 0.1, z * 2.8]);
+    }
+    rod(g, MAT.rust, v(-3.2, 6.8, z * 2.1), v(3.2, 6.8, z * 2.1), 0.15, 0.15, 4);
   }
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const x = Math.cos(a) * R, y = hub + Math.sin(a) * R;
-    for (const z of [-0.8, 0.8]) rod(g, MAT.steel, v(0, hub, z), v(x, y, z), 0.05, 0.05, 4);
-    rod(g, MAT.steel, v(x, y, -0.8), v(x, y, 0.8), 0.06, 0.06, 4);
-    box(g, MAT.yellow, [1.5, 0.75, 1.1], [x, y - 1.5, 0]);
-    box(g, MAT.yellow, [1.7, 0.1, 1.3], [x, y - 0.2, 0]);
-    for (const s of [-0.65, 0.65]) rod(g, MAT.steel, v(x + s, y - 1.2, 0), v(x + s, y - 0.2, 0), 0.04, 0.04, 4);
+  rod(g, MAT.dark, v(0, hub, -1.7), v(0, hub, 1.7), 0.55, 0.55, 8);
+  // The boarding platform and its rail.
+  box(g, MAT.concrete, [13, 0.35, 3.4], [0, 0.1, 0]);
+  for (const z of [-1.75, 1.75]) for (const y of [0.75, 1.2]) box(g, MAT.yellow, [9, 0.06, 0.06], [z, y, z]);
+  for (let i = 0; i < TUBS; i++) {
+    const a = (i / TUBS) * Math.PI * 2, x = Math.cos(a) * R, y = hub + Math.sin(a) * R;
+    for (const z of [-0.9, 0.9]) rod(g, MAT.steel, v(0, hub, z), v(x, y, z), 0.05, 0.05, 3);
+    rod(g, MAT.steel, v(x, y, -0.95), v(x, y, 0.95), 0.07, 0.07, 4);
+    // Each one hangs a little differently: some bearings have seized.
+    const tilt = Math.sin(i * 5.3) * 0.12, tub = new THREE.Group();
+    tub.position.set(x, y, 0);
+    tub.rotation.z = tilt;
+    rod(tub, MAT.yellow, v(0, -2.15, 0), v(0, -1.35, 0), 0.62, 0.82, 8);
+    rod(tub, MAT.dark, v(0, -2.2, 0), v(0, -2.14, 0), 0.05, 0.62, 8);
+    rod(tub, MAT.steel, v(0, -2.1, 0), v(0, -0.15, 0), 0.05, 0.05, 4);
+    rod(tub, MAT.yellow, v(0, -0.4, 0), v(0, 0, 0), 1.02, 0.05, 8);
+    g.add(tub);
   }
   return g;
 }
@@ -147,6 +147,56 @@ function bumperCar(material: THREE.Material): THREE.Group {
   box(g, material, [1.15, 0.45, 1.8], [0, 0.5, 0]);
   box(g, MAT.dark, [0.8, 0.3, 0.8], [0, 0.66, 0.1]);
   rod(g, MAT.steel, v(0, 0.6, 0.8), v(0, 2.6, 0.9), 0.03);
+  return g;
+}
+
+/** A Soviet telephone booth with its glass gone. */
+function phoneBooth(): THREE.Group {
+  const g = new THREE.Group();
+  box(g, MAT.red, [0.95, 0.14, 0.95], [0, 2.3, 0]);
+  box(g, MAT.concrete, [1, 0.2, 1], [0, 0, 0]);
+  for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) box(g, MAT.red, [0.08, 2.2, 0.08], [x, 1.2, z]);
+  for (const x of [-0.42, 0.42]) box(g, MAT.red, [0.05, 0.7, 0.8], [x, 0.45, 0]);
+  box(g, MAT.steel, [0.32, 0.45, 0.16], [0, 1.45, -0.36]);
+  box(g, MAT.red, [0.8, 2.1, 0.05], [0, 1.2, -0.43]);
+  return g;
+}
+
+function bench(): THREE.Group {
+  const g = new THREE.Group();
+  for (const x of [-0.8, 0.8]) box(g, MAT.concrete, [0.14, 0.6, 0.5], [x, 0.2, 0]);
+  for (const z of [-0.16, 0.02, 0.2]) box(g, MAT.blue, [2, 0.05, 0.13], [0, 0.52, z]);
+  for (const y of [0.78, 0.96]) box(g, MAT.blue, [2, 0.12, 0.05], [0, y, -0.26], [-0.15, 0, 0]);
+  return g;
+}
+
+function bin(): THREE.Group {
+  const g = new THREE.Group();
+  rod(g, MAT.concrete, v(0, -0.1, 0), v(0, 0.75, 0), 0.24, 0.34, 7);
+  return g;
+}
+
+function letterbox(): THREE.Group {
+  const g = new THREE.Group();
+  box(g, MAT.steel, [0.1, 1.2, 0.1], [0, 0.5, 0]);
+  box(g, MAT.blue, [0.5, 0.65, 0.32], [0, 1.35, 0]);
+  box(g, MAT.white, [0.36, 0.05, 0.02], [0, 1.52, 0.17]);
+  return g;
+}
+
+function trafficLight(): THREE.Group {
+  const g = new THREE.Group();
+  rod(g, MAT.white, v(0, -0.2, 0), v(0, 3.1, 0), 0.08, 0.07, 6);
+  box(g, MAT.dark, [0.34, 0.95, 0.26], [0, 3.4, 0.06]);
+  [MAT.red, MAT.yellow, MAT.olive].forEach((m, i) => box(g, m, [0.2, 0.2, 0.05], [0, 3.7 - i * 0.3, 0.2]));
+  return g;
+}
+
+function lampPost(): THREE.Group {
+  const g = new THREE.Group();
+  rod(g, MAT.concrete, v(0, -0.3, 0), v(0, 7, 0), 0.16, 0.1);
+  rod(g, MAT.steel, v(0, 6.9, 0), v(1.7, 7.3, 0), 0.06);
+  box(g, MAT.steel, [0.7, 0.16, 0.3], [1.9, 7.3, 0]);
   return g;
 }
 
@@ -199,16 +249,23 @@ export interface Scenery {
   flash(): void;
 }
 
-export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
+/** `floor` tells how high a thing has to stand. */
+export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number, z: number) => number): Scenery {
   const rnd = seeded(12);
   const flickers: THREE.PointLight[] = [];
   const flames: THREE.Mesh[] = [];
 
   const still = new THREE.Group();
   const place = (o: THREE.Object3D, e: { x: number; z: number }, turn = 0) => {
-    o.position.set(e.x, 0, e.z);
+    o.position.set(e.x, floor(e.x, e.z), e.z);
     o.rotation.y = turn;
     still.add(o);
+  };
+  /** As `place`, but leaning with the slope of the ground. */
+  const lay = (o: THREE.Object3D, e: { x: number; z: number }, turn: number, reach = 1) => {
+    place(o, e);
+    const n = level.ground.normal(e.x, e.z, reach);
+    o.quaternion.setFromUnitVectors(v(0, 1, 0), v(n.x, n.y, n.z)).multiply(new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), turn));
   };
   const lamp = (x: number, y: number, z: number, color: number, power: number, range: number) => {
     const l = new THREE.PointLight(color, power, range);
@@ -217,8 +274,29 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
     return l;
   };
 
+  const trefoil = new THREE.MeshLambertMaterial({ map: warningTexture(), side: THREE.DoubleSide });
   for (const e of level.entities) {
-    if (e.kind === 'car') place(car(rnd), e, e.turn);
+    if (e.kind === 'car') lay(car(rnd), e, e.turn, 1.6);
+    if (e.kind === 'phone') place(phoneBooth(), e, e.turn);
+    if (e.kind === 'bench') lay(bench(), e, e.turn);
+    if (e.kind === 'bin') lay(bin(), e, e.turn);
+    if (e.kind === 'letterbox') place(letterbox(), e, e.turn);
+    if (e.kind === 'warning') {
+      const g = new THREE.Group();
+      rod(g, MAT.rust, v(0, -0.3, -0.04), v(0, 1.5, -0.04), 0.04);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), trefoil);
+      m.position.y = 1.45;
+      g.add(m);
+      place(g, e, e.turn);
+    }
+    if (e.kind === 'signal') place(trafficLight(), e, e.turn);
+    if (e.kind === 'fallen') {
+      const post = new THREE.Group(), fallen = lampPost();
+      fallen.rotation.set(0, 0, Math.PI / 2 - 0.02);
+      fallen.position.y = 0.2;
+      post.add(fallen);
+      lay(post, e, e.turn, 2.5);
+    }
     if (e.kind === 'barrel') {
       const g = new THREE.Group();
       const b = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 10), MAT.rust);
@@ -227,11 +305,12 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
       place(g, e);
       for (let i = 0; i < 5; i++) {
         const f = new THREE.Mesh(new THREE.TetrahedronGeometry(0.26), glow(i % 2 ? 0xff7a1c : 0xffc04a, 1.8));
-        f.position.set(e.x + (rnd() - 0.5) * 0.4, 1.1, e.z + (rnd() - 0.5) * 0.4);
+        f.position.set(e.x + (rnd() - 0.5) * 0.4, 0, e.z + (rnd() - 0.5) * 0.4);
         scene.add(f);
+        f.userData.base = floor(e.x, e.z);
         flames.push(f);
       }
-      flickers.push(lamp(e.x, 2, e.z, 0xff8a3a, 45, 22));
+      flickers.push(lamp(e.x, floor(e.x, e.z) + 2, e.z, 0xff8a3a, 45, 22));
     }
     if (e.kind === 'note') {
       const g = new THREE.Group();
@@ -246,20 +325,38 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
   const { wheel } = level.source;
   place(ferrisWheel(), { x: wheel.at[0], z: wheel.at[1] }, wheel.turn);
   place(carousel(), CAROUSEL);
-  [MAT.red, MAT.yellow, MAT.blue, MAT.red, MAT.yellow].forEach((m, i) => {
-    place(bumperCar(m), { x: -133 + i * 2.6 + (i % 2) * 2.4, z: -120 + i * 3.1 - (i % 2) * 2 }, i * 1.9);
+  [MAT.red, MAT.yellow, MAT.blue, MAT.red, MAT.yellow, MAT.blue].forEach((m, i) => {
+    const along = (i - 2.5) * 3.7, out = (i % 3 - 1) * 2.6;
+    place(bumperCar(m), { x: -128.2 + along * 0.494 + out * 0.87, z: -115 + along * 0.87 - out * 0.494 }, i * 1.9);
   });
+
+  // The arms on the roofs, and the frames that hold the big letters.
+  const arms = new THREE.MeshLambertMaterial({ map: crestTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
+  for (const c of level.crests) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), arms);
+    m.position.set(c.x, c.y, c.z);
+    m.rotation.y = c.turn;
+    scene.add(m);
+    for (const s of [-2, 2]) rod(still, MAT.steel, v(c.x + Math.cos(c.turn) * s, c.y - 4, c.z - Math.sin(c.turn) * s), v(c.x + Math.cos(c.turn) * s, c.y + 1.5, c.z - Math.sin(c.turn) * s), 0.1);
+  }
+  for (const s of level.source.signs) {
+    if (!s.dark || s.lines.length > 1) continue;
+    const y = floor(...s.at) + s.y, dx = Math.cos(s.turn), dz = -Math.sin(s.turn), n = Math.round(s.width / 2.5);
+    const at = (along: number, up: number) => v(s.at[0] + dx * along - Math.sin(s.turn) * 0.25, y + up, s.at[1] + dz * along - Math.cos(s.turn) * 0.25);
+    for (const up of [-s.height * 0.36, s.height * 0.3]) rod(still, MAT.rust, at(-s.width / 2, up), at(s.width / 2, up), 0.05, 0.05, 4);
+    for (let i = 0; i <= n; i++) rod(still, MAT.rust, at((i / n - 0.5) * s.width, -s.height / 2 - 1), at((i / n - 0.5) * s.width, s.height * 0.4), 0.05, 0.05, 4);
+  }
   scene.add(freeze(still));
 
-  // Trees and street lamps are one shape each, repeated.
+  // Street lamps are one shape, repeated.
   const repeat = (shapes: THREE.Group[], list: Entity[]) => shapes.forEach((shape, n) => {
     const mine = list.filter((_, i) => i % shapes.length === n);
     for (const part of freeze(shape).children as THREE.Mesh[]) {
       const m = new THREE.InstancedMesh(part.geometry, part.material, mine.length);
       const o = new THREE.Object3D();
       mine.forEach((e, i) => {
-        o.position.set(e.x, 0, e.z);
-        o.rotation.y = e.turn;
+        o.position.set(e.x, level.ground.at(e.x, e.z), e.z);
+        o.rotation.set(Math.sin(e.x) * 0.04, e.turn, Math.cos(e.z) * 0.05);
         o.scale.setScalar(e.size);
         o.updateMatrix();
         m.setMatrixAt(i, o.matrix);
@@ -269,17 +366,12 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
       scene.add(m);
     }
   });
-  repeat([tree(rnd), tree(rnd), tree(rnd), tree(rnd), tree(rnd)], level.entities.filter((e) => e.kind === 'tree'));
-  const post = new THREE.Group();
-  rod(post, MAT.concrete, v(0, 0, 0), v(0, 7, 0), 0.16, 0.1);
-  rod(post, MAT.steel, v(0, 6.9, 0), v(1.7, 7.3, 0), 0.06);
-  box(post, MAT.steel, [0.7, 0.16, 0.3], [1.9, 7.3, 0]);
-  repeat([post], level.entities.filter((e) => e.kind === 'lamp'));
+  repeat([lampPost()], level.entities.filter((e) => e.kind === 'lamp'));
 
   // The sick light above the sludge and at the bottom of the stairs.
-  lamp(level.exit.x, -0.8, level.exit.z, 0x9dff5a, 14, 9);
+  lamp(level.exit.x, level.door.base - 0.8, level.exit.z, 0x9dff5a, 14, 9);
   const [pool] = level.source.radiation;
-  lamp(pool.at[0], 1.6, pool.at[1], 0x9dff3a, 60, 28);
+  lamp(pool.at[0], floor(...pool.at) + 1.8, pool.at[1], 0x9dff3a, 60, 28);
 
   for (const s of level.source.signs) {
     const paper = s.board ? '#2f4a52' : null;
@@ -290,8 +382,8 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
         color: paper ? 0x808080 : 0xb0a890, transparent: !paper, side: paper ? THREE.DoubleSide : THREE.FrontSide,
       }),
     );
-    m.position.set(s.at[0], s.y, s.at[1]);
-    m.rotation.y = s.turn;
+    m.position.set(s.at[0], floor(...s.at) + s.y, s.at[1]);
+    m.rotation.set(0, s.turn, s.lean ? s.lean * 0.12 : 0, 'YXZ');
     scene.add(m);
     if (s.board) for (const x of [-s.width / 2 + 0.3, s.width / 2 - 0.3]) {
       box(m, MAT.steel, [0.14, s.y + s.height / 2, 0.14], [x, -(s.y - s.height / 2) / 2, -0.1]);
@@ -338,7 +430,7 @@ export function buildScenery(level: Level, scene: THREE.Scene): Scenery {
       flickers.forEach((l, i) => { l.intensity = bases[i] * (0.8 + 0.2 * Math.sin(time * 11 + i) * Math.sin(time * 7.3)); });
       flames.forEach((f, i) => {
         const p = (time * 1.3 + i * 0.21) % 1;
-        f.position.y = 1 + p * 0.9;
+        f.position.y = f.userData.base + 1 + p * 0.9;
         f.scale.setScalar(1.1 - p);
         f.rotation.set(time * 3 + i, time * 2, 0);
       });

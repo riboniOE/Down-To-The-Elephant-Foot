@@ -102,14 +102,14 @@ export class AnomalyView {
   private readonly shell: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private burst = 0;
 
-  constructor(a: Anomaly) {
-    this.root.position.set(a.x, 0, a.z);
+  constructor(a: Anomaly, floor: number) {
+    this.root.position.set(a.x, floor, a.z);
     const patch = new THREE.Mesh(
       new THREE.CircleGeometry(1.5, 20),
       new THREE.MeshBasicMaterial({ color: 0x0b0a08, transparent: true, opacity: 0.5, depthWrite: false }),
     );
     patch.rotation.x = -Math.PI / 2;
-    patch.position.y = 0.02;
+    patch.position.y = 0.04;
     this.root.add(patch);
     for (let i = 0; i < 16; i++) {
       const s = 0.05 + Math.random() * 0.11;

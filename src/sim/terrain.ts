@@ -1,14 +1,15 @@
 import type { Level } from '../level/city';
-import { distanceTo, inside, nearestOn, type Prism, type Spot } from '../level/shapes';
+import { distanceTo, inside, nearestOn, type Deck, type Prism, type Spot } from '../level/shapes';
 
 export interface RayHit { t: number; x: number; y: number; z: number; nx: number; ny: number; nz: number }
-interface Solid extends Prism { x0: number; z0: number; x1: number; z1: number }
+interface Box { x0: number; z0: number; x1: number; z1: number }
+type Solid = Prism & Box;
 
 /** Size of the squares used for path-finding. */
 const STEP = 2;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-function solid(p: Prism): Solid {
+function boxed<T extends { outline: Spot[] }>(p: T): T & Box {
   const xs = p.outline.map((o) => o[0]), zs = p.outline.map((o) => o[1]);
   return { ...p, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
 }
@@ -16,6 +17,8 @@ function solid(p: Prism): Solid {
 /** Walking, seeing and path-finding in a city. No graphics in here. */
 export class Terrain {
   private readonly solids: Solid[];
+  private readonly decks: (Deck & Box)[];
+  private readonly hollows: Level['hollows'];
   private readonly door: Solid;
   private readonly cols: number;
   private readonly rows: number;
@@ -29,8 +32,10 @@ export class Terrain {
 
   constructor(readonly level: Level) {
     const b = level.bounds;
-    this.door = solid(level.door);
-    this.solids = level.prisms.map(solid).filter((s) => s.x1 > b.x0 && s.x0 < b.x1 && s.z1 > b.z0 && s.z0 < b.z1);
+    this.door = boxed(level.door);
+    this.decks = level.decks.map(boxed);
+    this.hollows = level.hollows;
+    this.solids = level.prisms.map(boxed).filter((s) => s.x1 > b.x0 && s.x0 < b.x1 && s.z1 > b.z0 && s.z0 < b.z1);
     this.cols = Math.ceil((b.x1 - b.x0) / STEP);
     this.rows = Math.ceil((b.z1 - b.z0) / STEP);
     this.walls = new Uint8Array(this.cols * this.rows);
@@ -50,7 +55,7 @@ export class Terrain {
       }
     };
     const wall = (s: Solid, value: number) => {
-      if (s.y0 < 2 && s.y1 > 0.6) mark(s.x0, s.z0, s.x1, s.z1, value, (x, z) => distanceTo(s.outline, x, z) < 0.7);
+      if (s.y0 < s.base + 2 && s.y1 > s.base + 0.6) mark(s.x0, s.z0, s.x1, s.z1, value, (x, z) => distanceTo(s.outline, x, z) < 0.7);
     };
     for (const s of this.solids) wall(s, 1);
     for (const p of level.posts) mark(p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r, 1, (x, z) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6);
@@ -79,13 +84,17 @@ export class Terrain {
     return border === 0 || (border === 2 && !this.doorShut);
   }
 
+  /** Height of whatever a foot would stand on: stairs, a platform or the ground. */
   floorAt(x: number, z: number): number {
-    for (const h of this.level.hollows) if (inside(h.outline, x, z)) return h.y;
-    return 0;
+    if (this.inStairwell(x, z)) for (const h of this.hollows) if (inside(h.outline, x, z)) return h.y;
+    let y = this.level.ground.at(x, z);
+    for (const d of this.decks) if (d.y > y && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && inside(d.outline, x, z)) y = d.y;
+    return y;
   }
 
-  isIndoors(x: number, z: number): boolean {
-    return this.solids.some((s) => s.y0 > 2 && inside(s.outline, x, z));
+  /** On the stairs that lead down from the pump station. */
+  inStairwell(x: number, z: number): boolean {
+    return Math.hypot(x - this.level.exit.x, z - this.level.exit.z) < 9 && this.hollows.some((h) => inside(h.outline, x, z));
   }
 
   private *bodies(): Generator<Solid> {
@@ -95,7 +104,7 @@ export class Terrain {
 
   /** Whether a point on the ground is inside something solid. */
   isBlocked(x: number, z: number): boolean {
-    for (const s of this.bodies()) if (s.y0 < 1 && s.y1 > 0.6 && inside(s.outline, x, z)) return true;
+    for (const s of this.bodies()) if (s.y0 < s.base + 1 && s.y1 > s.base + 0.6 && inside(s.outline, x, z)) return true;
     return false;
   }
 
@@ -147,7 +156,7 @@ export class Terrain {
     const ex = ox + dx * max, ez = oz + dz * max;
     const lx = Math.min(ox, ex), hx = Math.max(ox, ex), lz = Math.min(oz, ez), hz = Math.max(oz, ez);
     for (const s of this.bodies()) {
-      if (s.x1 < lx || s.x0 > hx || s.z1 < lz || s.z0 > hz) continue;
+      if (s.open || s.x1 < lx || s.x0 > hx || s.z1 < lz || s.z0 > hz) continue;
       for (let i = 0; i < s.outline.length; i++) {
         const [ax, az] = s.outline[i], [bx, bz] = s.outline[(i + 1) % s.outline.length];
         const wx = bx - ax, wz = bz - az;
@@ -166,15 +175,37 @@ export class Terrain {
         if (at >= 0 && at < t && inside(s.outline, ox + dx * at, oz + dz * at)) take(at, 0, -Math.sign(dy), 0);
       }
     }
-    if (dy < 0) {
-      const at = -oy / dy;
-      if (at >= 0 && this.floorAt(ox + dx * at, oz + dz * at) === 0) take(at, 0, 1, 0);
-      for (const h of this.level.hollows) {
-        const deep = (h.y - oy) / dy;
-        if (deep >= 0 && inside(h.outline, ox + dx * deep, oz + dz * deep)) take(deep, 0, 1, 0);
-      }
+    const ground = this.hitGround(ox, oy, oz, dx, dy, dz, t);
+    if (ground !== null) {
+      const x = ox + dx * ground, z = oz + dz * ground;
+      const n = this.floorAt(x, z) > this.level.ground.at(x, z) + 0.01 ? { x: 0, y: 1, z: 0 } : this.level.ground.normal(x, z);
+      take(ground, n.x, n.y, n.z);
     }
     return found ? { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx, ny, nz } : null;
+  }
+
+  /** Walks along a ray until it is below the floor, then closes in on the exact place. */
+  private hitGround(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): number | null {
+    const { top } = this.level.ground;
+    let from = 0;
+    if (oy > top) {
+      if (dy >= 0) return null;
+      from = (top - oy) / dy;
+    }
+    const above = (t: number) => oy + dy * t - this.floorAt(ox + dx * t, oz + dz * t);
+    if (from > max) return null;
+    if (above(from) < 0) return dy < 0 ? from : null;
+    for (let a = from; a < max;) {
+      const b = Math.min(max, a + 0.6);
+      if (above(b) < 0) {
+        let low = a, high = b;
+        for (let i = 0; i < 9; i++) { const m = (low + high) / 2; if (above(m) < 0) high = m; else low = m; }
+        return low;
+      }
+      if (dy > 0 && oy + dy * b > top) return null;
+      a = b;
+    }
+    return null;
   }
 
   canSee(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {

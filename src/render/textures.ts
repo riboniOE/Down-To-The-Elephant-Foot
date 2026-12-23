@@ -117,27 +117,6 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${110 + r() * 40},${55 + r() * 20},25,.6)`; g.fillRect(r() * S, S - r() * r() * S, 1 + r() * 6, 1 + r() * 5); }
     streaks(g, r, 14, 'rgba(120,60,25,.6)');
   }],
-  asphalt: [S, S, (g, r) => {
-    grime(g, r, [62, 62, 60], 30, 18, 0.2);
-    for (let i = 0; i < 4; i++) crack(g, r, 'rgba(15,15,14,.9)', 50);
-    for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(80,92,50,.6)'; g.fillRect(r() * S, r() * S, 2, 1); }
-  }],
-  grass: [S, S, (g, r) => {
-    grime(g, r, [70, 68, 38], 34, 24, 0.24);
-    for (let i = 0; i < 260; i++) {
-      g.fillStyle = `rgba(${90 + r() * 60},${85 + r() * 45},${35 + r() * 25},.6)`;
-      g.fillRect(r() * S, r() * S, 1, 1 + r() * 3);
-    }
-  }],
-  paving: [S, S, (g, r) => {
-    grime(g, r, [104, 100, 90], 22, 14, 0.14);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      g.fillStyle = `rgba(0,0,0,${r() * 0.24})`; g.fillRect(x * 16, y * 16, 16, 16);
-      g.fillStyle = 'rgba(28,30,18,.85)'; g.fillRect(x * 16, y * 16, 16, 1); g.fillRect(x * 16, y * 16, 1, 16);
-      if (r() < 0.35) { g.fillStyle = 'rgba(92,104,48,.8)'; g.fillRect(x * 16, y * 16 + r() * 10, 2, 4); }
-    }
-    crack(g, r, 'rgba(20,20,16,.8)', 40);
-  }],
   glass: [S, S, (g, r) => {
     // The glazed fronts of the city's public buildings, one storey of four metres.
     grime(g, r, [134, 130, 118], 18, 14, 0.16);
@@ -167,6 +146,55 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(166,158,138,.55)'; g.fillRect(r() * S, r() * S, 6 + r() * 14, 4 + r() * 10); }
     streaks(g, r, 12, 'rgba(50,40,20,.5)');
   }],
+  office: [S * 2, S * 2, (g, r) => {
+    // Rows of square windows in pale walls: the hotel, the city hall, hostels and schools.
+    grime(g, r, [150, 148, 138], 18, 40, 0.13);
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      const wx = x * S + 10, wy = y * S + 14;
+      g.fillStyle = '#77756a'; g.fillRect(wx - 2, wy - 2, 48, 40);
+      g.fillStyle = '#0b0f11'; g.fillRect(wx, wy, 44, 36);
+      if (r() < 0.6) {
+        g.fillStyle = `rgba(${100 + r() * 40},${122 + r() * 30},118,.55)`;
+        g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx + 44, wy); g.lineTo(wx + 44, wy + 36 * r()); g.lineTo(wx + 20, wy + 10 + 24 * r()); g.lineTo(wx, wy + 36 * r()); g.fill();
+      }
+      g.fillStyle = '#a19e90'; g.fillRect(wx + 21, wy, 2, 36); g.fillRect(wx, wy + 11, 44, 1); g.fillRect(wx - 3, wy + 38, 50, 2);
+      g.fillStyle = 'rgba(20,18,15,.5)'; g.fillRect(x * S, y * S, S, 1);
+    }
+    streaks(g, r, 24, 'rgba(50,35,20,.4)');
+    for (let i = 0; i < 4; i++) crack(g, r, 'rgba(25,22,20,.7)', 34);
+  }],
+  gable: [S * 2, S * 2, (g, r) => {
+    // Large concrete panels with tarred joints: end walls and the fence around the centre.
+    grime(g, r, [138, 135, 123], 22, 46, 0.15);
+    g.fillStyle = 'rgba(24,22,18,.75)';
+    g.fillRect(0, 0, S * 2, 1); g.fillRect(0, S, S * 2, 1); g.fillRect(0, 0, 2, S * 2); g.fillRect(S, 0, 1, S * 2);
+    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(94,70,48,.35)'; g.fillRect(r() * 100, r() * 110, 8 + r() * 18, 5 + r() * 12); }
+    streaks(g, r, 26, 'rgba(44,34,20,.45)');
+    for (let i = 0; i < 6; i++) crack(g, r, 'rgba(25,22,20,.8)', 44);
+  }],
+  dark: [S, S, (g, r) => {
+    // Shop windows in deep shade, most of them broken.
+    grime(g, r, [40, 42, 40], 14, 8, 0.2);
+    g.fillStyle = '#060808'; g.fillRect(0, 6, S, 50);
+    for (let i = 0; i < 2; i++) {
+      if (r() < 0.7) { g.fillStyle = `rgba(90,112,108,${0.25 + r() * 0.3})`; g.beginPath(); g.moveTo(i * 32, 56); g.lineTo(i * 32 + 32, 56); g.lineTo(i * 32 + 32, 20 + r() * 30); g.lineTo(i * 32 + 12, 14 + r() * 36); g.lineTo(i * 32, 20 + r() * 30); g.fill(); }
+      g.fillStyle = '#6c6a5e'; g.fillRect(i * 32, 6, 3, 50);
+    }
+    g.fillStyle = '#6c6a5e'; g.fillRect(0, 16, S, 2);
+  }],
+  metal: [S / 2, S / 2, (g, r) => {
+    grime(g, r, [150, 142, 126], 26, 12, 0.3);
+    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${105 + r() * 40},${52 + r() * 20},24,.6)`; g.fillRect(r() * 32, r() * 32, 1 + r() * 5, 1 + r() * 4); }
+    streaks(g, r, 8, 'rgba(110,55,22,.6)');
+  }],
+  planks: [S, S, (g, r) => {
+    grime(g, r, [104, 86, 62], 24, 12, 0.2);
+    for (let y = 0; y < S; y += 8) {
+      g.fillStyle = `rgba(0,0,0,${r() * 0.3})`; g.fillRect(0, y, S, 8);
+      g.fillStyle = 'rgba(16,12,8,.85)'; g.fillRect(0, y, S, 1); g.fillRect(r() * S, y, 1, 8);
+      if (r() < 0.3) { g.fillStyle = 'rgba(12,10,8,.9)'; g.fillRect(r() * 40, y + 1, 6 + r() * 14, 7); }
+    }
+  }],
   sludge: [S, S, (g, r) => {
     grime(g, r, [52, 84, 26], 26, 30, 0.35);
     for (let i = 0; i < 34; i++) { g.strokeStyle = `rgba(170,230,70,${r() * 0.5})`; g.beginPath(); g.arc(r() * S, r() * S, 1 + r() * 5, 0, 7); g.stroke(); }
@@ -176,9 +204,52 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
 
 /** World size covered by one repeat of each texture. */
 export const TILE: Record<Surface, [number, number]> = {
-  panel: [12, 15], concrete: [3, 3], fence: [2.7, 2.7], asphalt: [3, 3], grass: [3, 3],
-  paving: [3, 3], glass: [4, 4.6], brick: [3, 3], sludge: [3, 3], roof: [3, 3],
+  panel: [12, 15], office: [6, 6], gable: [6, 6], concrete: [3, 3], fence: [2.7, 2.7],
+  glass: [4, 4.6], dark: [4, 4.4], brick: [3, 3], metal: [1.5, 1.5], planks: [3, 3], sludge: [3, 3], roof: [3, 3],
 };
+
+/** What the ground is made of. Each picture covers six metres. */
+const G = 128;
+const soil: Record<'grass' | 'mud' | 'paving' | 'asphalt', (g: Ctx, rnd: () => number) => void> = {
+  grass(g, r) {
+    grime(g, r, [64, 70, 38], 32, 50, 0.2);
+    for (let i = 0; i < 1100; i++) {
+      g.fillStyle = `rgba(${85 + r() * 60},${84 + r() * 46},${34 + r() * 25},.55)`;
+      g.fillRect(r() * G, r() * G, 1, 1 + r() * 3);
+    }
+    // Leaves of the last ten autumns.
+    for (let i = 0; i < 190; i++) { g.fillStyle = `rgba(${120 + r() * 60},${72 + r() * 40},30,.7)`; g.fillRect(r() * G, r() * G, 1 + r() * 2, 1); }
+  },
+  mud(g, r) {
+    grime(g, r, [74, 62, 44], 30, 40, 0.24);
+    for (let i = 0; i < 220; i++) { const n = 60 + r() * 80; g.fillStyle = `rgba(${n},${n * 0.92},${n * 0.78},.7)`; g.fillRect(r() * G, r() * G, 1 + r() * 2, 1 + r() * 2); }
+    for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(92,98,44,.6)'; g.fillRect(r() * G, r() * G, 2, 1); }
+  },
+  paving(g, r) {
+    grime(g, r, [136, 131, 118], 20, 30, 0.12);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const px = x * 16, py = y * 16;
+      g.fillStyle = `rgba(0,0,0,${r() * 0.24})`; g.fillRect(px, py, 16, 16);
+      if (r() < 0.07) { g.fillStyle = 'rgba(66,60,38,.95)'; g.fillRect(px, py, 16, 16); }
+      g.fillStyle = 'rgba(28,30,18,.8)'; g.fillRect(px, py, 16, 1); g.fillRect(px, py, 1, 16);
+      if (r() < 0.4) { g.fillStyle = 'rgba(92,106,46,.8)'; g.fillRect(px, py + r() * 10, 2, 5); }
+      if (r() < 0.4) { g.fillStyle = 'rgba(92,106,46,.8)'; g.fillRect(px + r() * 10, py, 6, 2); }
+    }
+    for (let i = 0; i < 5; i++) crack(g, r, 'rgba(20,20,16,.8)', 46);
+  },
+  asphalt(g, r) {
+    grime(g, r, [50, 53, 58], 26, 40, 0.16);
+    // Newer patches, and moss that follows the cracks.
+    for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(28,28,28,.4)'; g.fillRect(r() * 90, r() * 90, 14 + r() * 26, 10 + r() * 22); }
+    for (let i = 0; i < 9; i++) { crack(g, r, 'rgba(84,96,46,.75)', 60); crack(g, r, 'rgba(14,14,13,.9)', 70); }
+    for (let i = 0; i < 90; i++) { const n = 80 + r() * 60; g.fillStyle = `rgba(${n},${n},${n - 8},.6)`; g.fillRect(r() * G, r() * G, 1, 1); }
+  },
+};
+
+export function groundTextures(): Record<keyof typeof soil, THREE.CanvasTexture> {
+  let seed = 90;
+  return Object.fromEntries(Object.entries(soil).map(([name, draw]) => [name, canvas(G, G, draw, seed++)])) as Record<keyof typeof soil, THREE.CanvasTexture>;
+}
 
 export function surfaceMaterials(): Record<Surface, THREE.MeshLambertMaterial> {
   const out = {} as Record<Surface, THREE.MeshLambertMaterial>;
@@ -213,6 +284,61 @@ export function grassBlades(): THREE.CanvasTexture {
   }, 9);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
+}
+
+/** Leaves or needles on a see-through card. */
+export function foliage(kind: 'needles' | 'leaves' | 'column', color: RGB, seed: number): THREE.CanvasTexture {
+  const tall = kind === 'column' ? 3 : 1;
+  const t = canvas(64, 64 * tall, (g, r) => {
+    const tone = () => { const k = 0.6 + r() * 0.7; return `rgb(${color.map((c) => Math.min(255, c * k) | 0)})`; };
+    if (kind === 'needles') {
+      // One pine: tiers of drooping branches, wide at the bottom.
+      for (let y = 4; y < 62; y += 2) for (let i = 0; i < 9; i++) {
+        const wide = (y / 62) * 29 * (0.65 + ((y * 7) % 13) / 30), x = 32 + (r() - 0.5) * 2 * wide;
+        g.strokeStyle = tone();
+        g.beginPath(); g.moveTo(32 + (x - 32) * 0.35, y - 2); g.lineTo(x, y + 3 + r() * 2); g.stroke();
+      }
+    } else for (let i = 0; i < (kind === 'column' ? 2300 : 520); i++) {
+      const h = r() * 62, y = h * tall, a = r() * 6.28;
+      const wide = kind === 'column' ? 7 + 21 * Math.sin(Math.min(1, h / 40) * 1.57) : 30 * Math.sqrt(Math.max(0, 1 - ((h - 32) / 31) ** 2));
+      // Gaps between the branches let the sky through.
+      if (Math.sin(y * 0.4 + a) > 0.6) continue;
+      g.fillStyle = tone();
+      g.fillRect(32 + Math.cos(a) * wide * Math.sqrt(r()), y, 1 + r() * 1.6, 1 + r() * 1.6);
+    }
+  }, seed);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
+
+/** The arms of Soviet Ukraine that stand on the roofs of two tall blocks. */
+export function crestTexture(): THREE.CanvasTexture {
+  return canvas(64, 64, (g) => {
+    g.clearRect(0, 0, 64, 64);
+    g.lineWidth = 7; g.strokeStyle = '#8a7030';
+    g.beginPath(); g.arc(32, 32, 25, -1.1, 4.25); g.stroke();
+    g.fillStyle = '#7a2a20'; g.beginPath(); g.moveTo(16, 16); g.lineTo(48, 16); g.lineTo(46, 40); g.lineTo(32, 50); g.lineTo(18, 40); g.fill();
+    g.strokeStyle = '#c8a040'; g.lineWidth = 3;
+    g.beginPath(); g.arc(32, 28, 7, -1.4, 2.2); g.stroke();
+    g.beginPath(); g.moveTo(26, 22); g.lineTo(39, 37); g.stroke();
+    g.fillStyle = '#a03024'; g.fillRect(18, 52, 28, 8);
+    g.fillStyle = '#b8402c'; g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283 - 1.571, q = i % 2 ? 3 : 7; g.lineTo(32 + Math.cos(a) * q, 8 + Math.sin(a) * q); }
+    g.fill();
+  }, 5);
+}
+
+/** The trefoil that warns of radiation. */
+export function warningTexture(): THREE.CanvasTexture {
+  return canvas(64, 64, (g, r) => {
+    grime(g, r, [190, 146, 34], 26, 10, 0.25);
+    g.strokeStyle = '#1c1812'; g.lineWidth = 3; g.strokeRect(2, 2, 60, 60);
+    g.fillStyle = '#1c1812';
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.524; g.beginPath(); g.moveTo(32, 32); g.arc(32, 32, 23, a, a + 1.047); g.fill(); }
+    g.fillStyle = '#be9222'; g.beginPath(); g.arc(32, 32, 7, 0, 7); g.fill();
+    g.fillStyle = '#1c1812'; g.beginPath(); g.arc(32, 32, 4.5, 0, 7); g.fill();
+    streaks(g, r, 8, 'rgba(90,45,20,.8)');
+  }, 6);
 }
 
 export function signTexture(lines: string[], ink: string, paper: string | null, w = 256, h = 64): THREE.CanvasTexture {

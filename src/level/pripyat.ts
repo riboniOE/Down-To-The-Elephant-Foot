@@ -27,8 +27,8 @@ export const PRIPYAT: LevelSource = {
     [[4, -22], [40, -28], [70, -8], [88, 20], [82, 98], [50, 118], [-14, 142], [-36, 92], [-52, 56], [-70, 26]],
     [[-126, -214], [-62, -226], [-44, -168], [-57, -113], [-116, -88], [-146, -130]],
   ],
-  /** Where the white columns of the Palace of Culture stand, from one end of its front to the other. */
-  columns: { from: [-41, 14.4], to: [5.4, -17.6], count: 13, height: 11.4 },
+  /** The two ends of the front of the Palace of Culture, on the side of the square. */
+  palace: { left: [-42.8, 11.8], right: [3.8, -20.3] },
   sludge: [
     [[88, 196], [101, 187], [113, 189], [131, 183], [143, 196], [139, 208], [121, 211], [112, 219], [95, 212]],
     [[-112, -186], [-103, -190], [-98, -183], [-104, -177], [-113, -179]],
@@ -75,8 +75,9 @@ export const PRIPYAT: LevelSource = {
   ],
   signs: [
     { lines: ['ПРИПЯТЬ', '1970'], at: [158, 266], y: 2, width: 5, height: 1.9, turn: 0.72, board: true },
-    { lines: ['ПАЛАЦ КУЛЬТУРИ ЕНЕРГЕТИК'], at: [-20.3, -5.2], y: 15, width: 50, height: 4.2, turn: 0.605, dark: true },
-    { lines: ['ГОТЕЛЬ ПОЛІССЯ'], at: [88.6, -48.7], y: 23, width: 30, height: 4, turn: -0.97, dark: true },
+    { lines: ['ЭНЕРГЕТИК'], at: [-17.4, -1.2], y: 13.9, width: 19, height: 3.4, turn: 0.603, dark: true, lean: -0.16 },
+    { lines: ['ГОТЕЛЬ ПОЛІССЯ'], at: [89.2, -47.6], y: 25.4, width: 26, height: 3, turn: -0.97, dark: true },
+    { lines: ['РЕСТОРАН'], at: [-58.7, 66.7], y: 10.6, width: 11.5, height: 2.3, turn: 2.165, dark: true },
     { lines: ['ХАЙ БУДЕ АТОМ РОБІТНИКОМ,', 'А НЕ СОЛДАТОМ'], at: [-174, 158], y: 31, width: 76, height: 8, turn: 2.15, dark: true },
     { lines: ['КИДАЙ БОЛТ', 'THROW A BOLT'], at: [-64.1, -107.1], y: 1.6, width: 2.9, height: 1.4, turn: 0.57 },
   ],
