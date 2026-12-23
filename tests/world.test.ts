@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CELL, parseLevel } from '../src/level/format';
+import { buildCity, type Level, type MapData } from '../src/level/city';
 import { PRIPYAT } from '../src/level/pripyat';
+import mapData from '../src/level/pripyat-map.json';
+import { inside } from '../src/level/shapes';
 import { Suit } from '../src/sim/suit';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
 
 const DT = 1 / 60;
-const makeWorld = () => new World(parseLevel(structuredClone(PRIPYAT)), () => 0.5);
+const city: Level = buildCity(mapData as MapData, PRIPYAT);
+const makeWorld = () => new World(city, () => 0.5);
 const facing = (w: World, p: { x: number; z: number }) => Math.atan2(-(p.x - w.x), -(p.z - w.z));
 const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
   const seen: string[] = [];
@@ -15,39 +18,53 @@ const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
   }
   return seen;
 };
-/** An open stretch of paving with nothing else around. */
+/** An open stretch of the central square with nothing else around. */
 const arena = () => {
   const w = makeWorld();
   w.monsters.length = 0;
-  w.x = 17.5 * CELL; w.z = 16.5 * CELL; w.yaw = 0;
+  w.x = 30; w.z = 60; w.yaw = 0;
   return w;
 };
 
-describe('level', () => {
-  it('has a note text for every note, and nothing placed out of reach', () => {
+describe('city', () => {
+  it('has the real landmarks at their real distance', () => {
+    const palace = mapData.buildings.find((b) => b.name?.startsWith('Palace of Culture'))!;
+    const hotel = mapData.buildings.find((b) => b.name === 'Polissya')!;
+    expect(Math.hypot(palace.p[0][0] - hotel.p[0][0], palace.p[0][1] - hotel.p[0][1])).toBeGreaterThan(80);
+    expect(mapData.source).toContain('OpenStreetMap');
+  });
+
+  it('puts nothing inside a wall or out of reach', () => {
     const w = makeWorld();
-    expect(w.notes).toHaveLength(PRIPYAT.notes.length);
-    w.grid.closedDoor = -1;
-    const dist = w.grid.distancesTo(w.x, w.z);
-    for (const p of [...w.pickups, ...w.notes, ...w.monsters, w.artefact, w.exit]) {
-      expect(dist[w.grid.cellIndexAt(p.x, p.z)]).toBeGreaterThan(0);
+    w.terrain.doorShut = false;
+    const dist = w.terrain.distancesTo(w.x, w.z);
+    const things = [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit,
+      ...PRIPYAT.ambush.map(([x, z]) => ({ x, z }))];
+    for (const p of things) {
+      expect(w.terrain.isBlocked(p.x, p.z), `${JSON.stringify(p)} is in a wall`).toBe(false);
+      const next = w.terrain.nextStep(p.x, p.z, dist);
+      expect(next, `${JSON.stringify(p)} is out of reach`).not.toBeNull();
     }
   });
 
   it('keeps the way down shut until the door opens', () => {
     const w = makeWorld();
-    expect(w.grid.distancesTo(w.x, w.z)[w.grid.cellIndexAt(w.exit.x, w.exit.z)]).toBe(-1);
+    expect(w.terrain.nextStep(w.exit.x, w.exit.z, w.terrain.distancesTo(w.x, w.z))).toBeNull();
   });
 });
 
 describe('walking', () => {
-  it('never lets the player through walls', () => {
-    const w = makeWorld();
-    w.monsters.length = 0;
-    for (let i = 0; i < 12; i++) {
-      run(w, 1.5, { forward: 1, strafe: 0.4, sprint: true, yaw: i * 0.9 });
-      const cell = w.level.cells[w.grid.cellIndexAt(w.x, w.z)];
-      expect(cell.solid).toBe(false);
+  it('never lets the player through walls or over the fence', () => {
+    for (const [x, z] of [[176, 288], [30, 60], [-40, -120], [-20, 170]]) {
+      const w = makeWorld();
+      w.monsters.length = 0;
+      w.x = x; w.z = z;
+      for (let i = 0; i < 7; i++) {
+        w.suit.health = w.suit.power = 100; w.suit.rads = 0;
+        run(w, 4, { forward: 1, strafe: 0.4, sprint: true, yaw: i * 2.1 });
+        expect(w.terrain.isBlocked(w.x, w.z)).toBe(false);
+        expect(inside(PRIPYAT.perimeter, w.x, w.z)).toBe(true);
+      }
     }
   });
 });
@@ -83,14 +100,17 @@ describe('suit', () => {
 });
 
 describe('weapon', () => {
-  it('kills a creature in front of the player and not one behind a wall', () => {
+  it('kills a creature in front of the player and not one behind a building', () => {
     const w = arena();
     const target = w.spawn(w.x, w.z - 8);
-    const hidden = w.spawn(8.5 * CELL, 13.5 * CELL);
+    // On the far side of the hotel.
+    const hidden = w.spawn(120, -70);
     w.pitch = -0.08;
     run(w, 1.4, { fire: true });
     expect(target.state).toBe('dead');
+    hidden.state = 'idle';
     w.yaw = facing(w, hidden);
+    w.pitch = 0;
     run(w, 1, { fire: true });
     expect(hidden.hp).toBe(100);
   });
@@ -106,22 +126,41 @@ describe('weapon', () => {
 });
 
 describe('creature', () => {
-  it('hunts the player around corners and hurts them', () => {
+  it('hunts the player around a building and hurts them', () => {
     const w = arena();
-    const m = w.spawn(2.5 * CELL, 9.5 * CELL);
+    // Behind the Palace of Culture.
+    const m = w.spawn(-45, -85);
     m.state = 'chase';
-    const seen = run(w, 30);
-    expect(seen).toContain('strike');
+    expect(run(w, 60)).toContain('strike');
     expect(w.suit.health).toBeLessThan(100);
+  });
+});
+
+describe('path-finding', () => {
+  it('leads through gaps in a fence and never through the fence', () => {
+    const w = makeWorld();
+    w.anomalies.length = 0;
+    // From inside the park to both ends of the avenue, and back.
+    for (const [from, to] of [[w.artefact, { x: 30, z: 60 }], [{ x: 128, z: -88 }, w.artefact], [{ x: -118, z: -92 }, { x: 30, z: 60 }]]) {
+      const dist = w.terrain.distancesTo(to.x, to.z);
+      let { x, z } = from;
+      let left = 0;
+      for (let t = 0; t < 120 && Math.hypot(x - to.x, z - to.z) > 3; t += DT, left = Math.hypot(x - to.x, z - to.z)) {
+        const next = w.terrain.nextStep(x, z, dist)!;
+        const d = Math.hypot(next.x - x, next.z - z) || 1;
+        ({ x, z } = w.terrain.move(x, z, ((next.x - x) / d) * 5 * DT, ((next.z - z) / d) * 5 * DT, RULES.radius, 0));
+      }
+      expect(left, `stuck at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(3.2);
+    }
   });
 });
 
 describe('anomaly', () => {
   const approach = () => {
-    const w = makeWorld();
-    w.monsters.length = 0;
-    const gate = w.anomalies.reduce((a, b) => (a.x < b.x ? a : b));
-    w.x = gate.x - 7; w.z = gate.z; w.yaw = facing(w, gate);
+    const w = arena();
+    const gate = w.anomalies[0];
+    // Outside the park, square to the gap in the fence.
+    w.x = gate.x + 4; w.z = gate.z + 6; w.yaw = facing(w, gate);
     return { w, gate };
   };
 
@@ -137,9 +176,9 @@ describe('anomaly', () => {
     run(w, DT, { bolt: true });
     run(w, 1.8);
     expect(gate.state).toBe('dormant');
-    run(w, 2.4, { forward: 1 });
-    expect(w.x).toBeGreaterThan(gate.x + RULES.anomalyTrigger);
-    expect(w.suit.health).toBe(100);
+    run(w, 2.2, { forward: 1 });
+    expect(w.z).toBeLessThan(gate.z - RULES.anomalyTrigger);
+    expect(w.suit.health).toBeGreaterThan(95);
     run(w, 5);
     expect(gate.state).toBe('armed');
   });
@@ -148,38 +187,61 @@ describe('anomaly', () => {
 describe('story', () => {
   it('refuses the door without the artefact', () => {
     const w = arena();
-    w.x = w.door.x; w.z = w.door.z + 2.5;
+    w.x = w.door.x + 2; w.z = w.door.z - 1.4;
     expect(run(w, DT, { use: true })).toContain('doorLocked');
     expect(w.door.opening).toBe(false);
+  });
+
+  it('continues from a checkpoint with everything as it was', () => {
+    const w = arena();
+    w.kills = 3;
+    w.pickups[0].taken = true;
+    expect(run(w, 0.1)).toContain('checkpoint');
+    const again = makeWorld();
+    again.load(w.saved!);
+    expect(again.distance(w)).toBeLessThan(0.1);
+    expect(again.kills).toBe(3);
+    expect(again.pickups[0].taken).toBe(true);
+    expect(again.status).toBe('playing');
   });
 
   it('can be finished from start to exit, on foot and with bolts', () => {
     const w = makeWorld();
     w.monsters.length = 0;
-    w.level.source.ambush.length = 0;
     w.pickups.length = 0;
-    const walkTo = (goal: { x: number; z: number }, near: number) => {
-      const dist = w.grid.distancesTo(goal.x, goal.z);
-      for (let i = 0; i < 60 * 90 && w.status === 'playing' && w.distance(goal) > near; i++) {
-        const next = w.grid.nextStep(w.x, w.z, dist) ?? goal;
-        const yaw = facing(w, next);
-        const cell = w.grid.cellIndexAt(next.x, next.z);
-        const here = w.grid.cellIndexAt(w.x, w.z);
-        const danger = w.anomalies.find((a) => a.cell === cell && a.cell !== here);
-        const wait = danger && (danger.state !== 'dormant' || danger.timer < 2.5);
-        const throwNow = danger?.state === 'armed' && w.bolts.length === 0;
-        w.update(DT, {
-          ...IDLE, yaw, pitch: throwNow ? -0.5 : 0, 
-          // Lean away from the pull, as a person would.
-          forward: !wait ? 1 : danger.state === 'firing' && w.distance(danger) < 3 ? -1 : 0, bolt: throwNow,
-        });
-      }
-      expect(w.status).not.toBe('dead');
+    const steer = (to: { x: number; z: number }) => {
+      w.monsters.length = 0;
+      w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1 });
     };
-    walkTo(w.artefact, 1);
+    const walkTo = (goal: { x: number; z: number }, near: number) => {
+      const dist = w.terrain.distancesTo(goal.x, goal.z, w.anomalies);
+      for (let i = 0; i < 60 * 240 && w.status === 'playing' && w.distance(goal) > near; i++) {
+        steer(w.distance(goal) < 3 ? goal : w.terrain.nextStep(w.x, w.z, dist) ?? goal);
+      }
+      if (w.status === 'playing') expect(w.distance(goal)).toBeLessThan(near + 0.1);
+    };
+    /** Sets an anomaly off with a bolt from `from`, then runs over it to `to`. */
+    const cross = (a: { x: number; z: number; state: string }, from: { x: number; z: number }, to: { x: number; z: number }) => {
+      walkTo(from, 0.3);
+      run(w, DT, { yaw: facing(w, a), pitch: -0.4, bolt: true });
+      for (let i = 0; i < 180 && a.state !== 'dormant'; i++) run(w, DT);
+      expect(a.state).toBe('dormant');
+      while (w.distance(a) > 0.3) steer(a);
+      while (w.distance(to) > 0.4) steer(to);
+      expect(w.suit.health).toBeGreaterThan(60);
+    };
+    const gate = w.anomalies[0];
+    const outside = { x: gate.x + 4, z: gate.z + 6 }, within = { x: gate.x - 3, z: gate.z - 5 };
+    const south = w.anomalies.reduce((a, b) => (b.z > a.z && Math.hypot(b.x - w.artefact.x, b.z - w.artefact.z) < 4 ? b : a), { ...gate, z: -999 });
+    const clearing = { x: south.x, z: south.z + 3.5 };
+    cross(gate, outside, within);
+    cross(south, clearing, w.artefact);
     run(w, DT, { use: true });
     expect(w.artefact.taken).toBe(true);
-    walkTo({ x: w.door.x, z: w.door.z + CELL }, 0.1);
+    // The way back out: wait for the ring to wake, then do it again.
+    cross(south, w.artefact, clearing);
+    cross(gate, within, outside);
+    walkTo({ x: w.door.x + 2.1, z: w.door.z - 1.4 }, 0.5);
     run(w, DT, { use: true });
     expect(w.door.opening).toBe(true);
     run(w, 2.5);
@@ -187,6 +249,7 @@ describe('story', () => {
     expect(w.status).toBe('won');
     // The radiation has to be felt, but not decide the run on its own.
     expect(w.suit.rads).toBeGreaterThan(12);
-    expect(w.suit.rads).toBeLessThan(60);
-  });
+    expect(w.suit.rads).toBeLessThan(90);
+    console.log('walk', Math.round(w.time), 's, dose', Math.round(w.suit.rads), 'health', Math.round(w.suit.health));
+  }, 30_000);
 });

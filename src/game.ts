@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { Sound } from './audio';
 import { Hud } from './hud';
 import { Input } from './input';
-import { parseLevel, type LevelSource } from './level/format';
+import type { Level } from './level/city';
 import { AnomalyView, Likho } from './render/actors';
 import { Effects } from './render/effects';
-import { buildLevelMesh } from './render/levelMesh';
+import { Grass, buildCityMesh } from './render/cityMesh';
 import { Post } from './render/post';
 import { buildArtefact, buildDoor, buildPickup, buildScenery, type Scenery } from './render/scenery';
 import { WeaponView } from './render/weapon';
@@ -13,7 +13,7 @@ import { RULES, World, type GameEvent } from './sim/world';
 import { BEATS } from './story';
 
 const PICKED = {
-  medkit: 'Medkit: wounds treated', ammo: '+20 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
+  medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
 };
 
 /** Connects the rules in sim/ to pictures, sound and the HUD. */
@@ -27,11 +27,13 @@ export class Game {
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly post: Post;
-  private readonly camera = new THREE.PerspectiveCamera(74, 1, 0.08, 700);
+  private readonly camera = new THREE.PerspectiveCamera(74, 1, 0.08, 1200);
   private readonly weapon = new WeaponView();
   private scene!: THREE.Scene;
   private scenery!: Scenery;
   private effects!: Effects;
+  private grass!: Grass;
+  private sun!: THREE.DirectionalLight;
   private headlamp!: THREE.SpotLight;
   private door!: THREE.Group;
   private artefact!: THREE.Group;
@@ -47,7 +49,7 @@ export class Game {
   private beep = 0;
   private stepSide = 1;
 
-  constructor(canvas: HTMLCanvasElement, private readonly source: LevelSource) {
+  constructor(canvas: HTMLCanvasElement, private readonly level: Level) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -61,40 +63,44 @@ export class Game {
     this.resize();
   }
 
-  restart(): void {
+  /** Starts over, or from the last checkpoint. */
+  restart(fromCheckpoint = false): void {
+    const saved = fromCheckpoint ? this.world.saved : null;
     if (this.scene) this.dispose();
-    this.world = new World(parseLevel(this.source));
+    this.world = new World(this.level);
     const w = this.world;
-    this.input.yaw = 0;
+    if (saved) w.load(saved);
+    this.input.yaw = w.yaw;
     this.input.pitch = 0;
     this.input.clear();
     this.hud.reset();
-    this.played.clear();
+    if (!saved) this.played.clear();
     this.likhos.clear();
     this.bolts.clear();
     this.shake = this.hurt = 0;
     this.post.uniforms.dead.value = 0;
 
     const scene = (this.scene = new THREE.Scene());
-    scene.fog = new THREE.FogExp2(0x4a3a22, 0.0135);
+    scene.fog = new THREE.FogExp2(0x5a472a, 0.0044);
     scene.add(new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5));
     const sun = new THREE.DirectionalLight(0xffa860, 3);
-    const middle = new THREE.Vector3(54, 0, 46);
-    sun.position.copy(middle).add(new THREE.Vector3(-46, 62, 26));
-    sun.target.position.copy(middle);
+    this.sun = sun;
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 190 });
-    sun.shadow.normalBias = 0.12;
-    scene.add(sun, sun.target, buildLevelMesh(w.level));
+    Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 420 });
+    sun.shadow.normalBias = 0.2;
+    scene.add(sun, sun.target, buildCityMesh(w.level));
+    this.grass = new Grass(w.level);
+    scene.add(this.grass.mesh);
 
     this.scenery = buildScenery(w.level, scene);
     this.effects = new Effects(scene);
-    this.headlamp = new THREE.SpotLight(0xffe2b8, 60, 34, 0.6, 0.7, 1.4);
+    this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
 
     this.door = buildDoor();
     this.door.position.set(w.door.x, 0, w.door.z);
+    this.door.rotation.y = w.level.door.turn;
     this.artefact = buildArtefact();
     this.artefactLight = new THREE.PointLight(0xffa850, 6, 12);
     this.artefact.add(this.artefactLight);
@@ -109,7 +115,6 @@ export class Game {
       scene.add(view.root);
       return view;
     });
-    this.renderer.shadowMap.needsUpdate = true;
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.likho(m.id);
     this.renderer.setRenderTarget(this.post.target);
@@ -155,6 +160,7 @@ export class Game {
       for (const beat of BEATS) {
         if (this.played.has(beat.id) || !beat.when(w)) continue;
         this.played.add(beat.id);
+        if (beat.id === 'taken') this.hud.hush();
         this.hud.say(beat.lines, beat.id !== 'start');
       }
       this.hud.calm = this.calm;
@@ -217,16 +223,28 @@ export class Game {
       case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); break;
       case 'note': {
-        const note = this.source.notes[e.index];
+        const note = this.level.source.notes[e.index];
         s.pickup();
         this.hud.say([{ who: note.title.toUpperCase(), text: note.text }], true);
         break;
       }
       case 'artefact': s.artefact(); this.hud.toast('Everember: power restored over time, radiation too'); this.scenery.flash(); break;
+      case 'checkpoint': this.hud.toast('Checkpoint reached'); break;
       case 'doorLocked': s.denied(); this.hud.toast('No current. The door needs a power source'); break;
       case 'doorOpen': s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won'); this.onEnd(e.type === 'won'); break;
     }
+  }
+
+  /** Shadows are drawn only around the player, and again only after some walking. */
+  private moveSun(x: number, z: number): void {
+    const { position, target } = this.sun;
+    if (Math.hypot(target.position.x - x, target.position.z - z) < 14 && position.y > 1) return;
+    target.position.set(x, 0, z);
+    position.set(x - 62, 120, z + 150);
+    this.sun.updateMatrixWorld();
+    target.updateMatrixWorld();
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private draw(dt: number): void {
@@ -249,14 +267,14 @@ export class Game {
     this.headlamp.position.copy(cam.position);
     this.headlamp.target.position.copy(cam.getWorldDirection(new THREE.Vector3())).add(cam.position);
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
-    this.headlamp.intensity = w.suit.powered ? 60 * flicker : 0;
+    this.headlamp.intensity = w.suit.powered ? 34 * flicker : 0;
 
     for (const m of w.monsters) this.likho(m.id).update(m, dt, t);
     w.anomalies.forEach((a, i) => this.anomalies[i].update(a, dt, t));
     w.pickups.forEach((p, i) => {
       const g = this.pickups[i];
       g.visible = !p.taken;
-      g.position.set(p.x, p.y + 0.6 + Math.sin(t * 2 + i) * 0.08, p.z);
+      g.position.set(p.x, p.y + 1 + Math.sin(t * 2 + i) * 0.08, p.z);
       g.rotation.y = t * 1.2;
     });
     const seen = new Set<number>();
@@ -277,12 +295,13 @@ export class Game {
     this.artefact.rotation.set(t * 0.5, t * 0.8, 0);
     this.artefact.scale.setScalar(w.artefact.taken ? 0.0001 : 1);
     this.artefactLight.intensity = w.artefact.taken ? 0 : 6 + Math.sin(t * 3) * 2;
-    this.door.position.y = w.door.open * 3.9;
+    this.door.position.y = w.door.open * 3.3;
 
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
-    const cell = w.level.cells[w.grid.cellIndexAt(w.x, w.z)];
-    this.weapon.update(w, dt, cell.light < 1);
+    this.weapon.update(w, dt, w.y < -0.2);
+    this.grass.update(w.x, w.z);
+    this.moveSun(w.x, w.z);
 
     const u = this.post.uniforms;
     u.time.value = t % 1000;

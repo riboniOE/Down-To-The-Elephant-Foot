@@ -1,6 +1,6 @@
-import { CELL, type EntityKind, type Level } from '../level/format';
-import { Grid } from './grid';
+import type { Level } from '../level/city';
 import { Suit } from './suit';
+import { Terrain } from './terrain';
 
 export interface Controls {
   forward: number;
@@ -27,7 +27,7 @@ export type GameEvent =
   | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead'; at: Point }
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'note'; index: number }
-  | { type: 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' };
+  | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' };
 
 export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power';
 
@@ -42,15 +42,15 @@ export interface Monster {
   moving: boolean;
 }
 
-export interface Anomaly { x: number; z: number; cell: number; state: 'armed' | 'firing' | 'dormant'; timer: number }
+export interface Anomaly { x: number; z: number; state: 'armed' | 'firing' | 'dormant'; timer: number }
 export interface Bolt extends Point { id: number; vx: number; vy: number; vz: number; life: number }
 export interface Pickup { kind: PickupKind; x: number; z: number; y: number; taken: boolean }
 
 export const RULES = {
   eye: 1.95,
   radius: 0.65,
-  walk: 5,
-  sprint: 7.8,
+  walk: 5.6,
+  sprint: 8.8,
   magazine: 10,
   slugDamage: 36,
   monsterHeight: 2.4,
@@ -60,25 +60,24 @@ export const RULES = {
   anomalyFuse: 0.9,
   anomalyRest: 5,
   anomalyDamage: 70,
-  useRange: 3.2,
+  useRange: 3.8,
 };
 
-/** How far north of the artefact the ferris wheel stands. */
-export const WHEEL_OFFSET = 8.2;
-
-const SOLID_PROPS: Partial<Record<EntityKind, number>> = { tree: 0.35, car: 1.35, lamp: 0.2, barrel: 0.45 };
+/** What a checkpoint remembers. */
+type Saved = Pick<World, 'x' | 'z' | 'yaw' | 'magazine' | 'reserve' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached'>
+  & { health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
 export class World {
-  readonly grid: Grid;
+  readonly terrain: Terrain;
   readonly suit = new Suit();
-  readonly monsters: Monster[] = [];
+  monsters: Monster[] = [];
   readonly anomalies: Anomaly[] = [];
   readonly bolts: Bolt[] = [];
-  readonly pickups: Pickup[] = [];
-  readonly notes: { x: number; z: number; read: boolean }[] = [];
+  pickups: Pickup[] = [];
+  notes: { x: number; z: number; read: boolean }[] = [];
   readonly door: { x: number; z: number; open: number; opening: boolean };
-  readonly artefact: { x: number; z: number; taken: boolean };
+  artefact: { x: number; z: number; taken: boolean };
   readonly exit: { x: number; z: number };
 
   x = 0; z = 0; y = 0;
@@ -86,9 +85,12 @@ export class World {
   speed = 0;
   sprinting = false;
   magazine = RULES.magazine;
-  reserve = 30;
+  reserve = 60;
   reloading = 0;
   time = 0;
+  /** How many checkpoints have been passed. */
+  reached = 0;
+  saved: Saved | null = null;
   kills = 0;
   status: 'playing' | 'dead' | 'won' = 'playing';
   /** Radiation at the player's position, per second and before shielding. */
@@ -105,41 +107,50 @@ export class World {
   private distancesKey = '';
 
   constructor(readonly level: Level, private readonly random: () => number = Math.random) {
-    this.grid = new Grid(level);
-    let door, artefact, exit;
-    for (const e of level.entities) {
-      const at = { x: e.x, z: e.z };
-      const solid = SOLID_PROPS[e.kind];
-      if (solid) this.grid.obstacles.push({ ...at, r: solid });
-      switch (e.kind) {
-        case 'player': this.x = e.x; this.z = e.z; break;
-        case 'monster': this.spawn(e.x, e.z); break;
-        case 'anomaly':
-          this.anomalies.push({ ...at, cell: this.grid.index(e.col, e.row), state: 'armed', timer: 0 });
-          break;
-        case 'artefact':
-          artefact = { ...at, taken: false };
-          // Feet of the big wheel, which is drawn behind the artefact.
-          for (const lx of [-5, 5]) for (const lz of [-2, 2]) {
-            this.grid.obstacles.push({ x: e.x + lx, z: e.z - WHEEL_OFFSET + lz, r: 0.35 });
-          }
-          break;
-        case 'door':
-          door = { ...at, open: 0, opening: false };
-          this.grid.closedDoor = this.grid.index(e.col, e.row);
-          break;
-        case 'exit': exit = at; break;
-        case 'note': this.notes.push({ ...at, read: false }); break;
-        case 'medkit': case 'ammo': case 'iodine': case 'power':
-          this.pickups.push({ kind: e.kind, ...at, y: this.grid.floorAt(e.x, e.z), taken: false });
-          break;
+    this.terrain = new Terrain(level);
+    const { start, artefact } = level.source;
+    [this.x, this.z] = start.at;
+    this.yaw = start.yaw;
+    this.artefact = { x: artefact[0], z: artefact[1], taken: false };
+    this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
+    this.exit = level.exit;
+    for (const { kind, x, z } of level.entities) {
+      if (kind === 'monster') this.spawn(x, z);
+      else if (kind === 'anomaly') this.anomalies.push({ x, z, state: 'armed', timer: 0 });
+      else if (kind === 'note') this.notes.push({ x, z, read: false });
+      else if (kind === 'medkit' || kind === 'ammo' || kind === 'iodine' || kind === 'power') {
+        this.pickups.push({ kind, x, z, y: 0, taken: false });
       }
     }
-    if (!door || !artefact || !exit) throw new Error('A level needs a door, an artefact and an exit');
-    this.door = door;
-    this.artefact = artefact;
-    this.exit = exit;
-    this.y = this.grid.floorAt(this.x, this.z);
+  }
+
+  /** Remembers this moment, so that dying does not mean starting over. */
+  private save(): void {
+    const { x, z, yaw, magazine, reserve, time, kills, monsters, notes, pickups, artefact, reached, suit } = this;
+    this.saved = structuredClone({
+      x, z, yaw, magazine, time, kills, monsters, notes, pickups, artefact, reached,
+      // A checkpoint in hopeless shape would be a trap.
+      reserve: Math.max(30, reserve), health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
+    });
+    this.events.push({ type: 'checkpoint' });
+  }
+
+  /** Puts a fresh world in the state of an earlier checkpoint. */
+  load(saved: Saved): void {
+    const { health, power, rads, ...rest } = structuredClone(saved);
+    Object.assign(this, rest);
+    Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads });
+    this.nextId = Math.max(this.nextId, ...this.monsters.map((m) => m.id + 1));
+    // Give the player a moment before anything is close enough to strike.
+    this.monsters = this.monsters.filter((m) => m.state === 'dead' || this.distance(m) > 12);
+    this.saved = saved;
+  }
+
+  private checkpoints(): void {
+    const done = this.artefact.taken ? 2 : this.z < 115 ? 1 : 0;
+    if (done <= this.reached || this.anomalies.some((a) => this.distance(a) < 6)) return;
+    this.reached = done;
+    this.save();
   }
 
   /** Where the story wants the player to go next. */
@@ -162,7 +173,7 @@ export class World {
   doseAt(x: number, z: number): number {
     let dose = 0;
     for (const zone of this.level.source.radiation) {
-      const d = Math.hypot(x - (zone.col + 0.5) * CELL, z - (zone.row + 0.5) * CELL);
+      const d = Math.hypot(x - zone.at[0], z - zone.at[1]);
       dose += zone.rate * Math.max(0, 1 - d / zone.radius);
     }
     return dose;
@@ -170,7 +181,7 @@ export class World {
 
   spawn(x: number, z: number): Monster {
     const m: Monster = {
-      id: this.nextId++, x, z, y: this.grid.floorAt(x, z), yaw: this.random() * 6.28,
+      id: this.nextId++, x, z, y: this.terrain.floorAt(x, z), yaw: this.random() * 6.28,
       hp: 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
@@ -191,10 +202,11 @@ export class World {
     this.updateMonsters(dt);
     this.collect();
     this.updateSuit(dt);
+    this.checkpoints();
 
     if (this.door.opening && this.door.open < 1) {
       this.door.open = Math.min(1, this.door.open + dt / 2.2);
-      if (this.door.open >= 0.8) this.grid.closedDoor = -1;
+      if (this.door.open >= 0.8) this.terrain.doorShut = false;
     }
     if (this.suit.dead) {
       this.status = 'dead';
@@ -214,13 +226,13 @@ export class World {
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
     const from = { x: this.x, z: this.z };
-    const to = this.grid.move(this.x, this.z, dx, dz, RULES.radius, this.y);
+    const to = this.terrain.move(this.x, this.z, dx, dz, RULES.radius, this.y);
     this.x = to.x;
     this.z = to.z;
     const moved = Math.hypot(to.x - from.x, to.z - from.z);
     this.speed = moved / dt;
-    this.y += (this.grid.floorAt(this.x, this.z) - this.y) * Math.min(1, dt * 12);
-    if (this.sprinting && moved > 0) this.suit.drain(4 * dt);
+    this.y += (this.terrain.floorAt(this.x, this.z) - this.y) * Math.min(1, dt * 12);
+    if (this.sprinting && moved > 0) this.suit.drain(2.5 * dt);
     this.stride += moved;
     if (this.stride > 2.6) {
       this.stride = 0;
@@ -233,10 +245,7 @@ export class World {
     if (target === 'artefact') {
       this.artefact.taken = true;
       this.events.push({ type: 'artefact' });
-      for (const [col, row] of this.level.source.ambush) {
-        const m = this.spawn((col + 0.5) * CELL, (row + 0.5) * CELL);
-        m.state = 'chase';
-      }
+      for (const [x, z] of this.level.source.ambush) this.spawn(x, z).state = 'chase';
     } else if (target === 'door') {
       if (this.artefact.taken) {
         this.door.opening = true;
@@ -292,7 +301,7 @@ export class World {
     this.magazine--;
     const d = this.aim;
     const from = { x: this.x, y: this.y + RULES.eye, z: this.z };
-    const wall = this.grid.raycast(from.x, from.y, from.z, d.x, d.y, d.z, 120);
+    const wall = this.terrain.raycast(from.x, from.y, from.z, d.x, d.y, d.z, 120);
     let range = wall ? wall.t : 120;
     let victim: Monster | null = null;
     for (const m of this.monsters) {
@@ -340,7 +349,7 @@ export class World {
       if (speed < 0.3) continue;
       b.vy -= 16 * dt;
       const v = Math.hypot(b.vx, b.vy, b.vz);
-      const hit = this.grid.raycast(b.x, b.y, b.z, b.vx / v, b.vy / v, b.vz / v, v * dt);
+      const hit = this.terrain.raycast(b.x, b.y, b.z, b.vx / v, b.vy / v, b.vz / v, v * dt);
       if (!hit) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; continue; }
       b.x = hit.x + hit.nx * 0.05; b.y = hit.y + hit.ny * 0.05; b.z = hit.z + hit.nz * 0.05;
       const into = b.vx * hit.nx + b.vy * hit.ny + b.vz * hit.nz;
@@ -371,7 +380,7 @@ export class World {
           const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
           if (d > RULES.anomalyPull || d < 0.1) return;
           const step = Math.min(d, strength * dt);
-          const to = this.grid.move(p.x, p.z, (dx / d) * step, (dz / d) * step, r, p.y);
+          const to = this.terrain.move(p.x, p.z, (dx / d) * step, (dz / d) * step, r, p.y);
           p.x = to.x; p.z = to.z;
         };
         pull(this, RULES.radius, 3.4);
@@ -392,10 +401,10 @@ export class World {
   }
 
   private updateMonsters(dt: number): void {
-    const key = `${this.grid.cellIndexAt(this.x, this.z)}/${this.grid.closedDoor}`;
+    const key = `${this.terrain.cellAt(this.x, this.z)}/${this.terrain.doorShut}`;
     if (key !== this.distancesKey) {
       this.distancesKey = key;
-      this.distances = this.grid.distancesTo(this.x, this.z, new Set(this.anomalies.map((a) => a.cell)));
+      this.distances = this.terrain.distancesTo(this.x, this.z, this.anomalies, 130);
     }
     for (const m of this.monsters) {
       m.timer += m.state === 'dead' ? dt : -dt;
@@ -404,10 +413,10 @@ export class World {
       m.cooldown -= dt;
       const d = this.distance(m);
       const eye = m.y + 2;
-      const sees = d < 26 && this.grid.canSee(m.x, eye, m.z, this.x, this.y + 1.6, this.z);
+      const sees = d < 32 && this.terrain.canSee(m.x, eye, m.z, this.x, this.y + 1.6, this.z);
 
       if (m.state === 'idle') {
-        if (sees && d < 19) this.wake(m);
+        if (sees && d < 24) this.wake(m);
         continue;
       }
       if (m.state === 'stagger') {
@@ -438,7 +447,7 @@ export class World {
         continue;
       }
       // In plain sight they come straight at you, even through an anomaly.
-      const target = sees ? this : this.grid.nextStep(m.x, m.z, this.distances);
+      const target = sees ? this : this.terrain.nextStep(m.x, m.z, this.distances);
       if (!target) continue;
       let dx = target.x - m.x, dz = target.z - m.z;
       const length = Math.hypot(dx, dz) || 1;
@@ -449,9 +458,9 @@ export class World {
         if (od < 1.5 && od > 0.01) { dx += (ox / od) * 0.7; dz += (oz / od) * 0.7; }
       }
       const step = RULES.monsterSpeed * dt;
-      const to = this.grid.move(m.x, m.z, dx * step, dz * step, 0.5, m.y);
+      const to = this.terrain.move(m.x, m.z, dx * step, dz * step, 0.5, m.y);
       m.x = to.x; m.z = to.z;
-      m.y += (this.grid.floorAt(m.x, m.z) - m.y) * Math.min(1, dt * 12);
+      m.y += (this.terrain.floorAt(m.x, m.z) - m.y) * Math.min(1, dt * 12);
       m.yaw = turn(m.yaw, Math.atan2(-dx, -dz), 7 * dt);
       m.moving = true;
       if (this.random() < dt * 0.22) this.events.push({ type: 'growl', at: { x: m.x, y: eye, z: m.z } });
@@ -469,7 +478,7 @@ export class World {
       if (p.kind === 'medkit') this.suit.heal(50);
       if (p.kind === 'iodine') this.suit.decontaminate(45);
       if (p.kind === 'power') this.suit.charge(60);
-      if (p.kind === 'ammo') this.reserve += 20;
+      if (p.kind === 'ammo') this.reserve += 24;
       this.events.push({ type: 'pickup', kind: p.kind });
     }
   }

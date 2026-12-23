@@ -1,71 +1,83 @@
-import type { LevelSource } from './format';
+import type { LevelSource } from './city';
 
 /**
- * Chapter one. North is up. Edit the drawing to change the level.
+ * Chapter one, on the real centre of Pripyat. Buildings and streets come from
+ * OpenStreetMap (pripyat-map.json, made by tools/import-map.mjs). Everything the
+ * game adds to them is placed here.
  *
- *   #  apartment block     H  concrete wall      F  metal fence
- *   .  asphalt             ,  grass              :  paving
- *   _  apartment floor     s  pump station       1-6 stairs going down
- *   W  radioactive sludge
- *
- *   @  player start        m  creature           a  gravity anomaly
- *   A  artefact            D  locked door        u  way down (level exit)
- *   k  medkit   b  ammo    i  iodine   p  power cell   n  note
- *   t  dead tree   c  car wreck   l  street lamp   w  burning barrel
+ * A place is [x, z]: metres east and metres south of the central square, so
+ * north is negative z.
  */
 export const PRIPYAT: LevelSource = {
   name: 'Chapter I: The Dead City',
-  map: [
-    'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
-    'HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH',
-    'HHHHHHHHHHHHu654321sssssHHHHHHHHHHHH',
-    'HHHHHHHHHHHHHHHHHHHssissHHHHHHHHHHHH',
-    'H,,,,,,,,,,,,,,,,,HHHDHHH,,,,,,,,,,H',
-    'H,,t,,,,,,::::::::::l::::,,,,t,,,,,H',
-    'H,,,,,m,,::::::::::::::::,,,,,,,,b,H',
-    '###########::::::::::::::,,,,,,m,,,H',
-    '#___#____k#::c::::::m::FFFFFFFFFFFFH',
-    '#_n_______#::::::::::::F,,,,,,,,,,,H',
-    '#___#__m__#::::::::::::F,,t,,,,,,,,H',
-    '###_####_##::::::::::::F,,,,aaa,,,,H',
-    '#_____#___#:::::w::::::F,,,,aAa,,,,H',
-    '#_b___#___#::::::::::::F,,,,aaa,,t,H',
-    '#_____#_i_#::::::::::::F,,,,,,,,,,,H',
-    '###_###_###::::::::::::a,,,m,,,,,,,H',
-    '#___p_____#::::::::::::F,,,,,,,,,,,H',
-    '#__m_______::::::::::::F,,,t,,,,k,,H',
-    '#_________#::::c:::::::FFFFFFFFFFFFH',
-    '###########::::::::::::#############',
-    '###########,,......,,,,#############',
-    '###########,,..m...,,,,#############',
-    '###########,WWWWWWWWWW,#############',
-    '###########,WWWWWWWWWW,#############',
-    '###########,,.WWWWWW,,,#############',
-    '###########,t......l,,,#############',
-    '###########,c......,,b,#############',
-    '###########,,......,,,,#############',
-    '###########,,.n....,,,,#############',
-    '###########,,..@...,,,,#############',
-    '####################################',
+  start: { at: [176, 288], yaw: 0.6 },
+  /** Going round this fence is the edge of the playable area. */
+  perimeter: [
+    [125, 335], [225, 312], [228, 265], [160, 180], [180, 100], [215, -20], [180, -95], [60, -130], [20, -225],
+    [-60, -240], [-135, -215], [-165, -130], [-155, -70], [-135, -10], [-150, 60], [-140, 110], [-125, 165],
+    [-95, 215], [-70, 245], [-5, 245], [70, 252],
+  ],
+  /** Fences inside the area. The gap between the two is the way into the park. */
+  fences: [
+    [[-158, -75], [-110, -78], [-60, -110]],
+    [[-56, -112.6], [-30, -130], [-35, -236]],
+  ],
+  /** Squares the map does not outline. Weeds have broken through them. */
+  plazas: [
+    [[4, -22], [40, -28], [70, -8], [88, 20], [82, 98], [50, 118], [-14, 142], [-36, 92], [-52, 56], [-70, 26]],
+    [[-126, -214], [-62, -226], [-44, -168], [-57, -113], [-116, -88], [-146, -130]],
+  ],
+  /** Where the white columns of the Palace of Culture stand, from one end of its front to the other. */
+  columns: { from: [-41, 14.4], to: [5.4, -17.6], count: 13, height: 11.4 },
+  sludge: [
+    [[88, 196], [101, 187], [113, 189], [131, 183], [143, 196], [139, 208], [121, 211], [112, 219], [95, 212]],
+    [[-112, -186], [-103, -190], [-98, -183], [-104, -177], [-113, -179]],
   ],
   radiation: [
-    { col: 16.5, row: 22.6, radius: 24, rate: 7 },
-    { col: 29, row: 12, radius: 13, rate: 3 },
-    { col: 12, row: 2, radius: 14, rate: 7 },
+    { at: [116, 200], radius: 34, rate: 7 },
+    { at: [-85, -190], radius: 46, rate: 3 },
+    { at: [46, 199], radius: 9, rate: 6 },
   ],
-  ambush: [[12, 6], [15, 15], [20, 10]],
+  wheel: { at: [-85.7, -199.2], turn: 0.55 },
+  artefact: [-78, -184],
+  /** Loose anomalies. A ring of eight always surrounds the artefact. */
+  anomalies: [[-58, -111.3], [-86, -135], [-66, -158], [24, -28], [47, -23]],
+  station: { corner: [46.5, 189.8], along: [55.3, 202.6] },
+  monsters: [
+    [96, 150], [22, 62], [66, 18], [-22, 168], [12, 78], [38, -62], [128, -88], [-28, -112],
+    [-104, -142], [-46, -196], [-118, -92],
+  ],
+  /** Where more creatures arrive once the artefact is taken. */
+  ambush: [[-44, -128], [-116, -160], [18, -56], [58, 160]],
+  medkits: [[-128, -110], [70, 118], [-20, -60]],
+  ammo: [[150, 246], [30, 120], [36, -44], [-50, -136], [-112, -205], [-60, -150], [50, 178]],
+  iodine: [[84, 172], [-52, -170], [30, 186]],
+  power: [[-20, 40], [-98, -122]],
+  cars: [
+    [182, 268], [140, 232], [128, 226], [82, 128], [58, 98], [34, 140], [-14, 172], [84, 44], [104, 4], [124, -22],
+    [92, 78], [66, 146],
+  ],
+  barrels: [[44, 86], [-44, -122], [76, 160]],
   notes: [
-    // Ordered top to bottom as they appear on the map.
     {
-      title: 'School notebook, flat 12',
+      at: [172, 280],
+      title: 'Expedition tag, wired to a post',
+      text: 'Pump station by the square is locked and dead. No grid, no generator. We need a source that does not run out. '
+        + 'If you read this, do not stand in the green water, and do not trust a clear radio.',
+    },
+    {
+      at: [-50, -104],
+      title: 'School notebook',
       text: 'Papa says the ring by the big wheel is asleep, not empty. Throw something first. '
         + 'If the air folds, count to five and run through while it is resting. '
         + 'The warm stone in the middle keeps our torch lit without a battery.',
     },
-    {
-      title: 'Expedition tag, wired to a post',
-      text: 'Pump station door is dead. No grid, no generator. We need a source that does not run out. '
-        + 'If you read this, do not stand in the green water, and do not trust a clear radio.',
-    },
+  ],
+  signs: [
+    { lines: ['ПРИПЯТЬ', '1970'], at: [158, 266], y: 2, width: 5, height: 1.9, turn: 0.72, board: true },
+    { lines: ['ПАЛАЦ КУЛЬТУРИ ЕНЕРГЕТИК'], at: [-20.3, -5.2], y: 15, width: 50, height: 4.2, turn: 0.605, dark: true },
+    { lines: ['ГОТЕЛЬ ПОЛІССЯ'], at: [88.6, -48.7], y: 23, width: 30, height: 4, turn: -0.97, dark: true },
+    { lines: ['ХАЙ БУДЕ АТОМ РОБІТНИКОМ,', 'А НЕ СОЛДАТОМ'], at: [-174, 158], y: 31, width: 76, height: 8, turn: 2.15, dark: true },
+    { lines: ['КИДАЙ БОЛТ', 'THROW A BOLT'], at: [-64.1, -107.1], y: 1.6, width: 2.9, height: 1.4, turn: 0.57 },
   ],
 };

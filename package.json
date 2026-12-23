@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --open",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "import-map": "node tools/import-map.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

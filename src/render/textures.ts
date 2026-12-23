@@ -1,15 +1,6 @@
 import * as THREE from 'three';
-import type { Surface } from '../level/format';
-
-/** Small repeatable random numbers, so the city looks the same every time. */
-export function seeded(seed: number): () => number {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import type { Surface } from '../level/shapes';
+import { seeded } from '../random';
 
 type Ctx = CanvasRenderingContext2D;
 type RGB = [number, number, number];
@@ -147,17 +138,33 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     }
     crack(g, r, 'rgba(20,20,16,.8)', 40);
   }],
-  lino: [S, S, (g, r) => {
-    grime(g, r, [104, 74, 54], 18, 20, 0.25);
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-      if ((x + y) % 2) { g.fillStyle = 'rgba(210,190,150,.2)'; g.fillRect(x * 8, y * 8, 8, 8); }
+  glass: [S, S, (g, r) => {
+    // The glazed fronts of the city's public buildings, one storey of four metres.
+    grime(g, r, [134, 130, 118], 18, 14, 0.16);
+    g.fillStyle = '#0b1012'; g.fillRect(0, 10, S, 44);
+    for (let i = 0; i < 4; i++) {
+      const x = i * 16;
+      if (r() < 0.6) {
+        g.fillStyle = `rgba(${100 + r() * 50},${125 + r() * 35},${120 + r() * 20},.6)`;
+        g.beginPath(); g.moveTo(x, 10); g.lineTo(x + 16, 10); g.lineTo(x + 16, 14 + r() * 38);
+        g.lineTo(x + 5 + r() * 8, 16 + r() * 36); g.lineTo(x, 14 + r() * 38); g.fill();
+      }
+      g.fillStyle = '#8d8a7b'; g.fillRect(x, 10, 2, 44);
     }
-    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(190,185,170,${r() * 0.7})`; g.fillRect(r() * S, r() * S, 1 + r() * 3, 1 + r() * 2); }
+    g.fillStyle = '#8d8a7b'; g.fillRect(0, 26, S, 1);
+    g.fillStyle = 'rgba(20,18,15,.6)'; g.fillRect(0, 0, S, 1); g.fillRect(0, 54, S, 1);
+    streaks(g, r, 10, 'rgba(60,35,18,.45)');
   }],
-  plaster: [S, S, (g, r) => {
-    grime(g, r, [128, 134, 116], 16, 20, 0.2);
-    g.fillStyle = 'rgba(52,86,82,.75)'; g.fillRect(0, S * 0.52, S, S);
-    for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(150,142,122,.8)'; g.fillRect(r() * S, r() * S, 2 + r() * 7, 2 + r() * 7); }
+  brick: [S, S, (g, r) => {
+    grime(g, r, [138, 126, 106], 20, 18, 0.18);
+    for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) {
+      const o = y % 2 ? 4 : 0;
+      g.fillStyle = `rgba(${90 + r() * 60},${70 + r() * 40},50,${r() * 0.3})`; g.fillRect(x * 8 + o, y * 4, 8, 4);
+      g.fillStyle = 'rgba(40,34,26,.4)'; g.fillRect(x * 8 + o, y * 4, 1, 4);
+    }
+    g.fillStyle = 'rgba(40,34,26,.4)';
+    for (let y = 0; y < 16; y++) g.fillRect(0, y * 4, S, 1);
+    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(166,158,138,.55)'; g.fillRect(r() * S, r() * S, 6 + r() * 14, 4 + r() * 10); }
     streaks(g, r, 12, 'rgba(50,40,20,.5)');
   }],
   sludge: [S, S, (g, r) => {
@@ -170,7 +177,7 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
 /** World size covered by one repeat of each texture. */
 export const TILE: Record<Surface, [number, number]> = {
   panel: [12, 15], concrete: [3, 3], fence: [2.7, 2.7], asphalt: [3, 3], grass: [3, 3],
-  paving: [3, 3], lino: [3, 3], plaster: [3.2, 3.2], sludge: [3, 3], roof: [3, 3],
+  paving: [3, 3], glass: [4, 4.6], brick: [3, 3], sludge: [3, 3], roof: [3, 3],
 };
 
 export function surfaceMaterials(): Record<Surface, THREE.MeshLambertMaterial> {
@@ -213,7 +220,7 @@ export function signTexture(lines: string[], ink: string, paper: string | null, 
     if (paper) { g.fillStyle = paper; g.fillRect(0, 0, w, h); }
     g.fillStyle = ink;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const size = Math.min(h / lines.length * 0.8, 40);
+    const size = (h / lines.length) * 0.8;
     g.font = `bold ${size}px Arial, sans-serif`;
     lines.forEach((line, i) => g.fillText(line, w / 2, (h / lines.length) * (i + 0.55), w - 12));
     if (paper) streaks(g, r, 26, 'rgba(90,50,20,.7)');

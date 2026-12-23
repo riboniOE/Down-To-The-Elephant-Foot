@@ -41,6 +41,8 @@ export class Hud {
     if (urgent) { this.lines.unshift(...lines); this.hold = Math.min(this.hold, 0.8); }
     else this.lines.push(...lines);
   }
+  /** Drops lines still waiting, for when events have overtaken them. */
+  hush(): void { this.lines.length = 0; this.hold = Math.min(this.hold, 0.8); }
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
   hit(): void { this.hitTime = 0.12; }
 

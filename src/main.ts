@@ -1,5 +1,7 @@
 import { Game } from './game';
+import { buildCity, type MapData } from './level/city';
 import { PRIPYAT } from './level/pripyat';
+import mapData from './level/pripyat-map.json';
 import { ENDING } from './story';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -8,7 +10,7 @@ const sensitivity = $<HTMLInputElement>('sensitivity'), calm = $<HTMLInputElemen
 
 let game: Game;
 try {
-  game = new Game($<HTMLCanvasElement>('view'), PRIPYAT);
+  game = new Game($<HTMLCanvasElement>('view'), buildCity(mapData as MapData, PRIPYAT));
 } catch (error) {
   $('message').textContent = 'This browser could not start 3D graphics (WebGL). Try a current Chrome, Safari or Firefox.';
   play.hidden = true;
@@ -16,7 +18,8 @@ try {
 }
 
 let playing = false;
-let finished = false;
+/** Set when the run is over: where the next one begins. */
+let next: 'start' | 'checkpoint' | null = null;
 
 function openMenu(subtitle: string, message: string, button: string): void {
   playing = false;
@@ -30,7 +33,7 @@ function openMenu(subtitle: string, message: string, button: string): void {
 }
 
 function resume(): void {
-  if (finished) { game.restart(); finished = false; }
+  if (next) { game.restart(next === 'checkpoint'); next = null; }
   menu.hidden = true;
   game.hud.show(true);
   game.sound.start();
@@ -47,7 +50,7 @@ function pause(): void {
 }
 
 game.onEnd = (won) => {
-  finished = true;
+  next = !won && game.world.saved ? 'checkpoint' : 'start';
   playing = false;
   game.input.enabled = false;
   const w = game.world;
@@ -55,7 +58,7 @@ game.onEnd = (won) => {
   setTimeout(() => {
     game.hud.show(false);
     if (won) openMenu('End of chapter I', `${ENDING} Time ${minutes}:${seconds}, ${w.kills} creatures put down, dose ${Math.round(w.suit.rads)}.`, 'Play again');
-    else openMenu('You stay in the Zone', w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', 'Try again');
+    else openMenu('You stay in the Zone', w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
   }, won ? 900 : 2200);
 };
 

@@ -8,7 +8,7 @@ You are Sapper, in salvaged power armour. Vera talks to you by radio from outsid
 
 | Chapter | Place | What happens |
 | --- | --- | --- |
-| I. The Dead City (built) | Pripyat | Take the Everember, an artefact that gives endless current, and use it to open the pump station |
+| I. The Dead City (built) | The real centre of Pripyat | Walk up the avenue, find the Everember by the Ferris wheel, and use its endless current to open the pump station by the square |
 | II. The Long Pipe | Service tunnels and the Red Forest | No radio. The first voice that answers is not Vera |
 | III. Block Four | Turbine hall and control room | The Zone starts to repeat the night of the explosion |
 | IV. The Foot | The corridors under the reactor | Find out what the artefacts are, and choose what to do with the one you carry |

@@ -10,7 +10,7 @@ export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[]
     lines: [
       { who: 'VERA', text: 'Sapper, this is Vera. Your suit is awake, so I will take it that you are too.' },
       { who: 'VERA', text: 'Ten years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
-      { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. Start with the pump station, north side of the city.' },
+      { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. Start with the pump station by the central square, up this avenue.' },
     ],
   },
   {
@@ -26,8 +26,16 @@ export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[]
     lines: [{ who: 'VERA', text: 'Static on your line means a Likho is near. One eye. Aim for it.' }],
   },
   {
+    id: 'square',
+    when: (w) => w.z < 118 && !w.artefact.taken,
+    lines: [
+      { who: 'VERA', text: 'Central square. You passed the pump station at the end of the avenue. Its lock is dead.' },
+      { who: 'VERA', text: 'My detector shows a power source past the Palace of Culture, in the amusement park. Look for the wheel.' },
+    ],
+  },
+  {
     id: 'anomaly',
-    when: (w) => w.anomalies.some((a) => w.distance(a) < 11),
+    when: (w) => w.anomalies.some((a) => w.distance(a) < 13),
     lines: [
       { who: 'VERA', text: 'Stop. See the grit turning in the air? That will fold you in half, armour and all.' },
       { who: 'VERA', text: 'Throw a bolt into it. Once it has fired it sleeps for five seconds. Then run.' },
@@ -43,7 +51,7 @@ export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[]
     when: (w) => w.artefact.taken,
     lines: [
       { who: 'VERA', text: 'It is feeding your suit. It is also poisoning you, slowly. Nothing here is a gift.' },
-      { who: 'VERA', text: 'And they heard it. Get out of the ring and up to the pump station. Move.' },
+      { who: 'VERA', text: 'And they heard it. Get out of the ring and back to the pump station by the square. Move.' },
     ],
   },
   {
@@ -57,8 +65,8 @@ export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[]
 ];
 
 export function objective(w: World): string {
-  if (!w.artefact.taken) return 'Find a power source: the Everember, under the big wheel';
-  if (!w.door.opening) return 'Take the Everember to the pump station door';
+  if (!w.artefact.taken) return 'Find a power source: the Everember, by the big wheel in the park';
+  if (!w.door.opening) return 'Take the Everember back to the pump station, by the square';
   return 'Go down the stairs';
 }
 
