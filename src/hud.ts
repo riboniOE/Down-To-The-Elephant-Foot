@@ -4,7 +4,7 @@ import { objective } from './story';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { artefact: 'E  Take the Everember', door: 'E  Open the door', note: 'E  Read' };
+const PROMPTS = { artefact: 'Take the Everember', door: 'Open the door', note: 'Read' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -62,7 +62,10 @@ export class Hud {
     $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = ` / ${w.reserve}`;
     $('objective').textContent = objective(w);
-    $('prompt').textContent = w.usable ? PROMPTS[w.usable] : '';
+    const prompt = w.usable ? PROMPTS[w.usable] : '';
+    $('prompt').textContent = prompt && `E  ${prompt}`;
+    $('use').textContent = prompt;
+    $('use').hidden = !prompt;
 
     const width = $('strip').parentElement!.clientWidth;
     // Yaw grows to the left, compass bearings grow to the right.
