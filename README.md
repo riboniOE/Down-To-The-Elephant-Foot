@@ -39,6 +39,9 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
 drags to look. Buttons fire, throw bolts, reload, and take or open things.
 
+Android phones and iPads fill the screen by themselves. iPhones allow that only for games opened from the Home Screen:
+in Safari, tap Share, then "Add to Home Screen", keep "Open as Web App" on, and open the game from its icon.
+
 ## Put it on the web
 
 `.github/workflows/pages.yml` tests, builds and publishes the game to GitHub Pages after every change on `main`.

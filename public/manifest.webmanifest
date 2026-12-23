@@ -1,0 +1,19 @@
+{
+  "name": "Down To The Elephant’s Foot",
+  "short_name": "Elephant’s Foot",
+  "description": "A first-person shooter in your browser, set in the real streets of Pripyat.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0d0c0a",
+  "theme_color": "#0d0c0a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

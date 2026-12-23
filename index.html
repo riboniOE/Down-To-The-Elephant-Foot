@@ -11,7 +11,10 @@
   <meta name="description" content="A first-person shooter in your browser, set in the real streets of Pripyat. Go down to the Elephant’s Foot.">
   <meta property="og:title" content="Down To The Elephant’s Foot">
   <meta property="og:description" content="A first-person shooter in your browser, set in the real streets of Pripyat.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23140f08'/><circle cx='8' cy='8' r='4' fill='%23ffb347'/></svg>">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Elephant’s Foot">
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -45,6 +48,7 @@
     <button id="fire">Fire</button>
   </div>
   <button id="pause" aria-label="Pause"></button>
+  <button id="fill" aria-label="Full screen"></button>
   <div id="turn"><b></b><p>Turn your screen sideways</p></div>
   <div id="intro" hidden>
     <div id="introBlack"></div>
@@ -58,6 +62,10 @@
       <h2 id="subtitle">Chapter I: The Dead City</h2>
       <p id="message">Pripyat, ten years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.</p>
       <button id="play">Enter the Zone</button>
+      <div class="home">
+        <b>Play it full screen</b>
+        <p>iPhones only do this from the Home Screen. Tap Share (in Safari it may be behind the ••• button), then “Add to Home Screen”. Keep “Open as Web App” on, tap Add, and open the game from its new icon.</p>
+      </div>
       <dl class="keys">
         <div><dt>W A S D</dt><dd>Walk</dd></div>
         <div><dt>Mouse</dt><dd>Look (or left and right arrows)</dd></div>
