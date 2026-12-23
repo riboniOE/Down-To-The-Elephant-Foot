@@ -1,0 +1,70 @@
+import * as THREE from 'three';
+
+/** Lines of picture height. Low on purpose: it gives the chunky nineties look. */
+const LINES = 380;
+
+const FRAGMENT = `
+varying vec2 at; uniform sampler2D picture; uniform vec2 size;
+uniform float time, noise, hurt, gain, dead;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float bayer(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int n = i.x + i.y * 4;
+  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[n]) + 0.5) / 16.0 - 0.5; }
+void main() {
+  vec2 uv = at;
+  float tick = floor(time * 14.0);
+  // Interference pulls bands of the picture sideways.
+  float band = hash(vec2(floor(uv.y * 26.0), tick));
+  float tear = step(1.0 - noise * noise * 0.35, band);
+  uv.x += tear * (hash(vec2(tick, floor(uv.y * 26.0))) - 0.5) * 0.09 * noise;
+  uv.x += sin(uv.y * 90.0 + time * 22.0) * 0.0012 * noise;
+  vec2 split = (uv - 0.5) * (0.0015 + 0.012 * noise * noise + 0.012 * hurt);
+  vec3 c = vec3(texture2D(picture, uv + split).r, texture2D(picture, uv).g, texture2D(picture, uv - split).b);
+  c *= gain;
+  c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
+  c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  vec2 px = at * size;
+  float grain = hash(floor(px) + fract(time) * 100.0);
+  c += (grain - 0.5) * (0.035 + 0.22 * noise * noise);
+  // Ionising specks on the visor sensor.
+  c += step(1.0 - 0.006 * noise * noise, hash(floor(px * 0.5) + tick)) * vec3(0.7, 0.8, 0.6);
+  float edge = length((at - 0.5) * vec2(1.05, 1.0));
+  c *= 1.0 - smoothstep(0.42, 0.86, edge) * 0.7;
+  c = mix(c, vec3(0.55, 0.05, 0.02), hurt * smoothstep(0.15, 0.75, edge) * 0.8);
+  float grey = dot(c, vec3(0.3, 0.59, 0.11));
+  c = mix(c, vec3(grey * 0.8, grey * 0.35, grey * 0.25), dead);
+  c = floor(c * 30.0 + 0.5 + bayer(px)) / 30.0;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+export class Post {
+  readonly target = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter,
+  });
+  readonly uniforms = {
+    picture: { value: this.target.texture }, size: { value: new THREE.Vector2() }, time: { value: 0 },
+    noise: { value: 0 }, hurt: { value: 0 }, gain: { value: 1.25 }, dead: { value: 0 },
+  };
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  constructor(private readonly renderer: THREE.WebGLRenderer) {
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    }));
+    quad.frustumCulled = false;
+    this.scene.add(quad);
+  }
+
+  resize(width: number, height: number): void {
+    const h = Math.min(LINES, height), w = Math.round((h * width) / height);
+    this.renderer.setSize(w, h, false);
+    this.target.setSize(w, h);
+    this.uniforms.size.value.set(w, h);
+  }
+
+  show(): void {
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.scene, this.camera);
+  }
+}

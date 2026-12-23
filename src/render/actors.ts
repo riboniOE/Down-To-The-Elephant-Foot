@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+import type { Anomaly, Monster } from '../sim/world';
+import { box, glow } from './scenery';
+import { grimeTexture } from './textures';
+
+const hide = new THREE.MeshLambertMaterial({ map: grimeTexture([104, 92, 80], 21) });
+const cloth = new THREE.MeshLambertMaterial({ map: grimeTexture([52, 48, 42], 22) });
+const bone = new THREE.MeshLambertMaterial({ map: grimeTexture([168, 156, 130], 23) });
+
+/** The Likho: a one-eyed bringer of misfortune from Slavic folklore. */
+export class Likho {
+  readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly head = new THREE.Group();
+  private readonly arms: THREE.Group[] = [];
+  private readonly legs: THREE.Group[] = [];
+  private readonly eye: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private phase = Math.random() * 6;
+  private flinch = 0;
+  /** How far the head is tilted up. */
+  gaze = 0;
+
+  constructor() {
+    this.root.add(this.body);
+    box(this.body, cloth, [0.5, 0.35, 0.32], [0, 1.08, 0]);
+    box(this.body, hide, [0.42, 0.55, 0.28], [0, 1.45, -0.05], [-0.25, 0, 0]);
+    box(this.body, hide, [0.72, 0.34, 0.36], [0, 1.8, -0.14], [-0.45, 0, 0]);
+    for (let i = 0; i < 4; i++) {
+      box(this.body, bone, [0.5 - i * 0.04, 0.05, 0.05], [0, 1.68 - i * 0.12, -0.24 + i * 0.03]);
+      box(this.body, bone, [0.07, 0.13, 0.1], [0, 1.95 - i * 0.16, 0.1 - i * 0.01], [0.5, 0, 0]);
+    }
+    for (let i = 0; i < 6; i++) box(this.body, cloth, [0.11, 0.4 + (i % 3) * 0.12, 0.03], [-0.22 + i * 0.09, 0.8, i % 2 ? 0.16 : -0.17]);
+
+    this.head.position.set(0, 1.98, -0.3);
+    this.body.add(this.head);
+    box(this.head, bone, [0.32, 0.36, 0.34], [0, 0.14, -0.04]);
+    box(this.head, hide, [0.34, 0.14, 0.38], [0, 0.32, 0]);
+    box(this.head, cloth, [0.26, 0.12, 0.05], [0, -0.05, -0.2]);
+    for (let i = 0; i < 4; i++) box(this.head, bone, [0.03, 0.1, 0.04], [-0.09 + i * 0.06, -0.04, -0.23]);
+    this.eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), glow(0xff5a1e, 2.5));
+    this.eye.position.set(0, 0.17, -0.2);
+    this.head.add(this.eye);
+
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.42, 1.88, -0.15);
+      box(arm, hide, [0.13, 0.72, 0.13], [0, -0.34, 0]);
+      box(arm, hide, [0.1, 0.72, 0.1], [0, -0.95, -0.12], [0.35, 0, 0]);
+      for (let i = 0; i < 3; i++) box(arm, bone, [0.03, 0.3, 0.03], [-0.05 + i * 0.05, -1.42, -0.28], [0.4, 0, 0]);
+      this.body.add(arm);
+      this.arms.push(arm);
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.16, 1, 0);
+      box(leg, cloth, [0.18, 0.52, 0.2], [0, -0.24, -0.04], [0.2, 0, 0]);
+      box(leg, hide, [0.12, 0.55, 0.13], [0, -0.72, 0], [-0.2, 0, 0]);
+      box(leg, hide, [0.14, 0.08, 0.34], [0, -0.96, -0.08]);
+      this.body.add(leg);
+      this.legs.push(leg);
+    }
+  }
+
+  hit(): void { this.flinch = 1; }
+
+  update(m: Monster, dt: number, time: number): void {
+    this.root.position.set(m.x, m.y, m.z);
+    this.root.rotation.y = m.yaw;
+    this.flinch = Math.max(0, this.flinch - dt * 4);
+    if (m.state === 'dead') {
+      const t = Math.min(1, m.timer / 0.6);
+      this.body.rotation.x = 1.5 * t * t;
+      this.body.position.y = 0.16 * t;
+      this.arms.forEach((a, i) => { a.rotation.set(-1.2 * t, 0, (i ? 1 : -1) * 0.7 * t); });
+      this.eye.material.color.setRGB(2.5 * (1 - t), 0.35 * (1 - t), 0.1 * (1 - t));
+      // Bodies sink into the ground after a while.
+      this.root.position.y -= Math.max(0, m.timer - 12) * 0.12;
+      this.root.visible = m.timer < 18;
+      return;
+    }
+    if (m.moving) this.phase += dt * 8.5;
+    const swing = m.moving ? Math.sin(this.phase) : 0;
+    this.legs[0].rotation.x = swing * 0.75;
+    this.legs[1].rotation.x = -swing * 0.75;
+    const attack = m.state === 'attack' ? 1 - m.timer / 0.45 : 0;
+    // The arms rise through the wind-up and rake down at the end.
+    const raise = attack < 0.75 ? attack / 0.75 * 2.6 : 2.6 - (attack - 0.75) * 9;
+    const hang = m.state === 'idle' ? 0.1 : 0.5;
+    this.arms[0].rotation.set(hang - swing * 0.4 + raise, 0, -0.12);
+    this.arms[1].rotation.set(hang + swing * 0.4 + raise, 0, 0.12);
+    this.body.position.y = m.moving ? Math.abs(Math.cos(this.phase)) * 0.08 : Math.sin(time * 1.6 + this.phase) * 0.02;
+    this.body.rotation.x = (m.moving ? -0.12 : 0) + this.flinch * 0.4;
+    this.head.rotation.x = this.gaze;
+    this.head.rotation.z = Math.sin(time * 0.9 + this.phase) * 0.18;
+    this.head.rotation.y = m.state === 'idle' ? Math.sin(time * 0.5 + this.phase) * 0.7 : 0;
+    this.eye.material.color.setRGB(2.5, 0.35, 0.1).multiplyScalar(0.75 + 0.25 * Math.sin(time * 9 + this.phase));
+  }
+}
+
+/** Nearly invisible: turning grit, bent air and a dark patch give it away. */
+export class AnomalyView {
+  readonly root = new THREE.Group();
+  private readonly bits: THREE.Mesh[] = [];
+  private readonly shell: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private burst = 0;
+
+  constructor(a: Anomaly) {
+    this.root.position.set(a.x, 0, a.z);
+    const patch = new THREE.Mesh(
+      new THREE.CircleGeometry(1.5, 20),
+      new THREE.MeshBasicMaterial({ color: 0x0b0a08, transparent: true, opacity: 0.5, depthWrite: false }),
+    );
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.y = 0.02;
+    this.root.add(patch);
+    for (let i = 0; i < 16; i++) {
+      const s = 0.05 + Math.random() * 0.11;
+      const bit = new THREE.Mesh(new THREE.TetrahedronGeometry(s), cloth);
+      this.root.add(bit);
+      this.bits.push(bit);
+    }
+    this.shell = new THREE.Mesh(
+      new THREE.SphereGeometry(1.35, 20, 14),
+      new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        uniforms: { time: { value: 0 }, power: { value: 0 } },
+        vertexShader: `varying vec3 n; varying vec3 e; varying vec3 p; void main() { p = position;
+          vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz);
+          gl_Position = projectionMatrix * m; }`,
+        fragmentShader: `varying vec3 n; varying vec3 e; varying vec3 p; uniform float time; uniform float power;
+          void main() { float rim = pow(1.0 - abs(dot(n, e)), 2.5);
+          float wave = 0.5 + 0.5 * sin(p.y * 9.0 - time * 5.0 + atan(p.x, p.z) * 3.0);
+          gl_FragColor = vec4(vec3(0.45, 0.62, 0.75) * rim * (0.12 + 0.22 * wave + power * 2.0), 1.0); }`,
+      }),
+    );
+    this.shell.position.y = 1.3;
+    this.root.add(this.shell);
+  }
+
+  update(a: Anomaly, dt: number, time: number): void {
+    const firing = a.state === 'firing';
+    const charge = firing ? 1 - a.timer / 0.9 : 0;
+    if (a.state === 'dormant' && a.timer > 4.9) this.burst = 1;
+    this.burst = Math.max(0, this.burst - dt * 2.5);
+    const awake = a.state === 'dormant' ? Math.max(0, 1 - a.timer) : 1;
+    this.bits.forEach((bit, i) => {
+      const spin = time * (firing ? 9 : 1.1) * (0.6 + (i % 5) * 0.15) + i * 2.4;
+      const r = (0.35 + (i % 4) * 0.33) * (1 - charge * 0.85) + this.burst * 1.5;
+      bit.position.set(Math.cos(spin) * r, (0.25 + (i % 7) * 0.32 + Math.sin(time + i) * 0.12) * awake + 0.05, Math.sin(spin) * r);
+      bit.rotation.set(spin, spin * 1.3, 0);
+    });
+    this.shell.visible = awake > 0;
+    this.shell.scale.setScalar(awake * (1 - charge * 0.6));
+    this.shell.material.uniforms.time.value = time;
+    this.shell.material.uniforms.power.value = charge;
+  }
+}
