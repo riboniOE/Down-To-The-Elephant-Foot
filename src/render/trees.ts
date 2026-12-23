@@ -4,12 +4,12 @@ import { seeded } from '../random';
 import { MAT, freeze, rod, v } from './scenery';
 import { foliage, grimeTexture } from './textures';
 
-/** Trees are drawn in squares of this size, so that those behind the viewer cost nothing. */
-const GROVE = 110;
+/** Trees are drawn in squares of this size, so that those behind the viewer cost nothing. Thin woods with many kinds take larger ones. */
+const GROVE = 110, WIDE_GROVE = 190;
 /** The haze has swallowed a tree at this distance. */
 const LOST = 390;
 
-const KINDS: Tree[] = ['bare', 'birch', 'poplar', 'pine', 'bush'];
+const KINDS: Tree[] = ['bare', 'birch', 'poplar', 'pine', 'bush', 'dead', 'snag'];
 
 /** Upright cards through the trunk, lit like the open sky lights a crown, from every side. */
 function cards(g: THREE.Group, material: THREE.Material, wide: number, high: number, y: number, count: number, turn = 0): void {
@@ -37,7 +37,8 @@ export class Woods {
     const birchBark = new THREE.MeshLambertMaterial({ map: grimeTexture([168, 164, 152], 31, 70) });
     const ochre = leaf('leaves', [150, 112, 40], 51), rust = leaf('leaves', [118, 74, 34], 52), scrub = leaf('leaves', [92, 84, 44], 53);
     const column = leaf('column', [122, 104, 44], 54), needles = leaf('needles', [58, 76, 44], 55);
-    const rnd = seeded(12);
+    const red = leaf('needles', [150, 66, 30], 56), brown = leaf('needles', [112, 60, 34], 57);
+    const rnd = seeded(12), size = level.source.deadwood ? WIDE_GROVE : GROVE;
 
     const bare = () => {
       const g = new THREE.Group();
@@ -84,8 +85,25 @@ export class Woods {
       cards(g, scrub, 2.6, 2, -0.25, 3, rnd());
       return g;
     };
+    // A pine that the radiation killed: the needles turned red and stayed on, or only the trunk is left.
+    const dead = (material: THREE.Material) => {
+      const g = new THREE.Group();
+      rod(g, MAT.bark, v(0, -0.4, 0), v((rnd() - 0.5) * 0.5, 9.4, (rnd() - 0.5) * 0.5), 0.2, 0.05, 5);
+      cards(g, material, 4, 5.8, 3.7, 2, rnd());
+      return g;
+    };
+    const snag = (high: number) => {
+      const g = new THREE.Group();
+      rod(g, MAT.bark, v(0, -0.4, 0), v((rnd() - 0.5) * 0.7, high, (rnd() - 0.5) * 0.7), 0.24, 0.07, 5);
+      for (let i = 0; i < 7; i++) {
+        const y = high * (0.35 + i * 0.09), a = i * 2.4 + rnd(), long = 1.5 - i * 0.13;
+        rod(g, MAT.bark, v(0, y, 0), v(Math.cos(a) * long, y - 0.25 + rnd() * 0.5, Math.sin(a) * long), 0.05, 0.015, 3);
+      }
+      return g;
+    };
     const shapes: Record<Tree, THREE.Group[]> = {
       bare: [bare(), bare()], birch: [birch(ochre), birch(rust)], poplar: [poplar()], pine: [pine()], bush: [bush()],
+      dead: [dead(red), dead(brown)], snag: [snag(8.6), snag(4.4)],
     };
 
     const o = new THREE.Object3D();
@@ -96,7 +114,7 @@ export class Woods {
         const squares = new Map<string, Entity[]>();
         all.forEach((e, i) => {
           if (i % shapes[kind].length !== n) return;
-          const key = `${Math.floor(e.x / GROVE)}/${Math.floor(e.z / GROVE)}`;
+          const key = `${Math.floor(e.x / size)}/${Math.floor(e.z / size)}`;
           squares.set(key, [...(squares.get(key) ?? []), e]);
         });
         for (const [key, list] of squares) for (const part of parts) {
@@ -110,7 +128,7 @@ export class Woods {
           });
           mesh.castShadow = mesh.receiveShadow = true;
           mesh.computeBoundingSphere();
-          const [cx, cz] = key.split('/').map((c) => (Number(c) + 0.5) * GROVE);
+          const [cx, cz] = key.split('/').map((c) => (Number(c) + 0.5) * size);
           this.groves.push({ x: cx, z: cz, mesh });
           this.root.add(mesh);
         }

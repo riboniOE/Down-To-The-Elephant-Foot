@@ -1,11 +1,13 @@
 # Down To The Elephant's Foot
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl ten years after the explosion.
-The first chapter takes place in the real city centre, at true scale.
+The first chapter takes place in the real city centre, the second on the real road to the power plant, both at true scale.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
 down to the Elephant's Foot under reactor four.
 
 ![Pripyat](docs/screenshot.jpg)
+
+![The Red Forest](docs/chapter-two.jpg)
 
 ## Play
 
@@ -56,12 +58,16 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 
 | To change | Edit |
 | --- | --- |
-| Creatures, items, anomalies, radiation, fences and signs | `src/level/pripyat.ts` (places are metres east and south of the central square) |
+| Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
+| The same for chapter two | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
+| Which chapters there are, and their order | `src/chapters.ts` |
 | How map data becomes a city | `src/level/city.ts` |
 | Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
+| The railway bridge | `src/level/bridge.ts` |
 | The palace, the hotel, the shops and the bumper cars | `src/level/landmarks.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
 | Trees | `src/render/trees.ts` |
+| Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
 | Radio lines and objectives | `src/story.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
@@ -84,11 +90,27 @@ The buildings and streets come from [OpenStreetMap](https://www.openstreetmap.or
 npm run import-map
 ```
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
-[Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The credit on the start screen has to stay.
+`src/level/road-map.json` holds the road to the power plant, for chapter two. It is OpenStreetMap data too, read from the
+[Overture Maps](https://docs.overturemaps.org/) releases. To fetch it again you need [Python](https://www.python.org):
+
+```bash
+pip install pyarrow shapely numpy pillow
+```
+
+```bash
+python tools/import-road.py
+```
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org),
+available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). The credit on the start screen has to stay.
 The map gives outlines, floor counts, tree rows, pools, lawns, ditches, crossings and small things such as phone booths.
 Building fronts, ruins, fences, single trees, potholes and burial mounds are invented. So are the small hills, which are
 rougher than the real, gentle land.
+
+In chapter two the avenue, the bridge, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
+bridge and its bank, the vehicles, the wagons, the trenches and the last stretch of the heating main are invented. The valve house stands on
+a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The plant on the horizon
+is in its true direction, but drawn larger than life.
 
 Land heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), made from SRTM data courtesy of the
 U.S. Geological Survey.

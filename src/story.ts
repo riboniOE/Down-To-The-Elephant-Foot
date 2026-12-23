@@ -1,6 +1,23 @@
 import type { World } from './sim/world';
 
-export interface Line { who: string; text: string }
+export interface Line {
+  who: string;
+  text: string;
+  /** Arrives without any static, however strong the interference. */
+  clear?: boolean;
+}
+export interface Beat { id: string; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean }
+
+/** Everything a chapter says. */
+export interface Story {
+  /** Shown before the chapter begins. */
+  opening: string;
+  beats: Beat[];
+  objective: (w: World) => string;
+  ending: string;
+  artefact: { prompt: string; toast: string };
+  doorLocked: string;
+}
 
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
@@ -11,7 +28,7 @@ export const INTRO_LINES: (Line & { at: number; for: number })[] = [
 ];
 
 /** Radio lines, each played once when its moment comes. Order is priority. */
-export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[] = [
+const CITY_BEATS: Beat[] = [
   {
     id: 'start',
     when: () => true,
@@ -56,6 +73,7 @@ export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[]
   },
   {
     id: 'taken',
+    hush: true,
     when: (w) => w.artefact.taken,
     lines: [
       { who: 'VERA', text: 'It is feeding your suit. It is also poisoning you, slowly. Nothing here is a gift.' },
@@ -72,11 +90,93 @@ export const BEATS: { id: string; when: (w: World) => boolean; lines: Line[] }[]
   },
 ];
 
-export function objective(w: World): string {
+function cityObjective(w: World): string {
   if (!w.artefact.taken) return 'Find a power source: the Everember, by the big wheel in the park';
   if (!w.door.opening) return 'Take the Everember back to the pump station, by the square';
   return 'Go down the stairs';
 }
 
-export const ENDING = 'The stairs go on for longer than the plans allow. Far below, something hums the note your '
+const CITY_ENDING = 'The stairs go on for longer than the plans allow. Far below, something hums the note your '
   + 'artefact hums. Three kilometres of tunnel lie between you and the Elephant’s Foot.';
+
+export const CITY_STORY: Story = {
+  opening: 'Pripyat, ten years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.',
+  beats: CITY_BEATS,
+  objective: cityObjective,
+  ending: CITY_ENDING,
+  artefact: { prompt: 'Take the Everember', toast: 'Everember: power restored over time, radiation too' },
+  doorLocked: 'No current. The door needs a power source',
+};
+
+/** Chapter two. Vera cannot reach the player here, so a voice without any static is not hers. */
+const ROAD_BEATS: Beat[] = [
+  {
+    id: 'start',
+    when: () => true,
+    lines: [
+      { who: 'SUIT', text: 'Tunnel flooded. Surfaced on Tsentralnyi Avenue, south of the city. Radio: no carrier.' },
+      { who: 'SUIT', text: 'Everember sealed in lead. It still charges you. The dose is lower now, but not gone.' },
+    ],
+  },
+  {
+    id: 'bridge',
+    when: (w) => w.y > 7 && w.reached < 1 && !w.artefact.taken,
+    lines: [
+      { who: 'VERA', clear: true, text: 'Sapper. There you are. The line is so clear now. I can see you on the bridge.' },
+      { who: 'VERA', clear: true, text: 'The railway, the red trees, the reactor behind them. Do not stop. Throw your bolts and come across.' },
+    ],
+  },
+  {
+    id: 'forest',
+    when: (w) => w.reached >= 1 && !w.artefact.taken,
+    lines: [
+      { who: 'VERA', clear: true, text: 'Leave the road. Among the trees there is a second stone, the Hush. The valve house only opens for two.' },
+      { who: 'SUIT', text: 'Warning: that signal has no source. Radio: no carrier.' },
+    ],
+  },
+  {
+    id: 'leshy',
+    when: (w) => w.monsters.some((m) => m.kind === 'leshy' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 26),
+    lines: [
+      { who: 'SUIT', text: 'Tree count has changed. One of them is a Leshy. It holds still while you watch it.' },
+      { who: 'SUIT', text: 'Keep it in view and shoot. If you hear wood creak behind you, turn round.' },
+    ],
+  },
+  {
+    id: 'vera',
+    when: (w) => w.reached >= 1 && !w.artefact.taken && w.distance(w.artefact) < 95,
+    lines: [{ who: 'VERA', text: 'Sapper, can you hear this? I have not spoken since the pump station. Whoever is talking to you, it is not me.' }],
+  },
+  {
+    id: 'ring',
+    when: (w) => !w.artefact.taken && w.distance(w.artefact) < 14,
+    lines: [{ who: 'THE VOICE', clear: true, text: 'She is so loud. Take the stone out of the ring, and it will be quiet.' }],
+  },
+  {
+    id: 'taken',
+    hush: true,
+    when: (w) => w.artefact.taken,
+    lines: [
+      { who: 'SUIT', text: 'The Hush swallows half of the dose. It swallows the static and their cries as well. You will get no warning.' },
+      { who: 'THE VOICE', clear: true, text: 'Better. Now the valve house, inside the wire. I am at the other end of the pipe.' },
+    ],
+  },
+  {
+    id: 'door',
+    when: (w) => w.door.opening,
+    lines: [{ who: 'THE VOICE', clear: true, text: 'Two notes. That is all a lock is. Come down, Sapper. I have been humming for ten years.' }],
+  },
+];
+
+export const ROAD_STORY: Story = {
+  opening: 'The tunnel from the pump station is under water, so you have climbed out on the road to the power plant. Over the railway bridge, past the Red Forest, and no radio.',
+  beats: ROAD_BEATS,
+  objective: (w) => {
+    if (!w.artefact.taken) return w.reached < 1 ? 'Follow the avenue over the railway bridge' : 'Find the Hush among the dead trees of the Red Forest';
+    return w.door.opening ? 'Go down into the heating main' : 'Take both stones to the valve house, inside the wire';
+  },
+  ending: 'The pipe is just wide enough for the armour. It runs under the road, straight at Block Four, for a kilometre and a half. '
+    + 'You cannot hear your own steps. You can hear the voice.',
+  artefact: { prompt: 'Take the Hush', toast: 'Hush: half the radiation, and no more warnings' },
+  doorLocked: 'Two sockets. You carry one stone',
+};

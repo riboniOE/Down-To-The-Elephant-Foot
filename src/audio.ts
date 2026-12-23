@@ -178,6 +178,12 @@ export class Sound {
     this.tone('sawtooth', f * 1.52, f * 0.7, 0.8, 0.25, at, 0.03);
     this.burst('bandpass', 420, 210, 0.85, 0.4, at, 0, 5);
   }
+  /** Wood under strain, when something that looks like a tree takes a step. */
+  creak(at: P): void {
+    const f = 150 + Math.random() * 90;
+    for (let i = 0; i < 5; i++) this.burst('bandpass', f * (4 + i), f * (3 + i * 0.6), 0.06, 0.9, at, i * 0.07 + Math.random() * 0.03, 9);
+    this.tone('sawtooth', f, f * 0.7, 0.4, 0.16, at);
+  }
   alert(at: P): void {
     this.tone('sawtooth', 210, 620, 0.5, 0.3, at);
     this.tone('sawtooth', 223, 90, 1, 0.3, at, 0.35);

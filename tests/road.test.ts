@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import { CHAPTERS } from '../src/chapters';
+import { buildCity } from '../src/level/city';
+import { ROAD } from '../src/level/road';
+import roadMap from '../src/level/road-map.json';
+import { inside } from '../src/level/shapes';
+import { IDLE, RULES, World, type Controls } from '../src/sim/world';
+
+const DT = 1 / 60;
+const { map, source, story } = CHAPTERS[1];
+const level = buildCity(map, source);
+const makeWorld = () => new World(level, () => 0.5);
+type Place = { x: number; z: number };
+const facing = (w: World, p: Place) => Math.atan2(-(p.x - w.x), -(p.z - w.z));
+const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
+  const seen: string[] = [];
+  for (let t = 0; t < seconds; t += DT) {
+    w.update(DT, { ...IDLE, yaw: w.yaw, pitch: w.pitch, ...c });
+    seen.push(...w.events.map((e) => e.type));
+  }
+  return seen;
+};
+/** The three anomalies side by side on the bridge. */
+const gates = (w: World) => w.anomalies.filter((a) => Math.hypot(a.x + 201, a.z + 68) < 8);
+
+describe('road map', () => {
+  it('holds no names', () => {
+    expect(roadMap.source).toContain('OpenStreetMap');
+    for (const b of roadMap.buildings) expect(Object.keys(b).sort()).toEqual(['id', 'kind', 'levels', 'p']);
+    for (const r of roadMap.roads) expect(Object.keys(r).sort()).toEqual(['kind', 'p', 'width']);
+  });
+});
+
+describe('road level', () => {
+  it('puts nothing inside a wall or out of reach', () => {
+    const w = makeWorld();
+    w.terrain.doorShut = false;
+    const dist = w.terrain.distancesTo(w.x, w.z);
+    const spots = [...ROAD.ambush, ...ROAD.leshyAmbush!].map(([x, z]) => ({ x, z }));
+    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
+      expect(w.terrain.isBlocked(p.x, p.z), `${JSON.stringify(p)} is in a wall`).toBe(false);
+      expect(w.terrain.nextStep(p.x, p.z, dist), `${JSON.stringify(p)} is out of reach`).not.toBeNull();
+    }
+  });
+
+  it('carries the road over the railway without a step', () => {
+    const w = makeWorld();
+    const line = ROAD.bank!.line, a = line[1], b = line[3];
+    let last = w.terrain.floorAt(...a), highest = -Infinity, over = 0;
+    for (let i = 1; i <= 1200; i++) {
+      // The road bends a little, so the walk follows its corners.
+      const corner = line[2], half = i <= 600, k = half ? i / 600 : (i - 600) / 600, [p, q] = half ? [a, corner] : [corner, b];
+      const x = p[0] + (q[0] - p[0]) * k, z = p[1] + (q[1] - p[1]) * k, y = w.terrain.floorAt(x, z);
+      expect(Math.abs(y - last), `at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(0.35);
+      last = y;
+      highest = Math.max(highest, y - level.ground.land(x, z));
+      over = Math.max(over, y - level.ground.at(x, z));
+    }
+    expect(highest).toBeGreaterThan(6);
+    expect(over).toBeGreaterThan(5);
+  });
+
+  it('never lets the player off the bridge or through the wire', () => {
+    for (const [x, z] of [ROAD.start.at, [-210, -82], [-190, -50], [0, 60], [260, 200]]) {
+      const w = makeWorld();
+      w.monsters.length = w.anomalies.length = 0;
+      w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z);
+      for (let i = 0; i < 7; i++) {
+        w.suit.health = w.suit.power = 100; w.suit.rads = 0;
+        run(w, 4, { forward: 1, strafe: 0.4, sprint: true, yaw: i * 2.1 });
+        expect(w.terrain.isBlocked(w.x, w.z)).toBe(false);
+        expect(inside(ROAD.perimeter, w.x, w.z), `outside at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe('leshy', () => {
+  /** An open stretch of the avenue, with one leshy ten metres ahead. */
+  const meet = () => {
+    const w = makeWorld();
+    w.monsters.length = 0;
+    const [x, z] = ROAD.start.at;
+    w.x = x + 5; w.z = z + 8; w.y = w.terrain.floorAt(w.x, w.z);
+    const m = w.spawn(w.x + 5.6, w.z + 8.3, 'leshy');
+    m.state = 'chase';
+    w.yaw = facing(w, m);
+    return { w, m };
+  };
+
+  it('stands still while it is watched, and can be shot', () => {
+    const { w, m } = meet(), { x, z } = m;
+    run(w, 3);
+    expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.01);
+    w.pitch = -0.04;
+    run(w, 3, { fire: true });
+    expect(m.state).toBe('dead');
+    expect(w.suit.health).toBeGreaterThan(95);
+  });
+
+  it('comes closer behind the back of the player, and strikes', () => {
+    const { w } = meet();
+    const seen = run(w, 6, { yaw: w.yaw + Math.PI });
+    expect(seen).toContain('strike');
+    expect(seen).not.toContain('alert');
+  });
+
+  it('stops as soon as the player turns round', () => {
+    const { w, m } = meet(), yaw = w.yaw;
+    run(w, 0.8, { yaw: yaw + Math.PI });
+    const { x, z } = m;
+    run(w, 3, { yaw: facing(w, m) });
+    expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.2);
+    expect(w.suit.health).toBeGreaterThan(95);
+  });
+});
+
+describe('the second chapter', () => {
+  it('halves the dose and silences every warning once the Hush is taken', () => {
+    const w = makeWorld();
+    w.monsters.length = 0;
+    w.x = 60; w.z = 90;
+    run(w, 1);
+    const before = w.dose;
+    expect(w.interference).toBeGreaterThan(0.1);
+    w.artefact.taken = true;
+    run(w, 3);
+    expect(w.dose).toBeCloseTo(before / 2, 1);
+    expect(w.interference).toBeLessThan(0.02);
+  });
+
+  it('can be finished from start to exit, and every line is spoken', () => {
+    const w = makeWorld();
+    w.monsters.length = w.pickups.length = 0;
+    const spoken = new Set<string>();
+    const listen = () => { for (const b of story.beats) if (b.when(w)) spoken.add(b.id); };
+    const steer = (to: Place) => {
+      w.monsters.length = 0;
+      w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1 });
+      listen();
+    };
+    const walkTo = (goal: Place, near: number) => {
+      const dist = w.terrain.distancesTo(goal.x, goal.z, w.anomalies);
+      for (let i = 0; i < 60 * 300 && w.status === 'playing' && w.distance(goal) > near; i++) {
+        steer(w.distance(goal) < 3 ? goal : w.terrain.nextStep(w.x, w.z, dist) ?? goal);
+      }
+      if (w.status === 'playing') expect(w.distance(goal), `stuck at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).toBeLessThan(near + 0.1);
+    };
+    const cross = (a: Place & { state: string }, from: Place, to: Place) => {
+      walkTo(from, 0.3);
+      run(w, DT, { yaw: facing(w, a), pitch: -0.4, bolt: true });
+      for (let i = 0; i < 180 && a.state !== 'dormant'; i++) run(w, DT);
+      expect(a.state).toBe('dormant');
+      while (w.distance(a) > 0.3) steer(a);
+      while (w.distance(to) > 0.4) steer(to);
+      expect(w.suit.health).toBeGreaterThan(60);
+    };
+    // A walker who takes the straight way does not look out for the loose anomalies in the forest, so only the ones that bar the way stay.
+    for (let i = w.anomalies.length - 1; i >= 0; i--) if (!gates(w).includes(w.anomalies[i]) && i < w.anomalies.length - 8) w.anomalies.splice(i, 1);
+    const middle = gates(w)[1];
+    expect(gates(w)).toHaveLength(3);
+    // Nobody gets past the bridge without waking one of them.
+    expect(w.terrain.nextStep(w.x, w.z, w.terrain.distancesTo(0, 60, w.anomalies))).toBeNull();
+    cross(middle, { x: middle.x - 3.4, z: middle.z - 5 }, { x: middle.x + 3.4, z: middle.z + 5 });
+    walkTo({ x: -140, z: 20 }, 1);
+    expect(w.reached).toBe(1);
+    const south = w.anomalies.filter((a) => w.artefact && Math.hypot(a.x - w.artefact.x, a.z - w.artefact.z) < 4).reduce((a, b) => (b.z > a.z ? b : a));
+    const clearing = { x: south.x, z: south.z + 3.5 };
+    // The straight stretches of a path may brush an anomaly, so this one keeps its distance.
+    walkTo({ x: 125, z: 100 }, 1);
+    walkTo({ x: south.x, z: south.z + 12 }, 1);
+    cross(south, clearing, w.artefact);
+    run(w, DT, { use: true });
+    expect(w.artefact.taken).toBe(true);
+    cross(south, w.artefact, clearing);
+    walkTo({ x: w.door.x, z: w.door.z - 2.4 }, 0.5);
+    run(w, DT, { use: true });
+    expect(w.door.opening).toBe(true);
+    listen();
+    run(w, 2.5);
+    walkTo(w.exit, 0.5);
+    expect(w.status).toBe('won');
+    expect(w.suit.rads).toBeGreaterThan(12);
+    expect(w.suit.rads).toBeLessThan(90);
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'leshy').sort());
+    console.log('walk', Math.round(w.time), 's, dose', Math.round(w.suit.rads), 'health', Math.round(w.suit.health), 'speed', RULES.walk);
+  }, 30_000);
+});

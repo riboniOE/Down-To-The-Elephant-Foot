@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { rolling } from '../level/ground';
 import { distanceTo, inside, middle, turning, type Prism, type Spot, type Surface } from '../level/shapes';
-import { buildGround, buildStreets, buildWater } from './groundMesh';
+import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh';
 import { TILE, grassBlades, surfaceMaterials } from './textures';
 import { Triangles } from './triangles';
 import { Woods } from './trees';
@@ -53,6 +53,18 @@ function sides(pick: (surface: Surface) => Triangles, b: Omit<Prism, 'open'>): v
     }
     u = u1;
   }
+}
+
+/** Strands of barbed wire between thin posts. */
+function wire(b: Prism, out: Triangles): void {
+  const [p, q] = b.outline, high = b.y1 - b.y0, at = (e: Spot, y: number): [number, number, number] => [e[0], b.y0 + y, e[1]];
+  for (let i = 1; i <= 5; i++) {
+    const y = (high * i) / 5 - 0.12, sag = ((i * 7) % 3) * 0.05;
+    out.quad(at(p, y), at(q, y - sag), at(q, y - sag + 0.03), at(p, y + 0.03), [0, 0, 1, 1], b.tint);
+    out.quad(at(q, y - sag), at(p, y), at(p, y + 0.03), at(q, y - sag + 0.03), [0, 0, 1, 1], b.tint);
+  }
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l;
+  for (const s of [-1, 1]) out.box(p[0], b.y0 - 0.5, p[1], nx * s, nz * s, 0.12, high + 0.6, 0.06, 1.5, b.tint);
 }
 
 /** Two bars and a post in place of a solid block. */
@@ -136,6 +148,8 @@ export function buildCityMesh(level: Level): CityView {
   const { bounds: box } = level;
   for (const b of level.prisms) {
     const at = middle(b.outline), pick = (surface: Surface) => chunk(surface, at);
+    if (b.unseen) continue;
+    if (b.open && b.y1 - b.y0 > 2) { wire(b, chunk('metal', at)); continue; }
     if (b.open) { railing(b, chunk('metal', at)); continue; }
     sides(pick, b);
     flat(chunk(b.side === 'metal' ? 'metal' : 'roof', at), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof', b.tint, 1);
@@ -155,6 +169,7 @@ export function buildCityMesh(level: Level): CityView {
   }
   for (const s of level.ground.ponds) flat(chunk('sludge', middle(s.outline)), s.outline, s.y, true, 'sludge', WHITE, 1);
   buildStreets(level, (at) => chunk('kerb', at), (at) => chunk('paint', at));
+  buildRails(level, (at) => chunk('kerb', at), (at) => chunk('metal', at));
 
   // Road paint lies on the ground, so it is pulled a little towards the viewer.
   const paint = materials.concrete.clone();

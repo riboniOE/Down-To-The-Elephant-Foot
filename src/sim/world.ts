@@ -24,7 +24,7 @@ type Point = { x: number; y: number; z: number };
 export type GameEvent =
   | { type: 'shot'; from: Point; to: Point; hit: 'wall' | 'monster' | 'none'; normal: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
-  | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead'; at: Point }
+  | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'creak'; at: Point }
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' };
@@ -33,6 +33,8 @@ export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power';
 
 export interface Monster {
   id: number;
+  /** A likho hunts in the open. A leshy looks like a dead tree and only moves while nobody watches it. */
+  kind: 'likho' | 'leshy';
   x: number; z: number; y: number;
   yaw: number;
   hp: number;
@@ -55,6 +57,10 @@ export const RULES = {
   slugDamage: 36,
   monsterHeight: 2.4,
   monsterSpeed: 4.6,
+  leshyHeight: 3.3,
+  leshySpeed: 6.6,
+  /** Half the angle in which the player keeps an eye on things, in radians. */
+  watch: 0.9,
   anomalyTrigger: 1.5,
   anomalyPull: 2.8,
   anomalyFuse: 0.9,
@@ -120,6 +126,7 @@ export class World {
     this.exit = level.exit;
     for (const { kind, x, z } of level.entities) {
       if (kind === 'monster') this.spawn(x, z);
+      else if (kind === 'leshy') this.spawn(x, z, 'leshy');
       else if (kind === 'anomaly') this.anomalies.push({ x, z, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, read: false });
       else if (kind === 'medkit' || kind === 'ammo' || kind === 'iodine' || kind === 'power') {
@@ -152,7 +159,7 @@ export class World {
   }
 
   private checkpoints(): void {
-    const done = this.artefact.taken ? 2 : this.z < 115 ? 1 : 0;
+    const done = this.artefact.taken ? 2 : this.level.source.stage(this.x, this.z);
     if (done <= this.reached || this.anomalies.some((a) => this.distance(a) < 6)) return;
     this.reached = done;
     this.save();
@@ -173,6 +180,9 @@ export class World {
     return null;
   }
 
+  /** Whether the player wears the Hush, which hides every warning. */
+  get hushed(): boolean { return this.artefact.taken && !!this.level.source.hush; }
+
   distance(p: { x: number; z: number }): number { return Math.hypot(p.x - this.x, p.z - this.z); }
 
   doseAt(x: number, z: number): number {
@@ -184,10 +194,10 @@ export class World {
     return dose;
   }
 
-  spawn(x: number, z: number): Monster {
+  spawn(x: number, z: number, kind: Monster['kind'] = 'likho'): Monster {
     const m: Monster = {
-      id: this.nextId++, x, z, y: this.terrain.floorAt(x, z), yaw: this.random() * 6.28,
-      hp: 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
+      id: this.nextId++, kind, x, z, y: this.terrain.floorAt(x, z), yaw: this.random() * 6.28,
+      hp: kind === 'leshy' ? 150 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
     return m;
@@ -251,6 +261,7 @@ export class World {
       this.artefact.taken = true;
       this.events.push({ type: 'artefact' });
       for (const [x, z] of this.level.source.ambush) this.spawn(x, z).state = 'chase';
+      for (const [x, z] of this.level.source.leshyAmbush ?? []) this.spawn(x, z, 'leshy').state = 'chase';
     } else if (target === 'door') {
       if (this.artefact.taken) {
         this.door.opening = true;
@@ -311,7 +322,7 @@ export class World {
     let victim: Monster | null = null;
     for (const m of this.monsters) {
       if (m.state === 'dead') continue;
-      const t = rayCylinder(from, d, m, 0.55 + this.aimHelp * Math.min(40, this.distance(m)), RULES.monsterHeight);
+      const t = rayCylinder(from, d, m, 0.55 + this.aimHelp * Math.min(40, this.distance(m)), heightOf(m));
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
@@ -320,7 +331,7 @@ export class World {
       normal: wall && !victim ? { x: wall.nx, y: wall.ny, z: wall.nz } : { x: -d.x, y: -d.y, z: -d.z },
     });
     if (victim) {
-      const head = to.y - victim.y > RULES.monsterHeight - 0.55;
+      const head = to.y - victim.y > heightOf(victim) - 0.55;
       this.damageMonster(victim, RULES.slugDamage * (head ? 2 : 1), true);
     }
     for (const m of this.monsters) if (m.state === 'idle' && this.distance(m) < 24) this.wake(m);
@@ -328,7 +339,8 @@ export class World {
 
   private wake(m: Monster): void {
     m.state = 'chase';
-    this.events.push({ type: 'alert', at: { x: m.x, y: m.y + 2, z: m.z } });
+    // A leshy gives no sign that it has noticed anyone.
+    if (m.kind === 'likho') this.events.push({ type: 'alert', at: { x: m.x, y: m.y + 2, z: m.z } });
   }
 
   private damageMonster(m: Monster, amount: number, stagger: boolean): void {
@@ -342,7 +354,7 @@ export class World {
       this.kills++;
       this.events.push({ type: 'monsterDead', at });
     } else {
-      if (stagger) { m.state = 'stagger'; m.timer = 0.28; }
+      if (stagger && m.kind === 'likho') { m.state = 'stagger'; m.timer = 0.28; }
       this.events.push({ type: 'monsterHurt', at });
     }
   }
@@ -428,6 +440,10 @@ export class World {
         if (m.timer <= 0) m.state = 'chase';
         continue;
       }
+      if (m.kind === 'leshy' && this.watches(m)) {
+        if (m.state === 'attack') { m.state = 'chase'; m.cooldown = 0.5; }
+        continue;
+      }
       const toPlayer = Math.atan2(-(this.x - m.x), -(this.z - m.z));
       if (m.state === 'attack') {
         m.yaw = turn(m.yaw, toPlayer, 6 * dt);
@@ -462,14 +478,26 @@ export class World {
         const ox = m.x - other.x, oz = m.z - other.z, od = Math.hypot(ox, oz);
         if (od < 1.5 && od > 0.01) { dx += (ox / od) * 0.7; dz += (oz / od) * 0.7; }
       }
-      const step = RULES.monsterSpeed * dt;
+      const step = (m.kind === 'leshy' ? RULES.leshySpeed : RULES.monsterSpeed) * dt;
       const to = this.terrain.move(m.x, m.z, dx * step, dz * step, 0.5, m.y);
       m.x = to.x; m.z = to.z;
       m.y += (this.terrain.floorAt(m.x, m.z) - m.y) * Math.min(1, dt * 12);
       m.yaw = turn(m.yaw, Math.atan2(-dx, -dz), 7 * dt);
       m.moving = true;
-      if (this.random() < dt * 0.22) this.events.push({ type: 'growl', at: { x: m.x, y: eye, z: m.z } });
+      if (m.kind === 'leshy') {
+        if (this.random() < dt * 1.6) this.events.push({ type: 'creak', at: { x: m.x, y: eye, z: m.z } });
+      } else if (this.random() < dt * 0.22) this.events.push({ type: 'growl', at: { x: m.x, y: eye, z: m.z } });
     }
+  }
+
+  /** Whether a creature is in the player's view, with nothing in between. */
+  private watches(m: Monster): boolean {
+    const d = this.distance(m);
+    if (d > 60) return false;
+    const off = Math.atan2(-(m.x - this.x), -(m.z - this.z)) - this.yaw;
+    // Anything this close fills the view, wherever its middle is.
+    if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > RULES.watch + 0.5 / Math.max(1, d)) return false;
+    return [1, 2.8].some((h) => this.terrain.canSee(this.x, this.y + RULES.eye, this.z, m.x, m.y + h, m.z));
   }
 
   private collect(): void {
@@ -491,23 +519,33 @@ export class World {
   private updateSuit(dt: number): void {
     this.dose = this.doseAt(this.x, this.z);
     // The artefact feeds the suit, and slowly poisons whoever wears it.
+    const { carried, hush } = this.level.source;
+    if (carried) {
+      this.suit.charge(carried.power * dt);
+      this.dose += carried.dose;
+    }
     if (this.artefact.taken) {
-      this.suit.charge(2.5 * dt);
-      this.dose += 0.5;
+      if (hush) this.dose *= 0.5;
+      else {
+        this.suit.charge(2.5 * dt);
+        this.dose += 0.5;
+      }
     }
     this.suit.irradiate(this.dose, dt);
 
-    let noise = Math.min(0.75, this.dose / 8);
-    for (const m of this.monsters) {
-      if (m.state === 'dead') continue;
+    let noise = this.hushed ? 0 : Math.min(0.75, this.dose / 8);
+    if (!this.hushed) for (const m of this.monsters) {
+      if (m.state === 'dead' || m.kind === 'leshy') continue;
       noise = Math.max(noise, 0.7 * (1 - this.distance(m) / 13));
     }
-    for (const a of this.anomalies) {
+    if (!this.hushed) for (const a of this.anomalies) {
       noise = Math.max(noise, (a.state === 'firing' ? 0.9 : 0.35) * (1 - this.distance(a) / 7));
     }
     this.interference += (noise - this.interference) * Math.min(1, dt * 4);
   }
 }
+
+const heightOf = (m: Monster) => (m.kind === 'leshy' ? RULES.leshyHeight : RULES.monsterHeight);
 
 function remove<T>(list: T[], when: (item: T) => boolean): void {
   for (let i = list.length - 1; i >= 0; i--) if (when(list[i])) list.splice(i, 1);

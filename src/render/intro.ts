@@ -23,7 +23,7 @@ export class Intro {
       const a = i * 2.4, r = 3 + (i % 4) * 2.6;
       const view = new Likho();
       const m: Monster = {
-        id: -1 - i, x: SQUARE.x + Math.cos(a) * (r + 6), z: SQUARE.z + Math.sin(a) * (r + 6), y: 0,
+        id: -1 - i, kind: 'likho', x: SQUARE.x + Math.cos(a) * (r + 6), z: SQUARE.z + Math.sin(a) * (r + 6), y: 0,
         yaw: a, hp: 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
       };
       this.pack.push({ view, m, dx: Math.cos(a) * r, dz: Math.sin(a) * r });

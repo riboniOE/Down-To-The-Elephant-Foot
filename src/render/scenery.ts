@@ -5,8 +5,8 @@ import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
 import { crestTexture, grimeTexture, signTexture, warningTexture } from './textures';
 
-/** Real compass direction from the square to the reactor, three kilometres away. */
-const REACTOR = { x: 0.841, z: 0.541 };
+/** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
+const HORIZON = 640;
 
 const paint = (rgb: [number, number, number], seed: number) =>
   new THREE.MeshLambertMaterial({ map: grimeTexture(rgb, seed) });
@@ -200,6 +200,142 @@ function lampPost(): THREE.Group {
   return g;
 }
 
+/** A city bus with its windows gone. Buses like these took the people of Pripyat away. */
+function bus(rnd: () => number): THREE.Group {
+  const g = new THREE.Group(), body = rnd() < 0.6 ? MAT.yellow : MAT.white;
+  box(g, body, [2.5, 1, 9.4], [0, 0.95, 0]);
+  box(g, body, [2.5, 0.35, 9.4], [0, 2.75, 0]);
+  box(g, MAT.white, [2.3, 0.1, 9], [0, 2.95, 0]);
+  box(g, MAT.dark, [2.3, 1.2, 9.1], [0, 2, 0]);
+  for (let i = 0; i <= 7; i++) for (const x of [-1.22, 1.22]) box(g, body, [0.08, 1.2, 0.14], [x, 2, -4.6 + i * 1.314]);
+  for (const x of [-1.15, 0, 1.15]) for (const z of [-4.65, 4.65]) box(g, body, [0.12, 1.2, 0.1], [x, 2, z]);
+  box(g, MAT.rust, [2.54, 0.16, 9.44], [0, 0.55, 0]);
+  for (const z of [-3.4, 1]) box(g, MAT.dark, [0.06, 2, 0.95], [-1.25, 1.6, z]);
+  for (const x of [-0.85, 0.85]) box(g, MAT.steel, [0.3, 0.3, 0.06], [x, 0.9, 4.72]);
+  wheels(g, 1.05, [-2.9, 2.9], 0.48);
+  return g;
+}
+
+/** An army lorry with bows for a canvas that has rotted away. */
+function truck(): THREE.Group {
+  const g = new THREE.Group();
+  box(g, MAT.olive, [2.2, 1.1, 1.5], [0, 1.75, 1.5]);
+  box(g, MAT.dark, [2.05, 0.5, 1.52], [0, 1.98, 1.52]);
+  box(g, MAT.olive, [2.2, 0.12, 1.5], [0, 2.32, 1.5]);
+  box(g, MAT.olive, [1.5, 0.8, 1.2], [0, 1.3, 2.75]);
+  box(g, MAT.steel, [2.2, 0.2, 0.15], [0, 0.75, 3.4]);
+  for (const x of [-0.85, 0.85]) box(g, MAT.white, [0.26, 0.26, 0.06], [x, 1.25, 3.3]);
+  box(g, MAT.rust, [2.4, 0.16, 4.1], [0, 1.15, -1.35]);
+  for (const x of [-1.16, 1.16]) box(g, MAT.olive, [0.08, 0.6, 4.1], [x, 1.5, -1.35]);
+  for (const z of [-3.36, 0.66]) box(g, MAT.olive, [2.4, 0.6, 0.08], [0, 1.5, z]);
+  for (const z of [-3.2, -2, -0.7, 0.5]) {
+    for (const x of [-1.1, 1.1]) box(g, MAT.steel, [0.05, 1.2, 0.05], [x, 2.2, z]);
+    box(g, MAT.steel, [2.2, 0.05, 0.05], [0, 2.8, z]);
+  }
+  wheels(g, 0.95, [-2.6, -1.3, 2.3], 0.52);
+  return g;
+}
+
+function wheels(g: THREE.Group, x: number, along: number[], r: number): void {
+  for (const s of [-x, x]) for (const z of along) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.32, 10), MAT.dark);
+    w.rotation.z = Math.PI / 2;
+    // The tyres are flat.
+    w.position.set(s, r - 0.08, z);
+    g.add(w);
+  }
+}
+
+function bogies(g: THREE.Group): void {
+  box(g, MAT.dark, [2.5, 0.3, 13.6], [0, 1.2, 0]);
+  for (const z of [-4.6, 4.6]) {
+    box(g, MAT.rust, [2, 0.4, 2.6], [0, 0.85, z]);
+    for (const x of [-0.8, 0.8]) for (const dz of [-0.9, 0.9]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.14, 8), MAT.dark);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(x, 0.72, z + dz);
+      g.add(w);
+    }
+  }
+}
+
+function boxcar(): THREE.Group {
+  const g = new THREE.Group();
+  bogies(g);
+  box(g, MAT.rust, [2.8, 2.7, 13.4], [0, 2.7, 0]);
+  box(g, MAT.dark, [2.3, 0.3, 13.5], [0, 4.15, 0]);
+  for (const x of [-1.42, 1.42]) {
+    box(g, MAT.red, [0.08, 2.3, 2.4], [x, 2.6, 0]);
+    for (const z of [-6.4, -4.3, -2.2, 2.2, 4.3, 6.4]) box(g, MAT.rust, [0.1, 2.7, 0.14], [x, 2.7, z]);
+  }
+  return g;
+}
+
+function tanker(): THREE.Group {
+  const g = new THREE.Group();
+  bogies(g);
+  for (const [a, b, r0, r1] of [[-6, 6, 1.4, 1.4], [-6.4, -6, 0.9, 1.4], [6, 6.4, 1.4, 0.9]]) rod(g, MAT.steel, v(0, 2.75, a), v(0, 2.75, b), r0, r1, 12);
+  for (const z of [-6.42, 6.42]) box(g, MAT.steel, [1.3, 1.3, 0.06], [0, 2.75, z]);
+  for (const z of [-3.5, 3.5]) rod(g, MAT.rust, v(0, 2.75, z - 0.1), v(0, 2.75, z + 0.1), 1.44, 1.44, 12);
+  rod(g, MAT.steel, v(0, 4, 0), v(0, 4.5, 0), 0.5, 0.5, 8);
+  return g;
+}
+
+/** One of the towers that carried the plant's power to the country. */
+function pylon(): THREE.Group {
+  const g = new THREE.Group(), at = (y: number) => 3.2 * (1 - y / 34) + 0.5;
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [x, z] of corners) rod(g, MAT.steel, v(x * at(0), -1, z * at(0)), v(x * 0.5, 32, z * 0.5), 0.16, 0.1, 4);
+  for (let y = 0; y < 30; y += 5) corners.forEach(([x, z], i) => {
+    const [p, q] = corners[(i + 1) % 4], a = at(y), b = at(y + 5);
+    rod(g, MAT.steel, v(x * a, y, z * a), v(p * b, y + 5, q * b), 0.06, 0.06, 3);
+    rod(g, MAT.steel, v(p * a, y, q * a), v(x * b, y + 5, z * b), 0.06, 0.06, 3);
+  });
+  for (const [y, wide] of [[20, 5], [25, 7], [30, 4.4]]) {
+    for (const z of [-0.5, 0.5]) rod(g, MAT.steel, v(-wide, y, 0), v(wide, y, z), 0.09, 0.09, 3);
+    rod(g, MAT.steel, v(-wide, y, 0), v(0, y + 2, 0), 0.06, 0.06, 3);
+    rod(g, MAT.steel, v(wide, y, 0), v(0, y + 2, 0), 0.06, 0.06, 3);
+    // Broken wires hang down where they were cut.
+    for (const x of [-wide, wide]) rod(g, MAT.dark, v(x, y, 0), v(x + 0.6, y - 4 - (y % 3) * 3, 0.8), 0.04, 0.02, 3);
+  }
+  return g;
+}
+
+/** Two wide pipes on low supports, which carried hot water from the plant to the city. */
+function heatingMain(level: Level): THREE.Group {
+  const g = new THREE.Group(), stops = level.source.pipe!;
+  const point = (i: number, side: number) => {
+    const { at: [x, z], y } = stops[i];
+    return v(x, level.ground.at(x, z) + y, z + side);
+  };
+  for (const side of [-0.65, 0.65]) for (let i = 1; i < stops.length; i++) {
+    const a = point(i - 1, side), b = point(i, side), n = Math.max(1, Math.round(a.distanceTo(b) / 8));
+    for (let k = 0; k < n; k++) {
+      const p = a.clone().lerp(b, k / n), q = a.clone().lerp(b, (k + 1) / n);
+      // The tin around the insulation has come off here and there.
+      const bare = Math.sin(k * 7.7 + i * 3 + side) > 0.72;
+      rod(g, bare ? MAT.rust : MAT.steel, p, q, bare ? 0.38 : 0.55, bare ? 0.38 : 0.55, 9);
+      if (side > 0) box(g, MAT.concrete, [0.5, p.y - level.ground.at(p.x, p.z) - 0.3, 2.2], [p.x, (p.y + level.ground.at(p.x, p.z)) / 2 - 0.35, p.z - side]);
+    }
+  }
+  return g;
+}
+
+/** The manhole through which chapter two begins. */
+function hatch(): THREE.Group {
+  const g = new THREE.Group();
+  rod(g, MAT.concrete, v(0, -0.4, 0), v(0, 0.45, 0), 1.05, 1, 12);
+  const dark = new THREE.Mesh(new THREE.CircleGeometry(0.95, 12), MAT.dark);
+  dark.rotation.x = -Math.PI / 2;
+  dark.position.y = 0.4;
+  g.add(dark);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.1, 12), MAT.rust);
+  lid.position.set(1.5, 0.35, 0.3);
+  lid.rotation.z = -0.5;
+  g.add(lid);
+  return g;
+}
+
 /** Reactor four on the horizon: where the story leads. */
 function powerPlant(): THREE.Group {
   const g = new THREE.Group();
@@ -209,11 +345,27 @@ function powerPlant(): THREE.Group {
     const mesh = box(g, m, s, p);
     mesh.castShadow = mesh.receiveShadow = false;
   };
+  const light = far(0x5a4d3d);
+  // The turbine hall runs along the back, with the older reactors at its far end.
   b(body, [150, 26, 30], [-60, 13, 0]);
+  for (let i = 0; i < 12; i++) b(shade, [1.6, 25, 1], [-130 + i * 9.4, 12.5, 15.2]);
+  b(light, [150, 1.4, 31], [-60, 26, 0]);
+  b(shade, [34, 20, 26], [-96, 34, -4]);
+  b(red, [3, 34, 3], [-96, 58, -4]);
+  // The steel and concrete shelter that was thrown over reactor four: steps, a buttressed wall and a leaning roof.
   b(shade, [60, 44, 34], [0, 22, 0]);
   b(body, [42, 58, 30], [4, 29, -2]);
+  b(light, [44, 1.6, 31], [4, 58, -2]);
   b(shade, [16, 50, 36], [34, 22, 0]);
-  for (let i = 0; i < 5; i++) b(shade, [4, 46 - i * 4, 6], [-26 + i * 11, 20, 18]);
+  for (let i = 0; i < 4; i++) b(i % 2 ? body : light, [58 - i * 5, 9, 5], [2, 5 + i * 10, 26 - i * 3]);
+  for (let i = 0; i < 9; i++) b(shade, [1.6, 40, 3], [-24 + i * 6.6, 20, 27.5 - i * 0.1]);
+  for (let i = 0; i < 6; i++) b(light, [1.2, 14, 1], [-12 + i * 6.4, 51, 13.4]);
+  // Cranes that were left where they stood.
+  for (const [x, y, reach] of [[58, 70, 26], [-46, 54, -20]]) {
+    b(shade, [2, y, 2], [x, y / 2, 8]);
+    b(shade, [Math.abs(reach) * 1.5, 1.4, 1.4], [x + reach * 0.45, y, 8]);
+    b(shade, [0.5, 16, 0.5], [x + reach, y - 8, 8]);
+  }
   // The striped ventilation stack in its frame.
   for (let i = 0; i < 10; i++) b(i % 2 ? pale : red, [7, 8, 7], [-16, 62 + i * 8, 0]);
   for (const x of [-22, -10]) b(shade, [1.2, 62, 1.2], [x, 88, 0]);
@@ -223,7 +375,7 @@ function powerPlant(): THREE.Group {
 
 const SKY_VERTEX = `varying vec3 dir; void main() {
   dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`;
-const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash;
+const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform vec2 reactor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -232,7 +384,7 @@ void main() {
   float h = max(d.y, 0.0);
   vec3 c = mix(vec3(0.36, 0.23, 0.10), vec3(0.075, 0.09, 0.085), smoothstep(0.0, 0.55, h));
   // Turned so that the reactor is straight ahead, at minus z.
-  vec2 r = vec2(dot(d.xz, vec2(-REACTOR_Z, REACTOR_X)), -dot(d.xz, vec2(REACTOR_X, REACTOR_Z)));
+  vec2 r = vec2(dot(d.xz, vec2(-reactor.y, reactor.x)), -dot(d.xz, reactor));
   float glow = max(dot(vec3(r.x, d.y, r.y), normalize(vec3(0.0, 0.16, -1.0))), 0.0);
   c += vec3(0.42, 0.20, 0.05) * pow(glow, 7.0);
   vec2 p = d.xz / (h + 0.16) * 1.3 + time * 0.008;
@@ -242,6 +394,9 @@ void main() {
   float beam = exp(-pow((r.x / max(-r.y, 0.05) + 0.0375) * 34.0, 2.0)) * step(r.y, 0.0) * (1.0 - h);
   c += vec3(0.10, 0.22, 0.08) * beam * (0.7 + 0.3 * noise(vec2(d.y * 14.0 - time * 0.6, 0.0))) * (1.0 + flash * 3.0);
   gl_FragColor = vec4(c, 1.0); }`;
+
+/** Places of one kind of thing that the map knows about. */
+const map = (level: Level, kind: string) => level.marks.filter((m) => m.kind === kind).map((m) => m.at);
 
 export interface Scenery {
   update(time: number, camera: THREE.Vector3): void;
@@ -264,7 +419,8 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   /** As `place`, but leaning with the slope of the ground. */
   const lay = (o: THREE.Object3D, e: { x: number; z: number }, turn: number, reach = 1) => {
     place(o, e);
-    const n = level.ground.normal(e.x, e.z, reach);
+    // A bridge is level, whatever the ground does underneath.
+    const n = floor(e.x, e.z) > level.ground.at(e.x, e.z) + 1 ? { x: 0, y: 1, z: 0 } : level.ground.normal(e.x, e.z, reach);
     o.quaternion.setFromUnitVectors(v(0, 1, 0), v(n.x, n.y, n.z)).multiply(new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), turn));
   };
   const lamp = (x: number, y: number, z: number, color: number, power: number, range: number) => {
@@ -277,6 +433,8 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const trefoil = new THREE.MeshLambertMaterial({ map: warningTexture(), side: THREE.DoubleSide });
   for (const e of level.entities) {
     if (e.kind === 'car') lay(car(rnd), e, e.turn, 1.6);
+    if (e.kind === 'bus') lay(bus(rnd), e, e.turn, 3);
+    if (e.kind === 'truck') lay(truck(), e, e.turn, 2.4);
     if (e.kind === 'phone') place(phoneBooth(), e, e.turn);
     if (e.kind === 'bench') lay(bench(), e, e.turn);
     if (e.kind === 'bin') lay(bin(), e, e.turn);
@@ -323,9 +481,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     }
   }
   const { wheel } = level.source;
-  place(ferrisWheel(), { x: wheel.at[0], z: wheel.at[1] }, wheel.turn);
-  place(carousel(), CAROUSEL);
-  [MAT.red, MAT.yellow, MAT.blue, MAT.red, MAT.yellow, MAT.blue].forEach((m, i) => {
+  if (wheel) place(ferrisWheel(), { x: wheel.at[0], z: wheel.at[1] }, wheel.turn);
+  if (wheel) place(carousel(), CAROUSEL);
+  if (wheel) [MAT.red, MAT.yellow, MAT.blue, MAT.red, MAT.yellow, MAT.blue].forEach((m, i) => {
     const along = (i - 2.5) * 3.7, out = (i % 3 - 1) * 2.6;
     place(bumperCar(m), { x: -128.2 + along * 0.494 + out * 0.87, z: -115 + along * 0.87 - out * 0.494 }, i * 1.9);
   });
@@ -346,11 +504,15 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     for (const up of [-s.height * 0.36, s.height * 0.3]) rod(still, MAT.rust, at(-s.width / 2, up), at(s.width / 2, up), 0.05, 0.05, 4);
     for (let i = 0; i <= n; i++) rod(still, MAT.rust, at((i / n - 0.5) * s.width, -s.height / 2 - 1), at((i / n - 0.5) * s.width, s.height * 0.4), 0.05, 0.05, 4);
   }
+  for (const d of map(level, 'pylon')) place(pylon(), { x: d[0], z: d[1] }, 0.4);
+  if (level.source.pipe) still.add(heatingMain(level));
+  if (level.source.carried) place(hatch(), { x: level.start.at[0] + Math.sin(level.start.yaw) * 3.4, z: level.start.at[1] + Math.cos(level.start.yaw) * 3.4 });
   scene.add(freeze(still));
 
   // Street lamps are one shape, repeated.
   const repeat = (shapes: THREE.Group[], list: Entity[]) => shapes.forEach((shape, n) => {
     const mine = list.filter((_, i) => i % shapes.length === n);
+    if (!mine.length) return;
     for (const part of freeze(shape).children as THREE.Mesh[]) {
       const m = new THREE.InstancedMesh(part.geometry, part.material, mine.length);
       const o = new THREE.Object3D();
@@ -367,11 +529,13 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     }
   });
   repeat([lampPost()], level.entities.filter((e) => e.kind === 'lamp'));
+  repeat([boxcar()], level.entities.filter((e) => e.kind === 'boxcar'));
+  repeat([tanker()], level.entities.filter((e) => e.kind === 'tanker'));
 
   // The sick light above the sludge and at the bottom of the stairs.
   lamp(level.exit.x, level.door.base - 0.8, level.exit.z, 0x9dff5a, 14, 9);
   const [pool] = level.source.radiation;
-  lamp(pool.at[0], floor(...pool.at) + 1.8, pool.at[1], 0x9dff3a, 60, 28);
+  if (level.source.sludge.length) lamp(pool.at[0], floor(...pool.at) + 1.8, pool.at[1], 0x9dff3a, 60, 28);
 
   for (const s of level.source.signs) {
     const paper = s.board ? '#2f4a52' : null;
@@ -390,16 +554,14 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     }
   }
 
-  const plant = powerPlant();
-  plant.scale.setScalar(1.5);
-  plant.rotation.y = Math.atan2(-REACTOR.x, -REACTOR.z);
+  const plant = new THREE.Group().add(freeze(powerPlant()));
   scene.add(plant);
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 24, 16),
     new THREE.ShaderMaterial({
-      vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT.replaceAll('REACTOR_X', String(REACTOR.x)).replaceAll('REACTOR_Z', String(REACTOR.z)), side: THREE.BackSide,
-      depthWrite: false, uniforms: { time: { value: 0 }, flash: { value: 0 } },
+      vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide,
+      depthWrite: false, uniforms: { time: { value: 0 }, flash: { value: 0 }, reactor: { value: new THREE.Vector2(1, 0) } },
     }),
   );
   sky.frustumCulled = false;
@@ -423,8 +585,12 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;
-      // It is kilometres away, so walking does not bring it closer or to one side.
-      plant.position.set(camera.x + REACTOR.x * 640, -6, camera.z + REACTOR.z * 640);
+      // Always in its true direction. It is larger than life, and grows on the way there.
+      const [rx, rz] = level.source.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz);
+      plant.position.set(camera.x + (dx / far) * HORIZON, -6, camera.z + (dz / far) * HORIZON);
+      plant.rotation.y = Math.atan2(-dx, -dz);
+      plant.scale.setScalar(1.5 * (3490 / far) ** 0.6);
+      uniforms.reactor.value.set(dx / far, dz / far);
       uniforms.flash.value = Math.max(0, uniforms.flash.value - (time - last) * 0.5);
       last = time;
       flickers.forEach((l, i) => { l.intensity = bases[i] * (0.8 + 0.2 * Math.sin(time * 11 + i) * Math.sin(time * 7.3)); });
@@ -478,12 +644,12 @@ export function buildPickup(kind: PickupKind): THREE.Group {
   return g;
 }
 
-/** A dark stone wrapped in slow rings of light. */
-export function buildArtefact(): THREE.Group {
+/** A dark stone wrapped in slow rings of light: warm for the Everember, cold for the Hush. */
+export function buildArtefact(hush = false): THREE.Group {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), glow(0xff8a20, 1.1)));
+  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), glow(hush ? 0x1c2c3a : 0xff8a20, 1.1)));
   for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4 + i * 0.1, 0.018, 4, 24), glow(0xffc060, 0.8));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4 + i * 0.1, 0.018, 4, 24), glow(hush ? 0x9ad8ff : 0xffc060, 0.8));
     ring.rotation.set(i * 1.1, i * 0.7, 0);
     g.add(ring);
   }

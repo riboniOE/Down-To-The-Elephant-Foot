@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { Sound } from './audio';
 import { Hud } from './hud';
 import { Input } from './input';
-import type { Level } from './level/city';
-import { AnomalyView, Likho } from './render/actors';
+import type { Chapter } from './chapters';
+import { buildCity, type Level } from './level/city';
+import { AnomalyView, Leshy, Likho } from './render/actors';
 import { Intro } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
@@ -12,7 +13,6 @@ import { buildArtefact, buildDoor, buildPickup, buildScenery, type Scenery } fro
 import { WeaponView } from './render/weapon';
 import { RULES, World, type GameEvent } from './sim/world';
 import { SQUARE, type Cue } from './sim/flight';
-import { BEATS } from './story';
 
 const PICKED = {
   medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
@@ -44,9 +44,10 @@ export class Game {
   private scene!: THREE.Scene;
   private scenery!: Scenery;
   private effects!: Effects;
-  /** The city never changes, so it is built once and kept when the game starts over. */
-  private readonly city: CityView;
-  private readonly grass: Grass;
+  private level!: Level;
+  /** The land never changes, so it is built once for each chapter and kept when the game starts over. */
+  private city!: CityView;
+  private grass!: Grass;
   private sun!: THREE.DirectionalLight;
   private headlamp!: THREE.SpotLight;
   private door!: THREE.Group;
@@ -54,7 +55,7 @@ export class Game {
   private artefactLight!: THREE.PointLight;
   private pickups: THREE.Group[] = [];
   private anomalies: AnomalyView[] = [];
-  private likhos = new Map<number, Likho>();
+  private creatures = new Map<number, Likho | Leshy>();
   private bolts = new Map<number, THREE.Mesh>();
   private played = new Set<string>();
   private shake = 0;
@@ -63,7 +64,7 @@ export class Game {
   private beep = 0;
   private stepSide = 1;
 
-  constructor(canvas: HTMLCanvasElement, private readonly level: Level) {
+  constructor(canvas: HTMLCanvasElement, public chapter: Chapter) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -74,10 +75,28 @@ export class Game {
     this.hud.onLine = () => this.sound.radio();
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
     new ResizeObserver(() => this.resize()).observe(canvas);
-    this.city = buildCityMesh(level);
-    this.grass = new Grass(level);
-    this.restart(false, true);
+    this.open(chapter);
     this.resize();
+  }
+
+  /** Builds the land of a chapter and goes to its beginning. */
+  open(chapter: Chapter): void {
+    if (this.scene) {
+      this.dispose();
+      for (const root of [this.city.root, this.grass.mesh]) root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        if (o instanceof THREE.InstancedMesh) o.dispose();
+        (o.material as THREE.MeshLambertMaterial).map?.dispose();
+        (o.material as THREE.Material).dispose();
+      });
+    }
+    this.chapter = chapter;
+    this.hud.story = chapter.story;
+    this.level = buildCity(chapter.map, chapter.source);
+    this.city = buildCityMesh(this.level);
+    this.grass = new Grass(this.level);
+    this.restart(false, chapter.flight);
   }
 
   /** Starts over, with or without the opening flight, or from the last checkpoint. */
@@ -92,13 +111,13 @@ export class Game {
     this.input.clear();
     this.hud.reset();
     if (!saved) this.played.clear();
-    this.likhos.clear();
+    this.creatures.clear();
     this.bolts.clear();
     this.shake = this.hurt = 0;
     this.post.uniforms.dead.value = 0;
 
     const scene = (this.scene = new THREE.Scene());
-    scene.fog = new THREE.FogExp2(0x5a472a, 0.0044);
+    scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, 0.0044);
     scene.add(new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5));
     const sun = new THREE.DirectionalLight(0xffa860, 3);
     this.sun = sun;
@@ -116,8 +135,8 @@ export class Game {
     this.door = buildDoor();
     this.door.position.set(w.door.x, w.level.door.base, w.door.z);
     this.door.rotation.y = w.level.door.turn;
-    this.artefact = buildArtefact();
-    this.artefactLight = new THREE.PointLight(0xffa850, 6, 12);
+    this.artefact = buildArtefact(this.level.source.hush);
+    this.artefactLight = new THREE.PointLight(this.level.source.hush ? 0x9ad8ff : 0xffa850, 6, 12);
     this.artefact.add(this.artefactLight);
     scene.add(this.door, this.artefact);
     this.pickups = w.pickups.map((p) => {
@@ -133,18 +152,18 @@ export class Game {
     this.intro = opening ? new Intro(w.level.start, (x, z) => w.terrain.floorAt(x, z), (cue) => this.cue(cue)) : null;
     if (this.intro) scene.add(this.intro.root);
     // Prepare every material now, so nothing stutters when it first comes into view.
-    for (const m of w.monsters) this.likho(m.id);
+    for (const m of w.monsters) this.creature(m);
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.compile(scene, this.camera);
     this.renderer.compile(this.weapon.scene, this.weapon.camera);
     this.renderer.setRenderTarget(null);
   }
 
-  private likho(id: number): Likho {
-    let view = this.likhos.get(id);
+  private creature({ id, kind }: World['monsters'][number]): Likho | Leshy {
+    let view = this.creatures.get(id);
     if (!view) {
-      view = new Likho();
-      this.likhos.set(id, view);
+      view = kind === 'leshy' ? new Leshy() : new Likho();
+      this.creatures.set(id, view);
       this.scene.add(view.root);
     }
     return view;
@@ -180,10 +199,10 @@ export class Game {
     else if (playing) {
       w.update(dt, this.input.read(dt));
       for (const e of w.events) this.react(e);
-      for (const beat of BEATS) {
+      for (const beat of this.chapter.story.beats) {
         if (this.played.has(beat.id) || !beat.when(w)) continue;
         this.played.add(beat.id);
-        if (beat.id === 'taken') this.hud.hush();
+        if (beat.hush) this.hud.hush();
         this.hud.say(beat.lines, beat.id !== 'start');
       }
       this.hud.calm = this.calm;
@@ -269,7 +288,7 @@ export class Game {
           this.hud.hit();
           fx.burst(e.to, 14, 0x5a1a10, 3, 0.07, 0.7);
           const m = w.monsters.reduce((a, b) => (Math.hypot(a.x - e.to.x, a.z - e.to.z) < Math.hypot(b.x - e.to.x, b.z - e.to.z) ? a : b));
-          this.likhos.get(m.id)?.hit();
+          this.creatures.get(m.id)?.hit();
         }
         break;
       }
@@ -285,8 +304,9 @@ export class Game {
         fx.burst(e.at, 45, 0x9a8f78, 9, 0.1, 0.9, 7);
         this.shake = Math.max(this.shake, 0.9 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 16));
         break;
-      case 'alert': s.alert(e.at); break;
-      case 'growl': s.growl(e.at); break;
+      case 'alert': if (!w.hushed) s.alert(e.at); break;
+      case 'growl': if (!w.hushed) s.growl(e.at); break;
+      case 'creak': s.creak(e.at); break;
       case 'monsterHurt': s.monsterHurt(e.at); break;
       case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); break;
@@ -296,9 +316,9 @@ export class Game {
         this.hud.say([{ who: note.title.toUpperCase(), text: note.text }], true);
         break;
       }
-      case 'artefact': s.artefact(); this.hud.toast('Everember: power restored over time, radiation too'); this.scenery.flash(); break;
+      case 'artefact': s.artefact(); this.hud.toast(this.chapter.story.artefact.toast); this.scenery.flash(); break;
       case 'checkpoint': this.hud.toast('Checkpoint reached'); break;
-      case 'doorLocked': s.denied(); this.hud.toast('No current. The door needs a power source'); break;
+      case 'doorLocked': s.denied(); this.hud.toast(this.chapter.story.doorLocked); break;
       case 'doorOpen': s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won'); this.onEnd(e.type === 'won'); break;
     }
@@ -340,7 +360,7 @@ export class Game {
     this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker : 0;
 
     for (const m of w.monsters) {
-      const view = this.likho(m.id);
+      const view = this.creature(m);
       view.update(m, dt, t);
       // The opening brings its own creatures.
       if (flying || w.distance(m) > SEEN) view.root.visible = false;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Anomaly, Monster } from '../sim/world';
-import { box, glow } from './scenery';
+import { MAT, box, glow, rod, v } from './scenery';
 import { grimeTexture } from './textures';
 
 const hide = new THREE.MeshLambertMaterial({ map: grimeTexture([104, 92, 80], 21) });
@@ -92,6 +92,63 @@ export class Likho {
     this.head.rotation.z = Math.sin(time * 0.9 + this.phase) * 0.18;
     this.head.rotation.y = m.state === 'idle' ? Math.sin(time * 0.5 + this.phase) * 0.7 : 0;
     this.eye.material.color.setRGB(2.5, 0.35, 0.1).multiplyScalar(0.75 + 0.25 * Math.sin(time * 9 + this.phase));
+  }
+}
+
+/** The Leshy: the keeper of the forest in Slavic folklore. Standing still, it is one more dead pine. */
+export class Leshy {
+  readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly arms: THREE.Group[] = [];
+  private readonly face: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private flinch = 0;
+
+  constructor() {
+    this.root.add(this.body);
+    rod(this.body, MAT.bark, v(0, 1, 0), v(0.05, 3.3, 0), 0.27, 0.14, 6);
+    // Two roots that pass for one trunk.
+    for (const s of [-1, 1]) rod(this.body, MAT.bark, v(s * 0.22, -0.3, 0), v(s * 0.05, 1.3, 0), 0.13, 0.2, 5);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.15 + 0.3, y = 2.7 + (i % 3) * 0.24;
+      rod(this.body, MAT.bark, v(0, y, 0), v(Math.cos(a) * 0.7, y + 0.8 + (i % 2) * 0.5, Math.sin(a) * 0.7), 0.05, 0.015, 3);
+    }
+    for (const s of [-1, 1]) {
+      const arm = new THREE.Group();
+      arm.position.set(s * 0.15, 2.45, 0);
+      rod(arm, MAT.bark, v(0, 0, 0), v(s * 0.75, -0.25, -0.15), 0.08, 0.05, 4);
+      rod(arm, MAT.bark, v(s * 0.75, -0.25, -0.15), v(s * 0.95, -1.35, -0.45), 0.05, 0.03, 4);
+      for (let i = 0; i < 4; i++) rod(arm, MAT.bark, v(s * 0.95, -1.35, -0.45), v(s * (0.75 + i * 0.13), -1.85, -0.6), 0.025, 0.006, 3);
+      this.body.add(arm);
+      this.arms.push(arm);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), glow(0x8dff6a, 1));
+      eye.position.set(s * 0.075, 2.62, -0.17);
+      this.body.add(eye);
+      this.face.push(eye);
+    }
+    box(this.body, cloth, [0.17, 0.05, 0.05], [0, 2.44, -0.17]);
+  }
+
+  hit(): void { this.flinch = 1; }
+
+  update(m: Monster, dt: number, time: number): void {
+    this.root.position.set(m.x, m.y, m.z);
+    this.root.rotation.y = m.yaw;
+    this.flinch = Math.max(0, this.flinch - dt * 5);
+    const awake = m.state === 'chase' || m.state === 'attack' ? 1 : m.state === 'idle' ? 0.12 : 0;
+    for (const eye of this.face) eye.material.color.setRGB(0.55, 1, 0.4).multiplyScalar(awake * 1.6 + 0.02);
+    if (m.state === 'dead') {
+      const t = Math.min(1, m.timer / 0.9);
+      this.body.rotation.x = 1.52 * t * t;
+      this.body.position.y = 0.2 * t;
+      this.root.position.y -= Math.max(0, m.timer - 12) * 0.12;
+      this.root.visible = m.timer < 18;
+      return;
+    }
+    // It keeps the pose in which it was caught.
+    const raise = m.state === 'attack' ? 1 - m.timer / 0.45 : 0;
+    if (m.moving || raise) this.arms.forEach((a, i) => { a.rotation.set(raise * 2 + Math.sin(time * 9 + i * 3) * 0.25, 0, (i ? 1 : -1) * (0.2 + raise * 0.4)); });
+    this.body.rotation.z = this.flinch * 0.12 * Math.sin(time * 50);
+    this.body.rotation.x = m.state === 'idle' ? 0 : -0.1;
   }
 }
 

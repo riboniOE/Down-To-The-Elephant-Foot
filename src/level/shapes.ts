@@ -16,6 +16,8 @@ export interface Prism {
   base: number;
   /** Bars and rails: they stop a body, but not a look or a shot. */
   open?: boolean;
+  /** Stops bodies and shots, but is drawn by something else, such as the model of a bus. */
+  unseen?: boolean;
   /** Storeys of flats, which get balconies, entrances and things on the roof. */
   floors?: number;
 }
@@ -23,7 +25,7 @@ export interface Prism {
 /** Ground that is not at street level. */
 export interface Hollow { outline: Spot[]; y: number }
 /** A low platform to step onto. */
-export interface Deck { outline: Spot[]; y: number; side: Surface }
+export interface Deck { outline: Spot[]; y: number; side: Surface; /** Part of a street, with kerbs and road paint. */ road?: boolean }
 
 /** y0 and y1 are metres above `base` here. */
 export const block = (
@@ -111,6 +113,27 @@ export function pieces(line: Spot[], size: number): [Spot, Spot][] {
     for (let k = 0; k < n; k++) out.push([at(k), at(k + 1)]);
   }
   return out;
+}
+
+/** A place `s` metres along a line and `side` metres to the left of it. */
+export function along(line: Spot[], s: number, side = 0): Spot {
+  for (let i = 1; ; i++) {
+    const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (s > l && i < line.length - 1) { s -= l; continue; }
+    const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+    return [a[0] + dx * s + dz * side, a[1] + dz * s - dx * side];
+  }
+}
+
+/** How far along a line the nearest point to (x, z) lies, and how far away it is. */
+export function project(line: Spot[], x: number, z: number): { s: number; far: number } {
+  let walked = 0, best = { s: 0, far: Infinity };
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]], [px, pz] = nearestOn(a, b, x, z), far = Math.hypot(x - px, z - pz);
+    if (far < best.far) best = { s: walked + Math.hypot(px - a[0], pz - a[1]), far };
+    walked += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  return best;
 }
 
 export const circle = (x: number, z: number, r: number, corners = 16): Spot[] =>
