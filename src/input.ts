@@ -1,6 +1,6 @@
 import type { Controls } from './sim/world';
 
-/** Keyboard and mouse. Works without mouse capture too: drag, or use the arrow keys. */
+/** Keyboard, mouse and, through touch.ts, thumbs. Works without mouse capture too: drag, or use the arrow keys. */
 export class Input {
   yaw = 0;
   pitch = 0;
@@ -9,6 +9,9 @@ export class Input {
   private readonly keys = new Set<string>();
   private readonly pressed = new Set<string>();
   private firing = false;
+  /** Set by the touch controls. */
+  readonly stick = { x: 0, y: 0, sprint: false };
+  trigger = false;
 
   constructor(private readonly target: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -48,7 +51,10 @@ export class Input {
 
   clear(): void { this.keys.clear(); this.pressed.clear(); this.firing = false; }
 
-  private look(dx: number, dy: number): void {
+  /** A button on the screen, standing in for a key. */
+  press(code: string): void { this.pressed.add(code); }
+
+  look(dx: number, dy: number): void {
     this.yaw -= dx * this.sensitivity;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * this.sensitivity));
   }
@@ -59,12 +65,12 @@ export class Input {
     const axis = (minus: boolean, plus: boolean) => Number(plus) - Number(minus);
     this.look(axis(down('ArrowLeft'), down('ArrowRight')) * 2.4 * dt, axis(down('PageUp'), down('PageDown')) * 1.5 * dt);
     const c: Controls = {
-      forward: axis(down('KeyS', 'ArrowDown'), down('KeyW', 'ArrowUp')),
-      strafe: axis(down('KeyA'), down('KeyD')),
-      sprint: down('ShiftLeft', 'ShiftRight'),
+      forward: axis(down('KeyS', 'ArrowDown'), down('KeyW', 'ArrowUp')) + this.stick.y,
+      strafe: axis(down('KeyA'), down('KeyD')) + this.stick.x,
+      sprint: down('ShiftLeft', 'ShiftRight') || this.stick.sprint,
       yaw: this.yaw,
       pitch: this.pitch,
-      fire: this.firing || down('Space'),
+      fire: this.firing || this.trigger || down('Space'),
       bolt: hit('Bolt', 'KeyQ'),
       reload: hit('KeyR'),
       use: hit('KeyE'),

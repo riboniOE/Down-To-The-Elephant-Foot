@@ -30,6 +30,10 @@ export class Game {
   onLanded: () => void = () => {};
   onEnd: (won: boolean) => void = () => {};
 
+  /** Played with thumbs, probably on a phone. */
+  touch = false;
+  private slow = 0;
+
   private readonly renderer: THREE.WebGLRenderer;
   private readonly post: Post;
   private readonly camera = new THREE.PerspectiveCamera(74, 1, 0.08, 1200);
@@ -161,6 +165,8 @@ export class Game {
   frame(dt: number, playing: boolean): void {
     const w = this.world;
     this.time += dt;
+    w.aimHelp = this.touch ? 0.022 : 0;
+    if (playing) this.keepUp(dt);
     if (playing && this.intro) this.fly(this.intro, dt);
     else if (playing) {
       w.update(dt, this.input.read(dt));
@@ -177,6 +183,17 @@ export class Game {
       this.detect(dt);
     }
     this.draw(dt);
+  }
+
+  /** Draws a phone's picture with fewer lines when it cannot keep up. */
+  private keepUp(dt: number): void {
+    if (!this.touch || this.post.lines <= 240) return;
+    // Rises on slow frames and falls on quick ones, so that single hitches do not count.
+    this.slow = Math.max(0, this.slow + (dt > 0.03 ? dt : -dt));
+    if (this.slow < 2) return;
+    this.slow = 0;
+    this.post.lines -= 70;
+    this.resize();
   }
 
   /** One frame of the opening, in place of the game. */

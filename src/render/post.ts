@@ -56,8 +56,11 @@ export class Post {
     this.scene.add(quad);
   }
 
+  /** Fewer lines are quicker to draw. Never goes below what is still readable. */
+  lines = LINES;
+
   resize(width: number, height: number): void {
-    const h = Math.min(LINES, height), w = Math.round((h * width) / height);
+    const h = Math.min(this.lines, height), w = Math.round((h * width) / height);
     this.renderer.setSize(w, h, false);
     this.target.setSize(w, h);
     this.uniforms.size.value.set(w, h);

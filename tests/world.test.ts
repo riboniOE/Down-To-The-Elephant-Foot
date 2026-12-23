@@ -116,6 +116,17 @@ describe('weapon', () => {
     expect(hidden.hp).toBe(100);
   });
 
+  it('forgives a near miss only when aiming with thumbs', () => {
+    for (const help of [0, 0.022]) {
+      const w = arena();
+      const m = w.spawn(w.x + 0.8, w.z - 18);
+      w.aimHelp = help;
+      w.pitch = -0.03;
+      run(w, DT, { fire: true });
+      expect(m.hp < 100).toBe(help > 0);
+    }
+  });
+
   it('reloads from the reserve without inventing ammunition', () => {
     const w = arena();
     w.reserve = 30;

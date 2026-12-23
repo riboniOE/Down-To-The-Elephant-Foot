@@ -3,6 +3,7 @@ import { buildCity, type MapData } from './level/city';
 import { PRIPYAT } from './level/pripyat';
 import mapData from './level/pripyat-map.json';
 import { ENDING } from './story';
+import { Touch } from './touch';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const menu = $('menu'), play = $<HTMLButtonElement>('play');
@@ -17,12 +18,17 @@ try {
   throw error;
 }
 
+const touch = new Touch(game.input);
+const upright = matchMedia('(orientation: portrait)');
+
 let playing = false;
 /** Set when the run is over: where the next one begins. */
 let next: 'opening' | 'start' | 'checkpoint' | null = null;
 
 function openMenu(subtitle: string, message: string, button: string): void {
   playing = false;
+  document.body.classList.remove('playing');
+  touch.release();
   game.input.enabled = false;
   game.input.clear();
   $('subtitle').textContent = subtitle;
@@ -38,8 +44,18 @@ function resume(): void {
   game.sound.start();
   if (!game.intro) land();
   playing = true;
+  document.body.classList.add('playing');
   play.blur();
-  void game.input.capture();
+  if (touch.active) void fillScreen();
+  else void game.input.capture();
+}
+
+/** Phones: the whole screen, on its side. iPhones refuse both, and the page then asks for a turn. */
+async function fillScreen(): Promise<void> {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await (screen.orientation as unknown as { lock(to: string): Promise<void> }).lock('landscape');
+  } catch { /* Play on in the page. */ }
 }
 
 /** The player has the controls from here on. */
@@ -59,6 +75,7 @@ function pause(): void {
 game.onEnd = (won) => {
   next = !won && game.world.saved ? 'checkpoint' : won ? 'opening' : 'start';
   playing = false;
+  touch.release();
   game.input.enabled = false;
   const w = game.world;
   const minutes = Math.floor(w.time / 60), seconds = String(Math.floor(w.time % 60)).padStart(2, '0');
@@ -70,6 +87,10 @@ game.onEnd = (won) => {
 };
 
 play.addEventListener('click', resume);
+$('pause').addEventListener('click', pause);
+$('introSkip').addEventListener('click', () => { if (playing) game.skipIntro(); });
+touch.onChange = () => { game.touch = touch.active; };
+touch.onChange();
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('keydown', (e) => {
@@ -102,10 +123,13 @@ let last = performance.now();
 function loop(now: number): void {
   const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  game.frame(dt, playing);
+  // Held upright, a phone shows a request to turn it, and the game waits.
+  const waiting = touch.active && upright.matches;
+  if (playing && waiting) touch.release();
+  game.frame(dt, playing && !waiting);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
 // Lets tests and the browser console look inside a development build.
-if (import.meta.env.DEV) Object.assign(window, { game });
+if (import.meta.env.DEV) Object.assign(window, { game, touch });

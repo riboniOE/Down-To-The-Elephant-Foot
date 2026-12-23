@@ -2,8 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Down To The Elephant’s Foot</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0d0c0a">
   <meta name="description" content="A first-person shooter in your browser, set in the real streets of Pripyat. Go down to the Elephant’s Foot.">
   <meta property="og:title" content="Down To The Elephant’s Foot">
   <meta property="og:description" content="A first-person shooter in your browser, set in the real streets of Pripyat.">
@@ -33,20 +37,28 @@
       <div class="detector"><label>Echo</label><div id="echo"></div></div>
     </div>
   </div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <button id="use" data-key="KeyE" hidden></button>
+    <button id="reload" data-key="KeyR">Reload</button>
+    <button id="bolt" data-key="Bolt">Bolt</button>
+    <button id="fire">Fire</button>
+  </div>
+  <button id="pause" aria-label="Pause"></button>
+  <div id="turn"><b></b><p>Turn your screen sideways</p></div>
   <div id="intro" hidden>
     <div id="introBlack"></div>
     <div id="introTitle"><small>Down to the</small>Elephant’s Foot</div>
     <p id="introLine"><b id="introWho"></b><span id="introText"></span></p>
-    <div id="introSkip">Enter  Skip</div>
+    <button id="introSkip"><span class="keys">Enter  </span>Skip</button>
   </div>
   <main id="menu">
     <div class="sheet">
       <h1 id="title">Down To The Elephant’s Foot</h1>
       <h2 id="subtitle">Chapter I: The Dead City</h2>
       <p id="message">Pripyat, ten years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.</p>
-      <p class="touch">This game needs a keyboard and a mouse. Open it on a computer to play.</p>
       <button id="play">Enter the Zone</button>
-      <dl>
+      <dl class="keys">
         <div><dt>W A S D</dt><dd>Walk</dd></div>
         <div><dt>Mouse</dt><dd>Look (or left and right arrows)</dd></div>
         <div><dt>Left click</dt><dd>Fire (or space)</dd></div>
@@ -57,8 +69,14 @@
         <div><dt>M</dt><dd>Sound on or off</dd></div>
         <div><dt>Esc</dt><dd>Pause</dd></div>
       </dl>
+      <dl class="thumbs">
+        <div><dt>Left thumb</dt><dd>Walk. Push far up to sprint, which uses power</dd></div>
+        <div><dt>Right thumb</dt><dd>Drag to look</dd></div>
+        <div><dt>Fire</dt><dd>Hold to shoot, and drag to aim</dd></div>
+        <div><dt>Bolt</dt><dd>Throw one to set off an anomaly</dd></div>
+      </dl>
       <div class="options">
-        <label>Mouse speed <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+        <label>Look speed <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
         <label><input id="calm" type="checkbox"> Less flicker and screen shake</label>
       </div>
       <p class="credit">City map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></p>

@@ -99,6 +99,9 @@ export class World {
   interference = 0;
   events: GameEvent[] = [];
 
+  /** Thumbs aim less finely: shots may miss by this much per metre and still hit. */
+  aimHelp = 0;
+
   private fireDelay = 0;
   private boltDelay = 0;
   private stride = 0;
@@ -306,7 +309,7 @@ export class World {
     let victim: Monster | null = null;
     for (const m of this.monsters) {
       if (m.state === 'dead') continue;
-      const t = rayCylinder(from, d, m, 0.55, RULES.monsterHeight);
+      const t = rayCylinder(from, d, m, 0.55 + this.aimHelp * Math.min(40, this.distance(m)), RULES.monsterHeight);
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
