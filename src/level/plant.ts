@@ -1,0 +1,114 @@
+import type { LevelSource } from './city';
+import { inside, type Spot } from './shapes';
+
+/**
+ * Chapter three, in the yards around Block Four of the power plant. Buildings, railway lines, pipes, tanks and the
+ * cooling channel come from OpenStreetMap (plant-map.json, made by tools/import-land.py). The steel arch
+ * of 2016 is left out, because the story takes place ten years after the explosion.
+ *
+ * A place is [x, z]: metres east and south of reactor four.
+ */
+/** Around the shelter, the corner of the yard where the way turns south. */
+const WEST: Spot[] = [[-150, -108], [-64, -108], [-36, -70], [-36, 150], [-150, 150]];
+
+export const PLANT: LevelSource = {
+  name: 'Chapter III: Block Four',
+  start: { at: [128, -204], yaw: 2.4 },
+  reactor: [10, 0],
+  plant: true,
+  haze: 0x57432c,
+  wire: true,
+  perimeter: [
+    [-150, -226], [156, -228], [157, -140], [172, -112], [172, -60], [163, -10], [163, 70], [214, 126], [214, 338], [140, 338], [138, 320], [34, 320], [32, 338], [-96, 338], [-150, 306],
+  ],
+  fences: [],
+  /** Concrete slabs were laid over the poisoned earth. */
+  plazas: [
+    [[-112, -128], [92, -128], [92, -63], [-37, -63], [-37, 131], [-112, 131]],
+    [[-112, 131], [213, 131], [213, 172], [-112, 172]],
+    [[92, 262], [204, 262], [204, 318], [92, 318]],
+  ],
+  asphalt: [{ outline: [[-112, 131], [213, 131], [213, 172], [-112, 172]], turn: 0 }],
+  /** Nothing tall grows on the poisoned side. */
+  cleared: [[-150, -228], [175, -228], [175, 70], [214, 126], [214, 338], [-150, 338]],
+  sludge: [],
+  stage: (x, z) => (z > 140 ? 2 : inside(WEST, x, z) ? 1 : 0),
+  way: [[-92, -96], [-88, 152]],
+  radiation: [
+    { at: [10, -70], radius: 34, rate: 3.2 },
+    { at: [-44, 10], radius: 30, rate: 3.6 },
+    { at: [-92, -20], radius: 14, rate: 5 },
+    { at: [30, 138], radius: 24, rate: 2.6 },
+    { at: [165, 300], radius: 14, rate: 2 },
+  ],
+  artefact: [165, 300],
+  carried: { power: 1.6, dose: 0.12 },
+  /** One minute of the night of the accident. The light comes from the open reactor. */
+  night: { at: [10, 0], y: 112, first: 24, day: 38, siren: 8, dark: 10, rate: 5, held: 2.4 },
+  anomalies: [
+    [72, -112], [66, -92], [-20, -94], [-58, -88], [-70, -30], [-98, 22], [-62, 66], [-112, 84], [4, 176], [58, 192], [118, 222], [84, 262], [-40, 214],
+  ],
+  // Its front faces south, away from the turbine hall that it leans on.
+  station: { corner: [104, 141.8], along: [88, 141.8] },
+  monsters: [[96, -150], [30, -122], [-44, -140], [-84, -106], [-104, -44], [-76, 40], [-104, 112], [20, 158], [60, 226], [186, 206], [112, 280], [196, 268]],
+  hags: [[8, -108], [-100, -76], [-64, 4], [-92, 60], [-60, 128], [40, 168], [100, 226], [120, 300], [192, 312]],
+  ambush: [[126, 268], [200, 290], [140, 226]],
+  hagAmbush: [[118, 208], [70, 176], [150, 180]],
+  medkits: [[44, -148], [-112, -98], [-74, 96], [122, 178], [-20, 266], [180, 278]],
+  ammo: [[104, -186], [12, -140], [-70, -122], [-108, 6], [-84, 142], [36, 184], [94, 214], [206, 250], [140, 316]],
+  iodine: [[142, 306], [60, -124], [-68, -62], [-108, 138], [72, 204], [196, 226]],
+  power: [[-28, -132], [-66, 84], [168, 226]],
+  cars: [[-108, -140], [-130, 60], [-20, 200], [206, 188]],
+  /** What there is to hide behind, besides the walls. */
+  vehicles: [
+    { kind: 'wagon', at: [92, -176], turn: 1.2 },
+    { kind: 'wagon', at: [36, -166], turn: 1.45 },
+    { kind: 'truck', at: [6, -128], turn: 1.4 },
+    { kind: 'engine', at: [-52, -112], turn: 1.1 },
+    { kind: 'engine', at: [-72, -104], turn: 0.7 },
+    { kind: 'truck', at: [-112, -62], turn: 0.1 },
+    { kind: 'wagon', at: [-104, 34], turn: 0.04 },
+    { kind: 'engine', at: [-98, 100], turn: -0.2 },
+    { kind: 'engine', at: [-54, 160], turn: 1.5 },
+    { kind: 'transformer', at: [-22, 139], turn: 1.57 },
+    { kind: 'transformer', at: [8, 139], turn: 1.57 },
+    { kind: 'transformer', at: [44, 139], turn: 1.57 },
+    { kind: 'transformer', at: [66, 139], turn: 1.57 },
+    { kind: 'transformer', at: [128, 139], turn: 1.57 },
+    { kind: 'transformer', at: [158, 139], turn: 1.57 },
+    { kind: 'truck', at: [76, 242], turn: 0.2 },
+    { kind: 'bus', at: [116, 246], turn: 1.4 },
+    { kind: 'truck', at: [150, 276], turn: 1.6 },
+  ],
+  /** Slabs that the clean-up crews put up to work behind. */
+  screens: [
+    [[108, -176], [118, -172]], [[52, -198], [62, -196]], [[8, -186], [18, -186]], [[-36, -196], [-26, -196]], [[70, -140], [82, -138]], [[-34, -156], [-24, -156]], [[-14, -118], [-4, -118]], [[-86, -84], [-78, -92]], [[-106, -20], [-106, -10]], [[-88, 4], [-88, 14]],
+    [[-112, 66], [-112, 76]], [[-90, 124], [-90, 134]], [[-130, -14], [-130, -4]], [[-128, 100], [-128, 110]], [[-104, 190], [-96, 194]], [[-20, 210], [-10, 210]], [[30, 212], [40, 212]], [[20, 252], [30, 252]], [[56, 270], [66, 270]], [[104, 304], [114, 304]], [[80, 226], [90, 226]], [[136, 290], [146, 288]], [[180, 284], [190, 284]],
+  ],
+  barrels: [[112, -196], [-64, -118], [-44, 154], [110, 152], [148, 312]],
+  notes: [
+    {
+      at: [22, -134],
+      title: 'Slate of a clean-up worker',
+      text: 'North wall. We work in shifts of two minutes: run out, lift one shovel, run back. '
+        + 'I counted. My whole part in it lasted a hundred and ten seconds.',
+    },
+    {
+      at: [-60, -108],
+      title: 'Card in the cab of a fire engine',
+      text: 'We parked where we always park. The roof was burning in five places. '
+        + 'Nobody asked what kind of smoke it was. There was a ladder, so we went up.',
+    },
+    {
+      at: [122, 262],
+      title: 'Log of the pump house',
+      text: '01:23, water pressure normal. 01:23, water pressure normal. 01:23, water pressure normal. '
+        + 'The rest of the book is the same line, in the same careful hand.',
+    },
+  ],
+  signs: [
+    { lines: ['СТІЙ', 'РАДІАЦІЯ'], at: [-22, -126], y: 2, width: 3, height: 1.5, turn: 0.2, board: true },
+    { lines: ['БЛОК 4'], at: [-100, 150], y: 2, width: 3, height: 1.1, turn: -2.4, board: true },
+    { lines: ['МАШИННА ЗАЛА'], at: [96, 142.1], y: 4.4, width: 7, height: 0.8, turn: 0, dark: true, ink: '#d8cba4' },
+  ],
+};

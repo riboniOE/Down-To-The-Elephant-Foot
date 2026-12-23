@@ -7,6 +7,7 @@ export class Sound {
   private hiss!: GainNode;
   private noise!: AudioBuffer;
   private air: { chop: AudioParam; turbine: AudioParam; rush: AudioParam } | null = null;
+  private fire: { filter: BiquadFilterNode; gain: GainNode } | null = null;
   private nextClick = 0;
   private ear = { x: 0, z: 0, yaw: 0 };
   muted = false;
@@ -188,6 +189,53 @@ export class Sound {
     this.tone('sawtooth', 210, 620, 0.5, 0.3, at);
     this.tone('sawtooth', 223, 90, 1, 0.3, at, 0.35);
     this.burst('bandpass', 800, 1700, 0.7, 0.45, at, 0, 6);
+  }
+  /** The sirens of the plant, rising and falling. */
+  siren(seconds: number): void {
+    const ctx = this.ctx; if (!ctx) return;
+    const t = ctx.currentTime, low = ctx.createBiquadFilter(), g = ctx.createGain();
+    low.type = 'lowpass'; low.frequency.value = 1100;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.2, t + 0.8);
+    g.gain.setValueAtTime(0.2, t + seconds - 0.4);
+    g.gain.linearRampToValueAtTime(0, t + seconds + 0.6);
+    low.connect(g).connect(this.master);
+    for (const [k, level] of [[1, 0.6], [1.013, 0.5], [0.5, 0.4]]) {
+      const o = ctx.createOscillator(), a = ctx.createGain();
+      o.type = 'sawtooth'; a.gain.value = level;
+      o.frequency.setValueAtTime(190 * k, t);
+      for (let s = 0; s < seconds; s += 4) {
+        o.frequency.linearRampToValueAtTime(470 * k, t + s + 2.2);
+        o.frequency.linearRampToValueAtTime(330 * k, t + s + 4);
+      }
+      o.connect(a).connect(low);
+      o.start(t); o.stop(t + seconds + 0.7);
+    }
+  }
+  /** The explosion, and the roar of the open reactor afterwards. */
+  explosion(): void {
+    this.tone('sine', 95, 16, 2.6, 1.6);
+    this.burst('lowpass', 3200, 40, 2.8, 1.5);
+    this.tone('sine', 70, 14, 2.4, 1.3, undefined, 0.45);
+    this.burst('lowpass', 900, 50, 3.4, 1, undefined, 0.5);
+    this.burst('highpass', 2500, 5000, 1.6, 0.12, undefined, 0.7);
+  }
+  /** How loudly the open reactor roars, 0 to 1. */
+  roar(level: number): void {
+    const ctx = this.ctx; if (!ctx || (!this.fire && level < 0.01)) return;
+    if (!this.fire) {
+      this.fire = this.loop('lowpass', 170, 2, 0);
+      this.wobble(this.fire.filter.frequency, 0.4, 50);
+    }
+    this.fire.gain.gain.setTargetAtTime(level * 0.8, ctx.currentTime, 0.3);
+  }
+  dawn(): void { [392, 294, 220].forEach((f, i) => this.tone('sine', f, f * 0.99, 1.6, 0.07, undefined, i * 0.2)); }
+  /** A night hag calls. */
+  wail(at: P): void {
+    const f = 420 + Math.random() * 120;
+    this.tone('sine', f, f * 1.7, 0.6, 0.4, at);
+    this.tone('sine', f * 1.7, f * 0.8, 1.1, 0.4, at, 0.55);
+    this.burst('bandpass', f * 2, f * 1.4, 1.5, 0.35, at, 0.1, 9);
   }
   monsterHurt(at: P): void { this.tone('sawtooth', 330, 120, 0.22, 0.35, at); this.burst('lowpass', 1200, 200, 0.13, 0.5, at); }
   monsterDead(at: P): void {

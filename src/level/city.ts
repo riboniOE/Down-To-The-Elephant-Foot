@@ -1,18 +1,20 @@
 import { seeded } from '../random';
 import { Ground, STREET, rolling, type Bank, type Heights } from './ground';
 import { buildBridge, buildSpan, type Bridge } from './bridge';
+import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
 import {
-  block, circle, distanceTo, inside, middle, nearestOn, pieces, project, square, strip,
-  type Deck, type Hollow, type Prism, type Spot,
+  block, circle, distanceTo, inside, middle, nearestOn, pieces, project, square, strip, turning,
+  type Deck, type Hollow, type Prism, type Slope, type Spot,
 } from './shapes';
 
 export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
-  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy';
+  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag';
 /** What grows in the city after ten years without people. */
 export type Tree = 'bare' | 'birch' | 'poplar' | 'pine' | 'bush' | 'dead' | 'snag';
-export type Vehicle = 'bus' | 'truck';
+/** `engine` is a fire engine, `wagon` a goods wagon that stands within reach. */
+export type Vehicle = 'bus' | 'truck' | 'engine' | 'wagon' | 'transformer';
 /** What stands on the railway. */
 export type Wagon = 'boxcar' | 'tanker';
 /** Small things that the map knows about. */
@@ -27,6 +29,15 @@ export interface Sign {
   ink?: string; italic?: boolean;
 }
 export interface RadiationZone { at: Spot; radius: number; rate: number }
+/** The night of the accident, which comes back again and again. Whoever is in the light of the open reactor is burned. */
+export interface NightPlan {
+  /** Where the light comes from, and how high above the ground. */
+  at: Spot; y: number;
+  /** Seconds until the first siren, and afterwards the length of each day, siren and night. */
+  first: number; day: number; siren: number; dark: number;
+  /** Radiation per second in the light, and once the night no longer ends. */
+  rate: number; held: number;
+}
 
 /** What tools/import-map.mjs writes. */
 export interface MapData {
@@ -50,6 +61,11 @@ export interface LevelSource {
   reactor: Spot;
   /** Colour of the haze. */
   haze?: number;
+  /** The plant stands here, not on the horizon. */
+  plant?: boolean;
+  night?: NightPlan;
+  /** Places on the way to the artefact, one for each checkpoint before it. Without them the compass points straight there. */
+  way?: Spot[];
   /** How many checkpoints lie behind someone at this place. Taking the artefact is always the last one. */
   stage: (x: number, z: number) => number;
   fences: Spot[][];
@@ -77,11 +93,18 @@ export interface LevelSource {
   /** Creatures that look like dead trees, and those that join the ambush. */
   leshies?: Spot[];
   leshyAmbush?: Spot[];
+  /** Creatures that only wake in the returning night, and those that join the ambush. */
+  hags?: Spot[];
+  hagAmbush?: Spot[];
   bank?: Bank;
   bridge?: Bridge;
   ridges?: Spot[][];
   /** Where the forest is dead. */
   deadwood?: Spot[];
+  /** Where no trees grow at all. */
+  cleared?: Spot[];
+  /** Concrete slabs to take cover behind. */
+  screens?: [Spot, Spot][];
   vehicles?: { kind: Vehicle; at: Spot; turn: number }[];
   /** The heating main: where it runs, and how high above the ground at each place. */
   pipe?: { at: Spot; y: number }[];
@@ -104,6 +127,9 @@ export interface Level {
   /** The start, with the height of the ground there. */
   start: { at: Spot; yaw: number; y: number };
   prisms: Prism[];
+  slopes: Slope[];
+  /** Pipes on high supports. */
+  trestles: { line: Spot[]; supports: Spot[] }[];
   hollows: Hollow[];
   decks: Deck[];
   roads: { width: number; p: Spot[] }[];
@@ -147,6 +173,7 @@ const isHard = (level: Level, x: number, z: number): boolean => level.ground.cov
 
 export function buildCity(map: MapData, source: LevelSource): Level {
   const prisms: Prism[] = [], decks: Deck[] = [], posts: Level['posts'] = [], crests: Level['crests'] = [], mosaics: Level['mosaics'] = [];
+  const slopes: Slope[] = [], trestles: Level['trestles'] = [];
   const rnd = seeded(7);
   const { corner, along } = source.station;
   const xs = source.perimeter.map((p) => p[0]), zs = source.perimeter.map((p) => p[1]);
@@ -162,7 +189,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   const front: Spot = [(corner[0] + along[0]) / 2, (corner[1] + along[1]) / 2];
   const busy: Spot[] = [source.start.at, source.artefact, front, ...source.anomalies, ...source.monsters,
     ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
-    ...source.notes.map((n) => n.at), ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...(source.vehicles ?? []).map((v) => v.at)];
+    ...source.notes.map((n) => n.at), ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...(source.vehicles ?? []).map((v) => v.at)];
   const rails = (map.rails ?? []) as Spot[][];
   const ring = Array.from({ length: 8 }, (_, i): Spot => {
     const a = (i / 8) * Math.PI * 2;
@@ -173,7 +200,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     // Railway lines lie on a level bed, like a path.
     heights: map.heights, bounds, roads: [...roads, ...rails.map((p) => ({ width: 4, p }))], paving, beds,
     buildings: buildings.filter((b) => b.kind !== 'roof' && b.name !== 'Colonnade').map((b) => b.p as Spot[]),
-    ditches: details('ditch'), basins: details('basin'), sludge: source.sludge,
+    ditches: details('ditch'), basins: details('basin'), channel: details('channel')[0], sludge: source.sludge,
     bowls: [...source.anomalies, ...ring],
     pads: [{ at: front, r: 9 }, ...source.wheel ? [{ at: source.wheel.at, r: 8 }, { at: [CAROUSEL.x, CAROUSEL.z] as Spot, r: 8 }] : [], { at: source.start.at, r: 3 }],
     bank: source.bank, ridges: source.ridges,
@@ -192,6 +219,13 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     const grey = 0.82 + white + rnd() * 0.3, warm = (rnd() - 0.5) * 0.12;
     const tint: Prism['tint'] = [grey + warm, grey, grey - warm];
     const base = baseOf(p), [mx, mz] = middle(p);
+    if (b.kind === 'shelter' || b.kind === 'block3' || b.kind === 'hall') continue;
+    if (source.plant) {
+      if (size < 3) continue;
+      const big = Math.abs(turning(p)) > 1400, tall = b.kind === 'block' ? b.levels * 4 : b.kind === 'pump' ? 8.5 : b.levels > 1 ? b.levels * 3.6 : big ? 8 : 3.8;
+      prisms.push(block(p, DEEP, tall, b.kind === 'pump' ? 'slots' : b.kind === 'block' ? 'ribs' : Math.abs(turning(p)) > 600 ? 'cast' : 'brick', tint, base));
+      continue;
+    }
     if (b.kind === 'busstop') { buildBusStop(p, base, prisms); continue; }
     if (name === 'Colonnade') { buildColonnade(p, base, prisms); continue; }
     if (b.kind === 'roof') {
@@ -244,6 +278,21 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     if (under.base + y1 > under.y1 + 0.5 && y1 < 60) {
       prisms.push(block(d.p as Spot[], under.y1 - under.base, y1, under.floors ? 'concrete' : under.side === 'dark' ? 'gable' : under.side, under.tint, under.base));
     }
+  }
+  if (source.plant) buildBlockFour(ground.at(-60, 0), prisms, slopes);
+  for (const p of details('tank')) {
+    const [x, z] = middle(p), r = Math.hypot(p[0][0] - x, p[0][1] - z);
+    prisms.push(block(circle(x, z, r, 14), DEEP, r > 10 ? 11 : r > 5 ? 8 : 4.5, 'metal', [0.95, 0.95, 0.92], ground.at(x, z)));
+  }
+  for (const line of details('pipe')) {
+    // The mains to the pumps lie under the ground, and most of the far ones are out of sight.
+    if (line.some(([x, z]) => z > 262 || Math.hypot(x, z) > 380)) continue;
+    const supports = pieces(line, 11).map(([a]) => a).filter(([x, z]) => ground.distance('street', x, z) > 0.5 && !prisms.some((b) => distanceTo(b.outline, x, z) < 0.6));
+    trestles.push({ line, supports });
+    posts.push(...supports.map(([x, z]) => ({ x, z, r: 0.3 })));
+  }
+  for (const [a, b] of source.screens ?? []) {
+    for (const [p, q] of pieces([a, b], 3)) prisms.push(block(strip(p, q, 0.55), -1, 4 + rnd() * 0.3, 'gable', [1.25, 1.25, 1.2], ground.at((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)));
   }
   if (source.palace) buildPalace(source.palace, ground, prisms, decks);
   if (source.bridge) buildBridge(source.bridge, ground, prisms, decks);
@@ -335,7 +384,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   }
 
   const level: Level = {
-    source, ground, prisms, hollows, decks, door, posts, roads, rails, paving, beds, crossings, crests, mosaics, bounds,
+    source, ground, prisms, slopes, trestles, hollows, decks, door, posts, roads, rails, paving, beds, crossings, crests, mosaics, bounds,
     start: { ...source.start, y: ground.at(...source.start.at) },
     exit: { x: ex, z: ez },
     entities: [],
@@ -388,6 +437,7 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   put('car', source.cars);
   put('flagpole', source.flagpoles ?? []);
   put('leshy', source.leshies ?? []);
+  put('hag', source.hags ?? []);
   for (const { kind, at: [x, z], turn } of source.vehicles ?? []) {
     add(level, kind, [x, z], 1, turn);
     const { long, wide, high } = SIZE[kind], sin = Math.sin(turn) * long / 2, cos = Math.cos(turn) * long / 2;
@@ -412,7 +462,9 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
 }
 
 /** Length, width and height of what stands on the road, in metres. */
-const SIZE: Record<Vehicle, { long: number; wide: number; high: number }> = { bus: { long: 9.4, wide: 2.5, high: 2.9 }, truck: { long: 6.8, wide: 2.4, high: 2.6 } };
+const SIZE: Record<Vehicle, { long: number; wide: number; high: number }> = { bus: { long: 9.4, wide: 2.5, high: 2.9 }, truck: { long: 6.8, wide: 2.4, high: 2.6 },
+  engine: { long: 7.6, wide: 2.5, high: 3 }, wagon: { long: 13.6, wide: 2.9, high: 4.2 }, transformer: { long: 7, wide: 4, high: 4.4 },
+};
 
 /** Goods wagons in short rows, wherever they were when the line was closed. */
 function placeWagons(level: Level, rnd: () => number): void {
@@ -481,7 +533,7 @@ function placeTrees(level: Level, rnd: () => number, rows: Spot[][], clearOf: (x
   const { ground } = level;
   // The helicopter circles low over the square.
   const flown = ([x, z]: Spot) => !!level.source.wheel && Math.hypot(x - 28, z - 62) < 45;
-  const dead = level.source.deadwood;
+  const dead = level.source.deadwood, { cleared } = level.source;
   for (const row of rows) {
     for (const [a] of pieces(row, 7.5)) {
       const p: Spot = [a[0] + (rnd() - 0.5) * 1.2, a[1] + (rnd() - 0.5) * 1.2];
@@ -497,7 +549,7 @@ function placeTrees(level: Level, rnd: () => number, rows: Spot[][], clearOf: (x
     // The dead forest is thicker than the rest, so it gets trees of its own.
     const p: Spot = i < 5200 ? [(rnd() - 0.5) * 900, (rnd() - 0.5) * 900] : [x0 + rnd() * wide, z0 + rnd() * deep], [x, z] = p;
     const pick = rnd(), size = rnd();
-    if (Math.hypot(x, z) > 440 || !clearOf(x, z, 7)) continue;
+    if (Math.hypot(x, z) > 440 || !clearOf(x, z, 7) || (cleared && inside(cleared, x, z))) continue;
     const bed = level.beds.some((b) => inside(b, x, z));
     if (bed || isHard(level, x, z)) {
       const plaza = ground.distance('street', x, z) > 2 && level.source.plazas.some((s) => inside(s, x, z));

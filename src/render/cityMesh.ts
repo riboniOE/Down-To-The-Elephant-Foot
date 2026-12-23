@@ -14,7 +14,7 @@ const DETAILED = 70;
 
 const WHITE = [1, 1, 1];
 /** Walls are cut into whole windows of this width. */
-const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3, slots: 3.2, dark: 4 };
+const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3, slots: 3.2, dark: 4, sash: 6 };
 /** End walls of flats up to this width have no windows. */
 const GABLE = 15;
 
@@ -132,6 +132,8 @@ export interface CityView {
   root: THREE.Group;
   /** Chooses what to draw around a place. */
   update(x: number, z: number, time: number): void;
+  /** Hides the shelter over reactor four on the night of the accident. Its shadow stays. */
+  uncover(open: boolean): void;
 }
 
 /** Turns outlines on the map into walls, roofs, streets and ground. */
@@ -147,17 +149,21 @@ export function buildCityMesh(level: Level): CityView {
   };
   const { bounds: box } = level;
   for (const b of level.prisms) {
-    const at = middle(b.outline), pick = (surface: Surface) => chunk(surface, at);
+    const at = middle(b.outline), pick = (surface: Surface) => chunk(b.shelter ? `${surface}+` : surface, at);
     if (b.unseen) continue;
     if (b.open && b.y1 - b.y0 > 2) { wire(b, chunk('metal', at)); continue; }
     if (b.open) { railing(b, chunk('metal', at)); continue; }
     sides(pick, b);
-    flat(chunk(b.side === 'metal' ? 'metal' : 'roof', at), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof',
+    flat(pick(b.side === 'metal' ? 'metal' : 'roof'), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof',
       // Tar stays dark, however white the walls are.
       b.side === 'metal' ? b.tint : b.tint.map((c) => Math.min(c, 0.9)), 1);
-    if (b.y0 > b.base + 1) flat(chunk('concrete', at), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
+    if (b.y0 > b.base + 1) flat(pick('concrete'), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
     const near = at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
     if (b.floors && near) flatsDetails(b, pick);
+  }
+  for (const { p, side, tint, shelter } of level.slopes) {
+    const [a, b, c, d] = p, [tw, th] = TILE[side], far = (m: number[], n: number[]) => Math.hypot(m[0] - n[0], m[1] - n[1], m[2] - n[2]);
+    chunk(shelter ? `${side}+` : side, [a[0], a[2]]).quad(a, b, c, d, [0, 0, far(a, b) / tw, Math.max(far(a, d), far(b, c)) / th], tint);
   }
   for (const d of level.decks) {
     const at = middle(d.outline), base = d.y - 0.3;
@@ -177,13 +183,17 @@ export function buildCityMesh(level: Level): CityView {
   const paint = materials.concrete.clone();
   paint.polygonOffset = true;
   paint.polygonOffsetFactor = paint.polygonOffsetUnits = -2;
+  const shelter: THREE.Mesh[] = [];
   for (const [key, t] of chunks) {
     if (t.empty) continue;
-    const kind = key.split('/')[0];
+    const name = key.split('/')[0], kind = name.replace('+', '');
     const m = t.mesh(kind === 'paint' ? paint : kind === 'kerb' ? materials.concrete : materials[kind as Surface]);
     m.castShadow = kind !== 'paint' && kind !== 'kerb' && kind !== 'sludge';
     root.add(m);
+    if (name.endsWith('+')) shelter.push(m);
   }
+  // Draws nothing, but still throws a shadow.
+  const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), solid = shelter.map((m) => m.material);
 
   const ground = buildGround(level), water = buildWater(level), woods = new Woods(level);
   root.add(ground.root, water.mesh, woods.root, rubble(level));
@@ -194,6 +204,7 @@ export function buildCityMesh(level: Level): CityView {
       woods.update(x, z);
       water.update(time % 1000);
     },
+    uncover(open) { shelter.forEach((m, i) => { m.material = open ? ghost : solid[i]; }); },
   };
 }
 
