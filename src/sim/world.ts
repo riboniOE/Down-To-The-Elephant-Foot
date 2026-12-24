@@ -178,6 +178,8 @@ export class World {
   beacons: { x: number; z: number; y: number; on: boolean }[] = [];
   /** Camps and buildings where the player has been. */
   visited: number[] = [];
+  /** Seconds since the player last took a step. */
+  still = 0;
   /** The night shift: who has spoken to the player already, and when each spoke last. */
   ghosts: { x: number; z: number; met: boolean; spoke: number }[] = [];
   readonly door: { x: number; z: number; open: number; opening: boolean };
@@ -660,6 +662,7 @@ export class World {
     this.z = to.z;
     const moved = Math.hypot(to.x - from.x, to.z - from.z);
     this.speed = moved / dt;
+    this.still = this.speed < 0.2 ? this.still + dt : 0;
     this.stand(dt);
     // The long road into the town may be run without paying for it, and the town pays for the way out.
     if (this.sprinting && moved > 0 && this.awake && !this.escape) this.suit.drain(2.5 * dt);

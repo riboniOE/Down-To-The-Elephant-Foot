@@ -1,3 +1,4 @@
+import type { Spot } from '../level/shapes';
 import * as THREE from 'three';
 import { groza, jarModel, kuvalda, samovar } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -703,6 +704,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   if (!level.source.plant) scene.add(plant.add(freeze(level.source.dome ? dome() : powerPlant())));
   const near = level.source.plant ? buildPlant(level, scene) : null;
 
+  const bank = level.source.cloud && cloudBank(...level.source.cloud);
+  if (bank) scene.add(bank);
+
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 24, 16),
     new THREE.ShaderMaterial({
@@ -732,6 +736,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;
+      if (bank) (bank.material as THREE.ShaderMaterial).uniforms.time.value = time;
       uniforms.dark.value = this.dark;
       uniforms.yellow.value = this.yellow ?? 0;
       near?.update(time, this.dark);
@@ -772,6 +777,28 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       ashAttribute.needsUpdate = true;
     },
   };
+}
+
+/** The radiation cloud from far away: a wall as high as thunderclouds, lit from inside, that stands and does not come closer. */
+function cloudBank([x0, z0]: Spot, [x1, z1]: Spot): THREE.Mesh {
+  const long = Math.hypot(x1 - x0, z1 - z0), HIGH = 230;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(long, HIGH, 1, 1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, spanning: { value: long / HIGH } },
+    vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 at; uniform float time; uniform float spanning;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { vec2 p = vec2(at.x * spanning, at.y) * 5.0; float t = time * 0.03;
+      float b = n(p + vec2(t, -t)) * 0.5 + n(p * 2.1 - vec2(t, t)) * 0.3 + n(p * 4.7 + t) * 0.2;
+      float top = 0.5 + 0.4 * n(vec2(at.x * spanning * 1.7, 3.0)) + (b - 0.5) * 0.35;
+      float a = smoothstep(top, top - 0.3, at.y) * smoothstep(0.0, 0.08, at.x) * smoothstep(1.0, 0.92, at.x);
+      vec3 c = mix(vec3(0.09, 0.1, 0.035), vec3(0.34, 0.4, 0.1), b * b * 1.7);
+      gl_FragColor = vec4(c, a * 0.85); }`,
+  }));
+  m.position.set((x0 + x1) / 2, HIGH / 2 - 12, (z0 + z1) / 2);
+  m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+  m.renderOrder = 1;
+  return m;
 }
 
 export function buildDoor(): THREE.Group {

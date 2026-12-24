@@ -105,6 +105,8 @@ export class Game {
   private hurt = 0;
   private time = 0;
   private beep = 0;
+  /** Seconds for which a burst of static still lasts. */
+  private burst = 0;
   private drip = 0;
   private shift: Shift | null = null;
   private guide: Guide | null = null;
@@ -171,7 +173,7 @@ export class Game {
     this.creatures.clear();
     this.bolts.clear();
     this.thrown.clear();
-    this.shake = this.hurt = 0;
+    this.shake = this.hurt = this.burst = 0;
     this.post.uniforms.dead.value = 0;
 
     const scene = (this.scene = new THREE.Scene());
@@ -302,13 +304,16 @@ export class Game {
         if (this.played.has(beat.id) || !beat.when(w)) continue;
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
+        if (beat.burst) { this.burst = 3; this.shake = 1; }
         if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start');
         if (beat.lines[0].who === 'LOUDSPEAKER') this.announce();
       }
       for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
-      this.sound.update(w, w.dose, w.interference);
+      this.burst = Math.max(0, this.burst - dt);
+      if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
+      this.sound.update(w, w.dose, Math.max(w.interference, Math.min(1, this.burst)));
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : 0);
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
@@ -772,7 +777,7 @@ export class Game {
 
     const u = this.post.uniforms;
     u.time.value = t % 1000;
-    const noise = flying ? flying.noise : w.interference;
+    const noise = flying ? flying.noise : Math.max(w.interference, Math.min(0.9, this.burst));
     u.noise.value = this.calm ? noise * 0.2 : noise;
     u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
     this.renderer.setRenderTarget(this.post.target);

@@ -9,7 +9,7 @@ export interface Line {
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
-export interface Beat { id: string; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean }
+export interface Beat { id: string; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean }
 
 /** Everything a chapter says. */
 export interface Story {
@@ -402,21 +402,32 @@ const ROAD_BEATS: Beat[] = [
     id: 'start',
     when: () => true,
     lines: [
-      { who: 'SUIT', text: 'Surfaced on Tsentralnyi Avenue, south of the city. Behind you the sewer has fallen in. Radio: no carrier.' },
+      { who: 'SUIT', text: 'Surface. Yaniv station is behind you. Radio: no carrier.' },
       { who: 'SUIT', text: 'Everember sealed in lead. It still charges you. The dose is lower now, but not gone.' },
     ],
   },
   {
+    id: 'cloud',
+    when: (w) => w.reached === 1,
+    lines: [{ who: 'SUIT', text: 'The cloud is standing over the city. It has not crossed the railway. It has stopped there, as if somebody had drawn a line.' }],
+  },
+  {
+    id: 'below',
+    when: (w) => w.reached === 2,
+    lines: [{ who: 'SUIT', text: 'You have been here before. Your footprints are up there on the road. Beside them there is a second pair.' }],
+  },
+  {
     id: 'bridge',
-    when: (w) => w.y > 7 && w.reached < 1 && !w.artefact.taken,
+    when: (w) => w.reached === 3 && w.terrain.floorAt(w.x, w.z) > 7 && w.z > -110 && !w.artefact.taken,
     lines: [
       { who: 'VERA', clear: true, text: 'Sapper. There you are. The line is so clear now. I can see you on the bridge.' },
       { who: 'VERA', clear: true, text: 'The railway, the red trees, the reactor behind them. Do not stop. Throw your bolts and come across.' },
+      { who: 'SUIT', text: 'She said “throw your bolts”. Vera has always said “throw a bolt”.' },
     ],
   },
   {
     id: 'forest',
-    when: (w) => w.reached >= 1 && !w.artefact.taken,
+    when: (w) => w.reached >= 4 && !w.artefact.taken,
     lines: [
       { who: 'VERA', clear: true, text: 'Leave the road. Among the trees there is a second stone, the Hush. The valve house only opens for two.' },
       { who: 'SUIT', text: 'Warning: that signal has no source. Radio: no carrier.' },
@@ -431,9 +442,20 @@ const ROAD_BEATS: Beat[] = [
     ],
   },
   {
+    id: 'waiting',
+    when: (w) => w.still > 10 && w.monsters.some((m) => m.kind === 'leshy' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 40),
+    lines: [{ who: 'SUIT', text: 'The Leshy is standing still as well. It is waiting for you to do something first.' }],
+  },
+  {
     id: 'vera',
-    when: (w) => w.reached >= 1 && !w.artefact.taken && w.distance(w.artefact) < 95,
-    lines: [{ who: 'VERA', text: 'Sapper, can you hear this? I have not spoken since you went under the ground. Whoever is talking to you, it is not me.' }],
+    burst: true,
+    hush: true,
+    when: (w) => w.reached >= 4 && !w.artefact.taken && w.distance(w.artefact) < 95,
+    lines: [
+      { who: 'VERA', text: 'Sapper, can you hear this? I have not spoken since you went under the factory. Whoever is talking to you, it is not me.' },
+      { who: 'VERA', text: 'It did this to us as well. It uses the voice you want to…' },
+      { who: 'VERA', clear: true, text: 'Do not listen to her. She left them, you know.' },
+    ],
   },
   {
     id: 'ring',
@@ -454,20 +476,27 @@ const ROAD_BEATS: Beat[] = [
     when: (w) => w.door.opening,
     lines: [{ who: 'THE VOICE', clear: true, text: 'Two notes. That is all a lock is. Come down, Sapper. I have been humming for forty years.' }],
   },
+  {
+    id: 'fork',
+    when: (w) => w.door.open > 0.6,
+    lines: [
+      { who: 'SUIT', text: 'East, to the power plant: fallen in. South: open.' },
+      { who: 'THE VOICE', clear: true, text: 'Oh. That is the long way. Never mind. I have time.' },
+    ],
+  },
 ];
 
 export const ROAD_STORY: Story = {
-  opening: 'The sewers have brought you to a manhole on the road to the power plant. From here on you go over ground: across the railway bridge, past the Red Forest, and no radio.',
+  opening: 'You come out of the ground at the station of Pripyat. The rails lead east, to the bridge that you have already crossed once. South of it stand the trees that were buried. Some of them did not stay down.',
   beats: ROAD_BEATS,
   objective: (w) => {
-    if (!w.artefact.taken) return w.reached < 1 ? 'Follow the avenue over the railway bridge' : 'Find the Hush among the dead trees of the Red Forest';
+    if (!w.artefact.taken) return w.reached < 2 ? 'Follow the rails to the bridge' : w.reached < 3 ? 'Climb the bank to the avenue' : 'Find the Hush among the dead trees of the Red Forest';
     return w.door.opening ? 'Go down into the heating main' : 'Take both stones to the valve house, inside the wire';
   },
-  ending: 'The pipe is just wide enough for the armour. It runs under the road, straight at Block Four, for a kilometre and a half. '
+  ending: 'The pipe is just wide enough for the armour. It does not run to Block Four. It runs south, away from everything, for almost ten kilometres. '
     + 'You cannot hear your own steps. You can hear the voice.',
   artefact: { prompt: 'Take the Hush', toast: 'Hush: half the radiation, and no more warnings' },
   doorLocked: 'Two sockets. You carry one stone',
-  ladder: [{ who: 'SUIT', text: 'Lid above. Rusted, not locked. Push.' }],
 };
 
 /** Chapter four. The voices of the night shift belong to the night of the accident, and nobody can answer them. */

@@ -5,7 +5,7 @@ import { PLANT } from './level/plant';
 import plantMap from './level/plant-map.json';
 import { INSIDE, NO_MAP } from './level/inside';
 import { ROAD } from './level/road';
-import roadMap from './level/road-map.json';
+import { ROAD_MAP } from './level/roadMap';
 import { SEWER } from './level/sewer';
 import { CITY_STORY, INSIDE_STORY, PLANT_STORY, ROAD_STORY, SEWER_STORY, type Story } from './story';
 
@@ -29,7 +29,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 export const CHAPTERS: Chapter[] = ([
   { id: 'city', source: PRIPYAT, map: PRIPYAT_MAP, story: CITY_STORY, opening: 'flight', flows: true },
   { id: 'sewer', source: SEWER, map: NO_MAP, story: SEWER_STORY, opening: 'down', flows: true },
-  { id: 'road', source: ROAD, map: roadMap as MapData, story: ROAD_STORY, opening: 'up' },
+  { id: 'road', source: ROAD, map: ROAD_MAP, story: ROAD_STORY, flows: true },
   { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY },
   { id: 'inside', source: INSIDE, map: NO_MAP, story: INSIDE_STORY },
 ] satisfies Omit<Chapter, 'title'>[]).map((c, i) => ({ ...c, title: `Chapter ${ROMAN[i]}: ${c.source.name}` }));
