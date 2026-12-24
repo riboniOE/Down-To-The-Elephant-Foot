@@ -16,10 +16,13 @@ export const SHAFT = { x0: -8, x1: 24, z0: -92, z1: -64, y: 32, top: 56 };
 /** How far the upper floor is moved on the plan. */
 export const UPPER = 200;
 const T = -4;
+/** Where somebody has made a fire, in a room beside the tunnel. */
+export const FIRE = 3000;
 
 const bare = { wall: 'bare', floor: 'slab', ceiling: 'bare' } as const;
 const ground: Room[] = [
-  { at: [0, 40, 4, TUNNEL], y: T, top: T + 3.2, wall: 'bare', floor: 'bare', long: 'tunnel' },
+  ...[[40, FIRE - 4], [FIRE + 4, TUNNEL]].map(([a, b]): Room => ({ at: [0, a, 4, b], y: T, top: T + 3.2, wall: 'bare', floor: 'bare', long: 'tunnel' })),
+  { at: [0, FIRE - 4, 4, FIRE + 4], y: T, top: T + 3.6, ...{ wall: 'bare', floor: 'slab', ceiling: 'bare' } }, { at: [-12, FIRE - 4, 0, FIRE + 4], y: T, top: T + 4, wall: 'brick', floor: 'slab', ceiling: 'bare' },
   { at: [-4, TUNNEL, 8, TUNNEL + 10], y: T, top: T + 4, wall: 'bare', floor: 'bare', ceiling: 'bare' },
   { at: [0, 28, 4, 40], y: 0, top: 6, stairs: { to: T, along: 'z' }, ...bare },
   // The turbine hall, or the place for it.
@@ -53,7 +56,7 @@ const lamps: Lamp[] = [
   day(-26, 8, 24.5, 1.9, 62), day(0, -10, 24.5, 2.1, 62), day(26, 8, 24.5, 1.9, 62),
   day(8, -78, 54, 4.2, 88), day(8, -78, 24, 0.8, 34), day(8 + UPPER, -78, 54, 3.4, 40), day(8 + UPPER, -98, 44, 1.6, 22), day(8 + UPPER, -58, 44, 1.8, 22),
   cold(46, 18, 3.9), cold(46, -8, 3.9), cold(46, -40, 3.9), cold(64, -28, 4.9, 16), cold(60, 7, 3.9), cold(72, 7, 3.9), cold(24, -42, 3.9), cold(6, -54, 3.9), cold(-44, -38, 10.9, 14), cold(2, 34, 5.9),
-  cold(2, TUNNEL + 5, T + 3.9),
+  cold(2, TUNNEL + 5, T + 3.9), { at: [-6, FIRE], y: T + 1.1, color: [1, 0.55, 0.22], power: 1.3, range: 9, when: 'both' },
 ];
 
 const COLUMNS: Spot[] = [-34, -17, 17, 34].flatMap((x) => [-22, 18].map((z): Spot => [x, z]));
@@ -105,7 +108,18 @@ export const FIVE: LevelSource = {
   devices: [
     { id: 'stop', at: [64, -31.4], prompt: 'Press the red button', reach: 1.9 },
     { id: 'counter', at: [58, 7], prompt: 'Put the counter down on the floor', reach: 3.2 },
+    { id: 'guitar', at: [-8.6, FIRE + 1.6], prompt: 'Sit down and play the guitar', needs: 'campfire', rests: true, reach: 2 },
   ],
+  track: {
+    line: [[2, TUNNEL - 3], [2, 46]],
+    slow: [{ z: HALFWAY - 5, r: 75, v: 6 }],
+    raids: [
+      { z: 7900, from: [['likho', 17, 0.7], ['likho', 20, -0.7], ['likho', -16, 0]] },
+      { z: 6050, from: [['khort', -15, 0.7], ['khort', -17, -0.7], ['khort', 19, 0.7], ['khort', 21, -0.7]] },
+      { z: 1900, from: [['kikimora', 24, 0.7], ['kikimora', 27, -0.7], ['anchutka', -17, 0], ['anchutka', -19, 0.7], ['anchutka', -20, -0.7]] },
+    ],
+  },
+  finds: [{ id: 'campfire', at: [-6, FIRE] }],
   frames: [[46, 27.9], [46, -47.9], [-20, 27.9], [-43.9, 14]],
   still: Array.from({ length: 11 }, (_, i) => across(HALFWAY + 30 - i * 6, i % 2)),
   stage: () => 0,
@@ -118,9 +132,10 @@ export const FIVE: LevelSource = {
   medkits: [[-2, TUNNEL + 3], [74, -20], [2.8, 6000]],
   ammo: [[6, TUNNEL + 8], [74, 10], [-38, -40]],
   iodine: [[76, 4]],
-  power: [[1.2, 7000], [2.8, 3000], [-30, 20]],
+  power: [[1.2, 7000], [2.8, 3300], [-30, 20]],
   cars: [], barrels: [],
   notes: [
+    { at: [-4.2, FIRE - 2.4], title: 'Written on the back of a map, by the fire', text: 'People who sat here. One had been through all of hell with a shotgun. He said it was mostly corridors. One came out of a shelter with a number on its door, and wanted to pay for soup with bottle caps. One threw a bolt before every step, even here. One had a single wish left, and was afraid that he would get it. All of them left in the same direction.' },
     { at: [-26, 24.6], title: 'On the wall of the builders’ hut', text: 'Start of Reactor Five: 7 November 1986. Days to go: 195. Nobody has changed the number since.' },
     { at: [-42.6, -41], title: 'Shift book, 26 April', text: '286 came to work. Smoke over Block Four, they said it was a small fire. We worked until noon.' },
     { at: [44.8, 25.6], title: 'Beside the bricked door', text: 'We closed the doors ourselves. Out there it is loud. In here you can hear if you are still a person. Expedition, day eight' },

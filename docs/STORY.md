@@ -68,6 +68,14 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - Weapons are home-made from what the town left behind: the Gvozd (nail) coil rifle, the Kuvalda (sledgehammer) scatter gun, the Groza
   (thunderstorm) arc thrower, and the Samovar (tea urn), which throws an anomaly in a jar. The Kuvalda and the Groza lie in chapter I, the
   Samovar in chapter V. Later chapters begin with what was found before.
+- **The long ways:** the pipe (chapter VI) and the cable tunnel (chapter VII) keep their real length. A trolley that runs on
+  the Everember covers each in a few minutes. Creatures jump on it and hold its wheels, and it goes on when they are dead. Walking is always possible, and only
+  walkers find what lies beside the way:
+  - In the pipe, two broken suits of an older power armour, back to back. Their field coil still hums and gives a shield worth 100% of the health, used up before it.
+  - In the pipe, the remains of a meal on pressed grass, left by somebody who was not from here. The Skatert (tablecloth) lies there: it folds the space
+    in front of it away, ignores armour, and unfolds again by itself, three times. No chapter needs it.
+  - In the tunnel, a fire that is still warm, six tins, seven spoons and a guitar, with a note about the people who sat there.
+  Who rides past hears from Zhuk that there was something.
 - Names, creatures and artefacts are our own. Fallout, S.T.A.K.E.R. and Roadside Picnic are inspirations, not sources to copy.
 - The Vodyanoy, a water spirit from Slavic folklore, is blind. It lies in flooded rooms and swims to whatever is loud: a sprint, a shot or a thrown bolt.
 - Figures of light are the night shift, still at work. They harm nobody and carry no real names. They speak to whoever comes near, answer

@@ -14,6 +14,8 @@ export const LONG = 9700;
 export const HATCHES = [4, 2350, 4700, 7050, 9400];
 /** Where the main and the duct change places, all ten or so of them. */
 const JOINTS = Array.from({ length: 9 }, (_, i) => 966 + i * 970);
+/** Two places for those who walk: two broken suits of armour, and where somebody who is not from here has had a meal. */
+export const ARMOUR = 3420, PICNIC = 7300;
 const FLOOR = -5, UP = -1.2;
 /** Where each hatch lies on the plan. */
 const LOOK = 40;
@@ -23,7 +25,7 @@ const rooms: Room[] = [];
 const sideAt = (z: number): 0 | 6 => (JOINTS.filter((j) => j < z).length % 2 ? 6 : 0);
 {
   // Long pieces between everything that interrupts them.
-  const stops = [...JOINTS.map((z) => ({ z, half: 4, joint: true })), ...HATCHES.map((z) => ({ z, half: 4, joint: false }))].sort((a, b) => a.z - b.z);
+  const stops = [...JOINTS.map((z) => ({ z, half: 4, joint: true })), ...[...HATCHES, ARMOUR, PICNIC].map((z) => ({ z, half: 4, joint: false }))].sort((a, b) => a.z - b.z);
   let from = 0;
   const stretch = (to: number) => {
     if (to <= from) return;
@@ -38,6 +40,9 @@ const sideAt = (z: number): 0 | 6 => (JOINTS.filter((j) => j < z).length % 2 ? 6
     from = z + half;
   }
   stretch(LONG);
+  rooms.push({ at: [10, ARMOUR - 4, 20, ARMOUR + 4], y: FLOOR, top: FLOOR + 4, wall: 'brick', floor: 'bare', ceiling: 'bare' });
+  // The roof has come down here long ago, and daylight falls in.
+  rooms.push({ at: [10, PICNIC - 6, 24, PICNIC + 6], y: FLOOR, top: FLOOR + 6, wall: 'bare', floor: 'silt', ceiling: 'bare' });
   rooms.push({ at: [0, LONG, 10, LONG + 12], y: FLOOR, top: FLOOR + 5, wall: 'brick', floor: 'bare', ceiling: 'bare' });
 }
 const near = (z: number, across = 2): Spot => [sideAt(z) + across, z];
@@ -58,6 +63,8 @@ const plan: InsidePlan = {
   lamps: [
     ...HATCHES.map((z) => ({ at: [sideAt(z) + 1.4, z] as Spot, y: FLOOR + 3.6, color: [1, 0.78, 0.5] as [number, number, number], power: 1.5, range: 9, when: 'both' as const, tube: true })),
     ...JOINTS.map((z) => ({ at: [5, z] as Spot, y: FLOOR + 3.8, color: [0.8, 0.9, 1] as [number, number, number], power: 1.4, range: 11, when: 'both' as const, tube: true })),
+    { at: [15, ARMOUR], y: FLOOR + 3.7, color: [1, 0.8, 0.55], power: 1.3, range: 9, when: 'both', tube: true },
+    { at: [17, PICNIC], y: FLOOR + 5.7, color: [0.9, 0.96, 1], power: 0.01, range: 1, when: 'now' }, { at: [17, PICNIC], y: FLOOR + 5, color: [0.9, 0.96, 1], power: 2.4, range: 15, when: 'both' },
     { at: [5, LONG + 6], y: FLOOR + 4.6, color: [1, 0.8, 0.55], power: 2, range: 14, when: 'both', tube: true },
   ],
   props: [
@@ -81,6 +88,20 @@ export const PIPE: LevelSource = {
   reactor: [1650, 290],
   tour: [...JOINTS.map((z): Spot => [5, z]), ...HATCHES.slice(1).map((z) => near(z))].sort((a, b) => a[1] - b[1]),
   stage: () => 2,
+  track: {
+    line: [[2, 11], ...JOINTS.flatMap((z): Spot[] => { const x = sideAt(z - 1) + 2; return [[x, z - 3.4], [10 - x, z + 3.4]]; }), [8, LONG + 3]],
+    slow: JOINTS.map((z) => ({ z, r: 5, v: 9 })),
+    raids: [
+      { z: 1700, from: [['khort', -15, 0.6], ['khort', -17, -0.6], ['khort', 20, 0]] },
+      { z: 3600, from: [['likho', 17, -0.7], ['likho', 21, 0.7], ['kikimora', 27, 0]] },
+      { z: 5650, from: [['anchutka', 18, 0.8], ['anchutka', 20, -0.8], ['anchutka', 23, 0], ['anchutka', -18, 0.5], ['anchutka', -20, -0.5]] },
+      { z: 8420, from: [['khort', 18, 0.7], ['khort', 20, -0.7], ['khort', -16, 0.7], ['khort', -18, -0.7], ['likho', 26, 0]] },
+    ],
+  },
+  finds: [
+    { id: 'armour', at: [14.5, ARMOUR], gives: ['shield', [14.6, ARMOUR - 1.2]] },
+    { id: 'picnic', at: [17, PICNIC], gives: ['skatert', [17.2, PICNIC + 0.4]] },
+  ],
   perimeter: [], fences: [], plazas: [], sludge: [],
   radiation: [{ at: near(3300), radius: 40, rate: 2.2 }, { at: near(6200), radius: 34, rate: 2.6 }],
   artefact: [5, LONG + 11],

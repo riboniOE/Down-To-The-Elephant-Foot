@@ -52,6 +52,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .bar s { left: auto; right: 0; background: repeating-linear-gradient(45deg, var(--dose) 0 3px, #33441a 3px 6px); }
 #dose i { background: var(--dose); }
 #power i { background: #6fc8e8; }
+#shield i { background: #d9e6ff; }
+#shieldRow[hidden] { display: none; }
 .low i { background: var(--bad) !important; }
 .ammo b { font-size: 34px; line-height: 1; font-weight: 700; }
 .ammo span { font-size: 16px; color: #c99750; }

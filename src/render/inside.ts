@@ -142,7 +142,7 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
   };
   // Long ways are drawn piece by piece, see longWay.ts.
   for (const f of faces) if (!f.room.long) wall(f);
-  const holes = plan.lamps.filter((l) => l.when === 'now' && l.y > 22 && !l.tube);
+  const holes = plan.lamps.filter((l) => l.when === 'now' && (l.y > 22 || l.range === 1) && !l.tube);
   for (const r of rooms) {
     if (r.long) continue;
     const [x0, z0, x1, z1] = r.at, [fw, fh] = insideTexture(r.floor).metres, [cw, ch] = insideTexture(r.ceiling ?? 'ceiling').metres;
@@ -161,7 +161,7 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
     }
     for (let z = z0; z < z1; z += 2) for (let x = x0; x < x1; x += 2) {
       if (roomAt(x + 1, z + 1) !== r) continue;
-      const big = r.top - r.y > 12;
+      const big = r.top - r.y > 12, skylight = holes.find((l) => l.range === 1 && l.at[0] > x0 && l.at[0] < x1 && l.at[1] > z0 && l.at[1] < z1);
       // The floor ends where the shaft begins, and at the hole that the melt has made.
       const pit = plan.links.some((l) => l.kind === 'drop' && Math.hypot(x + 1 - l.at[0], z + 1 - l.at[1]) < l.r + 1.5 && Math.abs(l.from - r.y) < 0.1);
       const cut = pit ? 0.5 : big ? 2 : r.cut ?? 1;
@@ -169,7 +169,7 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
         if (pit && inside.isPit(x + dx + cut / 2, z + dz + cut / 2) && plan.links.some((l) => Math.hypot(x + dx + cut / 2 - l.at[0], z + dz + cut / 2 - l.at[1]) < l.r)) continue;
         sheet(r.storey, r.floor).add([x + dx, r.y, z + dz], [cut, 0, 0], [0, 0, cut], [0, 1, 0], cut, flat);
       }
-      const torn = r.open && shaft ? Math.hypot(x + 1 - 10, z + 1) < shaft.r + 0.4 : big && holes.some((l) => Math.hypot(x + 1 - l.at[0], (z + 1 - l.at[1]) * 0.8) < 6 + ((x * 7 + z * 13) % 5));
+      const torn = r.open && shaft ? Math.hypot(x + 1 - 10, z + 1) < shaft.r + 0.4 : big ? holes.some((l) => Math.hypot(x + 1 - l.at[0], (z + 1 - l.at[1]) * 0.8) < 6 + ((x * 7 + z * 13) % 5)) : !!skylight && Math.hypot(x + 1 - skylight.at[0], z + 1 - skylight.at[1]) < 2.4;
       if (torn || r.vault || r.air) continue;
       const roof = sheet(r.storey, r.ceiling ?? 'ceiling'), well = plan.wells?.find((w) => Math.hypot(Math.max(x - w.at[0], 0, w.at[0] - x - 2), Math.max(z - w.at[1], 0, w.at[1] - z - 2)) < w.r);
       if (well) { for (let dz = 0; dz < 2; dz += 0.25) for (let dx = 0; dx < 2; dx += 0.25) if (Math.hypot(x + dx + 0.125 - well.at[0], z + dz + 0.125 - well.at[1]) > well.r) roof.add([x + dx, r.top, z + dz], [0.25, 0, 0], [0, 0, 0.25], [0, -1, 0], 1, over); }
@@ -652,7 +652,7 @@ export function buildInsideView(level: Level): CityView {
   still.forEach((g, i) => { for (const m of freeze(g).children as THREE.Mesh[]) put(i, m.geometry, skin(m.material as THREE.Material)); });
 
   // What shows through the holes in the roof.
-  const skies = plan.storeys.flatMap((_, i) => inside.rooms.filter((r) => r.storey === i && r.top - r.y > 24 && !r.stairs && !r.air && r.at[2] - r.at[0] > 20)).map((r) => {
+  const skies = plan.storeys.flatMap((_, i) => inside.rooms.filter((r) => r.storey === i && (r.top - r.y > 24 || plan.lamps.some((l) => l.when === 'now' && l.range === 1 && l.at[0] > r.at[0] && l.at[0] < r.at[2] && l.at[1] > r.at[1] && l.at[1] < r.at[3])) && !r.stairs && !r.air && r.at[2] - r.at[0] > 13)).map((r) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(r.at[2] - r.at[0], r.at[3] - r.at[1]), new THREE.MeshBasicMaterial({ fog: false }));
     m.rotation.x = Math.PI / 2;
     m.position.set((r.at[0] + r.at[2]) / 2, r.top + 3, (r.at[1] + r.at[3]) / 2);

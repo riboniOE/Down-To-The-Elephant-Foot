@@ -7,6 +7,7 @@ import type { ActKind } from '../sim/act';
 import type { Beast } from '../sim/beasts';
 import type { Device, Lift } from '../sim/devices';
 import type { WeaponId } from '../sim/weapons';
+import type { Find, Track } from '../sim/trolley';
 import type { Refill } from '../sim/world';
 import { footprint, floorOn, placeHouse, solidsOf, within, type House, type HousePlan } from './houses';
 import { buildInside, type Inside, type InsidePlan } from './rooms';
@@ -130,6 +131,10 @@ export interface LevelSource {
   tall?: Record<number, number>;
   /** Likhos that stand still and let the player pass. */
   still?: Spot[];
+  /** Rails with a trolley on them. */
+  track?: Track;
+  /** Places beside the way that only those who walk find as they were. */
+  finds?: Find[];
   /** What render/south.ts puts there. */
   south?: 'pipe' | 'duga' | 'five' | 'walk';
   perimeter: Spot[];

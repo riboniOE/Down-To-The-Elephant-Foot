@@ -14,7 +14,8 @@ describe('Reactor Five', () => {
     const p = s.play(1500);
     expect(p.w.status, `stuck at ${p.w.x.toFixed(1)}, ${p.w.z.toFixed(1)}: ${p.goals.at(-1)}`).toBe('won');
     // The red button does nothing, and nobody has to press it.
-    expect(p.silent.filter((b) => b !== 'button')).toEqual(['pressed']);
+    // The rest is for those who take the trolley, or sit down by the fire.
+    expect(p.silent.filter((b) => b !== 'button').sort()).toEqual(['campfireGone', 'guitar', 'pressed', 'rides']);
     expect(p.metres).toBeGreaterThan(TUNNEL);
   }, 60_000);
   it('has a counter that falls silent when Sapper steps away from it', () => {

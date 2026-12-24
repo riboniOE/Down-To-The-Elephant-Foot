@@ -447,6 +447,31 @@ export class Sound {
   wheels(at: P): void { for (const d of [0, 0.13]) { this.tone('sine', 105, 42, 0.12, 0.9, at, d); this.burst('bandpass', 1300, 700, 0.07, 0.6, at, d, 4); } this.tone('sawtooth', 48, 44, 0.7, 0.3, at); }
   /** One knock of the great antenna. */
   tap(loud: number): void { this.burst('bandpass', 1500, 380, 0.035, loud, undefined, 0, 1.4); this.tone('square', 190, 80, 0.03, loud * 0.35); }
+  /** Wheels on old rails, `fast` from 0 to 1, with a blow at every joint. */
+  private rolling: ReturnType<Sound['loop']> | null = null;
+  private joint = 0;
+  roll(fast: number, dt: number): void {
+    const ctx = this.ctx; if (!ctx || (!this.rolling && fast < 0.01)) return;
+    this.rolling ??= this.loop('bandpass', 240, 1.1, 0);
+    this.rolling.gain.gain.setTargetAtTime(Math.min(1, fast * 1.6) * 0.55, ctx.currentTime, 0.12);
+    this.rolling.filter.frequency.setTargetAtTime(150 + fast * 420, ctx.currentTime, 0.12);
+    this.joint += fast * 30 * dt;
+    if (this.joint < 12) return;
+    this.joint = 0;
+    for (const d of [0, 0.07]) { this.tone('sine', 120, 48, 0.09, 0.4, undefined, d); this.burst('bandpass', 1500, 800, 0.04, 0.22, undefined, d, 4); }
+  }
+  /** Something of our own, on six old strings. */
+  guitar(): void {
+    const string = (f: number, at: number, loud = 0.22) => { this.tone('triangle', f, f * 0.998, 1.9, loud, undefined, at); this.tone('sawtooth', f * 2, f * 1.996, 0.5, loud * 0.12, undefined, at); };
+    [[110, 220, 262, 330, 262, 220], [98, 196, 247, 294, 247, 196], [87.3, 175, 220, 262, 349, 262], [82.4, 165, 208, 247, 208, 165]].forEach((bar, b) => bar.forEach((f, i) => string(f, b * 1.5 + i * 0.25, i ? 0.17 : 0.28)));
+    [110, 165, 220, 262, 330].forEach((f, i) => string(f, 6 + i * 0.05, 0.2));
+  }
+  /** A cloth is shaken out, backwards, and something is no longer there. */
+  fold(gone: boolean): void {
+    this.burst('bandpass', 260, 3400, 0.16, 0.8, undefined, 0, 1.5);
+    this.tone('sine', 900, 90, 0.3, 0.35, undefined, 0.12);
+    if (gone) { this.tone('sine', 62, 30, 0.6, 1, undefined, 0.14); this.burst('highpass', 5000, 1200, 0.25, 0.3, undefined, 0.14); }
+  }
   radio(): void { this.burst('bandpass', 1900, 2600, 0.12, 0.16, undefined, 0, 2); this.tone('square', 1250, 1250, 0.05, 0.04, undefined, 0.1); }
   /** Sounds of the last chapters, by the name of what happened. */
   act(name: string, at?: P): void {

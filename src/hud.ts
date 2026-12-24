@@ -115,10 +115,12 @@ export class Hud {
     };
     bar('health', w.suit.health, w.suit.health < 30);
     ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
+    $('shieldRow').hidden = w.suit.shield <= 0;
+    bar('shield', w.suit.shield, false);
     bar('power', w.suit.power, w.suit.power < 20);
     bar('dose', w.suit.rads, w.suit.rads > 70);
     $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
-    $('reserve').textContent = ` / ${w.reserve}`;
+    $('reserve').textContent = w.weapon === 'skatert' ? ' / ∞' : ` / ${w.reserve}`;
     $('gun').textContent = ARMS[w.weapon].name;
     const owned = WEAPONS.filter((id) => w.arms[id].owned), next = w.nextWeapon;
     $('belt').hidden = owned.length < 2;

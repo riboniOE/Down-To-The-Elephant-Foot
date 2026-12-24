@@ -1,6 +1,6 @@
 import type { Spot } from '../level/shapes';
 import * as THREE from 'three';
-import { groza, jarModel, kuvalda, samovar } from './arsenal';
+import { groza, jarModel, kuvalda, samovar, skatert } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
@@ -823,8 +823,8 @@ export function buildPickup(kind: PickupKind): THREE.Group {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 8), glow(0x7a4bd0, 1.1));
     g.add(b);
     box(g, MAT.white, [0.26, 0.12, 0.26], [0, 0.27, 0]);
-  } else if (kind === 'kuvalda' || kind === 'groza' || kind === 'samovar') {
-    const gun = { kuvalda, groza, samovar }[kind]().root;
+  } else if (kind === 'kuvalda' || kind === 'groza' || kind === 'samovar' || kind === 'skatert') {
+    const gun = { kuvalda, groza, samovar, skatert }[kind]().root;
     gun.position.z = 0.35;
     gun.scale.setScalar(1.15);
     gun.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = false; });
@@ -833,6 +833,11 @@ export function buildPickup(kind: PickupKind): THREE.Group {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.018, 6, 48).rotateX(Math.PI / 2), glow(0xffb84a, 1.2));
     ring.position.y = -0.85;
     g.add(ring);
+  } else if (kind === 'shield') {
+    // A coil in a cage, humming.
+    for (const y of [-0.16, 0.16]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 26).rotateX(Math.PI / 2), MAT.steel); ring.position.y = y; g.add(ring); }
+    for (let i = 0; i < 4; i++) { const a = i * 1.571; rod(g, MAT.dark, v(Math.cos(a) * 0.2, -0.16, Math.sin(a) * 0.2), v(Math.cos(a) * 0.2, 0.16, Math.sin(a) * 0.2), 0.016); }
+    for (let i = 0; i < 5; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.014, 6, 22).rotateX(Math.PI / 2), glow(0xc8dcff, 1.5)); ring.position.y = -0.1 + i * 0.05; g.add(ring); }
   } else if (kind === 'scrap') {
     const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 24), MAT.rust);
     g.add(tin);

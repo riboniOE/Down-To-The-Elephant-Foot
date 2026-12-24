@@ -12,6 +12,7 @@ import type { World } from '../sim/world';
 import { ALONG, OUT, antenna } from './antenna';
 import { insideTexture } from './insideTextures';
 import { LongWay } from './longWay';
+import { WayView } from './finds';
 import { Lookout } from './lookout';
 import { MAT, box, freeze, glow, rod, v } from './scenery';
 import { canvas, grime } from './textures';
@@ -32,7 +33,8 @@ export class SouthView {
 
   constructor(private readonly level: Level, private readonly sound: Sound) {
     const { south } = level.source;
-    if (south === 'pipe' || south === 'five') { const way = new LongWay(level); this.root.add(way.root); this.ticks.push((w) => { way.root.visible = level.inside!.roomAt(w.x, w.z)?.storey === 0 && w.x < 12; way.update(w.z); }); }
+    if (south === 'pipe' || south === 'five') { const way = new LongWay(level); this.root.add(way.root); this.ticks.push((w) => { way.root.visible = level.inside!.roomAt(w.x, w.z)?.storey === 0 && w.x < 30; way.update(w.z); });
+      const beside = new WayView(level); this.root.add(beside.root); this.ticks.push((w, dt, time) => beside.update(w, dt, time)); }
     if (south === 'pipe') { const out = new Lookout(); this.root.add(out.root); this.ticks.push((w, _dt, time) => { this.outside = out.update(w.x, w.z, time); }); }
     if (south === 'duga') this.duga();
     if (south === 'five') this.five();
@@ -47,6 +49,7 @@ export class SouthView {
 
   /** While the game runs: the tapping of the antenna. It loses a beat with every line that is cut. */
   play(w: World, dt: number): void {
+    if (w.trolley) this.sound.roll(w.trolley.riding ? w.trolley.v / 30 : 0, dt);
     const { south } = this.level.source;
     if ((south !== 'duga' && south !== 'pipe') || (south === 'duga' && w.artefact.taken)) return;
     this.beat -= dt;
@@ -62,6 +65,7 @@ export class SouthView {
   react(id: string, w: World): void {
     if (id === 'hoist') this.sound.lift(Math.min(12, w.ride?.time ?? 5));
     else if (id === 'stop') this.sound.rung();
+    else if (id === 'guitar') this.sound.guitar();
     else if (id === 'counter') this.sound.clink({ x: w.x, z: w.z });
     else this.sound.mains({ x: w.x, z: w.z });
   }

@@ -10,7 +10,8 @@ import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
-import { ARC, ARMS, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
+import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
+import { ARC, ARMS, FOLD, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
 
 export interface Controls {
   forward: number;
@@ -64,6 +65,10 @@ export type GameEvent =
   /** Something of `LevelSource.devices` has been used, or a lift has been given current. */
   | { type: 'device'; id: string }
   | { type: 'hoist' }
+  /** The rail trolley: the player gets on or off, something holds the wheels or lets go, something was run over. */
+  | { type: 'trolley'; what: 'on' | 'off' | 'gripped' | 'freed' | 'ram' }
+  /** A shot of the Skatert, and what it has folded away. */
+  | { type: 'fold'; from: Point; to: Point; gone: Point[] }
   /** The shaft is blocked; the switch box has current; the count to the cloud begins. */
   | { type: 'sealed' | 'box' | 'count' }
   /** From the acts of the last chapters: words, a sound or a sight by its name, and somebody else's shot. */
@@ -75,7 +80,7 @@ export type GameEvent =
 
 /** Boxes of ammunition for the weapons that do not shoot nails. */
 export type Refill = 'scrap' | 'charge' | 'jars';
-export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power' | Refill | Exclude<WeaponId, 'gvozd'>;
+export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power' | Refill | 'shield' | Exclude<WeaponId, 'gvozd'>;
 const FILLS: Record<'ammo' | Refill, WeaponId> = { ammo: 'gvozd', scrap: 'kuvalda', charge: 'groza', jars: 'samovar' };
 const PICKUPS: string[] = ['medkit', 'iodine', 'power', ...Object.keys(FILLS), ...WEAPONS.slice(1)];
 
@@ -182,8 +187,8 @@ export const RULES = {
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed' | 'tasks' | 'marks'>
-  & { health: number; power: number; rads: number };
+type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
+  & { shield: number; health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
 export class World {
@@ -244,6 +249,8 @@ export class World {
   tasks: Tasks | null = null;
   /** What was faster than the player. */
   lateBy: 'cloud' | 'charge' | 'light' | null = null;
+  /** The trolley on the rails, where there is one. */
+  trolley: Trolley | null = null;
   /** The rules of a last chapter, where the usual ones end. */
   readonly act: Act | null;
 
@@ -285,6 +292,8 @@ export class World {
 
   private fireDelay = 0;
   private boltDelay = 0;
+  /** Seconds since the Skatert last laid itself. */
+  private laying = 0;
   private stride = 0;
   private nextId = 1;
   private look = 0;
@@ -307,6 +316,7 @@ export class World {
     this.artefact = { x: artefact[0], z: artefact[1], taken: false };
     this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
     this.exit = level.exit;
+    this.trolley = trolleyOf(level.source.track);
     // Nothing has to be found on this stretch, and the way is open.
     if (level.source.passage) { this.artefact.taken = true; this.openLid(); this.reached = this.last; }
     if (level.source.tasks) {
@@ -343,7 +353,7 @@ export class World {
   /** The weapon after the one in hand, leaving out what is empty. */
   get nextWeapon(): WeaponId | null {
     const at = WEAPONS.indexOf(this.weapon);
-    return [1, 2, 3].map((i) => WEAPONS[(at + i) % WEAPONS.length]).find((id) => this.loaded(id)) ?? null;
+    return WEAPONS.slice(1).map((_, i) => i + 1).map((i) => WEAPONS[(at + i) % WEAPONS.length]).find((id) => this.loaded(id)) ?? null;
   }
   private loaded(id: WeaponId): boolean { const { owned, magazine, reserve } = this.arms[id]; return owned && magazine + reserve > 0; }
 
@@ -360,11 +370,11 @@ export class World {
 
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks, suit } = this;
+    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks, trolley, suit } = this;
     this.saved = structuredClone({
-      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks,
+      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks, trolley,
       // A checkpoint in hopeless shape would be a trap.
-      arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
+      arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
     this.events.push({ type: 'checkpoint' });
   }
@@ -379,10 +389,11 @@ export class World {
 
   /** Puts a fresh world in the state of an earlier checkpoint. */
   load(saved: Saved): void {
-    const { health, power, rads, ...rest } = structuredClone(saved);
+    const { health, power, rads, shield, ...rest } = structuredClone(saved);
     Object.assign(this, rest);
     this.y = this.terrain.floorAt(this.x, this.z, this.y);
-    Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads });
+    Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads, shield });
+    if (this.trolley) Object.assign(this.trolley, { riding: false, held: false, off: false, v: 0, grip: null });
     this.nextId = Math.max(this.nextId, ...this.monsters.map((m) => m.id + 1));
     // A new day, unless the Minute has stopped the clock.
     const plan = this.level.source.night;
@@ -591,6 +602,7 @@ export class World {
   /** What the use key would do right now. */
   get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'device' | 'act' | null {
     if (this.ride || this.act?.film) return null;
+    if (this.trolley?.riding) return handy(this) && 'device';
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (this.act) return this.act.prompt ? 'act' : this.ladder ? 'climb' : this.notes.some((n) => !n.read && near(n)) ? 'note' : null;
     if (this.sealed && !this.escape) { const [x, z] = this.level.source.escape!.box.at; if (this.distance({ x, z }) < 2.6) return 'box'; }
@@ -688,7 +700,7 @@ export class World {
       return;
     }
     const { x, z } = this;
-    this.movePlayer(dt, c);
+    if (this.trolley?.riding) ride(this, dt, c); else this.movePlayer(dt, c);
     this.drift = { x: (this.x - x) / dt, z: (this.z - z) / dt };
     this.fallIn();
     if (this.ride) return;
@@ -710,6 +722,7 @@ export class World {
     const cloud = this.escape ? runForIt(this, dt) : this.level.source.tasks?.dose?.(this) ?? 0;
     this.updateSuit(dt, cloud);
     updateDevices(this);
+    updateFinds(this);
     this.checkpoints();
 
     if (this.door.opening && this.door.open < 1) {
@@ -756,6 +769,17 @@ export class World {
     }
   }
 
+  /** Takes the player along on something that moves, `up` metres above the floor. */
+  carry(x: number, z: number, up: number): void {
+    this.x = x;
+    this.z = z;
+    this.floor = this.terrain.floorAt(x, z, this.y);
+    this.y += Math.max(-0.1, Math.min(0.1, this.floor + up - this.y));
+    this.speed = this.drop = this.wish = 0;
+    this.sprinting = this.airborne = this.perched = false;
+    this.push = { x: 0, z: 0 };
+  }
+
   /** Depth of the water the player stands in. Opening the sluice lets most of it out. */
   get depth(): number {
     const room = this.level.inside?.roomAt(this.x, this.z);
@@ -763,7 +787,8 @@ export class World {
   }
 
   /** Takes over what was carried in the chapter before, wherever that is more. */
-  outfit(arms: Belt): void {
+  outfit(arms: Belt, shield = 0): void {
+    this.suit.shield = Math.max(this.suit.shield, shield);
     for (const id of WEAPONS) {
       const mine = this.arms[id], had = arms[id];
       if (!had.owned) continue;
@@ -1013,6 +1038,8 @@ export class World {
     this.fireDelay -= dt;
     this.boltDelay -= dt;
     this.swapping = Math.max(0, this.swapping - dt);
+    const cloth = this.arms.skatert;
+    if (cloth.owned && cloth.magazine < ARMS.skatert.magazine && (this.laying += dt) >= FOLD.again) { this.laying = 0; cloth.magazine++; }
     if (c.pick) { const id = WEAPONS[c.pick - 1]; if (id) this.take(id); } else if (c.swap && this.nextWeapon) this.take(this.nextWeapon);
     const arm = ARMS[this.weapon];
     if (this.reloading > 0) {
@@ -1060,6 +1087,7 @@ export class World {
       if (victim) this.wound(victim, arm.damage * (head ? 2 : 1), trace.to);
     } else if (weapon === 'kuvalda') this.scatter(from, d);
     else if (weapon === 'groza') this.arc(from, d);
+    else if (weapon === 'skatert') this.fold(from, d);
     else {
       const id = this.nextId++, { speed } = JAR;
       this.jars.push({ id, x: from.x + d.x * 0.5, y: from.y - 0.25, z: from.z + d.z * 0.5, vx: d.x * speed, vy: d.y * speed + 3, vz: d.z * speed, open: false, timer: 5 });
@@ -1070,12 +1098,12 @@ export class World {
   }
 
   /** Follows a shot to the first thing in its way. */
-  private trace(from: Point, d: Point, max = 120): { trace: Trace; victim: Monster | null; head: boolean; range: number } {
+  private trace(from: Point, d: Point, max = 120, wide = 0, except?: Set<Monster>): { trace: Trace; victim: Monster | null; head: boolean; range: number } {
     const wall = this.terrain.raycast(from.x, from.y, from.z, d.x, d.y, d.z, max);
     let range = wall ? wall.t : max, victim: Monster | null = null, head = false;
     for (const m of this.monsters) {
-      if (m.state === 'dead') continue;
-      const help = this.aimHelp * Math.min(40, this.distance(m));
+      if (m.state === 'dead' || except?.has(m)) continue;
+      const help = wide + this.aimHelp * Math.min(40, this.distance(m));
       if (m.kind === 'khort') {
         const hit = rayKhort(from, d, m, help);
         if (hit && hit.t < range) { range = hit.t; victim = m; head = hit.head; }
@@ -1123,6 +1151,18 @@ export class World {
       const push = m.kind === 'volot' || m.kind === 'leshy' || m.kind === 'vodyanoy' ? 0 : Math.min(1.6, amount / 45), l = this.distance(m) || 1;
       const to = this.terrain.move(m.x, m.z, ((m.x - this.x) / l) * push, ((m.z - this.z) / l) * push, 0.5, m.y);
       if (push && !this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
+    }
+  }
+
+  /** Takes away a line of the world, and whatever stands in it. Neither concrete skin nor another body stops it; a wall does. */
+  private fold(from: Point, d: Point): void {
+    const gone: Point[] = [], done = new Set<Monster>();
+    for (;;) {
+      const { trace, victim } = this.trace(from, d, FOLD.reach, FOLD.wide, done);
+      if (!victim) { this.events.push({ type: 'fold', from, to: trace.to, gone }); break; }
+      done.add(victim);
+      gone.push({ x: victim.x, y: victim.y + heightOf(victim, this.dark) * 0.5, z: victim.z });
+      this.damageMonster(victim, ARMS.skatert.damage, true);
     }
   }
 
@@ -1566,6 +1606,7 @@ export class World {
       if (p.kind === 'medkit') this.suit.heal(50);
       if (p.kind === 'iodine') this.suit.decontaminate(45);
       if (p.kind === 'power') this.suit.charge(60);
+      if (p.kind === 'shield') this.suit.shield = 100;
       if (fills) this.arms[fills].reserve = Math.min(ARMS[fills].most, this.arms[fills].reserve + ARMS[fills].box);
       if (gun) {
         const mine = this.arms[gun], { magazine, found, most } = ARMS[gun];

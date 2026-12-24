@@ -45,7 +45,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Right click, or Q | Throw a bolt |
 | Shift | Sprint (uses power, except on the road into town) |
 | Space | Jump, over low walls and onto cars |
-| 1 2 3 4, or F, or the wheel | Choose a weapon, once you have found it |
+| 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
@@ -102,6 +102,8 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The two halves of chapter seven, the tunnel with Reactor Five and the walk | `src/level/five.ts`, `src/level/walk.ts` |
 | What is said in those two chapters | `src/story/duga.ts`, `src/story/five.ts` |
 | Lifts, the crane, the counter and the stops on the way | `src/sim/devices.ts` |
+| The trolley on the two long ways: speed, creatures that stop it, and what only walkers find | `src/sim/trolley.ts` (`TROLLEY`), its line and its `finds` in `src/level/pipe.ts` and `src/level/five.ts` |
+| What the trolley, the meal, the campfire and the broken armour look like | `src/render/finds.ts` |
 | What only those two chapters show | `src/render/south.ts`, `src/render/antenna.ts`, `src/render/longWay.ts` (pipe and tunnel), `src/render/lookout.ts` (what a hatch shows), `src/render/five.ts` (what the builders left) |
 | The same for chapter eight, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
 | Rooms, stairs, lamps, wreckage, creatures and items of chapter nine | `src/level/inside.ts` |
@@ -203,7 +205,7 @@ a small fenced square that is on the map. Most of the real red pines were buried
 stands in its true direction and size. The green cloud over the city is invented.
 
 In chapter six the streets and buildings of the town and the place, length and height of the antenna follow the map and published figures. The pipe is as long as the distance
-on the map. The pipe itself, the gate, the rooms, the lift and the platforms are invented.
+on the map. The pipe itself, the gate, the rooms, the lift and the platforms are invented. So are the rails and the trolley, here and in the tunnel of chapter seven.
 
 In chapter seven the tunnel has the real distance and direction too, but nobody can walk through it in truth. Where Reactor Five, the cooling towers, the channel, the bridge and the roads
 lie comes from the map. The inside of the building is our own plan after that of Block Four.

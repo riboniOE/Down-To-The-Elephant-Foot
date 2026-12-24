@@ -35,7 +35,7 @@ import type { Cue } from './sim/flight';
 const PICKED = {
   medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
   scrap: `+${ARMS.kuvalda.box} scrap shells`, charge: `+${ARMS.groza.box} charge`, jars: `+${ARMS.samovar.box} jars`,
-  kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower',
+  kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower', skatert: 'Found: something that lies in the hand like a cloth', shield: 'Field coil: +100 protection, over your health',
 };
 
 type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort | Guard;
@@ -97,6 +97,7 @@ export class Game {
   private posts: (PostView | ValveView)[] = [];
   /** Weapons that came along from the chapter before. */
   private brought: Belt | null = null;
+  private shield = 0;
   /** How far the water has run off, 0 to 1. */
   private drained = 0;
   /** Seconds since the player went down a manhole or up a ladder, out of the chapter. */
@@ -149,8 +150,9 @@ export class Game {
     this.resize();
   }
 
-  /** Builds the land of a chapter and goes to its beginning. `arms` is what the player carries there. */
-  open(chapter: Chapter, arms: Belt | null = null): void {
+  /** Builds the land of a chapter and goes to its beginning. `arms` is what the player carries there, and `shield` what is left of the field coil. */
+  open(chapter: Chapter, arms: Belt | null = null, shield = 0): void {
+    this.shield = shield;
     this.brought = arms && structuredClone(arms);
     if (this.scene) {
       this.dispose();
@@ -177,7 +179,7 @@ export class Game {
     this.world = new World(this.level);
     const w = this.world;
     if (saved) w.load(saved);
-    else if (this.brought) w.outfit(this.brought);
+    else if (this.brought) w.outfit(this.brought, this.shield);
     this.drained = w.door.open;
     this.leaving = 0;
     this.input.yaw = w.yaw;
@@ -564,7 +566,7 @@ export class Game {
       case 'creak': s.creak(e.at); break;
       case 'monsterHurt': s.monsterHurt(e.at); break;
       case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
-      case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); if (e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
+      case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); if (e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
       case 'note': {
         const note = this.level.notes[e.index];
         s.pickup();
@@ -586,6 +588,20 @@ export class Game {
       }
       case 'device': this.south?.react(e.id, w); break;
       case 'hoist': this.south?.react('hoist', w); break;
+      case 'trolley':
+        if (e.what === 'on') { s.breaker({ x: w.x, z: w.z }); this.hud.toast('Back to brake, forward to go on'); }
+        else if (e.what === 'off') s.touchdown();
+        else if (e.what === 'gripped') { s.lid(1.2); this.shake = 1; this.hud.toast('Something holds the wheels'); }
+        else if (e.what === 'freed') { s.points({ x: w.x, z: w.z }); this.hud.toast('The wheels are free'); }
+        else { s.slam({ x: w.x, z: w.z }); this.shake = 0.9; }
+        break;
+      case 'fold': {
+        s.fold(e.gone.length > 0);
+        this.weapon.shot();
+        fx.shot(this.weapon.muzzle(this.camera), [e.to]);
+        for (const p of e.gone) { this.flinch(p); fx.burst(p, 40, 0xdfeaff, 5, 0.06, 0.5, -2); }
+        break;
+      }
       case 'say': this.hud.say(e.lines, true); break;
       case 'cue': s.act(e.name, e.at); this.shake = Math.max(this.shake, Math.min(2.4, this.view!.cue(e.name, e.at))); break;
       case 'tracer': s.impact(e.from); fx.shot(e.from, [e.to]); break;

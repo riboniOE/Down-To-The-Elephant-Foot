@@ -1,16 +1,26 @@
 /** Chapter six: ten kilometres underground, and the antenna at the end of them. The words are those of the script. */
 import { after, toured } from '../sim/devices';
+import { ARMOUR, PICNIC } from '../level/pipe';
+import type { World } from '../sim/world';
 import type { Beat, Line, Story } from '../story';
 
 const suit = (text: string): Line => ({ who: 'SUIT', clear: true, text });
 const vera = (text: string): Line => ({ who: 'VERA', text });
 const voice = (text: string): Line => ({ who: 'THE VOICE', clear: true, text });
 
+/** Near one of the places beside the way, as it was found. */
+const beside = (w: World, id: string, r: number) => id in w.marks && w.distance({ x: 14, z: id.startsWith('armour') ? ARMOUR : PICNIC }) < r;
+
 /** The first leg: the heating main from the Red Forest. */
 export const PIPE_STORY: Story = {
   opening: 'Almost ten kilometres of pipe. At the end of it stands a wall of steel, higher than any house in Pripyat. For years it knocked on every radio in the world, and nobody opened.',
   beats: [
     { id: 'start', when: () => true, lines: [suit('Hatch one of five. Distance to the end of the pipe: 9,700 metres.')] },
+    { id: 'rides', when: (w) => 'rides' in w.marks, lines: [suit('Rail trolley. It takes the Everember without asking. Noise: considerable. Everything in this pipe knows that you are coming.')] },
+    { id: 'armour', when: (w) => beside(w, 'armour', 9), lines: [suit('Two suits of power armour, older than this one. Both broken. One of them is still holding up the other.'), suit('A field coil is running between them. It has been protecting nobody.')] },
+    { id: 'armourGone', when: (w) => beside(w, 'armourGone', 9), lines: [suit('Two broken suits of power armour. There was a field coil between them. The wheels have shaken it to pieces.')] },
+    { id: 'picnic', when: (w) => beside(w, 'picnic', 9), lines: [suit('Somebody has sat here and eaten. The grass is pressed flat from above. There are no tracks that lead here, and none that lead away.'), suit('What they left behind is not rubbish. Or it is, but not to us.')] },
+    { id: 'picnicGone', when: (w) => beside(w, 'picnicGone', 10), lines: [suit('Pressed grass, still getting up again. Somebody was here, heard the wheels, and packed.')] },
   ],
   sights: {
     hatch2: [suit('Something is standing above the trees. It is too straight to be a hill.')],

@@ -8,6 +8,8 @@ import { foliage, grimeTexture } from './textures';
 const GROVE = 110, WIDE_GROVE = 190;
 /** The haze has swallowed a tree at this distance. */
 const LOST = 390;
+/** Groves farther away than this, counted from their middle, are drawn without the thinnest twigs. */
+const COARSE = 170;
 
 const KINDS: Tree[] = ['bare', 'birch', 'poplar', 'pine', 'bush', 'dead', 'snag'];
 
@@ -29,7 +31,7 @@ function cards(g: THREE.Group, material: THREE.Material, wide: number, high: num
 
 export class Woods {
   readonly root = new THREE.Group();
-  private readonly groves: { x: number; z: number; mesh: THREE.InstancedMesh }[] = [];
+  private readonly groves: { x: number; z: number; mesh: THREE.InstancedMesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry }[] = [];
 
   constructor(level: Level) {
     const leaf = (kind: Parameters<typeof foliage>[0], color: [number, number, number], seed: number) =>
@@ -40,12 +42,15 @@ export class Woods {
     const red = leaf('needles', [150, 66, 30], 56), brown = leaf('needles', [112, 60, 34], 57);
     const rnd = seeded(12), size = level.source.deadwood || level.houses?.length ? WIDE_GROVE : GROVE;
 
+    const simple = new Map<THREE.Group, THREE.Group>();
     const bare = () => {
-      const g = new THREE.Group();
+      const g = new THREE.Group(), far = new THREE.Group();
+      simple.set(g, far);
       const grow = (from: THREE.Vector3, dir: THREE.Vector3, len: number, r: number, depth: number): void => {
         const to = from.clone().addScaledVector(dir, len);
         rod(g, MAT.bark, from, to, r, r * 0.65, depth > 1 ? 4 : 3);
         if (depth === 0) return;
+        rod(far, MAT.bark, from, to, r, r * 0.4, 3);
         for (let i = 0; i < 3; i++) {
           grow(to, dir.clone().add(v((rnd() - 0.5) * 1.7, rnd() * 0.5, (rnd() - 0.5) * 1.7)).normalize(), len * (0.55 + rnd() * 0.2), r * 0.6, depth - 1);
         }
@@ -110,7 +115,7 @@ export class Woods {
     for (const kind of KINDS) {
       const all = level.entities.filter((e) => e.kind === kind);
       shapes[kind].forEach((shape, n) => {
-        const parts = freeze(shape).children as THREE.Mesh[];
+        const parts = freeze(shape).children as THREE.Mesh[], coarse = simple.has(shape) ? (freeze(simple.get(shape)!).children[0] as THREE.Mesh).geometry : null;
         const squares = new Map<string, Entity[]>();
         all.forEach((e, i) => {
           if (i % shapes[kind].length !== n) return;
@@ -129,7 +134,7 @@ export class Woods {
           mesh.castShadow = mesh.receiveShadow = true;
           mesh.computeBoundingSphere();
           const [cx, cz] = key.split('/').map((c) => (Number(c) + 0.5) * size);
-          this.groves.push({ x: cx, z: cz, mesh });
+          this.groves.push({ x: cx, z: cz, mesh, near: part.geometry, far: coarse ?? part.geometry });
           this.root.add(mesh);
         }
       });
@@ -137,6 +142,10 @@ export class Woods {
   }
 
   update(x: number, z: number): void {
-    for (const g of this.groves) g.mesh.visible = Math.hypot(g.x - x, g.z - z) < LOST;
+    for (const g of this.groves) {
+      const d = Math.hypot(g.x - x, g.z - z);
+      g.mesh.visible = d < LOST;
+      g.mesh.geometry = d < COARSE ? g.near : g.far;
+    }
   }
 }

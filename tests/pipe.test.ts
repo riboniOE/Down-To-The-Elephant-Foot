@@ -11,7 +11,8 @@ describe('the ten kilometres of pipe', () => {
     expect(s.misplaced()).toEqual([]);
     const p = s.play(1500);
     expect(p.w.status, `stuck at ${p.w.x.toFixed(1)}, ${p.w.z.toFixed(1)}`).toBe('won');
-    expect(p.silent).toEqual([]);
+    // The rest is only for those who take the trolley.
+    expect(p.silent.sort()).toEqual(['armourGone', 'picnicGone', 'rides']);
     expect(p.metres).toBeGreaterThan(LONG);
   }, 60_000);
   it('has five hatches to look out of', () => {

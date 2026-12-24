@@ -1,5 +1,6 @@
 /** Chapter seven: the tunnel, the reactor where nothing happened, and the walk to the other one. The words are those of the script. */
 import { after, toured } from '../sim/devices';
+import { FIRE } from '../level/five';
 import type { World } from '../sim/world';
 import type { Beat, Line, Story } from '../story';
 
@@ -14,6 +15,10 @@ const arrived = (w: World) => w.z < 26;
 
 const FIVE_BEATS: Beat[] = [
   { id: 'start', when: () => true, lines: [vera('I have you, with a lot of noise. Keep talking to me. Or breathe loudly.')] },
+  { id: 'rides', when: (w) => 'rides' in w.marks, lines: [vera('What is that noise? Are you on a train?'), suit('Rail trolley. Speed: against the regulations.')] },
+  { id: 'campfire', when: (w) => 'campfire' in w.marks && near(w, -4, FIRE, 7), lines: [suit('A fire, still warm. One guitar, in tune. Six tins, and seven spoons.')] },
+  { id: 'campfireGone', when: (w) => 'campfireGone' in w.marks && near(w, 0, FIRE, 8), lines: [suit('Ashes. They poured water on them a minute ago. Nobody waits for a train here.')] },
+  { id: 'guitar', cut: true, when: (w) => after(w, 'guitar', 7), lines: [suit('Heart rate: lower. I have no entry for this.'), vera('Was that you? Play that again when you are up here.')] },
   { id: 'halfway', when: (w) => quiet(w).length === 11 && w.z < 4722 && w.z > 4600, lines: [suit('Contacts on both sides. Eleven. None of them is moving. Weapon ready.')] },
   { id: 'passed', when: (w) => quiet(w).length === 11 && w.z < 4604, lines: [suit('Contacts behind you: eleven. None of them has moved.')] },
   { id: 'hum', when: (w) => w.z < 90, lines: [suit('The hum has stopped.')] },

@@ -119,7 +119,7 @@ let hurry: (() => void) | null = null;
 
 /** From one chapter straight into the next: black, a few lines to read, and on with the same weapons. */
 async function pass(): Promise<void> {
-  const from = CHAPTERS[current], to = CHAPTERS[onward], box = $('passage'), { arms } = game.world, locked = Boolean(document.pointerLockElement);
+  const from = CHAPTERS[current], to = CHAPTERS[onward], box = $('passage'), { arms, suit } = game.world, locked = Boolean(document.pointerLockElement);
   const read = new Promise<void>((done) => { hurry = done; });
   await seconds(0.7);
   $('passageDone').textContent = `End of ${from.title}`;
@@ -137,7 +137,7 @@ async function pass(): Promise<void> {
   game.hud.show(false);
   current = onward;
   store.set('place', to.id);
-  game.open(to, arms);
+  game.open(to, arms, suit.shield);
   offer();
   $('passageNext').textContent = `${touch.active ? 'Tap' : 'Enter'} to go on: ${to.title}`;
   await Promise.race([read, seconds(Math.max(5, text.split(' ').length / 2.8))]);

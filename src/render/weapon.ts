@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { World } from '../sim/world';
 import { ARMS, type WeaponId } from '../sim/weapons';
-import { groza, kuvalda, samovar, type Gun } from './arsenal';
+import { groza, kuvalda, samovar, skatert, type Gun } from './arsenal';
 import { Bench, V, worn } from './bench';
 import { glow } from './scenery';
 import { Sculpt, skinOf, type P3 } from './sculpt';
@@ -144,7 +144,7 @@ export class WeaponView {
     armour.block(olive, [0.018, 0.034, 0.04], [-0.112, -0.055, -0.41], [0.55, 0, 0.25], 0.008);
     for (let i = 0; i < 3; i++) armour.block(olive, [0.016, 0.03, 0.05], [0.084, -0.14 - i * 0.04, 0.175 + i * 0.015], undefined, 0.008);
     this.gun.add(armour.done());
-    this.others = { kuvalda: kuvalda(), groza: groza(), samovar: samovar() };
+    this.others = { kuvalda: kuvalda(), groza: groza(), samovar: samovar(), skatert: skatert() };
     for (const other of Object.values(this.others)) { other.root.visible = false; this.gun.add(other.root); }
     this.flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 2), glow(0xbfe4ff, 3));
     this.flash.position.set(0, 0.03, -1.22);
