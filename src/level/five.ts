@@ -39,7 +39,7 @@ const ground: Room[] = [
 ];
 const { x0, x1, z0, z1, y: HIGH, top: TOP } = SHAFT;
 const upper: Room[] = [
-  { at: [x0, z0, 6, z1], y: 0, top: TOP, wall: 'bare', floor: 'bare', ceiling: 'bare' }, { at: [10, z0, x1, z1], y: 0, top: TOP, wall: 'bare', floor: 'bare', ceiling: 'bare' },
+  { at: [x0, z0, 6, z1], y: 0, top: TOP, open: true, wall: 'bare', floor: 'bare', ceiling: 'bare' }, { at: [10, z0, x1, z1], y: 0, top: TOP, open: true, wall: 'bare', floor: 'bare', ceiling: 'bare' },
   // The slab, set down as a bridge.
   { at: [6, z0, 10, z1], y: HIGH, top: TOP, wall: 'bare', floor: 'bare', ceiling: 'bare' },
   { at: [x0, z0 - 10, x1, z0], y: HIGH, top: TOP, ...bare }, { at: [x0, z1, x1, z1 + 12], y: HIGH, top: TOP, ...bare },
@@ -49,8 +49,9 @@ const day = (x: number, z: number, y: number, power: number, range: number): Lam
 const cold = (x: number, z: number, y: number, range = 11): Lamp => ({ at: [x, z], y, color: [1, 0.86, 0.62], power: 1, range, when: 'both', tube: true });
 const lamps: Lamp[] = [
   // Daylight comes in through the unfinished roof.
-  day(-26, 8, 24, 2.6, 34), day(0, -10, 24, 2.8, 34), day(26, 8, 24, 2.6, 34), day(0, 18, 22, 1.8, 26), day(-34, -20, 22, 1.6, 26), day(34, -20, 22, 1.6, 26),
-  day(8, -78, 54, 3.4, 60), day(8, -78, 20, 0.9, 26), day(8 + UPPER, -78, 54, 3.4, 40), day(8 + UPPER, -98, 44, 1.6, 22), day(8 + UPPER, -58, 44, 1.8, 22),
+  ...[[-26, 8], [0, -10], [26, 8]].map(([x, z]): Lamp => ({ ...day(x, z, 24, 0.01, 1), when: 'now' })), { ...day(8, -78, 54, 0.01, 1), when: 'now' }, { ...day(8 + UPPER, -78, 54, 0.01, 1), when: 'now' },
+  day(-26, 8, 24.5, 1.9, 62), day(0, -10, 24.5, 2.1, 62), day(26, 8, 24.5, 1.9, 62),
+  day(8, -78, 54, 4.2, 88), day(8, -78, 24, 0.8, 34), day(8 + UPPER, -78, 54, 3.4, 40), day(8 + UPPER, -98, 44, 1.6, 22), day(8 + UPPER, -58, 44, 1.8, 22),
   cold(46, 18, 3.9), cold(46, -8, 3.9), cold(46, -40, 3.9), cold(64, -28, 4.9, 16), cold(60, 7, 3.9), cold(72, 7, 3.9), cold(24, -42, 3.9), cold(6, -54, 3.9), cold(-44, -38, 10.9, 14), cold(2, 34, 5.9),
   cold(2, TUNNEL + 5, T + 3.9),
 ];
@@ -94,6 +95,7 @@ const across = (z: number, side: number): Spot => [side ? 3.3 : 0.7, z];
 export const FIVE: LevelSource = {
   name: 'Reactor Five',
   south: 'five',
+  haze: 0x34332d,
   inside: plan,
   start: { at: [2, TUNNEL + 4], yaw: 0 },
   reactor: [-1400, -900],

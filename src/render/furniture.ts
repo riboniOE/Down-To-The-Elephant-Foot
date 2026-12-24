@@ -124,6 +124,20 @@ export function workshop() {
     lanes(g, f) { if ((f.size ?? 1) === 2) for (let i = 0; i < 6; i++) box(g, M.dark, [0.22, 0.012, 21], [-5 + i * 2, 0.015, 0], [0.108, 0, 0]); else for (const [w, d, x, z] of [[0.08, 17, -9, 0], [0.08, 17, 9, 0], [18, 0.08, 0, -8.5], [18, 0.08, 0, 8.5], [18, 0.06, 0, 0], [0.08, 17, 0, 0]]) box(g, M.white, [w, 0.012, d], [x, 0.01, z]); },
     clock(g, f) { const s = f.size ?? 1; plate(g, clocks(0), s, s, [0, 0, 0.14]); box(g, M.dark, [s * 0.7, s * 0.7, 0.08], [0, 0, 0.07]); },
     cabinet(g, _, n) { box(g, n % 2 ? M.white : M.wood, [1.05, 1.85, 0.44], [0, 0.93, -0.02]); box(g, n % 2 ? M.glass : M.wood, [0.46, 1.1, 0.03], [-0.25, 1.25, 0.21]); box(g, n % 2 ? M.white : M.wood, [0.48, 1.6, 0.03], [0.62, 0.95, 0.38], [0, -1, 0]); },
+    rack(g, _, n) {
+      // A cabinet of the old computer. The machine is gone; the frame, the doors and the cables are left.
+      for (const x of [-1.68, -0.56, 0.56, 1.68]) box(g, M.pale, [0.07, 2.2, 0.96], [x, 1.1, 0]);
+      for (const y of [0.05, 2.18]) box(g, M.pale, [3.4, 0.08, 0.96], [0, y, 0]);
+      for (let i = 0; i < 3; i++) {
+        const x = -1.12 + i * 1.12, k = Math.floor(odd(n + i * 5) * 5);
+        box(g, M.dark, [1.05, 2.1, 0.03], [x, 1.1, -0.44]);
+        for (let y = 0.4; y < 2; y += 0.36) if (k !== 1) box(g, M.steel, [1.05, 0.03, 0.7], [x, y, -0.06]);
+        if (k > 2) box(g, M.pale, [1.04, 2.04, 0.04], [x, 1.1, 0.48]);
+        else if (k === 0) box(g, M.pale, [1.04, 2.04, 0.04], [x - 0.86, 1.1, 0.86], [0, -1.15, 0]);
+        else for (let c = 0; c < 4; c++) rod(g, c % 2 ? M.dark : M.red, v(x - 0.3 + c * 0.2, 2, 0.1), v(x - 0.4 + c * 0.24, 0.1, 0.5), 0.022);
+        for (let c = 0; c < 3; c++) rod(g, M.dark, v(x + c * 0.1, 2.2, 0), v(x + c * 0.3 - 0.4, 5.5, 0.1 * c), 0.035);
+      }
+    },
     gurney(g) { box(g, M.cloth, [0.62, 0.1, 1.9], [0, 0.82, 0]); box(g, M.steel, [0.68, 0.05, 1.98], [0, 0.74, 0]); for (const x of [-0.28, 0.28]) { rod(g, M.steel, v(x, 0.74, -0.8), v(x, 0.12, 0.7), 0.02); rod(g, M.steel, v(x, 0.74, 0.8), v(x, 0.12, -0.7), 0.02); } for (const x of [-0.28, 0.28]) for (const z of [-0.75, 0.75]) box(g, M.dark, [0.04, 0.13, 0.13], [x, 0.065, z]); },
     gear(g, _, n) { box(g, M.khaki, [0.7, 0.16, 0.5], [0, 0.08, 0], [0, n, 0]); box(g, M.khaki, [0.5, 0.14, 0.3], [0.15, 0.2, 0.1], [0.1, n + 0.8, 0]); for (const x of [-0.25, 0.05]) { box(g, M.dark, [0.13, 0.32, 0.14], [x, 0.16, 0.45], [0, 0.4, x > 0 ? 0 : 1.4]); box(g, M.dark, [0.13, 0.1, 0.28], [x, 0.05, 0.52], [0, 0.4, 0]); } if (n % 2) { const h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 9, 6, 0, 6.3, 0, 1.7), M.pale); h.position.set(-0.3, 0.2, -0.2); h.rotation.z = 0.4; g.add(h); } },
     lamp(g, f) { if ((f.size ?? 1) === 2) { rod(g, M.steel, v(0, 2.9, 0), v(0, 2.3, 0), 0.04); const d = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.62, 0.22, 14), M.white); d.position.y = 2.2; g.add(d); for (let i = 0; i < 6; i++) box(g, M.glass, [0.18, 0.03, 0.18], [Math.cos(i * 1.047) * 0.36, 2.08, Math.sin(i * 1.047) * 0.36]); } else { rod(g, M.dark, v(0, 2.9, 0), v(0.1, 2.35, 0), 0.01); box(g, M.white, [0.3, 0.1, 0.3], [0.1, 2.3, 0], [0.2, 0, 0.2]); } },

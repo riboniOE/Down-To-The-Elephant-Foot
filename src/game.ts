@@ -9,6 +9,7 @@ import { within } from './level/houses';
 import { nearestOn } from './level/shapes';
 import { beastActor, type BeastActor } from './render/beastActors';
 import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
+import { SouthView } from './render/south';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { AlarmView } from './render/alarm';
 import { TaskView } from './render/tasks';
@@ -117,6 +118,8 @@ export class Game {
   private alarm: AlarmView | null = null;
   /** What moves in the chapters with ordered steps. */
   private works: TaskView | null = null;
+  /** What the chapters south of the city bring with them. */
+  private south: SouthView | null = null;
   /** How well the player sees without a lamp, 0 to 1. */
   private sight = 0;
   /** How far the light has turned yellow on the way out, 0 to 1. */
@@ -214,6 +217,8 @@ export class Game {
     this.effects = new Effects(scene);
     this.works = w.tasks ? new TaskView(w, this.sound, this.effects) : null;
     if (this.works) scene.add(this.works.root);
+    this.south = this.level.source.south ? new SouthView(this.level, this.sound) : null;
+    if (this.south) scene.add(this.south.root);
     this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
 
@@ -234,7 +239,7 @@ export class Game {
       scene.add(this.lid);
     }
     // The lid is what opens there, and there is no door.
-    this.door.visible = !this.level.source.drain && !w.tasks;
+    this.door.visible = !this.level.source.drain && !w.tasks && !this.level.source.passage && !this.level.source.arrive && this.level.source.south !== 'five';
     this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
     scene.add(this.door, this.artefact, this.artefactLight);
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
@@ -322,10 +327,11 @@ export class Game {
       for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
-      this.sound.silence(w.usable === 'give' && w.status === 'playing');
+      this.sound.silence((w.usable === 'give' && w.status === 'playing') || !!this.south?.mute(w));
+      this.south?.play(w, dt);
       this.burst = Math.max(0, this.burst - dt);
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
-      this.sound.update(w, w.dose, Math.max(w.interference, Math.min(1, this.burst)));
+      this.sound.update(w, this.south?.dose(w) ?? w.dose, Math.max(w.interference, Math.min(1, this.burst)));
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : 0);
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
@@ -557,6 +563,8 @@ export class Game {
         this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
         break;
       }
+      case 'device': this.south?.react(e.id, w); break;
+      case 'hoist': this.south?.react('hoist', w); break;
       case 'talk': {
         const ghost = this.level.inside!.plan.ghosts[e.index], { hint, to } = (w.artefact.taken && ghost.after) || ghost, text = e.asked ? hint : ghost.hail, [x, z] = ghost.at;
         s.murmur({ x, z });
@@ -798,6 +806,13 @@ export class Game {
       this.artefactLight.intensity = 3 + 3 * Math.max(0, Math.sin(t * 3.4));
     } else this.artefactLight.position.copy(this.artefact.position);
     this.works?.update(w, dt, t, cam.position, this.artefactLight);
+    if (this.south) {
+      this.south.update(w, dt, t, cam.position);
+      // High above the ground there is less dust in the air.
+      if (this.level.source.south === 'duga') (this.scene.fog as THREE.FogExp2).density = 0.0044 - 0.0019 * Math.min(1, Math.max(0, w.y - this.level.ground.at(w.x, w.z)) / 120);
+      // Out of a hatch the daylight reaches the player.
+      if (inside) { const out = this.south.outside; this.sun.intensity = out ? 3 : 0; this.sun.position.set(w.x - 62, 120, w.z + 150); this.sun.target.position.set(w.x, 0, w.z); this.sun.target.updateMatrixWorld(); this.sky.intensity = out ? 1.5 : 0.32; (this.scene.fog as THREE.FogExp2).density = out ? 0.0044 : this.level.source.south === 'five' && w.z < 30 ? 0.0055 : 0.0135; }
+    }
     this.door.position.y = w.level.door.base + w.door.open * 3.3;
     if (this.lid) poseLid(this.lid, this.level.source.drain ? w.door.open : flying?.lid ?? 1);
     this.drained += Math.max(-dt, Math.min(dt * 0.14, w.door.open - this.drained));

@@ -465,9 +465,9 @@ function powerPlant(): THREE.Group {
   return g;
 }
 
-const SKY_VERTEX = `varying vec3 dir; void main() {
+export const SKY_VERTEX = `varying vec3 dir; void main() {
   dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`;
-const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor; uniform float aside; uniform float yellow;
+export const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor; uniform float aside; uniform float yellow;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float scatter(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);

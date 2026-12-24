@@ -445,6 +445,8 @@ export class Sound {
   }
   /** One turn of the wheels, over a gap in the rails. */
   wheels(at: P): void { for (const d of [0, 0.13]) { this.tone('sine', 105, 42, 0.12, 0.9, at, d); this.burst('bandpass', 1300, 700, 0.07, 0.6, at, d, 4); } this.tone('sawtooth', 48, 44, 0.7, 0.3, at); }
+  /** One knock of the great antenna. */
+  tap(loud: number): void { this.burst('bandpass', 1500, 380, 0.035, loud, undefined, 0, 1.4); this.tone('square', 190, 80, 0.03, loud * 0.35); }
   radio(): void { this.burst('bandpass', 1900, 2600, 0.12, 0.16, undefined, 0, 2); this.tone('square', 1250, 1250, 0.05, 0.04, undefined, 0.1); }
   detector(closeness: number): void { this.tone('sine', 640 + closeness * 700, 640 + closeness * 700, 0.07, 0.09); }
   end(won: boolean): void { (won ? [196, 233, 294, 349] : [110, 104, 98, 55]).forEach((f, i) => this.tone('triangle', f, f, 2.6, 0.25, undefined, i * 0.4)); }

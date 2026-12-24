@@ -6,6 +6,7 @@ import { seeded } from '../random';
 import type { CityView } from './cityMesh';
 import { insideTexture, type InsideSurface } from './insideTextures';
 import { drawWorks } from './works';
+import { drawBuilders } from './five';
 import { MAT, box, freeze, glow, rod, v, type Scenery } from './scenery';
 import { grain, signTexture } from './textures';
 
@@ -131,15 +132,19 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
   const wall = (f: Face) => {
     const { a, b, n, room } = f, [tw, th] = insideTexture(room.wall).metres, floor = Math.min(room.y, room.stairs?.to ?? room.y);
     // Slime grows only as high as the water stood. Above that the same brick is clean.
+    // A bridge over a pit is not a wall.
+    const under = room.open && f.y1 < room.top && f.y1 > room.y + 9 && n[0] ? f.y1 - 0.9 : f.y0;
     const line = room.wall === 'sewer' ? Math.min(f.y1, floor + th) : f.y1;
-    for (const [wall, y0, y1] of [[room.wall, f.y0, line], ['brick', Math.max(f.y0, line), f.y1]] as const) {
+    for (const [wall, y0, y1] of [[room.wall, under, line], ['brick', Math.max(f.y0, line), f.y1]] as const) {
       if (y1 - y0 > 0.001) sheet(room.storey, wall).add([a[0], y0, a[1]], [b[0] - a[0], 0, b[1] - a[1]], [0, y1 - y0, 0], [n[0], 0, n[1]], cutOf(room),
       ([x, y, z]) => [(n[0] ? -z * n[0] : x * n[1]) / tw, (y - floor) / th]);
     }
   };
-  faces.forEach(wall);
+  // Long ways are drawn piece by piece, see longWay.ts.
+  for (const f of faces) if (!f.room.long) wall(f);
   const holes = plan.lamps.filter((l) => l.when === 'now' && l.y > 22 && !l.tube);
   for (const r of rooms) {
+    if (r.long) continue;
     const [x0, z0, x1, z1] = r.at, [fw, fh] = insideTexture(r.floor).metres, [cw, ch] = insideTexture(r.ceiling ?? 'ceiling').metres;
     const flat = ([x, , z]: P3): [number, number] => [x / fw, z / fh], over = ([x, , z]: P3): [number, number] => [x / cw, z / ch];
     if (r.vault) buildVault(r, roomAt, sheet(r.storey, r.ceiling ?? 'brick'));
@@ -265,7 +270,7 @@ export interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd
 function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
   const { size = 1 } = prop, { rnd } = kit;
   const mesh = (geometry: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const o = new THREE.Mesh(geometry, m); o.position.y = y; g.add(o); return o; };
-  if (drawWorks(prop, g, kit)) return;
+  if (drawWorks(prop, g, kit) || drawBuilders(prop, g, kit)) return;
   switch (prop.kind) {
     case 'turbine': {
       const low = kit.surface('hall'), skin = MAT.blue;
@@ -723,7 +728,7 @@ export function buildInsideView(level: Level): CityView {
       mood.flick.value = dip;
       tubes.then.color.setRGB(1.6, 1.35, 0.95).multiplyScalar(0.03 + dark * dip);
       for (const m of timed) if (m.userData.when === 'now') m.visible = dark < 0.5;
-      for (const s of skies) s.color.setRGB(0.1 + dark * 0.05, 0.105 - dark * 0.072, 0.105 - dark * 0.098);
+      for (const s of skies) if (level.source.south) s.color.setRGB(0.5, 0.49, 0.44); else s.color.setRGB(0.1 + dark * 0.05, 0.105 - dark * 0.072, 0.105 - dark * 0.098);
       water.uniforms.time.value = time % 1000;
       falls.uniforms.time.value = time % 1000;
       if (!blaze) return;

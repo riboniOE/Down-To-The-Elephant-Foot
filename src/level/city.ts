@@ -351,7 +351,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     ...source.watchers ?? [], ...source.escape ? [source.escape.box.at, ...source.escape.medkits, ...source.escape.iodine, ...source.escape.onlookers.map((o) => o.at)] : [],
     ...source.notes.map((n) => n.at), ...source.khorts ?? [], ...source.khortAmbush ?? [], ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...extras(source).map(([, at]) => at), ...Object.values(source.beastAmbush ?? {}).flat(), ...(source.vehicles ?? []).map((v) => v.at)];
   const rails = (map.rails ?? []) as Spot[][];
-  const ring = Array.from({ length: 8 }, (_, i): Spot => {
+  const ring = Array.from({ length: source.south ? 0 : 8 }, (_, i): Spot => {
     const a = (i / 8) * Math.PI * 2;
     return [source.artefact[0] + Math.cos(a) * 3.2, source.artefact[1] + Math.sin(a) * 3.2];
   });

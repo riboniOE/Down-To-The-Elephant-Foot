@@ -79,7 +79,7 @@ const HALL: HousePlan = {
     ],
     openings: [door(44, 0, 4, 3), door(52, 5, 3), door(36, 5, 3), door(44, 10, 4, 3.2), door(70, 10, 3), door(44, 50, 4, 3), ...windows('v', 0, [4, 10, 16, 22, 28], 2.8)],
     furniture: [
-      ...every(6, 82, 7.6).filter((u) => Math.abs(u - 44) > 5).flatMap((u) => [15, 20.5, 26, 31.5].filter((v) => (u * 7 + v * 3) % 5 > 0.7).map((v) => put('cabinet', u, v, (u + v) % 4 > 3.4 ? 0.35 : 0))),
+      ...every(5, 83, 5.2).filter((u) => Math.abs(u - 44) > 5).flatMap((u) => [14, 18.6, 27.6, 32.2].filter((v) => (u * 7 + v * 3) % 5 > 0.6).map((v) => put('rack', u, v, (u + v) % 4 > 3.5 ? 0.3 : 0))),
       ...[18, 32, 56, 70].flatMap((u) => [23, 37].map((v) => put('column', u, v))), put('pipes', 10, 48.6), put('pipes', 78, 48.6), put('rubble', 82, 42), put('rubble', 6, 38, 0, 0.9), put('fallen', 24, 41, 0.5), put('fallen', 64, 40, 2),
       put('machine', 28, 45, Math.PI), put('machine', 60, 45, Math.PI), put('lamp', 48, 47), put('papers', 40, 38), put('papers', 52, 30),
       put('desk', 10, 6), put('desk', 18, 6), put('desk', 26, 6), put('chair', 11, 7.4), put('cabinet', 33, 9.2), put('papers', 14, 4), put('counter', 40, 7), put('planter', 50, 2), put('table', 80, 5),
@@ -93,7 +93,7 @@ const HALL: HousePlan = {
 /** A place in the hall, or behind it. */
 const hall = (u: number, v: number): Spot => [HALL.corner[0] - 0.5965 * u - 0.8026 * v, HALL.corner[1] - 0.8026 * u + 0.5965 * v];
 /** The single cabinet that is still warm, for whoever draws it. */
-export const WARM = { at: hall(40, 47.6), turn: Math.atan2(0.8026, 0.5965) };
+export const WARM = { at: hall(40, 47.6), turn: Math.atan2(-0.8026, 0.5965) };
 /** The gate with the bear, across the street, and the wall with the caps. */
 export const GATE = { at: [262, 33] as Spot, turn: Math.atan2(0.604, 0.797) };
 export const CAPS: [Spot, Spot] = [[417, -96], [428, -104]];

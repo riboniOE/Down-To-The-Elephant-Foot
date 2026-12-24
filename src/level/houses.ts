@@ -35,7 +35,7 @@ export interface Stairs { at: Box; up: 'u+' | 'u-' | 'v+' | 'v-' }
 
 export type FurnitureKind =
   | 'bed' | 'cot' | 'desk' | 'chair' | 'seats' | 'counter' | 'shelf' | 'trolley' | 'piano' | 'rubble' | 'column' | 'tree' | 'masks' | 'board'
-  | 'screen' | 'portraits' | 'curtain' | 'mural' | 'glasswork' | 'hoop' | 'towers' | 'lanes' | 'clock' | 'cabinet' | 'gurney' | 'gear' | 'lamp' | 'papers'
+  | 'screen' | 'portraits' | 'curtain' | 'mural' | 'glasswork' | 'hoop' | 'towers' | 'lanes' | 'clock' | 'cabinet' | 'rack' | 'gurney' | 'gear' | 'lamp' | 'papers'
   | 'pipes' | 'table' | 'lockers' | 'floorsign' | 'exit' | 'fallen' | 'wallbars' | 'notice' | 'machine' | 'planter' | 'props' | 'hangsign' | 'mirror' | 'bath' | 'globe';
 export interface Furniture { kind: FurnitureKind; at: Spot; /** Quarter turns are most common: 0 looks at the street, in radians. */ turn?: number; size?: number; up?: number; text?: string }
 
@@ -292,7 +292,7 @@ function distance(a: Spot, b: Spot, u: number, v: number): number {
 /** Length, width and height of furniture that blocks the way. What is left out blocks nothing. */
 export const SOLID: Partial<Record<FurnitureKind, [long: number, wide: number, high: number]>> = {
   bed: [0.95, 2, 0.75], cot: [0.7, 1.2, 0.9], desk: [1.3, 0.6, 0.8], counter: [3, 0.8, 1.1], shelf: [2.4, 0.6, 2], trolley: [0.6, 1, 1], piano: [1.5, 1.9, 1.3],
-  column: [0.5, 0.5, 9], cabinet: [1.1, 0.5, 1.9], gurney: [0.75, 2, 0.95], table: [1.4, 0.8, 0.8], lockers: [2, 0.5, 1.9], towers: [1.6, 2.6, 5], tree: [0.4, 0.4, 5],
+  column: [0.5, 0.5, 9], cabinet: [1.1, 0.5, 1.9], rack: [3.4, 1, 2.2], gurney: [0.75, 2, 0.95], table: [1.4, 0.8, 0.8], lockers: [2, 0.5, 1.9], towers: [1.6, 2.6, 5], tree: [0.4, 0.4, 5],
   machine: [0.9, 0.8, 1.8], fallen: [3.4, 1.4, 1.5], bath: [0.8, 1.8, 0.7], planter: [1.6, 0.6, 0.6], seats: [4, 0.6, 0.85],
 };
 
