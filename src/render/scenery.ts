@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
+import { car } from './car';
 import { buildPlant } from './plant';
 import { YARD } from './yard';
 import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
@@ -73,25 +74,6 @@ export function freeze(group: THREE.Object3D): THREE.Group {
     out.add(m);
   }
   return out;
-}
-
-function car(rnd: () => number): THREE.Group {
-  const g = new THREE.Group();
-  const body = rnd() < 0.5 ? MAT.blue : MAT.rust;
-  box(g, body, [1.7, 0.6, 4], [0, 0.62, 0]);
-  box(g, body, [1.5, 0.12, 1.7], [0, 1.42, 0.15]);
-  box(g, MAT.dark, [1.42, 0.5, 1.75], [0, 1.15, 0.15]);
-  for (const x of [-0.7, 0.7]) for (const z of [-0.65, 0.95]) box(g, body, [0.09, 0.5, 0.09], [x, 1.15, z]);
-  box(g, MAT.steel, [1.75, 0.14, 0.12], [0, 0.45, -2.02]);
-  box(g, MAT.steel, [1.75, 0.14, 0.12], [0, 0.45, 2.02]);
-  for (const x of [-0.6, 0.6]) box(g, MAT.white, [0.28, 0.2, 0.05], [x, 0.72, -2.01]);
-  for (const x of [-0.8, 0.8]) for (const z of [-1.25, 1.25]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 9), MAT.dark);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(x, 0.3, z);
-    g.add(w);
-  }
-  return g;
 }
 
 /** The wheel of the Pripyat amusement park, which never opened: yellow tubs under canopies on heavy brown legs. */
@@ -242,16 +224,16 @@ function flagpole(): THREE.Group {
 /** A city bus with its windows gone. Buses like these took the people of Pripyat away. */
 function bus(rnd: () => number): THREE.Group {
   const g = new THREE.Group(), body = rnd() < 0.6 ? MAT.yellow : MAT.white;
-  box(g, body, [2.5, 1, 9.4], [0, 0.95, 0]);
-  box(g, body, [2.5, 0.35, 9.4], [0, 2.75, 0]);
-  box(g, MAT.white, [2.3, 0.1, 9], [0, 2.95, 0]);
-  box(g, MAT.dark, [2.3, 1.2, 9.1], [0, 2, 0]);
-  for (let i = 0; i <= 7; i++) for (const x of [-1.22, 1.22]) box(g, body, [0.08, 1.2, 0.14], [x, 2, -4.6 + i * 1.314]);
-  for (const x of [-1.15, 0, 1.15]) for (const z of [-4.65, 4.65]) box(g, body, [0.12, 1.2, 0.1], [x, 2, z]);
-  box(g, MAT.rust, [2.54, 0.16, 9.44], [0, 0.55, 0]);
-  for (const z of [-3.4, 1]) box(g, MAT.dark, [0.06, 2, 0.95], [-1.25, 1.6, z]);
-  for (const x of [-0.85, 0.85]) box(g, MAT.steel, [0.3, 0.3, 0.06], [x, 0.9, 4.72]);
-  wheels(g, 1.05, [-2.9, 2.9], 0.48);
+  box(g, body, [2.5, 1, 9.2], [0, 0.95, 0]);
+  box(g, body, [2.5, 0.35, 9.2], [0, 2.75, 0]);
+  box(g, MAT.white, [2.3, 0.1, 8.8], [0, 2.95, 0]);
+  box(g, MAT.dark, [2.3, 1.2, 8.9], [0, 2, 0]);
+  for (let i = 0; i <= 7; i++) for (const x of [-1.22, 1.22]) box(g, body, [0.08, 1.2, 0.14], [x, 2, -4.5 + i * 1.286]);
+  for (const x of [-1.15, 0, 1.15]) for (const z of [-4.55, 4.55]) box(g, body, [0.12, 1.2, 0.1], [x, 2, z]);
+  box(g, MAT.rust, [2.54, 0.16, 9.24], [0, 0.55, 0]);
+  for (const z of [-3.4, 3.6]) box(g, MAT.dark, [0.06, 2, 0.95], [-1.25, 1.6, z]);
+  for (const x of [-0.85, 0.85]) box(g, MAT.steel, [0.3, 0.3, 0.06], [x, 0.9, 4.62]);
+  wheels(g, 1.05, [-1.9, 2.29], 0.48);
   return g;
 }
 
@@ -272,6 +254,7 @@ function truck(): THREE.Group {
     box(g, MAT.steel, [2.2, 0.05, 0.05], [0, 2.8, z]);
   }
   wheels(g, 0.95, [-2.6, -1.3, 2.3], 0.52);
+  g.scale.set(1.04, 1, 1.02);
   return g;
 }
 
@@ -294,6 +277,7 @@ function fireEngine(): THREE.Group {
   rod(g, MAT.white, v(1.1, 0.9, -3.2), v(1.5, 0.1, -4.4), 0.07, 0.07, 5);
   rod(g, MAT.white, v(1.5, 0.06, -4.4), v(0.4, 0.06, -7.6), 0.07, 0.07, 5);
   wheels(g, 1, [-2.5, -1.4, 2.3], 0.52);
+  g.scale.set(1.06, 1.05, 1.05);
   return g;
 }
 
@@ -334,11 +318,11 @@ function bogies(g: THREE.Group): void {
 function boxcar(): THREE.Group {
   const g = new THREE.Group();
   bogies(g);
-  box(g, MAT.rust, [2.8, 2.7, 13.4], [0, 2.7, 0]);
-  box(g, MAT.dark, [2.3, 0.3, 13.5], [0, 4.15, 0]);
-  for (const x of [-1.42, 1.42]) {
-    box(g, MAT.red, [0.08, 2.3, 2.4], [x, 2.6, 0]);
-    for (const z of [-6.4, -4.3, -2.2, 2.2, 4.3, 6.4]) box(g, MAT.rust, [0.1, 2.7, 0.14], [x, 2.7, z]);
+  box(g, MAT.rust, [3.1, 3.05, 13.8], [0, 2.87, 0]);
+  box(g, MAT.dark, [2.5, 0.34, 13.9], [0, 4.55, 0]);
+  for (const x of [-1.57, 1.57]) {
+    box(g, MAT.red, [0.08, 2.5, 2.4], [x, 2.7, 0]);
+    for (const z of [-6.4, -4.3, -2.2, 2.2, 4.3, 6.4]) box(g, MAT.rust, [0.1, 3.05, 0.14], [x, 2.87, z]);
   }
   return g;
 }

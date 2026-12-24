@@ -85,6 +85,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The open reactor, the stack and the pipes | `src/render/plant.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
 | Trees | `src/render/trees.ts` |
+| The car | `src/render/car.ts` |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
 | Damage, magazines and reach of each weapon | `src/sim/weapons.ts` |

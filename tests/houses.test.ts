@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { roomOn, within } from '../src/level/houses';
+import { inside } from '../src/level/shapes';
 import { World } from '../src/sim/world';
 
 const [city] = CHAPTERS, level = buildCity(city.map, city.source), world = new World(level), houses = level.houses!;
@@ -43,6 +44,17 @@ describe('the buildings of Pripyat', () => {
     for (const h of houses) for (const f of h.plan.floors) for (const r of f.rooms) {
       const [x, z] = h.place((r.at[0] + r.at[2]) / 2, (r.at[1] + r.at[3]) / 2);
       if (within(h, ...h.local(x, z))) expect(level.ground.under(x, z)).toBe(true);
+    }
+  });
+});
+
+describe('cars and lorries', () => {
+  it('cannot be walked through from end to end', () => {
+    const [x, z] = level.source.cars[0], { turn } = level.entities.find((e) => e.kind === 'car' && e.x === x && e.z === z)!;
+    // The nose of the car is 2 metres from its middle.
+    for (const along of [-1.9, 0, 1.9]) {
+      const px = x + Math.sin(turn) * along, pz = z + Math.cos(turn) * along, y = world.terrain.floorAt(px, pz) + 1;
+      expect(level.prisms.some((p) => p.unseen && inside(p.outline, px, pz) && p.y1 > y)).toBe(true);
     }
   });
 });

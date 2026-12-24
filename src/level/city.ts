@@ -506,7 +506,7 @@ function buildBusStop(p: Spot[], base: number, prisms: Prism[]): void {
 }
 
 const POST: Partial<Record<EntityKind, number>> = {
-  bare: 0.35, dead: 0.26, snag: 0.26, birch: 0.22, poplar: 0.45, pine: 0.3, car: 1.35, lamp: 0.2, barrel: 0.45, phone: 0.6, bin: 0.35, letterbox: 0.3, signal: 0.2, warning: 0.12, flagpole: 0.12,
+  bare: 0.35, dead: 0.26, snag: 0.26, birch: 0.22, poplar: 0.45, pine: 0.3, lamp: 0.2, barrel: 0.45, phone: 0.6, bin: 0.35, letterbox: 0.3, signal: 0.2, warning: 0.12, flagpole: 0.12,
   swing: 0.9, slide: 0.8, rocket: 0.9, roundabout: 1.1, washing: 0.15, carpetbar: 0.5, slogan: 0.4, boat: 1.3, pram: 0.4, kiosk: 1.6, garage: 1.9, mast: 0.45, kvass: 1.1, junk: 0.9, luggage: 0.4,
 };
 
@@ -532,18 +532,13 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   put('power', source.power);
   put('note', source.notes.map((n) => n.at));
   put('barrel', source.barrels);
-  put('car', source.cars);
+  for (const at of source.cars) park(level, 'car', at, rnd() * 6.28);
   put('flagpole', source.flagpoles ?? []);
   put('leshy', source.leshies ?? []);
   put('hag', source.hags ?? []);
   put('khort', source.khorts ?? []);
   for (const [kind, at] of extras(source)) add(level, kind, at, 1, 0);
-  for (const { kind, at: [x, z], turn } of source.vehicles ?? []) {
-    add(level, kind, [x, z], 1, turn);
-    const { long, wide, high } = SIZE[kind], sin = Math.sin(turn) * long / 2, cos = Math.cos(turn) * long / 2;
-    const base = Math.max(level.ground.at(x, z), ...level.decks.filter((d) => inside(d.outline, x, z)).map((d) => d.y));
-    level.prisms.push({ ...block(strip([x - sin, z - cos], [x + sin, z + cos], wide), -0.5, high, 'metal', [1, 1, 1], base), unseen: true });
-  }
+  for (const { kind, at, turn } of source.vehicles ?? []) park(level, kind, at, turn);
   for (const [a, b] of (source.pipe ?? []).slice(1).map((p, i) => [source.pipe![i], p])) {
     if (Math.min(a.y, b.y) > 2) continue;
     for (const [p, q] of pieces([a.at, b.at], 6)) {
@@ -593,9 +588,17 @@ function placeYards(level: Level, buildings: MapData['buildings'], clearOf: (x: 
   });
 }
 
-/** Length, width and height of what stands on the road, in metres. */
-const SIZE: Record<Vehicle, { long: number; wide: number; high: number }> = { bus: { long: 9.4, wide: 2.5, high: 2.9 }, truck: { long: 6.8, wide: 2.4, high: 2.6 },
-  engine: { long: 7.6, wide: 2.5, high: 3 }, wagon: { long: 13.6, wide: 2.9, high: 4.2 }, transformer: { long: 7, wide: 4, high: 4.4 },
+/** Something wide and heavy that nobody can walk through. It stops shots as well. */
+function park(level: Level, kind: Vehicle | 'car', [x, z]: Spot, turn: number): void {
+  add(level, kind, [x, z], 1, turn);
+  const { long, wide, high } = SIZE[kind], sin = Math.sin(turn) * long / 2, cos = Math.cos(turn) * long / 2;
+  const base = Math.max(level.ground.at(x, z), ...level.decks.filter((d) => inside(d.outline, x, z)).map((d) => d.y));
+  level.prisms.push({ ...block(strip([x - sin, z - cos], [x + sin, z + cos], wide), -0.5, high, 'metal', [1, 1, 1], base), unseen: true });
+}
+
+/** Length, width and height of what stands on the road, in metres. They are the sizes of the real ones. */
+const SIZE: Record<Vehicle | 'car', { long: number; wide: number; high: number }> = { car: { long: 4.1, wide: 1.62, high: 1.38 }, bus: { long: 9.2, wide: 2.5, high: 2.95 }, truck: { long: 7, wide: 2.5, high: 2.6 },
+  engine: { long: 7.6, wide: 2.5, high: 2.95 }, wagon: { long: 13.9, wide: 3.2, high: 4.7 }, transformer: { long: 7, wide: 4, high: 4.4 },
 };
 
 /** Goods wagons in short rows, wherever they were when the line was closed. */

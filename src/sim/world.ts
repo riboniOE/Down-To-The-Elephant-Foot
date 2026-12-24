@@ -80,7 +80,8 @@ export interface Bolt extends Point { id: number; vx: number; vy: number; vz: nu
 export interface Pickup { kind: PickupKind; x: number; z: number; y: number; taken: boolean }
 
 export const RULES = {
-  eye: 1.95,
+  /** The hero is about 1.9 metres tall in the armour. Any higher, and cars and doors look like toys. */
+  eye: 1.75,
   radius: 0.65,
   walk: 5.6,
   sprint: 8.8,
