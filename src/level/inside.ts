@@ -161,9 +161,9 @@ const g = (at: Spot, turn: number, to: Spot, hail: string, hint: string, after?:
 const WEST = { hint: 'It is done. The west door is open now. Follow the passage behind it to the ladder.', to: A(-25, 53) };
 /** They have no names here, and none of them stands for a certain person. */
 const GHOSTS: Ghost[] = [
-  g(A(91, 127), -2.2, A(37, 69), 'You can see me? Then listen. We are the night shift. For you it was ten years ago. For us it is always 01:23. One of us will walk ahead of you. Follow the light.',
+  g(A(91, 127), -2.2, A(37, 69), 'You can see me? Then listen. We are the night shift. For you it was forty years ago. For us it is always 01:23. One of us will walk ahead of you. Follow the light.',
     'Cross the hall to the far side. Steel stairs go up along the north wall. That is your way.'),
-  g(A(40, 76), 2, A(41, 67), 'The machine is still running down. I have been listening to it for ten years, and it never stops.',
+  g(A(40, 76), 2, A(41, 67), 'The machine is still running down. I have been listening to it for forty years, and it never stops.',
     'Up these stairs and through the door at the top. Then left, along the golden panels.'),
   g(A(36.5, 75), 2.5, A(41, 67), 'Nobody ever stops to talk to us. We are not what hunts you here. We only work here.',
     'The stairs are right there. The control room is up on the long corridor.'),

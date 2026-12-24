@@ -1,15 +1,27 @@
 import * as THREE from 'three';
 import type { Level } from '../level/city';
-import { CELL, STREET, TILE_CELLS, rolling, smooth } from '../level/ground';
-import { inside, pieces, type Spot } from '../level/shapes';
+import { CELL, STREET, TILE_CELLS, rolling, smooth, type Box } from '../level/ground';
+import { distanceTo, inside, pieces, type Spot } from '../level/shapes';
 import { groundTextures } from './textures';
 import { Triangles } from './triangles';
 
-/** How far the land reaches. The haze hides its edge. */
-const LAND = 900;
-/** The painted plan of the streets covers this square, centred on the city square. */
+/** How far the land reaches beyond the fence. The haze hides its edge. */
+const LAND = 520;
+/** The painted plan of the streets covers a square of at least this size, centred on the city square, with this many dots. */
 const PLAN = 1280, PLAN_PIXELS = 2048;
-const planned = ({ bounds: b }: Level) => Math.max(PLAN, 2 * Math.max(-b.x0, b.x1, -b.z0, b.z1) + 40);
+/** A level with several parts has a plan for each of them. All but the first are painted with this many dots to the metre. */
+const DOTS = 1.15;
+/** The places that need a painted plan, and how many dots each one gets. */
+function sheets({ bounds: b, source }: Level): (Box & { wide: number; high: number })[] {
+  const side = PLAN / 2 + 8;
+  if (!source.regions) { const half = Math.max(PLAN / 2, Math.max(-b.x0, b.x1, -b.z0, b.z1) + 20); return [{ x0: -half, z0: -half, x1: half, z1: half, wide: PLAN_PIXELS, high: PLAN_PIXELS }]; }
+  return source.regions.map((r, i) => {
+    // Tiles belong to one sheet each, so every sheet reaches a tile and more beyond its part.
+    const s = { x0: r.x0 - 90, z0: r.z0 - 90, x1: r.x1 + 90, z1: r.z1 + 90 }, dots = i ? DOTS : PLAN_PIXELS / (2 * side);
+    return { ...s, wide: Math.min(PLAN_PIXELS, Math.round((s.x1 - s.x0) * dots)), high: Math.min(PLAN_PIXELS, Math.round((s.z1 - s.z0) * dots)) };
+  });
+}
+type Sheet = ReturnType<typeof sheets>[number];
 /** Ground tiles farther away than this are drawn with a sixteenth of the triangles. */
 const NEAR = 78, COARSE = 4;
 /** Close tiles that are kept ready, and the distance at which the haze has swallowed a tile. */
@@ -17,14 +29,14 @@ const KEPT = 48, LOST = 500;
 
 /** A plan of the city in plain colours: red is asphalt, green is paving, blue is bare earth, black is grass.
  * Red and green together are asphalt with moss on it. */
-function paintPlan(level: Level): THREE.CanvasTexture {
+function paintPlan(level: Level, sheet: Sheet): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = c.height = PLAN_PIXELS;
+  c.width = sheet.wide; c.height = sheet.high;
   const g = c.getContext('2d')!;
   g.fillStyle = '#000';
-  g.fillRect(0, 0, PLAN_PIXELS, PLAN_PIXELS);
-  const k = PLAN_PIXELS / planned(level);
-  g.setTransform(k, 0, 0, k, PLAN_PIXELS / 2, PLAN_PIXELS / 2);
+  g.fillRect(0, 0, c.width, c.height);
+  const kx = c.width / (sheet.x1 - sheet.x0), kz = c.height / (sheet.z1 - sheet.z0);
+  g.setTransform(kx, 0, 0, kz, -sheet.x0 * kx, -sheet.z0 * kz);
   g.lineJoin = g.lineCap = 'round';
   const line = (p: Spot[]) => { g.beginPath(); p.forEach(([x, z]) => g.lineTo(x, z)); };
   const area = (p: Spot[], color: string) => { line(p); g.closePath(); g.fillStyle = color; g.fill(); };
@@ -71,17 +83,16 @@ function paintPlan(level: Level): THREE.CanvasTexture {
   // A clean rim, so that nothing smears outwards beyond the plan.
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.lineWidth = 6; g.strokeStyle = GRASS;
-  g.strokeRect(0, 0, PLAN_PIXELS, PLAN_PIXELS);
+  g.strokeRect(0, 0, c.width, c.height);
   const t = new THREE.CanvasTexture(c);
   t.flipY = false;
   t.anisotropy = 4;
   return t;
 }
 
-function groundMaterial(level: Level): THREE.MeshLambertMaterial {
-  const { grass, mud, paving, asphalt } = groundTextures();
+function groundMaterial(level: Level, sheet: Sheet, { grass, mud, paving, asphalt }: ReturnType<typeof groundTextures>): THREE.MeshLambertMaterial {
   const uniforms: Record<string, THREE.IUniform> = {
-    plan: { value: paintPlan(level) }, grassMap: { value: grass }, mudMap: { value: mud }, pavingMap: { value: paving }, asphaltMap: { value: asphalt },
+    plan: { value: paintPlan(level, sheet) }, planAt: { value: new THREE.Vector4(sheet.x0, sheet.z0, 1 / (sheet.x1 - sheet.x0), 1 / (sheet.z1 - sheet.z0)) }, grassMap: { value: grass }, mudMap: { value: mud }, pavingMap: { value: paving }, asphaltMap: { value: asphalt },
     // Two sides and a corner of the stairwell, where the ground has a hole.
     holeAt: { value: new THREE.Vector2(1e6, 1e6) }, holeU: { value: new THREE.Vector2(1, 0) }, holeV: { value: new THREE.Vector2(0, 1) },
   };
@@ -103,12 +114,13 @@ function groundMaterial(level: Level): THREE.MeshLambertMaterial {
       .replace('#include <common>', `#include <common>
 varying vec2 place;
 uniform sampler2D plan, grassMap, mudMap, pavingMap, asphaltMap;
-uniform vec2 holeAt, holeU, holeV;`)
+uniform vec2 holeAt, holeU, holeV;
+uniform vec4 planAt;`)
       .replace('#include <map_fragment>', `
   vec2 inHole = vec2(dot(place - holeAt, holeU), dot(place - holeAt, holeV));
   if (inHole.x > 0.0 && inHole.x < 1.0 && inHole.y > 0.0 && inHole.y < 1.0) discard;
   vec3 far = texture2D(grassMap, place / 41.0).rgb;
-  vec3 zone = texture2D(plan, place / ${planned(level).toFixed(1)} + 0.5).rgb;
+  vec3 zone = texture2D(plan, (place - planAt.xy) * planAt.zw).rgb;
   // Speckle eats into the edges, so that grass and paving do not meet in a clean line.
   zone += (texture2D(mudMap, place / 9.0).rgb - 0.055) * vec3(2.4);
   vec3 rim = smoothstep(0.44, 0.56, zone);
@@ -147,13 +159,18 @@ function tileTriangles(cells: number, under?: (c: number, r: number) => boolean)
   return out;
 }
 
-export interface GroundView { root: THREE.Group; update(x: number, z: number): void }
+export interface GroundView { root: THREE.Group; update(x: number, z: number, y?: number): void }
 
 interface Tile { tx: number; tz: number; x: number; z: number; far: THREE.Mesh; near: THREE.Mesh | null; used: number }
 
 export function buildGround(level: Level): GroundView {
-  const { ground } = level, root = new THREE.Group(), material = groundMaterial(level);
-  const wide = ground.cols + 1, size = TILE_CELLS * CELL, h = ground.heights, bleached = level.source.asphalt ?? [];
+  const { ground } = level, root = new THREE.Group(), textures = groundTextures();
+  const papers = sheets(level).map((s) => ({ ...s, material: groundMaterial(level, s, textures) }));
+  /** The material whose plan shows this place, or the nearest one. */
+  const materialAt = (x: number, z: number) => papers.reduce((a, b) => (off(b, x, z) < off(a, x, z) ? b : a)).material;
+  // Well inside a sheet counts as on it, so that its rim is left to the next one.
+  const off = (s: Sheet, x: number, z: number) => Math.max(s.x0 + 34 - x, x - s.x1 + 34, s.z0 + 34 - z, z - s.z1 + 34, 0);
+  const size = TILE_CELLS * CELL, h = (c: number, r: number) => ground.corner(c, r), bleached = level.source.asphalt ?? [];
   const boxes = (level.houses ?? []).map((o) => ({ x: o.middle[0], z: o.middle[1], r: o.reach + 2 }));
   const whole = new Map<number, THREE.BufferAttribute>();
 
@@ -161,18 +178,18 @@ export function buildGround(level: Level): GroundView {
     const cells = TILE_CELLS / step, side = cells + 1, position: number[] = [], normal: number[] = [], color: number[] = [];
     let low = Infinity, high = -Infinity;
     const write = (c: number, r: number, drop: number) => {
-      const i = r * wide + c, x = ground.x0 + c * CELL, z = ground.z0 + r * CELL, y = h[i];
+      const x = ground.x0 + c * CELL, z = ground.z0 + r * CELL, y = h(c, r);
       low = Math.min(low, y - drop); high = Math.max(high, y);
       position.push(x, y - drop, z);
-      const nx = h[c > 0 ? i - 1 : i] - h[c < ground.cols ? i + 1 : i], nz = h[r > 0 ? i - wide : i] - h[r < ground.rows ? i + wide : i];
+      const nx = h(c - 1, r) - h(c + 1, r), nz = h(c, r - 1) - h(c, r + 1);
       const l = Math.hypot(nx, 2 * CELL, nz);
       normal.push((nx / l) * 127, ((2 * CELL) / l) * 127, (nz / l) * 127);
       // Damp and dirt gather along walls and kerbs and in hollows.
-      const around = (h[Math.max(0, i - 2)] + h[Math.min(h.length - 1, i + 2)] + h[Math.max(0, i - 2 * wide)] + h[Math.min(h.length - 1, i + 2 * wide)]) / 4;
+      const around = (h(c - 2, r) + h(c + 2, r) + h(c, r - 2) + h(c, r + 2)) / 4;
       const hollow = Math.max(-0.25, Math.min(0.18, (y - around) * 1.3));
-      const street = ground.street[i];
+      const street = ground.near('street', c, r);
       const gutter = street > -1.2 && street < 0.6 ? 0.8 : 1;
-      const tone = (0.5 + 0.5 * smooth(0, 2.6, ground.wall[i])) * gutter * (0.78 + hollow + rolling(x, z, 11) * 0.09 + rolling(x, z, 3.1) * 0.07)
+      const tone = (0.5 + 0.5 * smooth(0, 2.6, ground.near('wall', c, r))) * gutter * (0.78 + hollow + rolling(x, z, 11) * 0.09 + rolling(x, z, 3.1) * 0.07)
         // The old asphalt of the squares has bleached.
         * (bleached.some((s) => inside(s.outline, x, z)) ? 1.3 : 1);
       const moss = Math.max(0, rolling(x + 70, z - 40, 14)) * 0.22;
@@ -214,7 +231,7 @@ export function buildGround(level: Level): GroundView {
     g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(color), 3, true));
     g.setIndex(index);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, (low + high) / 2, z), Math.hypot(size / 2, size / 2, (high - low) / 2));
-    const m = new THREE.Mesh(g, material);
+    const m = new THREE.Mesh(g, materialAt(x, z));
     m.receiveShadow = true;
     root.add(m);
     return m;
@@ -222,25 +239,37 @@ export function buildGround(level: Level): GroundView {
 
   const tiles: Tile[] = [];
   for (let tz = 0; tz < ground.rows; tz += TILE_CELLS) for (let tx = 0; tx < ground.cols; tx += TILE_CELLS) {
-    tiles.push({ tx, tz, x: ground.x0 + tx * CELL + size / 2, z: ground.z0 + tz * CELL + size / 2, far: build(tx, tz, COARSE), near: null, used: 0 });
+    if (ground.drawn(tx, tz)) tiles.push({ tx, tz, x: ground.x0 + tx * CELL + size / 2, z: ground.z0 + tz * CELL + size / 2, far: build(tx, tz, COARSE), near: null, used: 0 });
   }
 
-  // The land around the part of the city that can be walked.
-  const outside = new Triangles(), STEP = size / 2;
-  const x1 = ground.x0 + ground.cols * CELL, z1 = ground.z0 + ground.rows * CELL;
+  // The land around the part of the city that can be walked, in large squares.
+  const STEP = size / 2, FIELD = size * 5, fence = level.source.perimeter, fields: { x: number; z: number; m: THREE.Mesh }[] = [];
   const corner = (x: number, z: number): [number, number, number] => [x, ground.land(x, z) + 0.05, z];
-  for (let z = ground.z0 - Math.ceil((LAND + ground.z0) / STEP) * STEP; z < LAND; z += STEP) {
-    for (let x = ground.x0 - Math.ceil((LAND + ground.x0) / STEP) * STEP; x < LAND; x += STEP) {
-      if (x >= ground.x0 && x < x1 && z >= ground.z0 && z < z1) continue;
+  const from = (n: number) => -Math.ceil(LAND / FIELD) * FIELD + n, to = (n: number) => n + LAND;
+  for (let fz = from(ground.z0); fz < to(ground.z0 + ground.rows * CELL); fz += FIELD) for (let fx = from(ground.x0); fx < to(ground.x0 + ground.cols * CELL); fx += FIELD) {
+    if (distanceTo(fence, fx + FIELD / 2, fz + FIELD / 2) > LAND + FIELD * 0.7) continue;
+    const outside = new Triangles();
+    for (let z = fz; z < fz + FIELD; z += STEP) for (let x = fx; x < fx + FIELD; x += STEP) {
+      if (ground.covers(x + STEP / 2, z + STEP / 2)) continue;
       outside.quad(corner(x, z + STEP), corner(x + STEP, z + STEP), corner(x + STEP, z), corner(x, z), [0, 0, 1, 1], [0.75, 0.78, 0.75]);
     }
+    if (outside.empty) continue;
+    const x = fx + FIELD / 2, z = fz + FIELD / 2, m = outside.mesh(materialAt(x, z));
+    fields.push({ x, z, m });
+    root.add(m);
   }
-  root.add(outside.mesh(material));
+  // From high up the eye reaches beyond the squares. There lies nothing but haze, in the colour of the land.
+  const haze = new THREE.Mesh(new THREE.RingGeometry(300, 1150, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3a3020 }));
+  haze.frustumCulled = false;
+  if (level.source.regions) root.add(haze);
   let now = 0;
 
   return {
     root,
-    update(x, z) {
+    update(x, z, y = 0) {
+      haze.visible = y > 14;
+      haze.position.set(x, -9, z);
+      for (const f of fields) f.m.visible = Math.hypot(f.x - x, f.z - z) < LOST + FIELD * 0.7;
       let early: Tile | null = null, best = NEAR + 30;
       now++;
       for (const t of tiles) {
@@ -308,7 +337,7 @@ export function buildRails(level: Level, wood: (at: Spot) => Triangles, steel: (
   const { ground } = level, HALF = 0.76;
   for (const line of level.rails) for (const [a, b] of pieces(line, 1.5)) {
     const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (Math.hypot(x, z) > 330 || l < 0.1) continue;
+    if ((level.source.regions ? distanceTo(level.source.perimeter, x, z) > 90 : Math.hypot(x, z) > 330) || l < 0.1) continue;
     const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, y = ground.at(x, z);
     wood([x, z]).box(x - dx * 0.13, y - 0.1, z - dz * 0.13, dx, dz, 2.6, 0.2, 0.26, 3, [0.62, 0.52, 0.42]);
     for (const s of [-HALF, HALF]) {
@@ -331,7 +360,7 @@ export function buildStreets(level: Level, stone: (at: Spot) => Triangles, paint
     distance: (...a: Parameters<typeof level.ground.distance>) => level.ground.distance(...a),
     at: (x: number, z: number) => roadway.find((d) => inside(d.outline, x, z))?.y ?? level.ground.at(x, z),
   };
-  const near = (x: number, z: number, more: number) => x > b.x0 - more && x < b.x1 + more && z > b.z0 - more && z < b.z1 + more;
+  const near = (x: number, z: number, more: number) => x > b.x0 - more && x < b.x1 + more && z > b.z0 - more && z < b.z1 + more && (!level.source.regions || distanceTo(level.source.perimeter, x, z) < more);
   const odd = (x: number, z: number) => Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
   const KERB = [1.25, 1.25, 1.2];
 

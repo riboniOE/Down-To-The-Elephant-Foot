@@ -1,6 +1,6 @@
 import type { LevelSource, MapData } from './level/city';
 import { PRIPYAT } from './level/pripyat';
-import pripyatMap from './level/pripyat-map.json';
+import { PRIPYAT_MAP } from './level/pripyatMap';
 import { PLANT } from './level/plant';
 import plantMap from './level/plant-map.json';
 import { INSIDE, NO_MAP } from './level/inside';
@@ -27,7 +27,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 
 /** In the order they are played. To add a chapter, put it where it belongs: numbers and saved progress follow. */
 export const CHAPTERS: Chapter[] = ([
-  { id: 'city', source: PRIPYAT, map: pripyatMap as MapData, story: CITY_STORY, opening: 'flight', flows: true },
+  { id: 'city', source: PRIPYAT, map: PRIPYAT_MAP, story: CITY_STORY, opening: 'flight', flows: true },
   { id: 'sewer', source: SEWER, map: NO_MAP, story: SEWER_STORY, opening: 'down', flows: true },
   { id: 'road', source: ROAD, map: roadMap as MapData, story: ROAD_STORY, opening: 'up' },
   { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY },

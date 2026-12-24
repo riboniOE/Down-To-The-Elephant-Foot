@@ -48,13 +48,15 @@ export class Terrain {
   private readonly decks: (Deck & Box)[];
   private readonly hollows: Level['hollows'];
   private readonly door: Solid;
+  /** The gate at the end of an escape. */
+  private readonly gate: Solid | null;
   private readonly cols: number;
   private readonly rows: number;
   /** How many squares there are outdoors. Those of the buildings follow after them. */
   private readonly outdoors: number;
   private readonly floors: Floor[] = [];
   private readonly houses: House[];
-  /** 1 where a body does not fit, 2 in the doorway. */
+  /** 1 where a body does not fit, 2 in the doorway, 4 in the gateway. */
   private readonly walls: Uint8Array;
   /** The same for the borders to the next square east and south: a fence is thin enough to fit between two centres. */
   private readonly east: Uint8Array;
@@ -65,6 +67,7 @@ export class Terrain {
   /** Trunks, cars and lamps by the square they are near, because a forest has thousands of them. */
   private readonly posts = new Map<number, Level['posts']>();
   doorShut = true;
+  gateShut = true;
 
   /** The land of a level, measured only the first time. Each game gets a door of its own. */
   static of(level: Level): Terrain {
@@ -72,12 +75,14 @@ export class Terrain {
     if (!whole) measured.set(level, (whole = new Terrain(level)));
     const own: Terrain = Object.create(whole);
     own.doorShut = true;
+    own.gateShut = true;
     return own;
   }
 
   private constructor(readonly level: Level) {
     const b = level.bounds;
     this.door = boxed(level.door);
+    this.gate = level.gate ? boxed(level.gate) : null;
     this.decks = level.decks.map(boxed);
     this.hollows = level.hollows;
     this.houses = level.houses ?? [];
@@ -147,6 +152,9 @@ export class Terrain {
     const local = near.map((s) => { const p = s.outline.map(([x, z]) => h.local(x, z)); return { y0: s.y0, y1: s.y1, p, ...bounds(p) }; });
     const tight = (u: number, v: number, y: number) => local.some((s) => s.y0 < y + 2 && s.y1 > y + 0.62
       && u > s.u0 - 0.7 && u < s.u1 + 0.7 && v > s.v0 - 0.7 && v < s.v1 + 0.7 && distanceTo(s.p, u, v) < 0.7);
+    // The gate hangs in one of the walls. Its squares are only closed while it is down.
+    const gate = this.gate && h.plan.name === this.level.source.escape?.gate.house ? this.gate.outline.map(([x, z]) => h.local(x, z)) : null;
+    const barred = (u: number, v: number) => !!gate && distanceTo(gate, u, v) < 0.7;
     f.y.fill(NaN);
     for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
       const u = u0 + c, v = v0 + r;
@@ -155,14 +163,16 @@ export class Terrain {
       if (y === null) { this.walls[first + i] = 1; continue; }
       f.y[i] = y;
       if (tight(u, v, y) || (ground && !within(h, u, v) && this.postsNear(...h.place(u, v)).some((p) => { const [x, z] = h.place(u, v); return Math.hypot(p.x - x, p.z - z) < p.r + 0.6; }))) this.walls[first + i] = 1;
+      else if (barred(u, v)) this.walls[first + i] = 4;
     }
     for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
       const y = f.y[i], u = u0 + c, v = v0 + r;
       for (const [map, next, du, dv] of [[this.east, i + 1, 0.5, 0], [this.south, i + cols, 0, 0.5]] as const) {
         const other = f.y[next], off = du ? c === cols - 1 : r === rows - 1;
         if (off || Number.isNaN(y) || Number.isNaN(other) || Math.abs(other - y) > 0.95 || tight(u + du, v + dv, (y + other) / 2)) map[first + i] = 1;
+        else if (barred(u + du, v + dv)) map[first + i] = 4;
       }
-      if (this.walls[first + i]) continue;
+      if (this.walls[first + i] === 1) continue;
       // Out of the front door.
       if (ground && !within(h, u, v, 0.9) && within(h, u, v, DOORSTEP)) {
         const [x, z] = h.place(u, v);
@@ -268,7 +278,7 @@ export class Terrain {
   }
 
   private free(cell: number): boolean {
-    return cell >= 0 && (this.walls[cell] === 0 || (this.walls[cell] === 2 && !this.doorShut));
+    return cell >= 0 && (this.walls[cell] === 0 || (this.walls[cell] === 2 && !this.doorShut) || (this.walls[cell] === 4 && !this.gateShut));
   }
 
   /** Whether a body fits through the border between two squares that share a side, or that stairs or a door join. */
@@ -279,11 +289,17 @@ export class Terrain {
       const f = this.floorOf(a), low = Math.min(a, b);
       if (this.floorOf(b) !== f) return false;
       const step = Math.abs(a - b);
-      return step === 1 && (low - f.first) % f.cols !== f.cols - 1 ? this.east[low] === 0 : step === f.cols && this.south[low] === 0;
+      const border = step === 1 && (low - f.first) % f.cols !== f.cols - 1 ? this.east[low] : step === f.cols ? this.south[low] : 1;
+      return border === 0 || (border === 4 && !this.gateShut);
     }
     const low = Math.min(a, b);
     const border = Math.abs(a - b) === 1 ? this.east[low] : this.south[low];
     return border === 0 || (border === 2 && !this.doorShut);
+  }
+
+  private *shut(): Generator<Solid> {
+    if (this.doorShut) yield this.door;
+    if (this.gateShut && this.gate) yield this.gate;
   }
 
   /** The squares that can be walked to from this one in a single step. */
@@ -335,7 +351,8 @@ export class Terrain {
   isBlocked(x: number, z: number, y?: number): boolean {
     const hits = (s: Solid) => (y === undefined ? s.y0 < s.base + 1 && s.y1 > s.base + 0.6 : s.y0 < y + 1 && s.y1 > y + 0.62) && inside(s.outline, x, z);
     for (const s of this.around(x, z, x, z)) if (hits(s)) return true;
-    return this.doorShut && hits(this.door);
+    for (const s of this.shut()) if (hits(s)) return true;
+    return false;
   }
 
   /** The lowest thing overhead of somebody whose floor is at height `feet`. */
@@ -379,7 +396,7 @@ export class Terrain {
       if ((barrier || lintel || (s.y0 < feet + 2.2 && s.y1 > feet + 0.62)) && x > s.x0 - reach && x < s.x1 + reach && z > s.z0 - reach && z < s.z1 + reach && !near.includes(s)) near.push(s);
     };
     for (const s of this.around(x - reach, z - reach, x + reach, z + reach)) take(s);
-    if (this.doorShut) take(this.door);
+    for (const s of this.shut()) take(s);
     const posts = this.postsNear(x, z).filter((p) => Math.abs(p.x - x) < reach + p.r && Math.abs(p.z - z) < reach + p.r);
     for (let i = 0; i < steps; i++) {
       x += dx / steps;
@@ -452,7 +469,7 @@ export class Terrain {
     }
     // The last stretch may end in one more square.
     if (flat > 1e-6) for (const b of this.around(ex, ez, ex, ez)) test(b);
-    if (this.doorShut) test(this.door);
+    for (const s of this.shut()) test(s);
     const ground = this.hitGround(ox, oy, oz, dx, dy, dz, t);
     if (ground !== null) {
       const x = ox + dx * ground, z = oz + dz * ground;
@@ -509,8 +526,9 @@ export class Terrain {
   }
 
   /** Walking distance in squares from everywhere to the target; -1 where there is no way. */
-  distancesTo(x: number, z: number, avoid: { x: number; z: number; y?: number }[] = [], limit = 30000, y?: number): Int16Array {
-    const dist = new Int16Array(this.walls.length).fill(-1);
+  distancesTo(x: number, z: number, avoid: { x: number; z: number; y?: number }[] = [], limit = 30000, y?: number, into?: Int16Array): Int16Array {
+    // A long level has millions of squares, so whoever asks often lends the same list again.
+    const dist = (into?.length === this.walls.length ? into : new Int16Array(this.walls.length)).fill(-1);
     const start = this.freeCellNear(x, z, y);
     if (start < 0) return dist;
     const shut = new Set<number>();

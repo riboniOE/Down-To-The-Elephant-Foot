@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { freeze } from './scenery';
 import { NOISE, type P3 } from './sculpt';
 
-/** Metal, paint or wood that has been used for ten years: bare on the edges, dirty in the corners. */
+/** Metal, paint or wood that has been used for forty years: bare on the edges, dirty in the corners. */
 export function worn(color: number, { metal = 0.85, rough = 0.42, under = 0x8f9296, wear = 1, rust = 0.35, grain = 0 } = {}): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
   m.onBeforeCompile = (s) => {

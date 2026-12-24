@@ -8,12 +8,14 @@ import { World } from '../src/sim/world';
 const [city] = CHAPTERS, level = buildCity(city.map, city.source), world = new World(level), houses = level.houses!;
 
 describe('the buildings of Pripyat', () => {
-  it('has nine that can be walked into', () => {
-    expect(houses.map((h) => h.plan.name)).toEqual(['Hospital', 'Café Pripyat', 'Prometheus', 'Music school', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Supermarket']);
+  it('has ten that can be walked into', () => {
+    expect(houses.map((h) => h.plan.name)).toEqual(['Hospital', 'Café Pripyat', 'Prometheus', 'Music school', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Supermarket', 'Jupiter factory']);
   });
 
   it.each(houses.map((h) => [h.plan.name, h] as const))('%s: every room can be reached from the start and left again', (_, h) => {
-    const { start } = level, way = world.terrain.distancesTo(start.at[0], start.at[1], [], 30000);
+    const { start } = level, { terrain } = world;
+    terrain.gateShut = false;
+    const way = terrain.distancesTo(start.at[0], start.at[1], [], 60000);
     h.plan.floors.forEach((f, n) => f.rooms.forEach((r) => {
       if (r.hole) return;
       // Somewhere in the room there is a place to stand from which the start can be reached.

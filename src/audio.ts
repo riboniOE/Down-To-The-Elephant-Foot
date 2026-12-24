@@ -273,6 +273,47 @@ export class Sound {
       o.start(t); o.stop(t + seconds + 0.7);
     }
   }
+  /** The sirens of the whole town, which do not stop. `loud` is 0 to 1; from behind steel only the low part is heard. */
+  alarm(loud: number, indoors = false): void {
+    const ctx = this.ctx; if (!ctx) return;
+    if (!this.town) {
+      if (!loud) return;
+      const low = ctx.createBiquadFilter(), gain = ctx.createGain(), nodes: OscillatorNode[] = [];
+      low.type = 'lowpass'; low.frequency.value = 1300; gain.gain.value = 0;
+      low.connect(gain).connect(this.master);
+      // Three horns that never quite agree, all of them rising and falling.
+      for (const [f, rate, level] of [[392, 0.21, 0.5], [398, 0.197, 0.4], [197, 0.205, 0.45]]) {
+        const o = ctx.createOscillator(), a = ctx.createGain(), sweep = ctx.createOscillator(), depth = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.value = f; a.gain.value = level;
+        sweep.frequency.value = rate; depth.gain.value = f * 0.24;
+        sweep.connect(depth).connect(o.frequency);
+        o.connect(a).connect(low);
+        o.start(); sweep.start();
+        nodes.push(o, sweep);
+      }
+      this.town = { low: low.frequency, gain, nodes };
+    }
+    const { low, gain, nodes } = this.town;
+    low.setTargetAtTime(indoors ? 260 : 1300, ctx.currentTime, 0.25);
+    gain.gain.setTargetAtTime(loud * (indoors ? 0.11 : 0.19), ctx.currentTime, loud ? 0.9 : 0.2);
+    if (loud) return;
+    for (const n of nodes) n.stop(ctx.currentTime + 1);
+    this.town = null;
+  }
+  private town: { low: AudioParam; gain: GainNode; nodes: OscillatorNode[] } | null = null;
+  /** The old motor of the gate takes the current. */
+  mains(at: P): void {
+    this.burst('highpass', 3200, 1400, 0.3, 0.5, at);
+    this.tone('sawtooth', 48, 100, 2.4, 0.4, at, 0.2);
+    for (const d of [2.4, 2.7, 3.1, 3.6]) this.tone('square', 140, 60, 0.1, 0.3, at, d);
+  }
+  /** A steel gate falls shut, and the hall answers. */
+  slamGate(): void {
+    this.burst('lowpass', 1400, 50, 1.6, 1.5);
+    this.tone('sine', 70, 24, 1.6, 1.4);
+    this.burst('bandpass', 900, 260, 1.1, 0.7, undefined, 0.05, 6);
+    this.burst('bandpass', 420, 180, 2.4, 0.35, undefined, 0.3, 4);
+  }
   /** The explosion, and the roar of the open reactor afterwards. */
   explosion(): void {
     this.tone('sine', 95, 16, 2.6, 1.6);

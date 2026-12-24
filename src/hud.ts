@@ -1,10 +1,11 @@
 import { CITY_STORY, type Line, type Story } from './story';
+import { left } from './sim/escape';
 import type { World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post' };
+const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Everember to the switch box' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -16,6 +17,8 @@ export class Hud {
   private current: Line | null = null;
   private shown = 0;
   private hold = 0;
+  /** Letters that arrive in a second. */
+  private pace = 42;
   private toastTime = 0;
   private hitTime = 0;
   calm = false;
@@ -58,6 +61,8 @@ export class Hud {
     if (this.current) this.hold = 0, this.shown = this.current.text.length;
     this.lines.unshift(line);
   }
+  /** Says this now, whoever is speaking. */
+  cut(lines: Line[]): void { this.lines.unshift(...lines); this.current = null; }
   /** Drops lines still waiting, for when events have overtaken them. */
   hush(): void { this.lines.length = 0; this.hold = Math.min(this.hold, 0.8); }
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
@@ -109,6 +114,9 @@ export class Hud {
     const { guide } = w, goal = offset(Math.atan2(guide.x - w.x, -(guide.z - w.z)));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 
+    // Outside the town, and while something is worth a look, the compass has nothing to say.
+    $('goal').classList.toggle('asleep', !w.awake || w.gaze);
+
     const near = w.artefact.taken ? 8 : Math.round(8 * Math.max(0, 1 - w.distance(w.artefact) / 70));
     this.echo.forEach((el, i) => el.classList.toggle('on', i < near));
 
@@ -129,6 +137,15 @@ export class Hud {
       alarm.firstElementChild!.textContent = `01:23:${Math.floor(Number.isFinite(night.timer) ? second : 58)}`;
       alarm.lastElementChild!.textContent = w.burning ? 'In the light: get into the shadow' : w.shaded && this.story.night && w.reached !== 5 ? this.story.night.safe : w.shaded ? 'In the shadow: stay here' : 'Hide from the reactor';
     }
+    const count = w.escape && left(w.escape);
+    if (w.escape) {
+      alarm.classList.toggle('on', count !== null);
+      alarm.classList.toggle('burning', count !== null && count < 10);
+      if (count !== null) {
+        alarm.firstElementChild!.textContent = `0:${String(Math.ceil(count)).padStart(2, '0')}`;
+        alarm.lastElementChild!.textContent = 'Run to the factory gate';
+      }
+    }
     this.toastTime -= dt;
     $('toast').classList.toggle('on', this.toastTime > 0);
     this.hitTime -= dt;
@@ -143,11 +160,12 @@ export class Hud {
       if (!next) { box.classList.remove('on'); return; }
       this.current = next;
       this.shown = 0;
-      this.hold = 1.8 + next.text.length * 0.035;
+      this.pace = next.for ? Math.max(42, next.text.length / (next.for * 0.55)) : 42;
+      this.hold = next.for ? next.for - next.text.length / this.pace : 1.8 + next.text.length * 0.035;
       this.onLine();
     }
     const { who, text, clear } = this.current;
-    this.shown = Math.min(text.length, this.shown + dt * 42);
+    this.shown = Math.min(text.length, this.shown + dt * this.pace);
     let visible = text.slice(0, Math.floor(this.shown));
     // Interference eats letters while a line arrives; the finished line is always readable.
     if (this.shown < text.length && w.interference > 0.25 && who === 'VERA' && !clear) {

@@ -34,7 +34,7 @@ let playing = false;
 let next: 'opening' | 'start' | 'checkpoint' | 'chapter' | null = null;
 
 function showChapters(): void {
-  [...$('chapters').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)));
+  [...$('chapters').children].slice(0, CHAPTERS.length).forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)));
 }
 /** Without the list, this is the way back to the first chapter. The first press only asks. */
 function offerOver(sure = false): void {
@@ -169,7 +169,7 @@ game.onEnd = (won) => {
   setTimeout(() => {
     game.hud.show(false);
     if (won) openMenu(`End of ${title}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} ${tally()}`, more ? 'Go on to the next chapter' : 'Play again');
-    else openMenu('You stay in the Zone', w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
+    else openMenu('You stay in the Zone', w.lateBy && story.late ? story.late : w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
   }, won ? 900 : 2200);
 };
 
@@ -216,6 +216,16 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// `vite build --mode trial` makes a test version that can begin farther on.
+if (import.meta.env.MODE === 'trial') {
+  void import('./shortcuts').then(({ addShortcuts }) => addShortcuts($('chapters'), () => game, () => {
+    if (current !== 0) { current = 0; game.open(CHAPTERS[0]); offer(); }
+    game.restart(false, false);
+    next = null;
+    resume();
+  }));
+}
 
 // Lets tests and the browser console look inside a development build.
 if (import.meta.env.DEV) Object.assign(window, { game, touch, choose });

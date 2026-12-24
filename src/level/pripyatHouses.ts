@@ -306,7 +306,7 @@ const PALACE: HousePlan = {
     thing('beacon', 0, 12, 23, 'Palace of Culture'), thing('groza', 0, 14.6, 20), thing('charge', 0, 84, 65), thing('scrap', 1, 32, 11), thing('kikimora', 0, 70, 56), thing('medkit', 0, 2.4, 7.4), thing('ammo', 0, 3, 31), thing('ammo', 1, 74.6, 31.6), thing('iodine', 1, 2.4, 11.6), thing('power', 0, 83.6, 52), thing('medkit', 1, 83.4, 31.4), thing('ammo', 0, 44, 52),
     thing('monster', 0, 64, 24), thing('monster', 0, 40, 22.6), thing('monster', 1, 60, 9), thing('monster', 0, 71, 60), thing('khort', 0, 50, 58), thing('khort', 0, 53, 62), thing('khort', 0, 49, 64),
     thing('note', 0, 26.4, 8.6, 'Label on a crate behind the stage', 'Portraits for the parade on the first of May. Not collected.'),
-    thing('note', 1, 66, 16.6, 'Library card', 'Overdue by ten years. The librarian has added: bring it back when you are finished, we are open.'),
+    thing('note', 1, 66, 16.6, 'Library card', 'Overdue by forty years. The librarian has added: bring it back when you are finished, we are open.'),
   ],
 };
 
@@ -427,4 +427,22 @@ const SHOPS: HousePlan = {
   ],
 };
 
-export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS];
+/** The front building of the Jupiter factory. Only the entrance hall behind the gate can be walked into. */
+const FACTORY: HousePlan = {
+  name: 'Jupiter factory', ...frame([-912.6, 377.1], [-0.788, -0.6157]), instead: [5015], storey: 8, ceiling: 7.4, skin: 'slots', tint: [1.2, 1.18, 1.1], raise: 0.12, parapet: 0.7,
+  mass: [{ at: [30, 0, 93.5, 21], high: 8.6, skin: 'office', tint: [1.2, 1.18, 1.1] }],
+  floors: [{
+    rooms: [
+      { at: [0, 0, 22, 13], wall: 'tiles', floor: 'stone', high: 7.4, dim: 0.16 }, { at: [22, 0, 30, 13], wall: 'blue', floor: 'lino', high: 3.2, dim: 0.1 },
+      { at: [0, 13, 30, 21], wall: 'raw', floor: 'raw', high: 7.4, dim: 0.06 },
+    ],
+    openings: [gap(8, 0, 6, 4.6), ...row('v', 0, 14, 20, 3, 2, 3.4, 6.4), door(22, 7, 2, 2.6), gap(8, 13, 5, 4.6), gap(18, 13, 3, 3)],
+    furniture: [
+      put('column', 3, 7), put('column', 14, 7), put('counter', 17.6, 5, 0, 1), put('clock', 11, 12.8, 0, 1, { up: 5.2 }), put('lamp', 8, 6), put('lamp', 8, 17), put('papers', 12, 9), put('papers', 5, 10), put('lockers', 25, 12.6),
+      put('desk', 27, 5, Math.PI / 2), put('chair', 25.8, 5, 1.4), put('notice', 13.4, 12.8, 0, 1.2, { up: 2.2, text: 'ПРОХІДНА' }), put('machine', 3, 19.8), put('machine', 5.4, 19.8), put('machine', 24, 19.6), put('machine', 26.4, 19.6),
+      put('pipes', 14, 20.6), put('shelf', 13, 19.8), put('rubble', 27, 16, 0, 0.8), put('trolley', 11.4, 15.4, 0.6), put('portraits', 4, 12.8, 0, 1, { up: 3 }),
+    ],
+  }],
+};
+
+export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS, FACTORY];

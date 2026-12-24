@@ -20,7 +20,7 @@ function bricks(g: Ctx, r: () => number, base: [number, number, number]): void {
 /** Walls, floors and machines inside the plant. All of them are drawn by code; photographs were only looked at. */
 const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark' | 'ceiling' | 'cabinet' | 'casing', Paint> = {
   gold: [N, N, [3, 3.2], (g, r) => {
-    // Narrow strips of gold-coloured metal, scratched and dull after ten years.
+    // Narrow strips of gold-coloured metal, scratched and dull after forty years.
     grime(g, r, [150, 112, 52], 14, 10, 0.05);
     for (let i = 0; i < 16; i++) {
       const x = i * 8, n = r() * 0.16;
@@ -122,7 +122,7 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
     for (let i = 0; i < 5; i++) crack(g, r, 'rgba(14,12,10,.85)', 60);
   }],
   silt: [N, N, [4, 4], (g, r) => {
-    // Mud, gravel and whatever ten years of rain have washed in.
+    // Mud, gravel and whatever forty years of rain have washed in.
     grime(g, r, [62, 58, 44], 30, 70, 0.3);
     for (let i = 0; i < 160; i++) { const n = 34 + r() * 74; g.fillStyle = `rgba(${n},${n * 0.94},${n * 0.78},.7)`; speck(g, r() * N, r() * N, 1 + r() * 4, 1 + r() * 3); }
     for (let i = 0; i < 24; i++) { g.fillStyle = `rgba(20,24,14,${0.2 + r() * 0.4})`; speck(g, r() * N, r() * N, 6 + r() * 20, 3 + r() * 9); }
