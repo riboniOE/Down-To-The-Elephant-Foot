@@ -47,7 +47,7 @@ describe('plant level', () => {
     const w = makeWorld();
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(w.x, w.z);
-    const spots = [...PLANT.ambush, ...PLANT.hagAmbush!, ...PLANT.way!].map(([x, z]) => ({ x, z }));
+    const spots = [...PLANT.ambush, ...PLANT.khortAmbush!, ...PLANT.hagAmbush!, ...PLANT.way!].map(([x, z]) => ({ x, z }));
     const bad: string[] = [];
     for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
       if (w.terrain.isBlocked(p.x, p.z)) bad.push(`${JSON.stringify(p)} is in a wall`);

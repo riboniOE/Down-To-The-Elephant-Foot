@@ -233,7 +233,9 @@ export const INSIDE: LevelSource = {
   night: { at: B(10, 4.5), y: 30.6, first: 16, day: 20, siren: 6, dark: 9, rate: 7, held: 7, stays: true },
   anomalies: [A(40, 88), A(70, 80), A(76, 62), A(-1, 62), A(-19, 33), B(3, -14), B(20, 14), C(33, 13), D(12, 27), D(5, -12)],
   station: { corner: A(-25, 52), along: A(-25, 54) },
-  monsters: [A(70, 88), A(34, 98), A(-20, 118), A(20, 56), A(8, 80), A(50, 62), B(14, 18), B(24, -10), C(28, 3), C(41, 17)],
+  monsters: [A(70, 88), A(-20, 118), A(20, 56), A(8, 80), A(50, 62), B(14, 18), B(24, -10), C(28, 3), C(41, 17)],
+  /** They came in from the cold, through the burnt roof. */
+  khorts: [A(34, 98), A(30, 100), A(37, 101)],
   hags: [A(50, 90), A(16, 118), A(52, 62), A(6, 61), A(-27, 36), B(20, 20), B(22, -8), B(0, -20)],
   ambush: [A(11, 61)], hagAmbush: [A(-1, 56), A(1, 47)],
   vodyanoys: [D(26, 25), D(14, 24), D(-3, 14), D(-3, -8), D(12, -11), D(23, 0)],

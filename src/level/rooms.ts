@@ -220,6 +220,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   put('power', source.power);
   put('note', source.notes.map((n) => n.at));
   put('hag', source.hags);
+  put('khort', source.khorts);
   put('vodyanoy', source.vodyanoys);
   return level;
 }

@@ -4,7 +4,7 @@ import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
 import { buildCity, type Level } from './level/city';
-import { AnomalyView, Hag, Leshy, Likho, Vodyanoy } from './render/actors';
+import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { Intro } from './render/intro';
 import { Effects } from './render/effects';
@@ -19,8 +19,13 @@ const PICKED = {
   medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
 };
 
+type Creature = Likho | Leshy | Hag | Vodyanoy | Khort;
+
 /** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
 const SEEN = 130;
+
+/** Beyond this many metres a creature is drawn with a rougher shape. */
+const FINE = 20;
 
 /** Connects the rules in sim/ to pictures, sound and the HUD. */
 export class Game {
@@ -61,7 +66,7 @@ export class Game {
   private artefactLight!: THREE.PointLight;
   private pickups: THREE.Group[] = [];
   private anomalies: AnomalyView[] = [];
-  private creatures = new Map<number, Likho | Leshy | Hag | Vodyanoy>();
+  private creatures = new Map<number, Creature>();
   private bolts = new Map<number, THREE.Mesh>();
   private played = new Set<string>();
   private shake = 0;
@@ -182,10 +187,10 @@ export class Game {
     this.renderer.setRenderTarget(null);
   }
 
-  private creature({ id, kind }: World['monsters'][number]): Likho | Leshy | Hag | Vodyanoy {
+  private creature({ id, kind }: World['monsters'][number]): Creature {
     let view = this.creatures.get(id);
     if (!view) {
-      view = kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
+      view = kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
       this.creatures.set(id, view);
       this.scene.add(view.root);
     }
@@ -203,6 +208,7 @@ export class Game {
       if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
       o.geometry.dispose();
       if (o instanceof THREE.InstancedMesh) o.dispose();
+      if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
     });
     this.scene.clear();
   }
@@ -357,6 +363,9 @@ export class Game {
         break;
       case 'alert': if (!w.hushed) s.alert(e.at); break;
       case 'growl': if (!w.hushed) s.growl(e.at); break;
+      case 'howl': if (!w.hushed) s.howl(e.at); break;
+      case 'bark': if (!w.hushed) s.bark(e.at); break;
+      case 'yelp': s.yelp(e.at); break;
       case 'wail': s.wail(e.at); break;
       case 'siren': s.siren(this.level.source.night!.siren); break;
       case 'night': s.explosion(); this.shake = 1; this.scenery.flash(); break;
@@ -466,6 +475,7 @@ export class Game {
       // The opening brings its own creatures.
       if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;
+      view.far(w.distance(m) > FINE);
     }
     this.guide?.update(t, dt, w.led, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
     this.shift?.update(t, dt, w, this.dark, away);

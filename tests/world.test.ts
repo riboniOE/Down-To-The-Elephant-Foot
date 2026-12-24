@@ -40,7 +40,7 @@ describe('city', () => {
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(w.x, w.z);
     const things = [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit,
-      ...PRIPYAT.ambush.map(([x, z]) => ({ x, z }))];
+      ...[...PRIPYAT.ambush, ...PRIPYAT.khortAmbush!].map(([x, z]) => ({ x, z }))];
     for (const p of things) {
       expect(w.terrain.isBlocked(p.x, p.z), `${JSON.stringify(p)} is in a wall`).toBe(false);
       const next = w.terrain.nextStep(p.x, p.z, dist);
@@ -366,6 +366,61 @@ describe('opening', () => {
       const a = eyeAt(t - DT, start), b = eyeAt(t, start);
       expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), `at ${t.toFixed(2)} s`).toBeLessThan(0.75);
       expect(Math.abs(a.pitch - b.pitch), `at ${t.toFixed(2)} s`).toBeLessThan(0.09);
+    }
+  });
+});
+
+describe('khort', () => {
+  /** A pack of three, twelve metres ahead on the open square. */
+  const pack = () => {
+    const w = arena();
+    w.anomalies.length = 0;
+    const dogs = [[-3, -12], [0, -13], [3, -12]].map(([x, z]) => w.spawn(w.x + x, w.z + z, 'khort'));
+    return { w, dogs };
+  };
+
+  it('calls the whole pack when one of them notices something', () => {
+    const { w, dogs } = pack();
+    dogs[2].x += 8; dogs[2].z -= 10;
+    expect(run(w, DT * 2).filter((e) => e === 'howl')).toHaveLength(1);
+    expect(dogs.every((m) => m.state === 'chase')).toBe(true);
+  });
+
+  it('circles between bites, so that a pack does not strike all at once', () => {
+    const { w, dogs } = pack();
+    let bites = 0, ringed = 0;
+    for (let t = 0; t < 8; t += DT) {
+      w.suit.health = w.suit.power = 100;
+      bites += run(w, DT).filter((e) => e === 'strike').length;
+      if (dogs.some((m) => m.state === 'chase' && m.cooldown > 0 && w.distance(m) > 4 && w.distance(m) < 7)) ringed++;
+    }
+    expect(bites).toBeGreaterThan(2);
+    expect(bites).toBeLessThan(14);
+    expect(ringed * DT).toBeGreaterThan(2);
+  });
+
+  it('misses a player who steps aside', () => {
+    const w = arena();
+    const m = w.spawn(w.x, w.z - 4, 'khort');
+    m.state = 'chase';
+    run(w, DT);
+    expect(m.state).toBe('attack');
+    run(w, 0.24);
+    expect(run(w, 0.5, { strafe: 1 })).not.toContain('strike');
+  });
+
+  it('can be hit along its whole body, and dies of one shot to the head', () => {
+    const aimAt = (w: World, x: number, y: number, z: number) => ({ fire: true, yaw: facing(w, { x, z }), pitch: Math.atan2(y - w.y - RULES.eye, Math.hypot(x - w.x, z - w.z)) });
+    for (const [ahead, up, shots] of [[0.95, 1.08, 1], [-0.4, 0.8, 2]]) {
+      const w = arena();
+      // Lets the player settle on the ground.
+      run(w, 0.5);
+      const m = w.spawn(w.x, w.z - 8, 'khort');
+      // Seen from the side.
+      m.yaw = Math.PI / 2; m.state = 'stagger'; m.timer = 9;
+      run(w, DT, aimAt(w, m.x - ahead, m.y + up, m.z));
+      expect(m.state).toBe(shots === 1 ? 'dead' : 'stagger');
+      expect(m.hp).toBeLessThan(60);
     }
   });
 });

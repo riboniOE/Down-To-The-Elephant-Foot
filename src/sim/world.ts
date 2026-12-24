@@ -25,7 +25,7 @@ type Point = { x: number; y: number; z: number };
 export type GameEvent =
   | { type: 'shot'; from: Point; to: Point; hit: 'wall' | 'monster' | 'none'; normal: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
-  | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'creak' | 'wail'; at: Point }
+  | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
@@ -42,9 +42,10 @@ export interface Monster {
   /**
    * A likho hunts in the open. A leshy looks like a dead tree and only moves while nobody watches it.
    * A hag is a heap of ash by day, and gets up in the returning night.
+   * A khort is a wild dog. It hunts in a pack, circles, and leaps.
    * A vodyanoy lies blind under the water and swims to whatever is loud.
    */
-  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy';
+  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort';
   /** What a vodyanoy has heard: the way to it, and where it was. */
   heard?: { x: number; z: number; dist: Int16Array };
   x: number; z: number; y: number;
@@ -73,6 +74,13 @@ export const RULES = {
   leshySpeed: 6.6,
   hagHeight: 2.7,
   hagSpeed: 5.2,
+  khortSpeed: 7.4,
+  /** How near a khort has to be to leap, how fast it flies, and how far away it circles between bites. */
+  khortLeap: 4.4,
+  khortFlight: 10.5,
+  khortRing: 5.5,
+  /** How far a howl calls the pack. */
+  khortCall: 26,
   vodyanoyHeight: 2.1,
   vodyanoySpeed: 6.2,
   /** Height of a vodyanoy that lies in wait: only its eyes are above the water. */
@@ -173,7 +181,7 @@ export class World {
     this.ghosts = (level.inside?.plan.ghosts ?? []).map(({ at: [x, z] }) => ({ x, z, met: false, spoke: -99 }));
     for (const { kind, x, z } of level.entities) {
       if (kind === 'monster') this.spawn(x, z);
-      else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy') this.spawn(x, z, kind);
+      else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort') this.spawn(x, z, kind);
       else if (kind === 'anomaly') this.anomalies.push({ x, z, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, read: false });
       else if (kind === 'medkit' || kind === 'ammo' || kind === 'iodine' || kind === 'power') {
@@ -367,7 +375,7 @@ export class World {
   spawn(x: number, z: number, kind: Monster['kind'] = 'likho'): Monster {
     const m: Monster = {
       id: this.nextId++, kind, x, z, y: this.terrain.floorAt(x, z), yaw: this.random() * 6.28,
-      hp: kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
+      hp: kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
     return m;
@@ -518,6 +526,7 @@ export class World {
       this.events.push({ type: this.level.source.button ? 'button' : 'artefact' });
       if (this.level.source.button) { this.door.opening = true; this.events.push({ type: 'doorOpen' }); }
       for (const [x, z] of this.level.source.ambush) this.spawn(x, z).state = 'chase';
+      for (const [x, z] of this.level.source.khortAmbush ?? []) this.spawn(x, z, 'khort').state = 'chase';
       for (const [x, z] of this.level.source.leshyAmbush ?? []) this.spawn(x, z, 'leshy').state = 'chase';
       for (const [x, z] of this.level.source.hagAmbush ?? []) this.spawn(x, z, 'hag').state = 'chase';
       // The Minute holds the night, which then no longer ends.
@@ -588,10 +597,16 @@ export class World {
     const from = { x: this.x, y: this.y + RULES.eye, z: this.z };
     const wall = this.terrain.raycast(from.x, from.y, from.z, d.x, d.y, d.z, 120);
     let range = wall ? wall.t : 120;
-    let victim: Monster | null = null;
+    let victim: Monster | null = null, head = false;
     for (const m of this.monsters) {
       if (m.state === 'dead') continue;
-      const t = rayCylinder(from, d, m, (m.kind === 'vodyanoy' ? 0.7 : 0.55) + this.aimHelp * Math.min(40, this.distance(m)), heightOf(m, this.dark));
+      const help = this.aimHelp * Math.min(40, this.distance(m));
+      if (m.kind === 'khort') {
+        const hit = rayKhort(from, d, m, help);
+        if (hit && hit.t < range) { range = hit.t; victim = m; head = hit.head; }
+        continue;
+      }
+      const t = rayCylinder(from, d, m, (m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
@@ -600,7 +615,7 @@ export class World {
       normal: wall && !victim ? { x: wall.nx, y: wall.ny, z: wall.nz } : { x: -d.x, y: -d.y, z: -d.z },
     });
     if (victim) {
-      const head = to.y - victim.y > heightOf(victim, this.dark) - 0.55 && !(victim.kind === 'hag' && !this.dark);
+      if (victim.kind !== 'khort') head = to.y - victim.y > heightOf(victim, this.dark) - 0.55 && !(victim.kind === 'hag' && !this.dark);
       this.damageMonster(victim, RULES.slugDamage * (head ? 2 : 1), true);
     }
     this.noise(this, RULES.loud.shot);
@@ -612,6 +627,15 @@ export class World {
 
   private wake(m: Monster): void {
     m.state = 'chase';
+    if (m.kind === 'khort') {
+      // One howls, and the whole pack comes.
+      this.events.push({ type: 'howl', at: { x: m.x, y: m.y + 1, z: m.z } });
+      for (const o of this.monsters) {
+        if (o.kind !== 'khort' || o.state !== 'idle' || Math.hypot(o.x - m.x, o.z - m.z) > RULES.khortCall || Math.abs(o.y - m.y) > 6) continue;
+        o.state = 'chase';
+        o.cooldown = 0.4 + this.random() * 1.4;
+      }
+    }
     if (m.kind === 'hag') this.events.push({ type: 'wail', at: { x: m.x, y: m.y + 2, z: m.z } });
     // A leshy gives no sign that it has noticed anyone.
     if (m.kind === 'likho') this.events.push({ type: 'alert', at: { x: m.x, y: m.y + 2, z: m.z } });
@@ -629,7 +653,7 @@ export class World {
       this.events.push({ type: 'monsterDead', at });
     } else {
       if (stagger && m.kind !== 'leshy') { m.state = 'stagger'; m.timer = 0.28; }
-      this.events.push({ type: 'monsterHurt', at });
+      this.events.push({ type: m.kind === 'khort' ? 'yelp' : 'monsterHurt', at });
     }
   }
 
@@ -709,7 +733,7 @@ export class World {
         continue;
       }
       if (m.kind === 'vodyanoy') { this.swim(m, d, dt); continue; }
-      const eye = m.y + 2;
+      const eye = m.y + (m.kind === 'khort' ? 1.1 : 2);
       const sees = d < 32 && this.terrain.canSee(m.x, eye, m.z, this.x, this.y + 1.6, this.z);
 
       if (m.state === 'idle') {
@@ -720,6 +744,7 @@ export class World {
         if (m.timer <= 0) m.state = 'chase';
         continue;
       }
+      if (m.kind === 'khort' && this.prowl(m, d, sees, dt)) continue;
       if (m.kind === 'leshy' && this.watches(m)) {
         if (m.state === 'attack') { m.state = 'chase'; m.cooldown = 0.5; }
         continue;
@@ -758,7 +783,7 @@ export class World {
         const ox = m.x - other.x, oz = m.z - other.z, od = Math.hypot(ox, oz);
         if (od < 1.5 && od > 0.01) { dx += (ox / od) * 0.7; dz += (oz / od) * 0.7; }
       }
-      const step = (m.kind === 'leshy' ? RULES.leshySpeed : m.kind === 'hag' ? RULES.hagSpeed : RULES.monsterSpeed) * dt;
+      const step = (m.kind === 'leshy' ? RULES.leshySpeed : m.kind === 'hag' ? RULES.hagSpeed : m.kind === 'khort' ? RULES.khortSpeed : RULES.monsterSpeed) * dt;
       const to = this.terrain.move(m.x, m.z, dx * step, dz * step, 0.5, m.y);
       // Only the player goes down the holes.
       if (!this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
@@ -769,8 +794,59 @@ export class World {
         if (this.random() < dt * 1.6) this.events.push({ type: 'creak', at: { x: m.x, y: eye, z: m.z } });
       } else if (m.kind === 'hag') {
         if (this.random() < dt * 0.3) this.events.push({ type: 'wail', at: { x: m.x, y: eye, z: m.z } });
+      } else if (m.kind === 'khort') {
+        if (this.random() < dt * 0.5) this.events.push({ type: 'bark', at: { x: m.x, y: eye, z: m.z } });
       } else if (this.random() < dt * 0.22) this.events.push({ type: 'growl', at: { x: m.x, y: eye, z: m.z } });
     }
+  }
+
+  /** A khort near the player: circles until it dares, then leaps. False while it still has to get here. */
+  private prowl(m: Monster, d: number, sees: boolean, dt: number): boolean {
+    const dx = (this.x - m.x) / (d || 1), dz = (this.z - m.z) / (d || 1), toPlayer = Math.atan2(-dx, -dz);
+    const go = (x: number, z: number, step: number) => {
+      const to = this.terrain.move(m.x, m.z, x * step, z * step, 0.5, m.y), moved = Math.hypot(to.x - m.x, to.z - m.z);
+      if (this.level.inside?.isPit(to.x, to.z)) return 0;
+      m.x = to.x; m.z = to.z;
+      m.y += (this.terrain.floorAt(m.x, m.z) - m.y) * Math.min(1, dt * 12);
+      return moved;
+    };
+    if (m.state === 'attack') {
+      // It crouches first. That is the moment to shoot or to step aside, because in the air it cannot turn much.
+      const flying = m.timer < 0.36;
+      m.yaw = turn(m.yaw, toPlayer, (flying ? 0.6 : 9) * dt);
+      if (flying && d > 1.3) go(-Math.sin(m.yaw), -Math.cos(m.yaw), RULES.khortFlight * dt);
+      if (m.timer > 0) return true;
+      m.state = 'chase';
+      m.cooldown = 1.3 + this.random() * 1.2;
+      const off = Math.abs(Math.atan2(Math.sin(toPlayer - m.yaw), Math.cos(toPlayer - m.yaw)));
+      if (d < 1.9 && off < 0.8 && sees) {
+        this.suit.hurt(12);
+        this.events.push({ type: 'hurt' }, { type: 'strike', at: { x: m.x, y: m.y + 1, z: m.z } });
+      }
+      return true;
+    }
+    if (!sees || d > RULES.khortRing + 2.5) return false;
+    if (m.cooldown <= 0 && d < RULES.khortLeap) {
+      m.state = 'attack';
+      m.timer = 0.6;
+      this.events.push({ type: 'lunge' }, { type: 'bark', at: { x: m.x, y: m.y + 1, z: m.z } });
+      return true;
+    }
+    if (m.cooldown <= 0) return false;
+    // Half of the pack goes round one way and half the other, so somebody is always behind the player.
+    const way = m.id % 2 ? 1 : -1, pull = Math.max(-1, Math.min(1, (d - RULES.khortRing) / 1.5));
+    let x = -dz * way + dx * pull, z = dx * way + dz * pull;
+    for (const o of this.monsters) {
+      const ox = m.x - o.x, oz = m.z - o.z, od = Math.hypot(ox, oz);
+      if (o !== m && o.state !== 'dead' && od < 1.6 && od > 0.01) { x += (ox / od) * 0.7; z += (oz / od) * 0.7; }
+    }
+    const l = Math.hypot(x, z) || 1, step = RULES.khortSpeed * 0.62 * dt;
+    // With its back to a wall it stops waiting.
+    if (go(x / l, z / l, step) < step * 0.3) m.cooldown -= dt * 2;
+    m.moving = true;
+    m.yaw = turn(m.yaw, Math.atan2(-x, -z), 8 * dt);
+    if (this.random() < dt * 0.5) this.events.push({ type: 'growl', at: { x: m.x, y: m.y + 1, z: m.z } });
+    return true;
   }
 
   /** A vodyanoy: goes where the last noise was, and strikes at whatever it bumps into there. */
@@ -888,6 +964,19 @@ function remove<T>(list: T[], when: (item: T) => boolean): void {
 function turn(from: number, to: number, max: number): number {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
   return from + Math.max(-max, Math.min(max, d));
+}
+
+/** Where a ray meets the rump, the chest or the head of a khort, which is longer than it is high. */
+function rayKhort(o: Point, d: Point, m: Monster, help: number): { t: number; head: boolean } | null {
+  let best: { t: number; head: boolean } | null = null;
+  for (const [ahead, up, r, head] of [[0.95, 1.08, 0.24, true], [0.35, 0.84, 0.4, false], [-0.35, 0.78, 0.38, false]] as const) {
+    const x = o.x - (m.x - Math.sin(m.yaw) * ahead), y = o.y - (m.y + up), z = o.z - (m.z - Math.cos(m.yaw) * ahead), size = r + help;
+    const b = x * d.x + y * d.y + z * d.z, disc = b * b - (x * x + y * y + z * z - size * size);
+    if (disc < 0 || -b + Math.sqrt(disc) < 0) continue;
+    const t = Math.max(0, -b - Math.sqrt(disc));
+    if (!best || t < best.t) best = { t, head };
+  }
+  return best;
 }
 
 /** Distance along the ray to an upright cylinder standing at `m`. */
