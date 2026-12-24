@@ -102,7 +102,7 @@ class Daylight {
 
   at(room: HouseRoom, u: number, y: number, v: number, nu: number, ny: number, nv: number): number {
     if (room.sky) return 1;
-    let sum = room.dim ?? 0.085;
+    let sum = room.dim ?? 0.13;
     for (const s of this.sources.get(room) ?? []) {
       const du = s.u - u, dy = s.y - y, dv = s.v - v, d2 = du * du + dy * dy + dv * dv, d = Math.sqrt(d2) || 1;
       const out = Math.max(0, -(du * s.nu + dv * s.nv) / d), here = Math.max(0, (du * nu + dy * ny + dv * nv) / d);
@@ -121,7 +121,7 @@ export interface HousesView {
 
 export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.MeshLambertMaterial>): HousesView {
   const root = new THREE.Group(), lined = linings(), shop = workshop();
-  const broken = daylit(new THREE.MeshLambertMaterial({ map: shards(), alphaTest: 0.5, side: THREE.DoubleSide }));
+  const broken = daylit(new THREE.MeshLambertMaterial({ map: shards(), color: 0x6a7470, alphaTest: 0.5, side: THREE.DoubleSide }));
   const blind = new THREE.MeshLambertMaterial({ color: 0x171b1c, vertexColors: true }), wood = shop.materials.pale;
   // One invisible scrap of every material, so that all of them are ready before the game begins.
   const scrap = new THREE.Group();

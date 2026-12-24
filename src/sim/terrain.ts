@@ -29,6 +29,8 @@ function boxed<T extends { outline: Spot[] }>(p: T): T & Box {
 }
 
 /** Walking, seeing and path-finding in a city. No graphics in here. */
+const measured = new WeakMap<Level, Terrain>();
+
 export class Terrain {
   private readonly solids: Solid[];
   /** Which walls stand in each large square. */
@@ -54,7 +56,16 @@ export class Terrain {
   private readonly posts = new Map<number, Level['posts']>();
   doorShut = true;
 
-  constructor(readonly level: Level) {
+  /** The land of a level, measured only the first time. Each game gets a door of its own. */
+  static of(level: Level): Terrain {
+    let whole = measured.get(level);
+    if (!whole) measured.set(level, (whole = new Terrain(level)));
+    const own: Terrain = Object.create(whole);
+    own.doorShut = true;
+    return own;
+  }
+
+  private constructor(readonly level: Level) {
     const b = level.bounds;
     this.door = boxed(level.door);
     this.decks = level.decks.map(boxed);

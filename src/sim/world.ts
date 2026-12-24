@@ -203,7 +203,7 @@ export class World {
   lost = 0;
 
   constructor(readonly level: Level, readonly random: () => number = Math.random) {
-    this.terrain = new Terrain(level);
+    this.terrain = Terrain.of(level);
     this.arms = belt(['gvozd', ...level.source.carries ?? []]);
     const { start, artefact, night } = level.source;
     if (night) this.night = night.stays ? { phase: 'dark', timer: Infinity, count: 0 } : { phase: 'day', timer: night.first, count: 0 };

@@ -1,5 +1,5 @@
 import { seeded } from '../random';
-import { distanceTo, inside, nearestOn, project, type Spot } from './shapes';
+import { distanceTo, inside, nearestOn, project, rimTo, type Spot } from './shapes';
 
 /** Land heights on a square grid, in metres above the central square. */
 export interface Heights { from: number; step: number; side: number; v: number[] }
@@ -61,6 +61,9 @@ const WATERLINE = 2.6, BED = 4, BANK = 9;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 /** 0 below a, 1 above b, and a soft curve in between. */
 export const smooth = (a: number, b: number, n: number): number => { const k = clamp((n - a) / (b - a)); return k * k * (3 - 2 * k); };
+/** A smooth line through b and c, with a and d on either side. */
+const curve = (a: number, b: number, c: number, d: number, t: number) =>
+  b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 function hash(x: number, z: number): number {
@@ -97,7 +100,11 @@ export class Ground {
   /** Height of the ground floor of each of the houses. */
   readonly floors: number[] = [];
   /** Whether a place is under the floor of a house, where no ground is drawn. */
-  under(x: number, z: number): boolean { return !!this.plan.houses?.some((h) => h.outline.some((o) => inside(o, x, z))); }
+  under(x: number, z: number): boolean {
+    for (const { outline, x0, z0, x1, z1 } of this.covered) if (x > x0 && x < x1 && z > z0 && z < z1 && outline.some((o) => inside(o, x, z))) return true;
+    return false;
+  }
+  private readonly covered: { outline: Spot[][]; x0: number; z0: number; x1: number; z1: number }[];
   /** No ground is higher than this. */
   readonly top: number;
   /** The box around the channel and its banks. */
@@ -105,6 +112,10 @@ export class Ground {
 
   constructor(private readonly plan: GroundPlan) {
     const size = TILE_CELLS * CELL, margin = 30, b = plan.bounds;
+    this.covered = (plan.houses ?? []).map(({ outline }) => {
+      const xs = outline.flatMap((o) => o.map((p) => p[0])), zs = outline.flatMap((o) => o.map((p) => p[1]));
+      return { outline, x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+    });
     this.x0 = Math.floor((b.x0 - margin) / size) * size;
     this.z0 = Math.floor((b.z0 - margin) / size) * size;
     this.cols = (Math.ceil((b.x1 + margin) / size) * size - this.x0) / CELL;
@@ -233,11 +244,13 @@ export class Ground {
     const { from, step, side, v } = this.plan.heights;
     const at = (n: number) => Math.max(0, Math.min(side - 1.001, (n - from) / step));
     const gx = at(x), gz = at(z), i = Math.floor(gx), k = Math.floor(gz);
-    const get = (a: number, b: number) => v[Math.max(0, Math.min(side - 1, b)) * side + Math.max(0, Math.min(side - 1, a))];
-    const curve = (a: number, b: number, c: number, d: number, t: number) =>
-      b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-    const row = (b: number) => curve(get(i - 1, b), get(i, b), get(i + 1, b), get(i + 2, b), gx - i);
-    return curve(row(k - 1), row(k), row(k + 1), row(k + 2), gz - k);
+    let rows0 = 0, rows1 = 0, rows2 = 0, rows3 = 0;
+    for (let n = 0; n < 4; n++) {
+      const r = Math.max(0, Math.min(side - 1, k - 1 + n)) * side;
+      const y = curve(v[r + Math.max(0, i - 1)], v[r + i], v[r + Math.min(side - 1, i + 1)], v[r + Math.min(side - 1, i + 2)], gx - i);
+      if (n === 0) rows0 = y; else if (n === 1) rows1 = y; else if (n === 2) rows2 = y; else rows3 = y;
+    }
+    return curve(rows0, rows1, rows2, rows3, gz - k);
   }
 
   /** Height of the ground. Uses the same triangles as the picture, so nothing floats or sinks. */
@@ -318,11 +331,7 @@ export class Ground {
   private nearArea(map: Float32Array, outline: Spot[], reach: number): void {
     const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
     this.box(Math.min(...xs) - reach, Math.min(...zs) - reach, Math.max(...xs) + reach, Math.max(...zs) + reach, (i, x, z) => {
-      let d = Infinity;
-      for (let k = 0; k < outline.length; k++) {
-        const [px, pz] = nearestOn(outline[k], outline[(k + 1) % outline.length], x, z);
-        d = Math.min(d, Math.hypot(px - x, pz - z));
-      }
+      let d = rimTo(outline, x, z);
       if (inside(outline, x, z)) d = -d;
       if (d < map[i]) map[i] = d;
     });

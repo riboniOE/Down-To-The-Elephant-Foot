@@ -12,6 +12,8 @@ import { Woods } from './trees';
 const CHUNK = 120;
 /** Balconies and other small parts are only built this far from the playable area. */
 const DETAILED = 70;
+/** The haze has swallowed everything beyond this. */
+const LOST = 480;
 
 const WHITE = [1, 1, 1];
 /** Walls are cut into whole windows of this width. */
@@ -187,14 +189,17 @@ export function buildCityMesh(level: Level): CityView {
   const paint = materials.concrete.clone();
   paint.polygonOffset = true;
   paint.polygonOffsetFactor = paint.polygonOffsetUnits = -2;
-  const shelter: THREE.Mesh[] = [];
+  const shelter: THREE.Mesh[] = [], squares: { x: number; z: number; far: number; m: THREE.Mesh }[] = [];
   for (const [key, t] of chunks) {
     if (t.empty) continue;
     const name = key.split('/')[0], kind = name.replace('+', '');
     const m = t.mesh(kind === 'paint' ? paint : kind === 'kerb' ? materials.concrete : materials[kind as Surface]);
     m.castShadow = kind !== 'paint' && kind !== 'kerb' && kind !== 'sludge';
     root.add(m);
-    if (name.endsWith('+')) shelter.push(m);
+    if (name.endsWith('+')) { shelter.push(m); continue; }
+    m.geometry.computeBoundingSphere();
+    const { center, radius } = m.geometry.boundingSphere!;
+    squares.push({ x: center.x, z: center.z, far: LOST + radius, m });
   }
   // Draws nothing, but still throws a shadow.
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), solid = shelter.map((m) => m.material);
@@ -205,6 +210,7 @@ export function buildCityMesh(level: Level): CityView {
   return {
     root,
     update(x, z, time, y = 0) {
+      for (const s of squares) s.m.visible = Math.hypot(s.x - x, s.z - z) < s.far;
       houses?.update(x, y, z);
       ground.update(x, z);
       woods.update(x, z);

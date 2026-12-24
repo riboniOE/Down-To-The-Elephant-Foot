@@ -4,6 +4,7 @@ import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
 import { buildCity, type Level } from './level/city';
+import { within } from './level/houses';
 import { beastActor, type BeastActor } from './render/beastActors';
 import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
@@ -11,7 +12,7 @@ import { Intro } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { Post } from './render/post';
-import { RELIC, buildArtefact, buildDoor, buildPickup, buildScenery, glow, type Relic, type Scenery } from './render/scenery';
+import { RELIC, buildArtefact, buildDoor, buildPickup, buildScenery, glow, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
 import { WeaponView } from './render/weapon';
 import { BEAST_NOTES, WEAPON_NOTES } from './bestiary';
@@ -30,6 +31,8 @@ type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort;
 
 /** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
 const SEEN = 130;
+/** Things to pick up are too small to notice beyond this. */
+const SMALL = 75;
 
 /** Beyond this many metres a creature is drawn with a rougher shape. */
 const FINE = 20;
@@ -74,6 +77,7 @@ export class Game {
   private door!: THREE.Group;
   private artefact!: THREE.Group;
   private artefactLight!: THREE.PointLight;
+  private posts: PostView[] = [];
   private pickups: THREE.Group[] = [];
   private anomalies: AnomalyView[] = [];
   private creatures = new Map<number, Creature>();
@@ -179,8 +183,8 @@ export class Game {
     const { button } = this.level.source;
     this.artefact = button ? new THREE.Group() : buildArtefact(relic);
     this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
-    this.artefact.add(this.artefactLight);
-    scene.add(this.door, this.artefact);
+    scene.add(this.door, this.artefact, this.artefactLight);
+    this.posts = w.beacons.map((b) => { const p = new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
     this.pickups = [];
     w.pickups.forEach((_, i) => this.pickup(i));
     this.anomalies = w.anomalies.map((a) => {
@@ -585,7 +589,10 @@ export class Game {
 
     // Another floor of the plant is never in sight.
     const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
-    const away = (p: { x: number; z: number }) => !!inside && inside.roomAt(p.x, p.z)?.storey !== floor;
+    const { houses } = this.level;
+    // In the houses of the city, a thing two floors up or down cannot be in sight either.
+    const away = (p: { x: number; z: number; y?: number }) => (inside ? inside.roomAt(p.x, p.z)?.storey !== floor
+      : !!houses && p.y !== undefined && Math.abs(p.y - w.y) > 6 && houses.some((h) => within(h, ...h.local(p.x, p.z))));
     for (const m of w.monsters) {
       const view = this.creature(m);
       view.update(m, dt, t, w.dark);
@@ -602,7 +609,7 @@ export class Game {
     });
     w.pickups.forEach((p, i) => {
       const g = this.pickup(i);
-      g.visible = !p.taken && !away(p);
+      g.visible = !p.taken && w.distance(p) < SMALL && !away(p);
       g.position.set(p.x, p.y + 1 + Math.sin(t * 2 + i) * 0.08, p.z);
       g.rotation.y = t * 1.2;
     });
@@ -625,6 +632,18 @@ export class Game {
     this.artefact.rotation.set(t * 0.5, t * 0.8, 0);
     this.artefact.scale.setScalar(w.artefact.taken || w.hidden ? 0.0001 : 1);
     this.artefactLight.intensity = w.artefact.taken || w.hidden ? 0 : 6 + Math.sin(t * 3) * 2;
+    const next = w.beacons.findIndex((b) => !b.on);
+    this.posts.forEach((p, i) => {
+      const b = w.beacons[i], d = w.distance(b);
+      p.root.visible = d < SEEN && !away(b);
+      if (p.root.visible) p.update(b.on, i === next, t, d);
+    });
+    // The lamp of the artefact is free until all the posts are on, and lights the next one.
+    if (next >= 0) {
+      const { x, y, z } = w.beacons[next];
+      this.artefactLight.position.set(x, y + 2.2, z);
+      this.artefactLight.intensity = 3 + 3 * Math.max(0, Math.sin(t * 3.4));
+    } else this.artefactLight.position.copy(this.artefact.position);
     this.door.position.y = w.level.door.base + w.door.open * 3.3;
 
     this.scenery.update(t, cam.position);

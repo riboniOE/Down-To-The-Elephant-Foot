@@ -9,8 +9,11 @@ import { Triangles } from './triangles';
 const LAND = 900;
 /** The painted plan of the streets covers this square, centred on the city square. */
 const PLAN = 1280, PLAN_PIXELS = 2048;
+const planned = ({ bounds: b }: Level) => Math.max(PLAN, 2 * Math.max(-b.x0, b.x1, -b.z0, b.z1) + 40);
 /** Ground tiles farther away than this are drawn with a sixteenth of the triangles. */
 const NEAR = 78, COARSE = 4;
+/** Close tiles that are kept ready, and the distance at which the haze has swallowed a tile. */
+const KEPT = 48, LOST = 500;
 
 /** A plan of the city in plain colours: red is asphalt, green is paving, blue is bare earth, black is grass.
  * Red and green together are asphalt with moss on it. */
@@ -20,7 +23,7 @@ function paintPlan(level: Level): THREE.CanvasTexture {
   const g = c.getContext('2d')!;
   g.fillStyle = '#000';
   g.fillRect(0, 0, PLAN_PIXELS, PLAN_PIXELS);
-  const k = PLAN_PIXELS / PLAN;
+  const k = PLAN_PIXELS / planned(level);
   g.setTransform(k, 0, 0, k, PLAN_PIXELS / 2, PLAN_PIXELS / 2);
   g.lineJoin = g.lineCap = 'round';
   const line = (p: Spot[]) => { g.beginPath(); p.forEach(([x, z]) => g.lineTo(x, z)); };
@@ -105,7 +108,7 @@ uniform vec2 holeAt, holeU, holeV;`)
   vec2 inHole = vec2(dot(place - holeAt, holeU), dot(place - holeAt, holeV));
   if (inHole.x > 0.0 && inHole.x < 1.0 && inHole.y > 0.0 && inHole.y < 1.0) discard;
   vec3 far = texture2D(grassMap, place / 41.0).rgb;
-  vec3 zone = texture2D(plan, place / ${PLAN}.0 + 0.5).rgb;
+  vec3 zone = texture2D(plan, place / ${planned(level).toFixed(1)} + 0.5).rgb;
   // Speckle eats into the edges, so that grass and paving do not meet in a clean line.
   zone += (texture2D(mudMap, place / 9.0).rgb - 0.055) * vec3(2.4);
   vec3 rim = smoothstep(0.44, 0.56, zone);
@@ -121,46 +124,49 @@ uniform vec2 holeAt, holeU, holeV;`)
   return material;
 }
 
-/** Ground tiles share their triangles: one fine and one coarse set, each with a skirt that hides gaps between tiles. */
-function tileTriangles(step: number): THREE.BufferAttribute {
-  const side = TILE_CELLS + 1, out: number[] = [];
-  for (let k = 0; k < TILE_CELLS; k += step) for (let i = 0; i < TILE_CELLS; i += step) {
-    const a = k * side + i, right = a + step, below = a + step * side, far = below + step;
+/** The triangles of a tile, with a skirt that hides gaps between tiles. Squares under a house are left out. */
+function tileTriangles(cells: number, under?: (c: number, r: number) => boolean): number[] {
+  const side = cells + 1, out: number[] = [];
+  for (let k = 0; k < cells; k++) for (let i = 0; i < cells; i++) {
+    if (under && (under(i, k) || under(i + 1, k) || under(i, k + 1) || under(i + 1, k + 1))) continue;
+    const a = k * side + i, right = a + 1, below = a + side, far = below + 1;
     out.push(a, below, right, right, below, far);
   }
-  const rim = (edge: number, at: (n: number) => number) => {
+  const rim = (edge: number, at: (n: number) => [number, number]) => {
     const skirt = side * side + edge * side;
-    for (let n = 0; n < TILE_CELLS; n += step) {
-      const a = at(n), b = at(n + step), c = skirt + n, d = c + step;
+    for (let n = 0; n < cells; n++) {
+      const [ac, ar] = at(n), [bc, br] = at(n + 1), a = ar * side + ac, b = br * side + bc, c = skirt + n, d = c + 1;
+      if (under && (under(ac, ar) || under(bc, br))) continue;
       out.push(a, b, c, b, d, c, a, c, b, b, c, d);
     }
   };
-  rim(0, (n) => n);
-  rim(1, (n) => TILE_CELLS * side + n);
-  rim(2, (n) => n * side);
-  rim(3, (n) => n * side + TILE_CELLS);
-  return new THREE.BufferAttribute(new Uint16Array(out), 1);
+  rim(0, (n) => [n, 0]);
+  rim(1, (n) => [n, cells]);
+  rim(2, (n) => [0, n]);
+  rim(3, (n) => [cells, n]);
+  return out;
 }
 
 export interface GroundView { root: THREE.Group; update(x: number, z: number): void }
 
+interface Tile { tx: number; tz: number; x: number; z: number; far: THREE.Mesh; near: THREE.Mesh | null; used: number }
+
 export function buildGround(level: Level): GroundView {
   const { ground } = level, root = new THREE.Group(), material = groundMaterial(level);
-  const side = TILE_CELLS + 1, count = side * side + side * 4, wide = ground.cols + 1, size = TILE_CELLS * CELL;
-  const fine = tileTriangles(1), coarse = tileTriangles(COARSE);
-  const tiles: { x: number; z: number; near: THREE.Mesh; far: THREE.Mesh }[] = [];
-  const h = ground.heights, bleached = level.source.asphalt ?? [];
+  const wide = ground.cols + 1, size = TILE_CELLS * CELL, h = ground.heights, bleached = level.source.asphalt ?? [];
+  const boxes = (level.houses ?? []).map((o) => ({ x: o.middle[0], z: o.middle[1], r: o.reach + 2 }));
+  const whole = new Map<number, THREE.BufferAttribute>();
 
-  for (let tz = 0; tz < ground.rows; tz += TILE_CELLS) for (let tx = 0; tx < ground.cols; tx += TILE_CELLS) {
-    const position = new Float32Array(count * 3), normal = new Int8Array(count * 3), color = new Uint8Array(count * 3);
+  const build = (tx: number, tz: number, step: number): THREE.Mesh => {
+    const cells = TILE_CELLS / step, side = cells + 1, position: number[] = [], normal: number[] = [], color: number[] = [];
     let low = Infinity, high = -Infinity;
-    const write = (n: number, c: number, r: number, drop: number) => {
+    const write = (c: number, r: number, drop: number) => {
       const i = r * wide + c, x = ground.x0 + c * CELL, z = ground.z0 + r * CELL, y = h[i];
       low = Math.min(low, y - drop); high = Math.max(high, y);
-      position.set([x, y - drop, z], n * 3);
+      position.push(x, y - drop, z);
       const nx = h[c > 0 ? i - 1 : i] - h[c < ground.cols ? i + 1 : i], nz = h[r > 0 ? i - wide : i] - h[r < ground.rows ? i + wide : i];
       const l = Math.hypot(nx, 2 * CELL, nz);
-      normal.set([(nx / l) * 127, ((2 * CELL) / l) * 127, (nz / l) * 127], n * 3);
+      normal.push((nx / l) * 127, ((2 * CELL) / l) * 127, (nz / l) * 127);
       // Damp and dirt gather along walls and kerbs and in hollows.
       const around = (h[Math.max(0, i - 2)] + h[Math.min(h.length - 1, i + 2)] + h[Math.max(0, i - 2 * wide)] + h[Math.min(h.length - 1, i + 2 * wide)]) / 4;
       const hollow = Math.max(-0.25, Math.min(0.18, (y - around) * 1.3));
@@ -170,31 +176,53 @@ export function buildGround(level: Level): GroundView {
         // The old asphalt of the squares has bleached.
         * (bleached.some((s) => inside(s.outline, x, z)) ? 1.3 : 1);
       const moss = Math.max(0, rolling(x + 70, z - 40, 14)) * 0.22;
-      color.set([tone * (1 - moss), tone, tone * (1 - moss)].map((v) => Math.max(0, Math.min(255, v * 235))), n * 3);
+      for (const v of [tone * (1 - moss), tone, tone * (1 - moss)]) color.push(Math.max(0, Math.min(255, v * 235)));
     };
-    for (let r = 0, n = 0; r < side; r++) for (let c = 0; c < side; c++, n++) write(n, tx + c, tz + r, 0);
-    for (let k = 0; k < side; k++) {
-      const n = side * side + k;
-      write(n, tx + k, tz, 0.7);
-      write(n + side, tx + k, tz + TILE_CELLS, 0.7);
-      write(n + side * 2, tx, tz + k, 0.7);
-      write(n + side * 3, tx + TILE_CELLS, tz + k, 0.7);
+    for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) write(tx + c * step, tz + r * step, 0);
+    for (const at of [(k: number) => [k, 0], (k: number) => [k, cells], (k: number) => [0, k], (k: number) => [cells, k]]) {
+      for (let k = 0; k < side; k++) { const [c, r] = at(k); write(tx + c * step, tz + r * step, 0.7); }
     }
     const x = ground.x0 + tx * CELL + size / 2, z = ground.z0 + tz * CELL + size / 2;
-    const attributes = {
-      position: new THREE.BufferAttribute(position, 3), normal: new THREE.BufferAttribute(normal, 3, true), color: new THREE.BufferAttribute(color, 3, true),
-    };
-    const [near, far] = [fine, coarse].map((index) => {
-      const g = new THREE.BufferGeometry();
-      for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
-      g.setIndex(index);
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, (low + high) / 2, z), Math.hypot(size / 2, size / 2, (high - low) / 2));
-      const m = new THREE.Mesh(g, material);
-      m.receiveShadow = true;
-      root.add(m);
-      return m;
-    });
-    tiles.push({ x, z, near, far });
+    let index = whole.get(step);
+    if (boxes.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + size * 0.71)) {
+      const known = Array.from({ length: side * side }, (_, n) => ground.under(position[n * 3], position[n * 3 + 2]));
+      const under = (c: number, r: number) => known[r * side + c], triangles = tileTriangles(cells, under);
+      /** A piece of a square that a wall crosses, cut smaller and smaller until it follows the wall. */
+      const piece = (c: number, r: number, fx: number, fz: number, s: number) => {
+        const spots = [[fx, fz], [fx + s, fz], [fx, fz + s], [fx + s, fz + s]], full = step * CELL, x0 = position[(r * side + c) * 3], z0 = position[(r * side + c) * 3 + 2];
+        const hidden = spots.filter(([a, b]) => ground.under(x0 + a * full, z0 + b * full)).length;
+        if (hidden === 4) return;
+        if (hidden && s * full > 0.2 && step === 1) { for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) piece(c, r, fx + (a * s) / 2, fz + (b * s) / 2, s / 2); return; }
+        if (hidden > 2 && step === 1) return;
+        const n = position.length / 3, corner = [r * side + c, r * side + c + 1, (r + 1) * side + c, (r + 1) * side + c + 1];
+        for (const [a, b] of spots) {
+          const part = a + b < 1 ? [1 - a - b, a, b, 0] : [0, 1 - b, 1 - a, a + b - 1];
+          for (const list of [position, normal, color]) for (let k = 0; k < 3; k++) list.push(corner.reduce((sum, v, m) => sum + list[v * 3 + k] * part[m], 0));
+        }
+        triangles.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+      };
+      for (let r = 0; r < cells; r++) for (let c = 0; c < cells; c++) {
+        const n = [under(c, r), under(c + 1, r), under(c, r + 1), under(c + 1, r + 1)].filter(Boolean).length;
+        if (n > 0 && n < 4) piece(c, r, 0, 0, 1);
+      }
+      index = new THREE.BufferAttribute(new Uint16Array(triangles), 1);
+    } else if (!index) whole.set(step, (index = new THREE.BufferAttribute(new Uint16Array(tileTriangles(cells)), 1)));
+
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(normal), 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(color), 3, true));
+    g.setIndex(index);
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, (low + high) / 2, z), Math.hypot(size / 2, size / 2, (high - low) / 2));
+    const m = new THREE.Mesh(g, material);
+    m.receiveShadow = true;
+    root.add(m);
+    return m;
+  };
+
+  const tiles: Tile[] = [];
+  for (let tz = 0; tz < ground.rows; tz += TILE_CELLS) for (let tx = 0; tx < ground.cols; tx += TILE_CELLS) {
+    tiles.push({ tx, tz, x: ground.x0 + tx * CELL + size / 2, z: ground.z0 + tz * CELL + size / 2, far: build(tx, tz, COARSE), near: null, used: 0 });
   }
 
   // The land around the part of the city that can be walked.
@@ -208,14 +236,30 @@ export function buildGround(level: Level): GroundView {
     }
   }
   root.add(outside.mesh(material));
+  let now = 0;
 
   return {
     root,
     update(x, z) {
+      let early: Tile | null = null, best = NEAR + 30;
+      now++;
       for (const t of tiles) {
-        t.near.visible = Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) < NEAR;
-        t.far.visible = !t.near.visible;
+        const d = Math.max(Math.abs(t.x - x), Math.abs(t.z - z)), near = d < NEAR;
+        if (near) { t.near ??= build(t.tx, t.tz, 1); t.used = now; } else if (!t.near && d < best) { best = d; early = t; }
+        if (t.near) t.near.visible = near;
+        t.far.visible = !near && Math.hypot(t.x - x, t.z - z) < LOST;
       }
+      // The next tile is made a little early, one at a time, and the one that was left longest ago makes room.
+      if (!early) return;
+      early.near = build(early.tx, early.tz, 1);
+      early.near.visible = false;
+      early.used = now;
+      const kept = tiles.filter((t) => t.near);
+      if (kept.length <= KEPT) return;
+      const oldest = kept.reduce((a, b) => (b.used < a.used ? b : a));
+      root.remove(oldest.near!);
+      oldest.near!.geometry.dispose();
+      oldest.near = null;
     },
   };
 }

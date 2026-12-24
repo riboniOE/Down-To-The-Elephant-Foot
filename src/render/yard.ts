@@ -4,7 +4,6 @@ import type { YardThing } from '../level/city';
 import { MAT, box, rod, v } from './scenery';
 import { signTexture } from './textures';
 
-const cloths = [MAT.white, MAT.red, MAT.blue, MAT.yellow];
 const SLOGANS = [['МИР', 'ТРУД', 'МАЙ'], ['СЛАВА', 'ПРАЦІ!'], ['МИРНИЙ АТОМ', 'У КОЖЕН ДІМ']];
 let boards: THREE.Material[] | null = null;
 
@@ -68,7 +67,7 @@ export const YARD: Record<YardThing, (rnd: () => number) => THREE.Group> = {
     for (const x of [-2.4, 2.4]) { rod(g, MAT.rust, v(x, -0.2, 0), v(x, 2.1, 0), 0.05); rod(g, MAT.rust, v(x, 2.05, -0.5), v(x, 2.05, 0.5), 0.035); }
     for (const z of [-0.45, 0, 0.45]) {
       rod(g, MAT.steel, v(-2.4, 2.05, z), v(2.4, 1.98, z), 0.008, 0.008, 3);
-      for (let i = 0; i < 4; i++) if (rnd() < 0.42) { const h = 0.5 + rnd() * 0.8; box(g, cloths[Math.floor(rnd() * 4)], [0.4 + rnd() * 0.6, h, 0.015], [-1.7 + i * 1.15, 2 - h / 2, z], [(rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.12]); }
+      for (let i = 0; i < 4; i++) if (rnd() < 0.42) { const h = 0.5 + rnd() * 0.8; box(g, [MAT.white, MAT.red, MAT.blue, MAT.yellow][Math.floor(rnd() * 4)], [0.4 + rnd() * 0.6, h, 0.015], [-1.7 + i * 1.15, 2 - h / 2, z], [(rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.12]); }
     }
     return g;
   },

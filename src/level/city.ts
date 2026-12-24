@@ -396,8 +396,8 @@ export function buildCity(map: MapData, source: LevelSource): Level {
       if (gone > 0) { gone--; continue; }
       if (rnd() < 0.2) { gone = 2 + Math.floor(rnd() * 3); continue; }
       const street = ground.distance('street', x, z), path = ground.distance('hard', x, z);
-      const crossed = prisms.some((s) => s.y0 < s.base && Math.abs(s.outline[0][0] - x) < 130 && distanceTo(s.outline, x, z) < 1);
-      if (!inPlay(x, z, 25) || street < 1 || path < 0.6 || crossed || !clearOf(x, z, 5) || Math.hypot(x + 127, z + 116) < 17) continue;
+      if (street < 1 || path < 0.6 || !inPlay(x, z, 25) || !clearOf(x, z, 5) || Math.hypot(x + 127, z + 116) < 17) continue;
+      if (prisms.some((s) => s.y0 < s.base && Math.abs(s.outline[0][0] - x) < 130 && Math.abs(s.outline[0][1] - z) < 130 && distanceTo(s.outline, x, z) < 1)) continue;
       prisms.push({ ...block(strip(a, b, 0.08), 0, 1.15, 'metal', [0.5, 0.62, 0.6], ground.at(x, z)), open: true });
     }
   }

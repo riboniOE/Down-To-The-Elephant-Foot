@@ -38,7 +38,7 @@ export class Woods {
     const ochre = leaf('leaves', [150, 112, 40], 51), rust = leaf('leaves', [118, 74, 34], 52), scrub = leaf('leaves', [92, 84, 44], 53);
     const column = leaf('column', [122, 104, 44], 54), needles = leaf('needles', [58, 76, 44], 55);
     const red = leaf('needles', [150, 66, 30], 56), brown = leaf('needles', [112, 60, 34], 57);
-    const rnd = seeded(12), size = level.source.deadwood ? WIDE_GROVE : GROVE;
+    const rnd = seeded(12), size = level.source.deadwood || level.houses?.length ? WIDE_GROVE : GROVE;
 
     const bare = () => {
       const g = new THREE.Group();
