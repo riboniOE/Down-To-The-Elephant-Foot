@@ -67,8 +67,8 @@ const JUPITER_BEATS: Beat[] = [
     lines: [{ who: 'VERA', text: 'Behind the canteen is the part that was not on paper. They built things for the army here. The lock wants two switches, one at each end of the corridor.' }],
   },
   { id: 'sign', when: (w) => did(w, 'wing') && near(w, -12, 59, 6), lines: [{ who: 'SUIT', text: 'Sign on the wall: no talking, no photographs, no questions.' }] },
-  { id: 'dark', when: (w) => during(w, 'lift') && w.x > -13 && w.x < 27 && w.z > 53 && !!w.level.inside?.roomAt(w.x, w.z), lines: [{ who: 'SUIT', text: 'Lamp off. Cause: unknown.' }] },
-  { id: 'lamp', hush: true, when: (w) => during(w, 'lift') && w.x > 28.4 && w.x < 41, lines: [{ who: 'SUIT', text: 'Lamp on. You crossed three rooms without light. You touched no wall.' }] },
+  { id: 'dark', when: (w) => w.lampFault === 'out' && during(w, 'lift') && w.x > -13 && w.x < 27 && w.z > 53 && !!w.level.inside?.roomAt(w.x, w.z), lines: [{ who: 'SUIT', text: 'Lamp off. Cause: unknown. The switch still works.' }] },
+  { id: 'lamp', hush: true, when: (w) => w.lampFault === 'passed' && during(w, 'lift') && w.x > 28.4 && w.x < 41, lines: [{ who: 'SUIT', text: 'Lamp on. You crossed three rooms without light. You touched no wall.' }] },
   {
     id: 'goods',
     when: (w) => during(w, 'lift') && w.x > 29 && w.x < 41 && w.z < 90,

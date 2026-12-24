@@ -297,7 +297,7 @@ export class TaskView {
       steps += Math.hypot(p.x - who.value.x, p.z - who.value.z) > 1 ? 0 : Math.hypot(p.x - who.value.x, p.z - who.value.z) * 2.2;
       who.value.set(p.x, p.y, p.z);
       walk.value = steps;
-      lamp.value = +w.suit.powered;
+      lamp.value = +w.lamp;
     });
 
     // The engine and its wagons.

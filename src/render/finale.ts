@@ -32,7 +32,7 @@ export interface ActView {
   /** How strong the picture is torn by static, and how golden the light behind is, 0 to 1. */
   noise: number;
   tint: number;
-  /** Holds the headlamp off. */
+  /** Holds the headlamp off while the player only watches. */
   readonly unlit: boolean;
 }
 

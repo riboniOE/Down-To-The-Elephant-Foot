@@ -51,8 +51,8 @@ export interface TaskPlan {
   hiders?: Spot[];
   /** Radiation that comes and goes, per second, at the place of the player. */
   dose?: (w: World) => number;
-  /** 0 when the lamp of the suit has failed. */
-  lamp?: (w: World) => number;
+  /** Whether the lamp of the suit goes out by itself here. The player can switch it on again. */
+  lampFails?: (w: World) => boolean;
   /** How well the player sees without it, 0 to 1. */
   sight?: (w: World) => number;
   /** Whether the lamps of the building have current. */

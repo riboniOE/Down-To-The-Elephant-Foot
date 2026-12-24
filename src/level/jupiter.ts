@@ -150,7 +150,7 @@ export function alongCloud(x: number, z: number): number {
   return far;
 }
 
-/** The three rooms that Sapper crosses without a lamp. */
+/** The three rooms where the lamp goes out. */
 const unlit = (w: World) => during(w, 'lift') && !did(w, 'crossed') && w.x > -15 && w.x < 28 && w.level.inside?.roomAt(w.x, w.z)?.storey === 0;
 
 const TASKS: TaskPlan = {
@@ -187,8 +187,8 @@ const TASKS: TaskPlan = {
     // Every open window lets the cloud in.
     return WINDOWS.reduce((sum, o) => { const [x, z] = paneOf(o); return did(w, o.id) ? sum : sum + 0.18 * +(w.z > 70) + 3 * Math.max(0, 1 - Math.hypot(w.x - x, w.z - z) / 13); }, 0);
   },
-  lamp: (w) => (unlit(w) ? 0 : 1),
-  sight: (w) => (unlit(w) ? 1 : 0),
+  lampFails: unlit,
+  sight: (w) => (unlit(w) && !w.lamp ? 1 : 0),
   lit: (w) => did(w, 'current') && since(w, 'current') > 0.8,
 };
 
