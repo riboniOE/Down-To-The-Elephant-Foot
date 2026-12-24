@@ -50,6 +50,8 @@ export interface NightPlan {
   rate: number; held: number;
   /** The night is already here when the chapter begins, and goes on until the button is pressed. */
   stays?: boolean;
+  /** The clock only starts at this checkpoint, with flashes of the night that last so many seconds. */
+  waits?: number; flashes?: number[];
 }
 
 /** A place that somebody has something to say about. Those with a height want to be looked at for a moment, the others only passed. */
@@ -171,6 +173,8 @@ export interface LevelSource {
   portal?: { at: Spot; turn: number; wide: number; high: number };
   /** A wall of green cloud on the horizon, between these two places. */
   cloud?: [Spot, Spot];
+  /** The night hag that gets up, looks, and lies down again. */
+  knows?: Spot;
   /** Between these two metres east, a second pair of steps answers those of the hero. */
   echo?: [from: number, to: number];
   monsters: Spot[];

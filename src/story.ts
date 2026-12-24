@@ -1,3 +1,4 @@
+import { inDome } from './level/blockFour';
 import { WAKE, left } from './sim/escape';
 import type { World } from './sim/world';
 
@@ -512,16 +513,49 @@ const PLANT_BEATS: Beat[] = [
   },
   {
     id: 'night',
-    when: (w) => w.dark,
+    when: (w) => w.dark && w.night!.count > 0,
     lines: [{ who: 'SUIT', text: 'Date: 26 April 1986. The reactor is open. Where its light falls on you, it burns. Stay in the shadow.' }],
   },
   {
-    id: 'start',
-    when: () => true,
+    id: 'dome',
+    when: (w) => w.x < 612 || w.reached > 0,
+    lines: [{ who: 'VERA', text: 'They pushed that over the ruin in 2016. It was built somewhere else and moved here on rails. The largest thing people have ever moved.' }],
+  },
+  {
+    id: 'hole',
+    when: (w) => w.reached >= 1 && (w.z < -140 || w.flashes > 0),
     lines: [
-      { who: 'SUIT', text: 'North side of the plant. Both stones are back in lead, so your warnings work again. So does the dose.' },
+      { who: 'SUIT', text: 'Opening in the dome, north side, 80 metres up. Not on the plan.' },
+      { who: 'VERA', text: 'So that is where it gets out. All of it. The Likhos, the anomalies, the cloud. Through one little hole.' },
+    ],
+  },
+  {
+    id: 'closed',
+    when: (w) => w.reached >= 1 && (inDome(w.x, w.z, 12) || w.flashes > 0),
+    lines: [
+      { who: 'SUIT', text: 'Wall of the dome: closed. Gate: closed. Doors: welded. Ways in: none.' },
       { who: 'THE VOICE', clear: true, text: 'You came. The way down begins in the turbine hall, on my other side. Walk round me, Sapper.' },
     ],
+  },
+  {
+    id: 'flash',
+    cut: true,
+    when: (w) => w.flashes === 1,
+    lines: [{ who: 'SUIT', text: 'Clock error. For one second it was 1986.' }],
+  },
+  {
+    id: 'flash-two',
+    cut: true,
+    when: (w) => w.flashes === 2,
+    lines: [
+      { who: 'SUIT', text: 'Three seconds. The wall of the dome was not there.' },
+      { who: 'VERA', text: 'Then that is the way in. You have to go through while it has not been built yet.' },
+    ],
+  },
+  {
+    id: 'knows',
+    when: (w) => w.known > 6,
+    lines: [{ who: 'SUIT', text: 'No attack. Reason: unknown.' }],
   },
   {
     id: 'day',
@@ -537,7 +571,7 @@ const PLANT_BEATS: Beat[] = [
   },
   {
     id: 'engines',
-    when: (w) => w.reached >= 1 && !w.artefact.taken,
+    when: (w) => w.reached >= 3 && !w.artefact.taken,
     lines: [
       { who: 'NIGHT SHIFT', clear: true, text: 'This is the plant. The roof of the turbine hall is on fire. Block Three as well. Send everyone.' },
       { who: 'VERA', text: 'That call is forty years old. They came, all of them. Those are their engines. Leave them be.' },
@@ -545,7 +579,7 @@ const PLANT_BEATS: Beat[] = [
   },
   {
     id: 'south',
-    when: (w) => w.reached >= 2 && !w.artefact.taken,
+    when: (w) => w.reached >= 4 && !w.artefact.taken,
     lines: [
       { who: 'VERA', text: 'The door by the transformers was welded shut that summer. It is only open on the night itself.' },
       { who: 'THE VOICE', clear: true, text: 'Then make the night stay. By the pump house lies a stone that holds one minute still.' },
@@ -568,17 +602,19 @@ const PLANT_BEATS: Beat[] = [
   {
     id: 'door',
     when: (w) => w.door.opening,
-    lines: [{ who: 'VERA', text: 'I can hear them on your radio, Sapper. The whole night shift. They are still trying to save it.' }],
+    lines: [{ who: 'VERA', text: 'I can hear them on your radio, Sapper. The whole night shift. They are still trying to save it.' }, { who: 'VERA', text: 'I stood at that door once. In my time it was only a wall. I was so glad that it was a wall.' }],
   },
 ];
 
 export const PLANT_STORY: Story = {
-  opening: 'The heating main has brought you to the north side of the power plant. Block Four stands between you and the way in, and somewhere a clock is about to strike the same minute again.',
+  opening: 'The power plant today. A steel dome stands over Block Four, and everything under it is supposed to stay there. Somewhere in its shadow a clock is about to strike the same minute again.',
   beats: PLANT_BEATS,
   objective: (w) => {
     if (w.artefact.taken) return w.door.opening ? 'Go down the stairs' : 'Reach the door of the turbine hall. Stay in the shadow';
-    if (w.reached >= 2) return 'Find the Minute, by the pump house at the channel';
-    return w.reached === 1 ? 'Go south along the wall of the shelter' : 'Go round Block Four, to the turbine hall';
+    if (w.reached >= 4) return 'Find the Minute, by the pump house at the channel';
+    if (w.reached >= 2) return 'Go south along the wall of the shelter';
+    if (!w.reached) return 'Walk along the north side of the plant to the dome';
+    return w.flashes >= 2 ? 'Wait for the night, and go through the wall that is not there yet' : 'Find a way into Block Four';
   },
   ending: 'The door closes behind you, and it is a door from 1986. Lamps burn on the stairs. Below, voices read numbers to each other, '
     + 'quick and calm. Under the voices something hums, and now it is close.',

@@ -1,3 +1,4 @@
+import { inDome } from './level/blockFour';
 import * as THREE from 'three';
 import { Sound } from './audio';
 import { Hud } from './hud';
@@ -83,6 +84,8 @@ export class Game {
   /** How far the night of the accident has come up, 0 to 1. */
   private dark = 0;
   private uncovered = false;
+  /** How far the eyes have got used to the hall under the dome, 0 to 1. */
+  private roofed = 0;
   private door!: THREE.Group;
   private artefact!: THREE.Group;
   private artefactLight!: THREE.PointLight;
@@ -517,6 +520,7 @@ export class Game {
       case 'yelp': s.yelp(e.at); break;
       case 'wail': s.wail(e.at); break;
       case 'siren': s.siren(this.level.source.night!.siren); break;
+      case 'flash': s.explosion(); this.shake = 0.5; this.scenery.flash(); break;
       case 'night': s.explosion(); this.shake = 1; this.scenery.flash(); break;
       case 'day': s.dawn(); break;
       case 'creak': s.creak(e.at); break;
@@ -643,6 +647,10 @@ export class Game {
     this.sun.color.set(open ? 0xbfe0ff : 0xffa860);
     // The light changes its place in the middle, while it is at its weakest.
     this.sun.intensity = Math.abs(k - 0.5) * 2 * (open ? 6 : 3);
+    // Under the dome there is no sun by day, only the lamps of the hall.
+    const under = !!this.level.source.plant && !open && inDome(w.x, w.z);
+    this.roofed += ((under ? 1 : 0) - this.roofed) * Math.min(1, dt * 3);
+    if (!open) { this.sun.intensity *= 1 - this.roofed * 0.88; this.sky.color.lerp(new THREE.Color(0x9fb0b4), this.roofed * 0.7); (this.scene.fog as THREE.FogExp2).color.lerp(new THREE.Color(0x1b1f1f), this.roofed); }
   }
 
   /** How far to bend down here, in metres: barriers hang lower than the helmet. */
@@ -712,7 +720,7 @@ export class Game {
       : !!houses && p.y !== undefined && Math.abs(p.y - w.y) > 6 && houses.some((h) => within(h, ...h.local(p.x, p.z))));
     for (const m of w.monsters) {
       const view = this.creature(m);
-      view.update(m, dt, t, w.dark);
+      view.update(m, dt, t, m.kind === 'hag' && m.mood ? w.known > 0 && w.known < 6 : w.dark);
       // The opening brings its own creatures.
       if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;

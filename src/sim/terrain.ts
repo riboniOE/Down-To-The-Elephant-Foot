@@ -1,3 +1,4 @@
+import { domeWalls } from '../level/blockFour';
 import type { Level } from '../level/city';
 import { floorOn, storeyOf, within, type House } from '../level/houses';
 import { distanceTo, inside, nearestOn, type Deck, type Prism, type Spot } from '../level/shapes';
@@ -68,6 +69,9 @@ export class Terrain {
   private readonly posts = new Map<number, Level['posts']>();
   doorShut = true;
   gateShut = true;
+  /** The steel dome over reactor four, which is not there on the night of the accident. */
+  domeShut = false;
+  private readonly dome: Solid[];
 
   /** The land of a level, measured only the first time. Each game gets a door of its own. */
   static of(level: Level): Terrain {
@@ -76,6 +80,7 @@ export class Terrain {
     const own: Terrain = Object.create(whole);
     own.doorShut = true;
     own.gateShut = true;
+    own.domeShut = whole.dome.length > 0;
     return own;
   }
 
@@ -83,6 +88,7 @@ export class Terrain {
     const b = level.bounds;
     this.door = boxed(level.door);
     this.gate = level.gate ? boxed(level.gate) : null;
+    this.dome = level.source.plant ? domeWalls(level.ground.at(-60, 0)).map(boxed) : [];
     this.decks = level.decks.map(boxed);
     this.hollows = level.hollows;
     this.houses = level.houses ?? [];
@@ -300,6 +306,7 @@ export class Terrain {
   private *shut(): Generator<Solid> {
     if (this.doorShut) yield this.door;
     if (this.gateShut && this.gate) yield this.gate;
+    if (this.domeShut) yield* this.dome;
   }
 
   /** The squares that can be walked to from this one in a single step. */

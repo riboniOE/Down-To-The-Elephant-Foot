@@ -469,6 +469,7 @@ const SKY_VERTEX = `varying vec3 dir; void main() {
   dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`;
 const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor; uniform float aside; uniform float yellow;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float scatter(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -483,7 +484,7 @@ void main() {
   float cloud = noise(p) * 0.55 + noise(p * 2.3 + 7.0) * 0.3 + noise(p * 5.1) * 0.15;
   c = mix(c, c * 0.4 + vec3(0.02, 0.025, 0.02), smoothstep(0.42, 0.75, cloud) * smoothstep(0.02, 0.2, h));
   // On the night of the accident the sky was clear and black, and lit from below.
-  vec3 stars = vec3(step(0.9975, hash(floor(d.xz / (h + 0.3) * 170.0)))) * 0.5 * smoothstep(0.1, 0.4, h);
+  vec3 stars = vec3(step(0.9975, scatter(floor(d.xz / (h + 0.3) * 170.0)))) * 0.5 * smoothstep(0.1, 0.4, h);
   c = mix(c, vec3(0.012, 0.02, 0.034) + stars + vec3(0.30, 0.13, 0.05) * pow(glow, 5.0), dark);
   // A pale column stands over the reactor.
   float beam = exp(-pow((r.x / max(-r.y, 0.05) + aside) * 34.0, 2.0)) * step(r.y, 0.0) * (1.0 - h);

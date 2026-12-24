@@ -42,7 +42,7 @@ export type GameEvent =
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
-  | { type: 'siren' | 'night' | 'day' }
+  | { type: 'siren' | 'night' | 'day' | 'flash' }
   /** Off the ground, and back on it after a jump. A long fall ends with `landed` instead. */
   | { type: 'jump' | 'touchdown' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
@@ -178,6 +178,11 @@ export class World {
   beacons: { x: number; z: number; y: number; on: boolean }[] = [];
   /** Camps and buildings where the player has been. */
   visited: number[] = [];
+  /** Flashes of the night that have been seen, and for how much longer the present one lasts. */
+  flashes = 0;
+  private flashing = 0;
+  /** Seconds since the hag that knows the player got up. */
+  known = 0;
   /** Seconds since the player last took a step. */
   still = 0;
   /** The night shift: who has spoken to the player already, and when each spoke last. */
@@ -275,6 +280,7 @@ export class World {
     this.awake = !level.source.town;
     this.beacons = level.beacons.map(({ x, z, y }) => ({ x, z, y, on: false }));
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
+    if (level.source.knows) this.spawn(...level.source.knows, 'hag').mood = 'calm';
     for (const { kind, x, z, y: at } of level.entities) {
       const y = at ?? this.terrain.floorAt(x, z);
       if (kind === 'monster') this.spawn(x, z, 'likho', y);
@@ -332,7 +338,9 @@ export class World {
     // A new day, unless the Minute has stopped the clock.
     const plan = this.level.source.night;
     if (plan?.stays) this.night = this.restless();
-    else if (plan) this.night = this.artefact.taken ? { phase: 'dark', timer: Infinity, count: 1 } : { phase: 'day', timer: plan.first, count: 1 };
+    else if (plan) this.night = this.artefact.taken ? { phase: 'dark', timer: Infinity, count: 1 } : { phase: 'day', timer: plan.first, count: this.reached > (plan.waits ?? -1) ? 1 : 0 };
+    if (this.night?.count) this.flashes = plan?.flashes?.length ?? 0;
+    if (this.night) this.terrain.domeShut &&= !this.dark;
     // The button opens the door for good.
     if (this.level.inside && this.artefact.taken) {
       this.door.opening = true;
@@ -807,20 +815,33 @@ export class World {
   private updateNight(dt: number): void {
     const { night } = this, plan = this.level.source.night;
     if (!night || !plan) return;
-    night.timer -= dt;
-    if (night.timer <= 0) {
+    if (this.reached >= (plan.waits ?? 0)) night.timer -= dt;
+    this.flashing = Math.max(0, this.flashing - dt);
+    if (night.phase === 'dark' && night.count === 0 && !plan.stays && !this.flashing) { night.phase = 'day'; night.timer = plan.first * 0.6; }
+    else if (night.timer <= 0 && night.phase === 'day' && !night.count && this.flashes < (plan.flashes?.length ?? 0)) {
+      // The night shows through for a moment, before it comes for the first time.
+      this.flashing = night.timer = plan.flashes![this.flashes++];
+      night.phase = 'dark';
+      this.look = 0;
+      this.events.push({ type: 'flash' });
+    } else if (night.timer <= 0) {
       if (night.phase === 'day') { night.phase = 'siren'; night.timer = plan.siren; this.events.push({ type: 'siren' }); }
       else if (night.phase === 'siren') this.fallDark(plan.dark);
       else { night.phase = 'day'; night.timer = plan.day; this.events.push({ type: 'day' }); }
     }
     this.look -= dt;
+    if (this.level.source.plant) this.terrain.domeShut = !this.dark;
     if (this.look > 0) return;
     this.look = 0.1;
-    const { x, z } = this;
+    const { x, z } = this, { domeShut } = this.terrain;
+    // The dome throws no shadow on a night when it was not built yet.
+    this.terrain.domeShut = false;
     this.shaded = !this.terrain.canSee(x, this.y + 1.2, z, plan.at[0], this.level.ground.at(...plan.at) + plan.y, plan.at[1]);
+    this.terrain.domeShut = domeShut;
   }
 
   private fallDark(seconds: number): void {
+    this.terrain.domeShut = false;
     this.night = { phase: 'dark', timer: seconds, count: this.night!.count + 1 };
     this.look = 0;
     this.events.push({ type: 'night' });
@@ -1289,7 +1310,7 @@ export class World {
       // It goes on running for a while, or it would tremble at the edge of its distance.
       if (d < RULES.shy.near || m.hp < 60) m.timer = 2.4;
       if (m.timer > 0 && d < RULES.shy.far) { dx = (m.x - this.x) / (d || 1); dz = (m.z - this.z) / (d || 1); ({ speed } = RULES.shy); }
-    } else if (this.escape && this.escape.home < 0 && this.escape.clock > 9 + (m.id % 5)) {
+    } else if (m.kind !== 'hag' && this.escape && this.escape.home < 0 && this.escape.clock > 9 + (m.id % 5)) {
       dx = m.x - rx; dz = m.z - rz;
       const l = Math.hypot(dx, dz) || 1, veer = ((m.id % 7) - 3) * 0.12;
       [dx, dz] = [dx / l - (dz / l) * veer, dz / l + (dx / l) * veer];
@@ -1300,6 +1321,9 @@ export class World {
       m.x = to.x; m.z = to.z;
       m.moving = true;
       m.yaw = turn(m.yaw, Math.atan2(-dx, -dz), 8 * dt);
+    } else if (m.kind === 'hag') {
+      if (this.known || (d < 13 && this.terrain.canSee(m.x, m.y + 1.5, m.z, this.x, this.y + 1.6, this.z))) this.known += dt;
+      if (this.known) m.yaw = turn(m.yaw, Math.atan2(-(this.x - m.x), -(this.z - m.z)), 3 * dt);
     } else if (m.mood === 'calm') m.yaw = turn(m.yaw, Math.atan2(-(rx - m.x), -(rz - m.z)), 1.6 * dt);
     else if (d < 70) m.yaw = turn(m.yaw, Math.atan2(-(this.x - m.x), -(this.z - m.z)), 3 * dt);
   }
