@@ -102,6 +102,10 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What the night shift says, and the exit signs | `GHOSTS` and `EXITS` in `src/level/inside.ts` |
 | How that plan, and those of the factory, the sewers and the station, become walls and floors | `src/level/rooms.ts` |
 | What the inside of the plant and the sewers look like | `src/render/inside.ts`, `src/render/insideTextures.ts` |
+| Rooms and lamps of the last chapters, eight and nine | `src/level/defence.ts`, `src/level/dome.ts`, `src/level/end.ts` |
+| Their rules: rescue team, plates, the run | `src/sim/defence.ts`, `src/sim/domeWork.ts`, `src/sim/lastRun.ts` (timing in `TEAM`, `WORK` and `RUN`) |
+| What is said in them | `src/story/defence.ts`, `src/story/dome.ts`, `src/story/end.ts` |
+| What only they show, and the two closing films | `src/render/finale.ts`, `src/render/guard.ts`, `src/render/outside.ts` |
 | Which chapters there are, and their order | `src/chapters.ts` |
 | How map data becomes a city | `src/level/city.ts` |
 | Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
@@ -196,6 +200,8 @@ The small hole in the dome is invented. The exact shape of both, the west end of
 Chapter seven uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
 and the place of the Foot follow published descriptions. The size and shape of most rooms, the stairs, the ladder and the flooded corridors
 are our own guess. [docs/STORY.md](docs/STORY.md) lists which is which.
+
+The chapters after it are invented. Only the size of the dome (108 metres high, 162 long, 257 wide) and the two cranes under its roof are true.
 
 Land heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), made from SRTM data courtesy of the
 U.S. Geological Survey.
