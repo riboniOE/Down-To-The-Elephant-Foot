@@ -1,6 +1,6 @@
 # Story plan
 
-All five chapters are built. Chapters I, III and IV are outdoors; chapter II goes through the sewers, and chapter V inside the plant.
+Seven chapters are built. Chapters I, V and VI are outdoors; the others go through the factory, the sewers, the station and the plant.
 
 **Premise.** Forty years ago reactor four opened, and something answered. The Zone around it is full of artefacts that
 all hum the same note. The note comes from the Elephant's Foot, the mass of melted core under the reactor.
@@ -8,17 +8,19 @@ You are Sapper, in salvaged power armour. Vera talks to you by radio from outsid
 
 | Chapter | Place | What happens |
 | --- | --- | --- |
-| I. The Dead City (built) | The real city of Pripyat, inside nine of its buildings, and the gatehouse of the Jupiter factory | The helicopter tries to land on the square, fails and flees, and leaves you far outside at the stone sign. You walk in like every visitor: sign, bridge, checkpoint, Lenin Avenue, square. Switch on seven listening posts, in the hospital, the cinema, the hotel, the Palace of Culture, the pool, the school and at the stadium. Then the Everember unfolds by the Ferris wheel. Take it, and use its endless current to drag the lid off the storm drain under the wheel. That takes a while and is loud. The shaft is full of concrete. Vera leads you west to the Jupiter factory, where the way out is. You put the stone to the switch box of the gate, and the whole town wakes: lamps, loudspeakers, a siren. A green cloud comes, and you run for the gate. For now a shaft under the factory leads on to chapter II, until the chapter inside the factory is built |
-| II. Under the Wheel (built) | The storm sewers below Pripyat | Vera's voice breaks off. Black water stands to the waist, and what lives in it hunts by ear. Open two valves, one past the camp of an earlier expedition and one in an air-raid shelter, then turn the great sluice in the pump hall. The water runs off and the way south is free. The Zone has folded the tunnel: a kilometre and a half is over in ten minutes. A ladder leads up to a manhole |
-| III. The Red Forest (built) | The real avenue south of Pripyat, the railway bridge and the Red Forest | You push the lid aside and climb out onto the road. Behind you the sewer has fallen in, so from here you go over ground. No radio. The first voice that answers is not Vera: it leads you to a second artefact, the Hush, and into the heating main that runs to the plant |
-| IV. Block Four (built) | The yards of the power plant, around the shelter over reactor four | The Zone repeats the night of the explosion. A siren sounds, the shelter is gone, and the open reactor burns whoever its light falls on. The door of the turbine hall was open only that night, so you take a third artefact, the Minute, which makes the night stay |
-| V. The Foot (built) | Inside the plant: from the turbine hall down to the corridors under the reactor | The Minute keeps you in the night until you press AZ-5, the red button in Control Room 4. That breaks it, and night and day take turns again. Climb to the reactor hall, let go into the shaft, follow the hardened melt to the Foot, and choose what to do with the stones |
+| I. The Dead City (built) | The real city of Pripyat, inside nine of its buildings, and the gatehouse of the Jupiter factory | The helicopter tries to land on the square, fails and flees, and leaves you far outside at the stone sign. You walk in like every visitor: sign, bridge, checkpoint, Lenin Avenue, square. Switch on seven listening posts, in the hospital, the cinema, the hotel, the Palace of Culture, the pool, the school and at the stadium. Then the Everember unfolds by the Ferris wheel. Take it, and use its endless current to drag the lid off the storm drain under the wheel. That takes a while and is loud. The shaft is full of concrete. Vera leads you west to the Jupiter factory, where the way out is. You put the stone to the switch box of the gate, and the whole town wakes: lamps, loudspeakers, a siren. A green cloud comes, and you run for the gate. |
+| II. Jupiter Factory (built) | The real Jupiter works, and a laboratory below them that is our own guess | The gate has fallen shut and cannot be opened again. Close the three shutters of the workshop by hand, or the cloud comes in. A Likho hides in the corner, and does nothing until it is shot. Give current to the switchboard: the belts start, and forty recorders without tapes say the same thing. Two switches open the locked wing. There the lamp of the suit fails, and Sapper crosses three rooms without light and touches no wall. A lift goes down to the laboratory, where three tapes of the doctor tell what became of Vera's expedition, and who took the one good suit. Nobody has to listen to them. Then the cloud breaks in, and the drain in the washroom is the way down |
+| III. Under the City (built) | The storm sewers from the Jupiter factory to the railway, at their real distance of 1.4 km | Vera's voice breaks off. Black water stands to the waist, and what lives in it hunts by ear. Open two valves, one past the camp of an earlier expedition, where one bedroll is tied shut, and one in an air-raid shelter, then turn the great sluice in the pump hall. The water runs off and the way south is free. On the long way somebody else's steps answer yours. A ladder leads up to the railway |
+| IV. Yaniv Station (built) | Yaniv, the station of Pripyat, with its real tracks. That it lies in a covered cutting is invented | No radio. Two trains have met at walking pace. The way leads through a long train with warm tea on its tables, past 48 windows and 47 reflections. The loudspeakers announce a train that does not come, and call Sapper by name. Give current to the signal room, turn two sets of points by hand, and hear a voice that has no static and is not Vera. Start the shunting engine, hold out while the train moves onto the siding, and leave through the tunnel mouth |
+| V. The Red Forest (built) | The real railway from Yaniv to the bridge, the bridge and the Red Forest | Out of the tunnel and 900 metres along the rails, then up the bank and over the bridge you have crossed before. The green cloud stands over the city and does not cross the railway. The first voice that answers is not Vera: it leads you to a second artefact, the Hush. The real Vera gets through once, and is cut off. Then into the heating main, which does not run to Block Four but south |
+| VI. Block Four (built) | The north side of the power plant, and the yards around reactor four under the steel dome of 2016 | Every way through the dome is shut, and a small hole high up lets the Zone out. Then the night of the explosion shows through, for one second and for three, and at last it comes with a siren: no dome, no shelter, only the open reactor, which burns whoever its light falls on. Go through the wall while it has not been built yet. The door of the turbine hall was open only that night, so you take a third artefact, the Minute, which makes the night stay |
+| VII. The Foot (built) | Inside the plant: from the turbine hall down to the corridors under the reactor | The Minute keeps you in the night until you press AZ-5, the red button in Control Room 4. That breaks it, and night and day take turns again. Climb to the reactor hall, let go into the shaft, follow the hardened melt to the Foot, and choose what to do with the stones |
 
 **What the stones are.** Three wishes of the night shift, which the Zone granted: current that does not run down (the
-Everember), an alarm that falls silent (the Hush), and one more minute (the Minute). At the Foot you give them back, or
-you keep them and go further down. Each choice has its own ending.
+Everember), an alarm that falls silent (the Hush), and one more minute (the Minute). At the Foot you return them, or
+you keep them and stay. Each choice has its own ending.
 
-**Chapter V, the way down**
+**Chapter VII, the way down**
 
 | Place | Height | Known from sources | Our guess |
 | --- | --- | --- | --- |
@@ -44,6 +46,7 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - A radio without static is not a radio. What speaks clearly in the Zone is not a friend.
 - The Hush halves the radiation, and swallows every sound of warning.
 - The Leshy, keeper of the forest, comes from Slavic folklore too. It looks like a dead tree and moves only while nobody watches it.
+- The steel dome was built in 2016, so in the returning night it is not there. By day nobody passes its walls.
 - In the returning night, shadow is life. Whatever hides you from the open reactor saves you.
 - The Minute makes one minute stay. It keeps a door open, and everything else of that night with it.
 - The Nochnitsa, a night hag from Slavic folklore, is a heap of ash by day and gets up when the night returns.
@@ -58,7 +61,7 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - The Anchutka is a small imp of the marshes, without heels. It is full of gas, and bursts next to you or when it is shot.
 - Weapons are home-made from what the town left behind: the Gvozd (nail) coil rifle, the Kuvalda (sledgehammer) scatter gun, the Groza
   (thunderstorm) arc thrower, and the Samovar (tea urn), which throws an anomaly in a jar. The Kuvalda and the Groza lie in chapter I, the
-  Samovar in chapter III. Later chapters begin with what was found before.
+  Samovar in chapter V. Later chapters begin with what was found before.
 - Names, creatures and artefacts are our own. Fallout, S.T.A.K.E.R. and Roadside Picnic are inspirations, not sources to copy.
 - The Vodyanoy, a water spirit from Slavic folklore, is blind. It lies in flooded rooms and swims to whatever is loud: a sprint, a shot or a thrown bolt.
 - Figures of light are the night shift, still at work. They harm nobody and carry no real names. They speak to whoever comes near, answer

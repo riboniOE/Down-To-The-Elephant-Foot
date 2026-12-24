@@ -8,6 +8,7 @@ import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
+import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ARC, ARMS, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
 
 export interface Controls {
@@ -21,6 +22,8 @@ export interface Controls {
   bolt: boolean;
   reload: boolean;
   use: boolean;
+  /** The other answer, where there is a choice. */
+  keep?: boolean;
   /** Changes to the next weapon, or to the one with this number, counted from 1. */
   swap: boolean;
   pick: number;
@@ -45,10 +48,13 @@ export type GameEvent =
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
-  | { type: 'siren' | 'night' | 'day' }
+  | { type: 'siren' | 'night' | 'day' | 'flash' }
   /** Off the ground, and back on it after a jump. A long fall ends with `landed` instead. */
   | { type: 'jump' | 'touchdown' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
+  /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
+  | { type: 'switch' | 'task'; id: string }
+  | { type: 'gate'; index: number; open: boolean }
   /** A listening post has been switched on. */
   | { type: 'beacon'; index: number }
   | { type: 'splash' | 'gurgle'; at: Point }
@@ -131,6 +137,8 @@ export const RULES = {
   /** How far each noise carries to it, in metres. */
   loud: { walk: 2.6, sprint: 15, bolt: 15, crush: 22 },
   climbSpeed: 6.4,
+  /** A goods lift that has not been oiled for forty years. */
+  liftSpeed: 1.2,
   /** Water deeper than this slows the player down, to this part of the usual speed. */
   deep: 0.6,
   wade: 0.72,
@@ -170,7 +178,7 @@ export const RULES = {
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed'>
+type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed' | 'tasks'>
   & { health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
@@ -188,6 +196,16 @@ export class World {
   beacons: { x: number; z: number; y: number; on: boolean }[] = [];
   /** Camps and buildings where the player has been. */
   visited: number[] = [];
+  /** Flashes of the night that have been seen, and for how much longer the present one lasts. */
+  flashes = 0;
+  private flashing = 0;
+  /** Seconds since the hag that knows the player got up. */
+  known = 0;
+  /** For how long the light of the reactor has shone on the player without a break, and whether that ended well once. */
+  private lit = 0;
+  spared = false;
+  /** Seconds since the player last took a step. */
+  still = 0;
   /** The night shift: who has spoken to the player already, and when each spoke last. */
   ghosts: { x: number; z: number; met: boolean; spoke: number }[] = [];
   readonly door: { x: number; z: number; open: number; opening: boolean };
@@ -216,6 +234,8 @@ export class World {
   sealed = false;
   /** From the moment the switch box of the factory gets its current. */
   escape: Escape | null = null;
+  /** How far the player has come in a list of tasks. */
+  tasks: Tasks | null = null;
   /** What was faster than the player. */
   lateBy: 'cloud' | 'charge' | 'light' | null = null;
   /** The rules of a last chapter, where the usual ones end. */
@@ -281,10 +301,16 @@ export class World {
     this.artefact = { x: artefact[0], z: artefact[1], taken: false };
     this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
     this.exit = level.exit;
+    if (level.source.tasks) {
+      this.tasks = begin();
+      setGates(this, true);
+      for (const [hx, hz] of level.source.tasks.hiders ?? []) this.spawn(hx, hz).mood = 'calm';
+    }
     this.ghosts = (level.inside?.plan.ghosts ?? []).map(({ at: [x, z] }) => ({ x, z, met: false, spoke: -99 }));
     this.awake = !level.source.town;
     this.beacons = level.beacons.map(({ x, z, y }) => ({ x, z, y, on: false }));
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
+    if (level.source.knows) this.spawn(...level.source.knows, 'hag').mood = 'calm';
     for (const { kind, x, z, y: at } of level.entities) {
       const y = at ?? this.terrain.floorAt(x, z);
       if (kind === 'monster') this.spawn(x, z, 'likho', y);
@@ -325,9 +351,9 @@ export class World {
 
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, suit } = this;
+    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, suit } = this;
     this.saved = structuredClone({
-      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed,
+      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks,
       // A checkpoint in hopeless shape would be a trap.
       arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
@@ -352,7 +378,9 @@ export class World {
     // A new day, unless the Minute has stopped the clock.
     const plan = this.level.source.night;
     if (plan?.stays) this.night = this.restless();
-    else if (plan) this.night = this.artefact.taken ? { phase: 'dark', timer: Infinity, count: 1 } : { phase: 'day', timer: plan.first, count: 1 };
+    else if (plan) this.night = this.artefact.taken ? { phase: 'dark', timer: Infinity, count: 1 } : { phase: 'day', timer: plan.first, count: this.reached > (plan.waits ?? -1) ? 1 : 0 };
+    if (this.night?.count) this.flashes = plan?.flashes?.length ?? 0;
+    if (this.night) this.terrain.domeShut &&= !this.dark;
     // The button opens the door for good.
     if (this.level.inside && this.artefact.taken) {
       this.door.opening = true;
@@ -360,6 +388,7 @@ export class World {
       this.terrain.doorShut = false;
     }
     if (this.sealed) this.openLid();
+    if (this.tasks) setGates(this, true);
     for (const m of this.monsters) delete m.heard;
     // Give the player a moment before anything is close enough to strike.
     this.monsters = this.monsters.filter((m) => m.state === 'dead' || m.mood === 'calm' || this.distance(m) > 12);
@@ -378,7 +407,7 @@ export class World {
 
   /** Walking distance to the player from everywhere near, worked out only when a creature asks for the way. */
   private get toPlayer(): Int16Array {
-    const key = `${this.terrain.cellAt(this.x, this.z, this.y)}/${this.terrain.doorShut}`;
+    const key = `${this.terrain.cellAt(this.x, this.z, this.y)}/${this.terrain.doors}`;
     if (key !== this.distancesKey) {
       this.distancesKey = key;
       this.distances = this.terrain.distancesTo(this.x, this.z, this.anomalies, 130, this.y, this.distances);
@@ -389,7 +418,7 @@ export class World {
   /** How many listening posts are switched on. */
   get tuned(): number { return this.beacons.filter((b) => b.on).length; }
   /** Until all of them are, the artefact stays folded out of sight. */
-  get hidden(): boolean { return this.tuned < this.beacons.length; }
+  get hidden(): boolean { return !!this.tasks || this.tuned < this.beacons.length; }
 
   /** The time of day after a checkpoint in a chapter that began at night. */
   private restless(): World['night'] {
@@ -409,11 +438,11 @@ export class World {
 
   private checkpoints(): void {
     if (this.act) { if (this.act.stage > this.reached) { this.reached = this.act.stage; this.save(); } return; }
-    if (this.beacons.length) this.explore();
-    const { last } = this, here = this.beacons.length && !(this.level.inside && this.artefact.taken) ? this.tuned + this.visited.length : this.level.source.stage(this.x, this.z);
+    if (this.beacons.length || this.tasks) this.explore();
+    const { last } = this, here = this.tasks ? this.tasks.step + this.visited.length : this.beacons.length && !(this.level.inside && this.artefact.taken) ? this.tuned + this.visited.length : this.level.source.stage(this.x, this.z);
     const done = this.artefact.taken ? Math.max(last, here) + (this.sealed ? 1 + this.visited.filter((n) => n >= 200).length : 0) : here;
-    // There is no going back to the middle of the run.
-    if (this.escape) return;
+    // There is no going back to the middle of the run, nor into a lift that has left.
+    if (this.escape || this.ride) return;
     // Nobody should wake up in the light of the reactor.
     if (this.dark && !this.shaded) return;
     if (done <= this.reached || this.anomalies.some((a) => this.distance(a) < 6)) return;
@@ -425,6 +454,7 @@ export class World {
   get goal(): { x: number; z: number; y?: number } {
     if (this.act) return this.act.goal;
     if (this.sealed) return this.refuge;
+    if (this.tasks) return goalOf(this);
     if (!this.artefact.taken) {
       const post = this.beacons.find((b) => !b.on);
       if (post) return post;
@@ -452,7 +482,7 @@ export class World {
   get guide(): { x: number; z: number } {
     const { goal } = this;
     if (!this.level.inside && !this.level.houses?.length) return goal;
-    const key = `${goal.x},${goal.z},${this.terrain.doorShut},${this.terrain.gateShut}`;
+    const key = `${goal.x},${goal.z},${this.terrain.doors}`;
     if (key !== this.routeKey) { this.routeKey = key; const { door } = this.level;
       // The door of the station is shut, so the way ends in front of it.
       const [gx, gz] = goal === this.door && !this.level.inside && !this.level.source.drain ? [door.x + Math.sin(door.turn) * 3, door.z + Math.cos(door.turn) * 3] : [goal.x, goal.z];
@@ -547,21 +577,21 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | 'out' | 'box' | 'act' | null {
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'act' | null {
     if (this.ride || this.act?.film) return null;
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (this.act) return this.act.prompt ? 'act' : this.ladder ? 'climb' : this.notes.some((n) => !n.read && near(n)) ? 'note' : null;
     if (this.sealed && !this.escape) { const [x, z] = this.level.source.escape!.box.at; if (this.distance({ x, z }) < 2.6) return 'box'; }
+    if (switchAt(this)) return 'switch';
     if (!this.artefact.taken && !this.hidden && this.distance(this.artefact) < 2.2) return 'artefact';
     if (this.beacons.some((b) => !b.on && near(b))) return 'beacon';
-    if (!this.door.opening && near(this.door)) return 'door';
+    if (!this.tasks && !this.door.opening && near(this.door)) return 'door';
     const plan = this.level.inside?.plan;
     if (plan) {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
       if (this.ladder) return 'climb';
       if (plan.finale && at(plan.finale.give, 1.9)) return 'give';
-      if (plan.finale && at(plan.finale.keep, 2.8)) return 'keep';
-      if (plan.out && this.door.opening && at(plan.out, 1.9)) return 'out';
+      if (plan.out && (this.door.opening || finished(this)) && at(plan.out, 1.9)) return 'out';
     }
     if (this.notes.some((n) => !n.read && near(n))) return 'note';
     if (this.asked >= 0) return 'talk';
@@ -601,7 +631,7 @@ export class World {
   get dark(): boolean { return this.night?.phase === 'dark'; }
 
   /** Height above the floor of the turbine hall, as the signs in the plant count it. */
-  get mark(): number { return this.y; }
+  get mark(): number { const r = this.ride; return r?.link.kind === 'lift' ? r.from.y + (r.link.down - r.from.y) * Math.min(1, r.time / this.span(r)) : this.y; }
 
   /** Whether the open reactor shines on the player. */
   get burning(): boolean { return this.dark && !this.shaded; }
@@ -651,6 +681,7 @@ export class World {
     if (this.ride) return;
     this.updateNight(dt);
     if (c.use) this.use();
+    else if (c.keep && this.usable === 'give') this.ending = 'keep';
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);
     this.updateBolts(dt);
     this.updateJars(dt);
@@ -662,7 +693,8 @@ export class World {
     this.hail();
     this.lookAround(dt);
     this.wander(dt);
-    const cloud = this.escape ? runForIt(this, dt) : 0;
+    if (this.tasks) runTasks(this, dt);
+    const cloud = this.escape ? runForIt(this, dt) : this.level.source.tasks?.dose?.(this) ?? 0;
     this.updateSuit(dt, cloud);
     this.checkpoints();
 
@@ -695,6 +727,9 @@ export class World {
     this.z = to.z;
     const moved = Math.hypot(to.x - from.x, to.z - from.z);
     this.speed = moved / dt;
+    if (this.burning) this.lit += dt;
+    else { if (this.lit > 3) this.spared = true; this.lit = 0; }
+    this.still = this.speed < 0.2 ? this.still + dt : 0;
     this.stand(dt);
     // The long road into the town may be run without paying for it, and the town pays for the way out.
     if (this.sprinting && moved > 0 && this.awake && !this.escape) this.suit.drain(2.5 * dt);
@@ -794,15 +829,19 @@ export class World {
     if (link) this.leave(link);
   }
 
-  private leave(link: Link): void {
+  leave(link: Link): void {
     this.ride = { link, time: 0, from: { x: this.x, y: this.y, z: this.z } };
     this.speed = this.drop = this.wish = 0;
     this.sprinting = this.airborne = this.perched = false;
-    this.events.push({ type: link.kind === 'climb' ? 'climb' : 'fall' });
+    if (link.kind !== 'lift') this.events.push({ type: link.kind === 'climb' ? 'climb' : 'fall' });
   }
 
-  /** Climbs or falls to another floor. */
+  /** Seconds that a lift is on its way. */
+  private span({ link, from }: NonNullable<World['ride']>): number { return Math.abs(link.down - from.y) / RULES.liftSpeed; }
+
+  /** Climbs, falls or rides to another floor. */
   private travel(dt: number): void {
+    if (this.ride!.link.kind === 'lift') { this.descend(dt); return; }
     const { link, from } = this.ride!, { kind, at, to, down } = link, high = Math.abs(down - from.y);
     const all = kind === 'climb' ? high / RULES.climbSpeed : Math.sqrt((2 * high) / RULES.gravity);
     const before = this.ride!.time, time = Math.min(all, before + dt), k = time / all;
@@ -830,6 +869,17 @@ export class World {
     this.checkpoints();
   }
 
+  /** In a lift nothing seems to move. Half way down one cabin takes the place of the other. */
+  private descend(dt: number): void {
+    const ride = this.ride!, { link: { at, to, down }, from } = ride, all = this.span(ride);
+    ride.time += dt;
+    if (ride.time > all / 2 && this.y !== down) { this.x = from.x + to[0] - at[0]; this.z = from.z + to[1] - at[1]; this.y = down; }
+    if (ride.time < all) return;
+    this.ride = null;
+    setGates(this);
+    this.checkpoints();
+  }
+
   /** Tells the blind ones where something was loud. */
   private noise(p: { x: number; z: number }, reach: number): void {
     let dist: Int16Array | null = null;
@@ -848,20 +898,33 @@ export class World {
   private updateNight(dt: number): void {
     const { night } = this, plan = this.level.source.night;
     if (!night || !plan) return;
-    night.timer -= dt;
-    if (night.timer <= 0) {
+    if (this.reached >= (plan.waits ?? 0)) night.timer -= dt;
+    this.flashing = Math.max(0, this.flashing - dt);
+    if (night.phase === 'dark' && night.count === 0 && !plan.stays && !this.flashing) { night.phase = 'day'; night.timer = plan.first * 0.6; }
+    else if (night.timer <= 0 && night.phase === 'day' && !night.count && this.flashes < (plan.flashes?.length ?? 0)) {
+      // The night shows through for a moment, before it comes for the first time.
+      this.flashing = night.timer = plan.flashes![this.flashes++];
+      night.phase = 'dark';
+      this.look = 0;
+      this.events.push({ type: 'flash' });
+    } else if (night.timer <= 0) {
       if (night.phase === 'day') { night.phase = 'siren'; night.timer = plan.siren; this.events.push({ type: 'siren' }); }
       else if (night.phase === 'siren') this.fallDark(plan.dark);
       else { night.phase = 'day'; night.timer = plan.day; this.events.push({ type: 'day' }); }
     }
     this.look -= dt;
+    if (this.level.source.plant) this.terrain.domeShut = !this.dark;
     if (this.look > 0) return;
     this.look = 0.1;
-    const { x, z } = this;
+    const { x, z } = this, { domeShut } = this.terrain;
+    // The dome throws no shadow on a night when it was not built yet.
+    this.terrain.domeShut = false;
     this.shaded = !this.terrain.canSee(x, this.y + 1.2, z, plan.at[0], this.level.ground.at(...plan.at) + plan.y, plan.at[1]);
+    this.terrain.domeShut = domeShut;
   }
 
   private fallDark(seconds: number): void {
+    this.terrain.domeShut = false;
     this.night = { phase: 'dark', timer: seconds, count: this.night!.count + 1 };
     this.look = 0;
     this.events.push({ type: 'night' });
@@ -870,6 +933,7 @@ export class World {
   private use(): void {
     const target = this.usable;
     if (target === 'act') this.act!.use();
+    else if (target === 'switch') flip(this);
     else if (target === 'box') wakeTown(this);
     else if (target === 'artefact') {
       this.artefact.taken = true;
@@ -885,8 +949,8 @@ export class World {
       if (plan) this.fallDark(plan.stays ? plan.dark : Infinity);
     } else if (target === 'climb') {
       this.leave(this.ladder!);
-    } else if (target === 'give' || target === 'keep') {
-      this.ending = target;
+    } else if (target === 'give') {
+      this.ending = 'give';
     } else if (target === 'out') {
       this.left = true;
     } else if (target === 'door') {
@@ -1099,7 +1163,7 @@ export class World {
   /** Close enough to hear a shot, and not behind the walls of another floor. */
   private near(m: Monster): boolean { return this.distance(m) < (this.level.inside ? 15 : 24) && Math.abs(m.y - this.y) < (this.level.inside ? 6 : 2.5); }
 
-  private wake(m: Monster): void {
+  wake(m: Monster): void {
     m.state = 'chase';
     if (m.kind === 'khort') {
       // One howls, and the whole pack comes.
@@ -1332,7 +1396,7 @@ export class World {
       // It goes on running for a while, or it would tremble at the edge of its distance.
       if (d < RULES.shy.near || m.hp < 60) m.timer = 2.4;
       if (m.timer > 0 && d < RULES.shy.far) { dx = (m.x - this.x) / (d || 1); dz = (m.z - this.z) / (d || 1); ({ speed } = RULES.shy); }
-    } else if (this.escape && this.escape.home < 0 && this.escape.clock > 9 + (m.id % 5)) {
+    } else if (m.kind !== 'hag' && this.escape && this.escape.home < 0 && this.escape.clock > 9 + (m.id % 5)) {
       dx = m.x - rx; dz = m.z - rz;
       const l = Math.hypot(dx, dz) || 1, veer = ((m.id % 7) - 3) * 0.12;
       [dx, dz] = [dx / l - (dz / l) * veer, dz / l + (dx / l) * veer];
@@ -1343,6 +1407,9 @@ export class World {
       m.x = to.x; m.z = to.z;
       m.moving = true;
       m.yaw = turn(m.yaw, Math.atan2(-dx, -dz), 8 * dt);
+    } else if (m.kind === 'hag') {
+      if (this.known || (d < 13 && this.terrain.canSee(m.x, m.y + 1.5, m.z, this.x, this.y + 1.6, this.z))) this.known += dt;
+      if (this.known) m.yaw = turn(m.yaw, Math.atan2(-(this.x - m.x), -(this.z - m.z)), 3 * dt);
     } else if (m.mood === 'calm') m.yaw = turn(m.yaw, Math.atan2(-(rx - m.x), -(rz - m.z)), 1.6 * dt);
     else if (d < 70) m.yaw = turn(m.yaw, Math.atan2(-(this.x - m.x), -(this.z - m.z)), 3 * dt);
   }

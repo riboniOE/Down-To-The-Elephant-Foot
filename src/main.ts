@@ -124,7 +124,8 @@ async function pass(): Promise<void> {
   await seconds(0.7);
   $('passageDone').textContent = `End of ${from.title}`;
   const done = (game.world.ending && from.story.endings?.[game.world.ending]) || from.story.ending;
-  const text = to.source.act && !from.leads ? `${done}\n\n${to.story.opening}` : done;
+  // What follows from the choice at the Foot has been said by then.
+  const text = from.leads ? done : `${done}\n\n${to.story.opening}`;
   $('passageText').textContent = text;
   $('passageCount').textContent = tally();
   $('passageNext').textContent = 'Loading';

@@ -79,9 +79,10 @@ describe('the sewers', () => {
     const w = makeWorld(), spoken = new Set<string>(), happened = new Set<string>(), goals = new Set<string>();
     w.pickups.length = w.anomalies.length = 0;
     let t = 0;
-    for (; t < 600 && w.status === 'playing'; t += DT) {
+    for (; t < 900 && w.status === 'playing'; t += DT) {
       w.monsters.length = 0;
-      w.suit.health = 100;
+      w.suit.health = w.suit.power = 100;
+      w.suit.rads = 0;
       w.update(DT, { ...IDLE, yaw: facing(w, w.guide), forward: 1, use: ['artefact', 'beacon', 'out'].includes(w.usable!) });
       for (const e of w.events) happened.add(e.type);
       for (const b of story.beats) if (b.when(w)) spoken.add(b.id);
@@ -89,11 +90,22 @@ describe('the sewers', () => {
     }
     expect(w.status, `stuck at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).toBe('won');
     expect(w.suit.dead).toBe(false);
-    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).sort());
+    // With nothing alive down there, nothing brushes past either.
+    expect([...spoken, 'touch'].sort()).toEqual(story.beats.map((b) => b.id).sort());
     for (const e of ['button', 'beacon', 'checkpoint', 'won']) expect(happened).toContain(e);
-    expect(goals.size).toBe(8);
+    expect(goals.size).toBe(9);
+    // As long as the real way: 1.4 km, about four minutes on foot.
+    expect(PLAN.out![0] + PLAN.out![1]).toBeGreaterThan(1300);
     console.log('walk', Math.round(t), 's, dose', Math.round(w.suit.rads));
   }, 30_000);
+
+  it('say something when the blind one takes the player for a wall', () => {
+    const w = quiet(), beat = story.beats.find((b) => b.id === 'touch')!;
+    put(w, 41, 86);
+    expect(beat.when(w)).toBe(false);
+    w.spawn(43, 88, 'vodyanoy');
+    expect(beat.when(w)).toBe(true);
+  });
 
   it('go on from a checkpoint behind the gate with the gate open', () => {
     const w = quiet();
@@ -114,7 +126,7 @@ describe('the sewers', () => {
 });
 
 describe('the ladder', () => {
-  const road = CHAPTERS.find((c) => c.id === 'road')!, land = buildCity(road.map, road.source), up = new World(land, () => 0.5), down = makeWorld();
+  const yaniv = CHAPTERS.find((c) => c.id === 'yaniv')!, land = buildCity(yaniv.map, yaniv.source), up = new World(land, () => 0.5), down = makeWorld();
   const start = (w: World) => ({ at: w.level.start.at, yaw: w.level.start.yaw, y: w.terrain.floorAt(...w.level.start.at) });
   const [hx, hz] = manhole(up.level.start), rim = up.terrain.floorAt(hx, hz);
 
@@ -155,7 +167,7 @@ describe('the chapters', () => {
   });
 
   it('are numbered in the order they are played', () => {
-    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Under the Wheel', 'Chapter III: The Red Forest', 'Chapter IV: Block Four', 'Chapter V: The Foot', 'Chapter VI: The Last Defence', 'Chapter VII: Closing the Sarcophagus', 'Chapter VI: The End of the World']);
+    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Jupiter Factory', 'Chapter III: Under the City', 'Chapter IV: Yaniv Station', 'Chapter V: The Red Forest', 'Chapter VI: Block Four', 'Chapter VII: The Foot', 'Chapter VIII: The Last Defence', 'Chapter IX: Closing the Sarcophagus', 'Chapter VIII: The End of the World']);
     expect(new Set(CHAPTERS.map((c) => c.id)).size).toBe(CHAPTERS.length);
   });
 

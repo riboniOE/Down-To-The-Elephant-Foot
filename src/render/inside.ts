@@ -5,6 +5,7 @@ import type { Prism, Spot } from '../level/shapes';
 import { seeded } from '../random';
 import type { CityView } from './cityMesh';
 import { insideTexture, type InsideSurface } from './insideTextures';
+import { drawWorks } from './works';
 import { MAT, box, freeze, glow, rod, v, type Scenery } from './scenery';
 import { grain, signTexture } from './textures';
 
@@ -126,7 +127,7 @@ class Sheet {
 
 function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) => Sheet): void {
   const { rooms, faces, roomAt, plan } = inside, { shaft } = plan;
-  const cutOf = (r: PlacedRoom) => (r.top - r.y > 12 ? 2.5 : 1);
+  const cutOf = (r: PlacedRoom) => r.cut ?? (r.top - r.y > 12 ? 2.5 : 1);
   const wall = (f: Face) => {
     const { a, b, n, room } = f, [tw, th] = insideTexture(room.wall).metres, floor = Math.min(room.y, room.stairs?.to ?? room.y);
     // Slime grows only as high as the water stood. Above that the same brick is clean.
@@ -158,7 +159,7 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
       const big = r.top - r.y > 12;
       // The floor ends where the shaft begins, and at the hole that the melt has made.
       const pit = plan.links.some((l) => l.kind === 'drop' && Math.hypot(x + 1 - l.at[0], z + 1 - l.at[1]) < l.r + 1.5 && Math.abs(l.from - r.y) < 0.1);
-      const cut = pit ? 0.5 : big ? 2 : 1;
+      const cut = pit ? 0.5 : big ? 2 : r.cut ?? 1;
       if (!r.stairs) for (let dz = 0; dz < 2; dz += cut) for (let dx = 0; dx < 2; dx += cut) {
         if (pit && inside.isPit(x + dx + cut / 2, z + dz + cut / 2) && plan.links.some((l) => Math.hypot(x + dx + cut / 2 - l.at[0], z + dz + cut / 2 - l.at[1]) < l.r)) continue;
         sheet(r.storey, r.floor).add([x + dx, r.y, z + dz], [cut, 0, 0], [0, 0, cut], [0, 1, 0], cut, flat);
@@ -184,7 +185,7 @@ function buildVault(r: PlacedRoom, roomAt: Inside['roomAt'], out: Sheet): void {
     const across = (b[1] - a[1]) / l, down = -(b[0] - a[0]) / l, n: P3 = alongX ? [0, down, across] : [across, down, 0];
     arc += l;
     const step = at(0, b[0], b[1]).map((c, k) => c - at(0, a[0], a[1])[k]) as P3;
-    out.add(at(0, a[0], a[1]), alongX ? [long, 0, 0] : [0, 0, long], step, n, 1, (p) => {
+    out.add(at(0, a[0], a[1]), alongX ? [long, 0, 0] : [0, 0, long], step, n, r.cut ?? 1, (p) => {
       const s = alongX ? p[0] : p[2], c = (alongX ? p[2] : p[0]) - mid;
       return [s / tw, (before + ((c - a[0]) / (b[0] - a[0] || 1)) * l) / th];
     });
@@ -259,11 +260,12 @@ function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material): void {
   rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
 }
 
-interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }
+export interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }
 
 function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
   const { size = 1 } = prop, { rnd } = kit;
   const mesh = (geometry: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const o = new THREE.Mesh(geometry, m); o.position.y = y; g.add(o); return o; };
+  if (drawWorks(prop, g, kit)) return;
   switch (prop.kind) {
     case 'turbine': {
       const low = kit.surface('hall'), skin = MAT.blue;
@@ -494,6 +496,10 @@ function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
       rod(g, MAT.olive, v(-0.85, 0.16, -0.32), v(-0.85, 0.16, 0.32), 0.13, 0.13, 12);
       box(g, MAT.olive, [1.1, 0.05, 0.74], [0.35, 0.12, 0.02], [0, 0.12, 0]);
       break;
+    case 'tied':
+      rod(g, MAT.olive, v(-0.36, 0.17, 0), v(0.36, 0.17, 0), 0.17, 0.17, 14);
+      for (const x of [-0.2, 0.2]) rod(g, MAT.white, v(x - 0.02, 0.17, 0), v(x + 0.02, 0.17, 0), 0.178, 0.178, 14);
+      break;
     case 'lantern': {
       rod(g, MAT.dark, v(0, 0, 0), v(0, 0.08, 0), 0.09, 0.09, 12);
       rod(g, glow(0xffc070, 1.5), v(0, 0.08, 0), v(0, 0.24, 0), 0.06, 0.06, 12);
@@ -626,6 +632,10 @@ export function buildInsideView(level: Level): CityView {
     m.position.set(l.at[0], y - 0.07, l.at[1]);
     m.userData.when = l.when;
     floors[room.storey].add(m);
+    if (l.far) {
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([l.at[0], y - 0.2, l.at[1]], 3));
+      floors[room.storey].add(new THREE.Points(g, new THREE.PointsMaterial({ map: grain(), color, size: 7, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false })));
+    }
   }
   // Railings around stairs and the shaft.
   for (const p of level.prisms) {

@@ -8,8 +8,12 @@ import { DOME } from './level/dome';
 import { END } from './level/end';
 import { INSIDE, NO_MAP } from './level/inside';
 import { ROAD } from './level/road';
-import roadMap from './level/road-map.json';
+import { ROAD_MAP } from './level/roadMap';
 import { SEWER } from './level/sewer';
+import { JUPITER } from './level/jupiter';
+import { YANIV } from './level/yaniv';
+import { JUPITER_STORY } from './story/jupiter';
+import { YANIV_STORY } from './story/yaniv';
 import { CITY_STORY, INSIDE_STORY, PLANT_STORY, ROAD_STORY, SEWER_STORY, type Story } from './story';
 import { DEFENCE_STORY } from './story/defence';
 import { DOME_STORY } from './story/dome';
@@ -17,8 +21,8 @@ import { END_STORY } from './story/end';
 
 export interface Chapter {
   /** Never changes, because browsers remember it. */
-  id: 'city' | 'sewer' | 'road' | 'plant' | 'inside' | 'defence' | 'dome' | 'end';
-  /** "Chapter II: Under the Wheel". The number comes from the place in the list below. */
+  id: 'city' | 'jupiter' | 'sewer' | 'yaniv' | 'road' | 'plant' | 'inside' | 'defence' | 'dome' | 'end';
+  /** "Chapter II: Under the City". The number comes from the place in the list below. */
   title: string;
   source: LevelSource;
   map: MapData;
@@ -38,9 +42,11 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 /** In the order they are played. To add a chapter, put it where it belongs: numbers and saved progress follow. */
 export const CHAPTERS: Chapter[] = ([
   { id: 'city', source: PRIPYAT, map: PRIPYAT_MAP, story: CITY_STORY, opening: 'flight', flows: true },
+  { id: 'jupiter', source: JUPITER, map: NO_MAP, story: JUPITER_STORY, flows: true },
   { id: 'sewer', source: SEWER, map: NO_MAP, story: SEWER_STORY, opening: 'down', flows: true },
-  { id: 'road', source: ROAD, map: roadMap as MapData, story: ROAD_STORY, opening: 'up' },
-  { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY },
+  { id: 'yaniv', source: YANIV, map: NO_MAP, story: YANIV_STORY, opening: 'up', flows: true },
+  { id: 'road', source: ROAD, map: ROAD_MAP, story: ROAD_STORY, flows: true },
+  { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY, flows: true },
   { id: 'inside', source: INSIDE, map: NO_MAP, story: INSIDE_STORY, flows: true, leads: { give: 'defence', keep: 'end' } },
   { id: 'defence', source: DEFENCE, map: NO_MAP, story: DEFENCE_STORY, flows: true },
   { id: 'dome', source: DOME, map: NO_MAP, story: DOME_STORY, last: true },

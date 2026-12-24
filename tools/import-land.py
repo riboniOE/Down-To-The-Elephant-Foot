@@ -1,10 +1,12 @@
 """
 Fetches the land of the later chapters: the road to the power plant (src/level/road-map.json, chapter three)
-or the plant itself (src/level/plant-map.json, chapter four).
+or the plant itself (src/level/plant-map.json, chapter four). `rails` adds the land west of the road, along the railway
+from Yaniv station (src/level/rails-map.json), which is laid beside the map of the road.
 
     pip install pyarrow shapely numpy pillow
     python tools/import-land.py road
     python tools/import-land.py plant
+    python tools/import-land.py rails
 
 The map comes from OpenStreetMap by way of the Overture Maps releases, which can be read piece by piece.
 Map data (c) OpenStreetMap contributors, Overture Maps Foundation, available under the Open Database License.
@@ -28,16 +30,16 @@ from PIL import Image
 from shapely.geometry import box
 
 AREA_NAME = sys.argv[1] if len(sys.argv) > 1 else ''
-if AREA_NAME not in ('road', 'plant'):
-    sys.exit('Say which land to fetch: road or plant')
+if AREA_NAME not in ('road', 'plant', 'rails'):
+    sys.exit('Say which land to fetch: road, plant or rails')
 PLANT = AREA_NAME == 'plant'
 # The square of Pripyat, and the middle of the chapter in metres east and south of it. For the plant that is reactor four.
-LAT, LON, MIDDLE, REACH = 51.4066, 30.057, (2930, 1890) if PLANT else (1060, 1360), 640
+LAT, LON, MIDDLE, REACH = 51.4066, 30.057, (2930, 1890) if PLANT else (1060, 1360), 1280 if AREA_NAME == 'rails' else 640
 EAST, SOUTH = math.cos(math.radians(LAT)) * 111_320, 111_320
 BUCKET = 'overturemaps-us-west-2'
 WIDTH = {'tertiary': 9, 'residential': 7, 'unclassified': 8, 'living_street': 5, 'service': 4, 'track': 2.8, 'path': 1.6, 'footway': 2.4}
 
-AREA = box(-REACH, -REACH, REACH, REACH)
+AREA = box(-REACH, -440, -640, 440) if AREA_NAME == 'rails' else box(-REACH, -REACH, REACH, REACH)
 lon = lambda x: LON + (x + MIDDLE[0]) / EAST
 lat = lambda z: LAT - (z + MIDDLE[1]) / SOUTH
 
@@ -70,7 +72,7 @@ def points(line):
 
 def lines(shape):
     """The pieces of a line that lie inside the area."""
-    return [points(p) for p in parts(shape.intersection(AREA)) if p.geom_type == 'LineString']
+    return [points(p) for p in parts(shape.intersection(AREA)) if p.geom_type == 'LineString' and not p.is_empty]
 
 
 listing = read(f'https://{BUCKET}.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/').decode()
