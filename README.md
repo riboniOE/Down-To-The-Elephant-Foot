@@ -3,8 +3,8 @@
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl forty years after the explosion.
 The first chapter leads along the real road, past the town sign, through the real city and into its buildings, and ends behind the gate of the Jupiter
 factory. The second goes through that factory and down into its laboratory, the third through the sewers below, and the fourth through Yaniv,
-the railway station of the town. The fifth begins on the real road to the power plant, and the sixth leads around
-reactor four itself. The city, the road and the plant are at true scale. The seventh goes inside the plant, down to the Elephant's Foot.
+the railway station of the town. The fifth follows the real railway to the bridge and the Red Forest, and the sixth leads under the steel dome
+and around reactor four itself. The city, the road and the plant are at true scale. The seventh goes inside the plant, down to the Elephant's Foot.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
 down to the Elephant's Foot under reactor four.
 
@@ -144,7 +144,8 @@ The buildings and streets come from [OpenStreetMap](https://www.openstreetmap.or
 npm run import-map
 ```
 
-`src/level/outskirts-map.json` holds the road into the town and its west with the factory, also for chapter one. `src/level/road-map.json` holds the road to the power plant, for chapter five, and `src/level/plant-map.json` the plant itself,
+`src/level/outskirts-map.json` holds the road into the town and its west with the factory, also for chapter one. `src/level/road-map.json` holds the road to the power plant and
+`src/level/rails-map.json` the railway that leads there from the station, both for chapter five, and `src/level/plant-map.json` the plant itself,
 for chapter six. These are OpenStreetMap data too, read from the
 [Overture Maps](https://docs.overturemaps.org/) releases. To fetch it again you need [Python](https://www.python.org):
 
@@ -154,6 +155,7 @@ pip install pyarrow shapely numpy pillow
 
 ```bash
 python tools/import-land.py road
+python tools/import-land.py rails
 python tools/import-land.py plant
 python tools/import-outskirts.py
 ```
@@ -179,17 +181,17 @@ upstairs lies within those outlines. The rooms, the locked wing, the lift, the b
 In chapter four, the number of tracks, the space between them, their direction and the side on which the station stands follow the map, and so does the distance
 to the railway bridge. The real station lies under the open sky: the covered cutting, the crash, the trains and the signal room are invented.
 
-Chapter three, the sewers, is invented from the first shaft to the last, because no open map shows them. The two ends are about 1.5 km
-apart on the map, and the walk is about a third of that. The story says why.
+Chapter three, the sewers, is invented from the first shaft to the last, because no open map shows them. The two ends are about as far
+apart as on the map, 1.4 km.
 
-In chapter five the avenue, the bridge, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
-bridge and its bank, the vehicles, the wagons, the trenches and the last stretch of the heating main are invented. The valve house stands on
-a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The plant on the horizon
-is in its true direction, but drawn larger than life, and it is still the old shelter without the arch.
+In chapter five the avenue, the bridge, the 900 metres of railway from the station, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
+bridge and its bank, the vehicles, the wagons, the trenches, the tunnel mouth and the last stretch of the heating main are invented. The valve house stands on
+a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The dome on the horizon
+stands in its true direction and size. The green cloud over the city is invented.
 
 In chapter six the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
-The steel arch that has covered reactor four since 2016 is left out, and the older shelter stands in its place. Its map outline is real;
-its height and shape, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
+The steel dome that has covered reactor four since 2016 has its real length, width and height, and by day the older shelter stands inside it.
+The small hole in the dome is invented. The exact shape of both, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
 
 Chapter seven uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
 and the place of the Foot follow published descriptions. The size and shape of most rooms, the stairs, the ladder and the flooded corridors

@@ -3,7 +3,7 @@ import { inDome } from './blockFour';
 import { inside, type Spot } from './shapes';
 
 /**
- * Chapter four, in the yards around Block Four of the power plant. Buildings, railway lines, pipes, tanks and the
+ * The yards around Block Four of the power plant. Buildings, railway lines, pipes, tanks and the
  * cooling channel come from OpenStreetMap (plant-map.json, made by tools/import-land.py). The steel dome
  * of 2016 is drawn by render/plant.ts, because its walls come and go with the night.
  *
