@@ -49,6 +49,14 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.6, this.ctx.currentTime, 0.03);
   }
 
+  /** Everything falls silent, as long as the choice is open. */
+  private silent = false;
+  silence(on: boolean): void {
+    if (on === this.silent || !this.ctx) return;
+    this.silent = on;
+    if (!this.muted) this.master.gain.setTargetAtTime(on ? 0.05 : 0.6, this.ctx.currentTime, on ? 0.9 : 0.1);
+  }
+
   private loop(type: BiquadFilterType, freq: number, q: number, level: number) {
     const ctx = this.ctx!;
     const s = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();

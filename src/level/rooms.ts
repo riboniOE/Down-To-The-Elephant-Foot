@@ -80,7 +80,7 @@ export interface InsidePlan {
   /** A ladder that leads out of the chapter. */
   out?: Spot;
   /** The two ways the story can end. */
-  finale?: { give: Spot; keep: Spot };
+  finale?: { give: Spot };
 }
 
 /** Length, width and height of what blocks the way. Things that are left out block nothing. */
@@ -214,7 +214,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
 
   const ground = new Floors(bounds, roomAt, plan.links, Math.max(...rooms.map((r) => Math.max(r.y, r.stairs?.to ?? 0))));
   const { corner, along } = source.station, x = (corner[0] + along[0]) / 2, z = (corner[1] + along[1]) / 2, base = ground.at(x, z);
-  const [ex, ez] = plan.finale?.keep ?? plan.out!;
+  const [ex, ez] = plan.finale?.give ?? plan.out!;
   const level: Level = {
     source, ground, sights: source.sights ?? [], signs: source.signs, beacons: (source.beacons ?? []).map(({ at: [bx, bz], name }) => ({ x: bx, z: bz, y: ground.at(bx, bz), name })), radiation: source.radiation, notes: source.notes.map(({ title, text }) => ({ title, text })), prisms, posts, bounds,
     slopes: [], trestles: [], hollows: [], decks: [], roads: [], rails: [], paving: [], beds: [], crossings: [], crests: [], mosaics: [], entities: [], marks: [],

@@ -80,6 +80,7 @@ export class Input {
       bolt: hit('Bolt', 'KeyQ'),
       reload: hit('KeyR'),
       use: hit('KeyE'),
+      keep: hit('KeyK'),
       swap: hit('Swap', 'KeyF'),
       pick: [1, 2, 3, 4].find((n) => hit(`Digit${n}`)) ?? 0,
     };

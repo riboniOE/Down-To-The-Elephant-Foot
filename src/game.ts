@@ -314,6 +314,7 @@ export class Game {
       for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
+      this.sound.silence(w.usable === 'give' && w.status === 'playing');
       this.burst = Math.max(0, this.burst - dt);
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
       this.sound.update(w, w.dose, Math.max(w.interference, Math.min(1, this.burst)));

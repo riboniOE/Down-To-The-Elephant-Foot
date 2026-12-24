@@ -165,7 +165,7 @@ const GHOSTS: Ghost[] = [
     'Cross the hall to the far side. Steel stairs go up along the north wall. That is your way.'),
   g(A(40, 76), 2, A(41, 67), 'The machine is still running down. I have been listening to it for forty years, and it never stops.',
     'Up these stairs and through the door at the top. Then left, along the golden panels.'),
-  g(A(36.5, 75), 2.5, A(41, 67), 'Nobody ever stops to talk to us. We are not what hunts you here. We only work here.',
+  g(A(36.5, 75), 2.5, A(41, 67), 'You are the first one who does not make us cold. We are not what hunts you here. We only work here.',
     'The stairs are right there. The control room is up on the long corridor.'),
   g(A(61.4, 61), 1.2, A(36, 62), 'I was only going to fetch something. I have been walking along this corridor ever since.',
     'West, that way. The ceiling is down further on, so go round through the computer room.'),
@@ -206,7 +206,7 @@ export const PLAN: InsidePlan = {
   ],
   shaft: { at: PIT, r: 8.4, gap: -Math.PI / 2, open: 0.36 },
   deeper: [A(-8, 33), B(10, -9.8), HOLE, D(23, 5.4), D(21, 9.4)],
-  finale: { give: D(21, 9.4), keep: D(37.8, 11) },
+  finale: { give: D(21, 9.4) },
 };
 
 /** No map shows the inside of the plant, so the land under this chapter is empty. */
@@ -261,6 +261,7 @@ export const INSIDE: LevelSource = {
     { at: A(26, 55), title: 'Last strip of the computer', text: '01:22:30, everything printed. After that the paper is full of one line, in no letters I know. Under it someone wrote by hand: it is answering.' },
     { at: A(-20, 55.6), title: 'Notebook from the control room', text: 'What we need is little. Current that does not run down. An alarm that falls silent. One more minute.' },
     { at: B(26, 8), title: 'Chalk on a slab', text: 'Went up to look into the reactor, because somebody had to. Do not send anyone after us.' },
+    { at: D(24.4, 7.4), title: 'Beside the camera', text: 'We found it. It is not evil. It is a child that has been left in a cellar. Do not leave it anything to play with. Expedition, last day' },
     { at: D(26.6, 13), title: 'Tag on a camera, December 1986', text: 'Do not stand in front of it. Push the camera round the corner on wheels, take the picture, pull it back. It has a skin like an old tree.' },
   ],
   signs: [

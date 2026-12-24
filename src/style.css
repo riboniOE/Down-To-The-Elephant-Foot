@@ -145,6 +145,7 @@ input { accent-color: var(--amber); }
 #touch #swap { right: calc(var(--r) + 188px); bottom: calc(var(--b) + 56px); width: 70px; height: 70px; line-height: 1.25; }
 #touch #swap small { display: block; font-size: 10px; color: #d9b07a; }
 #touch #jump { right: calc(var(--r) + 32px); bottom: calc(var(--b) + 124px); width: 66px; height: 66px; }
+#touch #keep { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 222px); min-width: 100px; height: 48px; padding: 0 16px; border-radius: 24px; font-size: 14px; }
 #touch #use { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 162px); min-width: 100px; height: 48px; padding: 0 16px; border-radius: 24px; color: var(--ink); background: var(--amber); font-size: 14px; }
 #stick { position: absolute; left: calc(var(--l) + 86px); top: calc(100% - var(--b) - 86px); width: 116px; height: 116px; margin: -58px; border: 2px solid rgba(255, 179, 71, .35); border-radius: 50%; pointer-events: none; opacity: .6; }
 #stick.held { opacity: 1; }

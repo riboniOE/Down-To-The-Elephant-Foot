@@ -18,6 +18,8 @@ export interface Controls {
   bolt: boolean;
   reload: boolean;
   use: boolean;
+  /** The other answer, where there is a choice. */
+  keep?: boolean;
   /** Changes to the next weapon, or to the one with this number, counted from 1. */
   swap: boolean;
   pick: number;
@@ -183,6 +185,9 @@ export class World {
   private flashing = 0;
   /** Seconds since the hag that knows the player got up. */
   known = 0;
+  /** For how long the light of the reactor has shone on the player without a break, and whether that ended well once. */
+  private lit = 0;
+  spared = false;
   /** Seconds since the player last took a step. */
   still = 0;
   /** The night shift: who has spoken to the player already, and when each spoke last. */
@@ -532,7 +537,7 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | 'out' | 'box' | null {
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | null {
     if (this.ride) return null;
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (this.sealed && !this.escape) { const [x, z] = this.level.source.escape!.box.at; if (this.distance({ x, z }) < 2.6) return 'box'; }
@@ -544,7 +549,6 @@ export class World {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
       if (plan.links.some((l) => l.kind === 'climb' && at(l.at, l.r))) return 'climb';
       if (plan.finale && at(plan.finale.give, 1.9)) return 'give';
-      if (plan.finale && at(plan.finale.keep, 2.8)) return 'keep';
       if (plan.out && this.door.opening && at(plan.out, 1.9)) return 'out';
     }
     if (this.notes.some((n) => !n.read && near(n))) return 'note';
@@ -626,6 +630,7 @@ export class World {
     if (this.ride) return;
     this.updateNight(dt);
     if (c.use) this.use();
+    else if (c.keep && this.usable === 'give') this.ending = 'keep';
     this.updateWeapon(dt, c);
     this.updateBolts(dt);
     this.updateJars(dt);
@@ -670,6 +675,8 @@ export class World {
     this.z = to.z;
     const moved = Math.hypot(to.x - from.x, to.z - from.z);
     this.speed = moved / dt;
+    if (this.burning) this.lit += dt;
+    else { if (this.lit > 3) this.spared = true; this.lit = 0; }
     this.still = this.speed < 0.2 ? this.still + dt : 0;
     this.stand(dt);
     // The long road into the town may be run without paying for it, and the town pays for the way out.
@@ -864,8 +871,8 @@ export class World {
       if (plan) this.fallDark(plan.stays ? plan.dark : Infinity);
     } else if (target === 'climb') {
       this.leave(this.level.inside!.plan.links.find((l) => l.kind === 'climb')!);
-    } else if (target === 'give' || target === 'keep') {
-      this.ending = target;
+    } else if (target === 'give') {
+      this.ending = 'give';
     } else if (target === 'out') {
       this.left = true;
     } else if (target === 'door') {

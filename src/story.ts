@@ -272,9 +272,7 @@ function cityObjective(w: World): string {
 }
 
 const CITY_ENDING = 'Behind the steel, the siren goes on telling an empty town to save itself. In front of you, somewhere in the dark, '
-  + 'a tape machine switches itself on.\n\n'
-  // Until the chapter inside the factory is built, the story takes a short way round it.
-  + 'The laboratory waits for another day. Under its floor a shaft leads down to the storm drains.';
+  + 'a tape machine switches itself on.';
 
 export const CITY_STORY: Story = {
   opening: 'Pripyat, forty years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.',
@@ -679,6 +677,11 @@ const INSIDE_BEATS: Beat[] = [
     ],
   },
   {
+    id: 'light',
+    when: (w) => w.reached >= 5 && w.spared,
+    lines: [{ who: 'SUIT', text: 'You are standing in the light. It should have killed you eleven seconds ago.' }],
+  },
+  {
     id: 'edge',
     when: (w) => w.reached === 5 && !w.ride && w.z < -8.5 && w.x < -70,
     lines: [{ who: 'THE VOICE', clear: true, text: 'Now down the rabbit hole. Let go, Sapper. The suit will take the fall.' }],
@@ -695,7 +698,7 @@ const INSIDE_BEATS: Beat[] = [
   {
     id: 'hole',
     when: (w) => w.reached === 6 && w.x > 36 && w.z > 14,
-    lines: [{ who: 'THE VOICE', clear: true, text: 'It dripped through the floor here. So must you. I was hot once, and I went down, and down.' }],
+    lines: [{ who: 'THE VOICE', clear: true, text: 'It dripped through the floor here. So must we. We were hot once, and we went down, and down.' }, { who: 'SUIT', text: 'It said “we”.' }],
   },
   {
     id: 'water',
@@ -712,8 +715,12 @@ const INSIDE_BEATS: Beat[] = [
     lines: [
       { who: 'THE VOICE', clear: true, text: 'Here I am. That night they wished for three things. Current that does not run down. An alarm that falls silent. One more minute.' },
       { who: 'THE VOICE', clear: true, text: 'I made them all. An Everember, a Hush, a Minute. Nobody came to fetch them. Only you.' },
+      { who: 'SUIT', text: 'Weak signal, through the cable of the camera. With static.' },
       { who: 'VERA', text: 'Sapper, it is the Minute that holds them there. Give the stones back, and that night can end.' },
-      { who: 'THE VOICE', clear: true, text: 'Or keep them, and go down the stairs. Then nobody has died yet. It is always one minute before.' },
+      { who: 'VERA', text: 'Then stay where you are. I am coming to get you. I am not doing it twice.' },
+      { who: 'THE VOICE', clear: true, text: 'Or keep them, and stay. Then nobody has died yet. It is always one minute before.' },
+      { who: 'THE VOICE', clear: true, text: 'Forty years I have talked to a wall. You are the first who came all the way. We could be two.' },
+      { who: 'THE VOICE', clear: true, text: 'She will not take you home. She has not told you why.' },
     ],
   },
 ];
@@ -724,17 +731,15 @@ export const INSIDE_STORY: Story = {
   objective: (w) => {
     if (!w.artefact.taken) return ['Cross the turbine hall to the steel stairs', 'Climb the stairs to the golden corridor', 'Go west along the corridor, to Control Room 4', 'Press AZ-5, the red button'][Math.min(3, w.reached)];
     return [w.x > -25 ? 'Leave through the open west door, under the green sign' : 'Follow the passage to the ladder', 'Go round the shaft to the gap in the railing, and jump in', 'Follow the hardened melt to the hole in the floor',
-      'Find room 217/2. Walk quietly', 'The way ends here. Give the stones to the Foot, or keep them and take the stairs'][Math.max(0, Math.min(4, w.reached - 4))];
+      'Find room 217/2. Walk quietly', 'Return the stones to the Foot, or keep them'][Math.max(0, Math.min(4, w.reached - 4))];
   },
   ending: '',
   endings: {
     give: 'You put the stones where they came from: the Everember, the Hush and the Minute. The clock on the wall moves. 01:24. Above you, one after another, '
-      + 'the people of the night shift put down what they are holding, and go home. The hum stops. For the first time in forty years there is only static on the radio, and then Vera, crying or laughing. '
-      + 'Your suit is dark and very heavy. There are many stairs. You start to climb.',
-    keep: 'You close your hand around the Minute and go down the stairs. It is 01:23:58, and it stays 01:23:58. Nobody has died yet. Above you the night shift reads out its numbers, '
-      + 'quick and calm, and there is an empty place at the desk. The voice in the radio is very clear now. It says your name as if it had always known it.',
+      + 'the people of the night shift put down what they are holding, and go home.',
+    keep: 'You close your hand around the Minute. It is 01:23:58, and nobody has died yet. Then the clock moves. Not forward. In all directions.',
   },
-  choice: { give: 'Give the stones back', keep: 'Keep the stones' },
+  choice: { give: 'Return the stones', keep: 'Keep the stones' },
   night: { safe: 'The hags are up' },
   artefact: { prompt: 'Press AZ-5', toast: 'AZ-5 pressed: the Minute is cracked' },
   doorLocked: 'Locked from the control desk. Press AZ-5 first',
