@@ -48,9 +48,9 @@ const HOSPITAL: HousePlan = {
     {
       // The cellar. The clothes of the first firemen really lie in one, and really are too hot to go near.
       rooms: [
-        { at: [41, 122, 47, 135], wall: 'raw', floor: 'raw', dim: 0.05 },
-        { at: [33, 122, 41, 135], wall: 'raw', floor: 'raw', dim: 0.05 },
-        { at: [33, 111, 41, 122], wall: 'raw', floor: 'raw', dim: 0.05 },
+        { at: [41, 122, 47, 135], wall: 'raw', floor: 'raw', dim: 0.09 },
+        { at: [33, 122, 41, 135], wall: 'raw', floor: 'raw', dim: 0.09 },
+        { at: [33, 111, 41, 122], wall: 'raw', floor: 'raw', dim: 0.09 },
       ],
       openings: [door(41, 124, 2, 2.6), door(37, 122, 3)],
       stairs: [flight(41, 125, 3, 7, true)],
@@ -109,7 +109,7 @@ const HOSPITAL: HousePlan = {
       furniture: [
         // The operating theatre, with its round lamp.
         put('gurney', 35, 114.6, 0), put('lamp', 35, 114.6, 0, 2), put('cabinet', 32.6, 111.4, -Math.PI / 2), put('machine', 37, 111, Math.PI), put('cabinet', 32.6, 118, -Math.PI / 2),
-        ...grid('bed', [33.2], [126, 128.6, 131.4, 134, 137, 140, 143], -Math.PI / 2), ...grid('desk', [45], [112, 117.4], Math.PI / 2), put('fallen', 39.5, 141.4, 0.9), put('papers', 39.5, 117), put('lockers', 44, 145.4, 0),
+        ...grid('bed', [33.2], [126, 128.6, 131.4, 134, 137, 140, 143], -Math.PI / 2), ...grid('desk', [45], [112, 117.4], Math.PI / 2), put('fallen', 39.5, 144.6, 0.4), put('papers', 39.5, 117), put('lockers', 44, 145.4, 0),
       ],
     },
   ],
@@ -155,7 +155,7 @@ const CINEMA: HousePlan = {
   floors: [{
     rooms: [
       { at: [9, 0, 40, 8], wall: 'stone', floor: 'stone' },
-      { at: [0, 8, 30, 26], wall: 'wood', floor: 'wood', high: 8.4, floorAt: [-1.8, 0, 'u'], dim: 0.12 },
+      { at: [0, 8, 30, 26], wall: 'wood', floor: 'wood', high: 8.4, floorAt: [-1.8, 0, 'u'], dim: 0.2 },
       { at: [30, 8, 40, 26], wall: 'plaster', floor: 'stone' }, { at: [30, 26, 40, 38], wall: 'paint', floor: 'lino' },
     ],
     openings: [
@@ -270,7 +270,7 @@ const PALACE: HousePlan = {
     {
       rooms: [
         { at: [30, 4, 85, 13], wall: 'stone', floor: 'stone' }, { at: [1, 6, 30, 13], wall: 'paint', floor: 'wood' },
-        { at: [1, 13, 21, 33], wall: 'raw', floor: 'wood', high: 15, dim: 0.16 }, { at: [21, 13, 52, 33], wall: 'wood', floor: 'wood', high: 8.6, floorAt: [-1.4, 0, 'u'], dim: 0.12 },
+        { at: [1, 13, 21, 33], wall: 'raw', floor: 'wood', high: 15, dim: 0.24 }, { at: [21, 13, 52, 33], wall: 'wood', floor: 'wood', high: 8.6, floorAt: [-1.4, 0, 'u'], dim: 0.2 },
         { at: [52, 13, 76, 33], wall: 'plaster', floor: 'parquet' }, { at: [76, 13, 85, 33], wall: 'stone', floor: 'stone' },
         { at: [67, 33, 79, 50], wall: 'paint', floor: 'tiles' }, { at: [42, 50, 85, 70], wall: 'whitewash', floor: 'parquet', high: 8 },
       ],
@@ -411,7 +411,7 @@ const SHOPS: HousePlan = {
     { lines: ['УНІВЕРСАМ'], at: [50.1, 33], y: 8.9, width: 12, height: 1.6, turn: Math.PI / 2, dark: true },
   ],
   floors: [{
-    rooms: [{ at: [0, 6, 34, 42], wall: 'plaster', floor: 'tiles' }, { at: [34, 6, 48, 24], wall: 'tiles', floor: 'tiles', dim: 0.1 }, { at: [34, 24, 48, 42], wall: 'plaster', floor: 'tiles' }],
+    rooms: [{ at: [0, 6, 34, 42], wall: 'plaster', floor: 'tiles' }, { at: [34, 6, 48, 24], wall: 'tiles', floor: 'tiles', dim: 0.2 }, { at: [34, 24, 48, 42], wall: 'plaster', floor: 'tiles' }],
     openings: [
       ...row('u', 48, 27, 39, 4, 3.6, 0.3, 3.3), door(48, 33, 4, 2.8), gap(34, 33, 12, 3.4), door(34, 14, 3), ...row('u', 0, 9, 39, 5, 4.4, 0.3, 3.3), door(0, 24, 4, 2.8), door(41, 24, 3), ...row('u', 48, 9, 21, 4, 2.4, 1.4, 2.8),
     ].filter((o, _, all) => o.kind === 'door' || !all.some((d) => d.kind === 'door' && d.at[0] === o.at[0] && Math.abs(d.at[1] - o.at[1]) < (d.wide + o.wide) / 2 && (d.at[0] === 48 || d.at[0] === 0))),

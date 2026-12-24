@@ -27,7 +27,7 @@ export type Wagon = 'boxcar' | 'tanker';
 /** Small things that the map knows about. */
 export type StreetThing = 'phone' | 'bench' | 'bin' | 'letterbox' | 'signal' | 'fallen' | 'warning';
 /** What stands in the yards between the blocks of flats, and by the river. */
-export type YardThing = 'swing' | 'slide' | 'rocket' | 'sandpit' | 'roundabout' | 'washing' | 'carpetbar' | 'slogan' | 'boat' | 'pram' | 'kiosk' | 'garage';
+export type YardThing = 'swing' | 'slide' | 'rocket' | 'sandpit' | 'roundabout' | 'washing' | 'carpetbar' | 'slogan' | 'boat' | 'pram' | 'kiosk' | 'garage' | 'goal' | 'mast' | 'kvass' | 'junk' | 'luggage' | 'bike';
 export interface Entity { kind: EntityKind; x: number; z: number; turn: number; size: number; /** Height of the floor it is on, in a building. */ y?: number }
 export interface Sign {
   lines: string[]; at: Spot; y: number; width: number; height: number; turn: number;
@@ -507,7 +507,7 @@ function buildBusStop(p: Spot[], base: number, prisms: Prism[]): void {
 
 const POST: Partial<Record<EntityKind, number>> = {
   bare: 0.35, dead: 0.26, snag: 0.26, birch: 0.22, poplar: 0.45, pine: 0.3, car: 1.35, lamp: 0.2, barrel: 0.45, phone: 0.6, bin: 0.35, letterbox: 0.3, signal: 0.2, warning: 0.12, flagpole: 0.12,
-  swing: 0.9, slide: 0.8, rocket: 0.9, roundabout: 1.1, washing: 0.15, carpetbar: 0.5, slogan: 0.4, boat: 1.3, pram: 0.4, kiosk: 1.6, garage: 1.9,
+  swing: 0.9, slide: 0.8, rocket: 0.9, roundabout: 1.1, washing: 0.15, carpetbar: 0.5, slogan: 0.4, boat: 1.3, pram: 0.4, kiosk: 1.6, garage: 1.9, mast: 0.45, kvass: 1.1, junk: 0.9, luggage: 0.4,
 };
 
 function add(level: Level, kind: EntityKind, [x, z]: Spot, size: number, turn: number): void {
@@ -584,6 +584,11 @@ function placeYards(level: Level, buildings: MapData['buildings'], clearOf: (x: 
     for (let i = 0, tries = 0; i < many && tries < many * 6; tries++) {
       const along = (rnd() - 0.5) * (l + (nursery ? 50 : 6)), out = (nursery ? rnd() < 0.5 ? -1 : 1 : side) * (10 + rnd() * 17);
       if (put(things[i % things.length], [mx + dx * along - dz * out, mz + dz * along + dx * out], Math.atan2(dx, dz) + (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.2, 1.8)) i++;
+    }
+    // The clean-up crews threw everything out of the windows.
+    if (!nursery) for (let i = 0; i < Math.min(5, l / 16); i++) {
+      const along = (rnd() - 0.5) * (l - 8), out = side * (Math.abs((mx - a[0]) * dz - (mz - a[1]) * dx) + 2.4 + rnd() * 2);
+      put(rnd() < 0.72 ? 'junk' : 'bike', [mx + dx * along - dz * out, mz + dz * along + dx * out], rnd() * 6.28, 1.1);
     }
   });
 }

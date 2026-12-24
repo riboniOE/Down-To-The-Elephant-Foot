@@ -828,8 +828,8 @@ export class PostView {
     const beat = on ? 0.8 : next ? 0.35 + 0.65 * Math.max(0, Math.sin(time * 3.4)) : 0.12;
     this.lamp.color.setHex(on ? 0x6aff8a : 0xff9a2a).multiplyScalar(0.3 + beat * 1.6);
     this.dial.color.setHex(on ? 0xffd890 : 0x2a2018);
-    this.halo.material.color.setHex(on ? 0x50ff80 : 0xffa040).multiplyScalar(beat);
-    this.halo.scale.setScalar((on ? 0.5 : 0.9) + Math.min(3.2, away * 0.035));
+    this.halo.material.color.setHex(on ? 0x50ff80 : 0xffa040).multiplyScalar(beat * Math.min(1, 0.35 + away / 30));
+    this.halo.scale.setScalar((on ? 0.4 : 0.6) + Math.min(3.2, away * 0.035));
     if (on) this.dish.rotation.y = time * 0.7;
   }
 }

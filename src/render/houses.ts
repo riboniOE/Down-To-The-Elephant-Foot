@@ -102,11 +102,11 @@ class Daylight {
 
   at(room: HouseRoom, u: number, y: number, v: number, nu: number, ny: number, nv: number): number {
     if (room.sky) return 1;
-    let sum = room.dim ?? 0.13;
+    let sum = room.dim ?? 0.3;
     for (const s of this.sources.get(room) ?? []) {
       const du = s.u - u, dy = s.y - y, dv = s.v - v, d2 = du * du + dy * dy + dv * dv, d = Math.sqrt(d2) || 1;
       const out = Math.max(0, -(du * s.nu + dv * s.nv) / d), here = Math.max(0, (du * nu + dy * ny + dv * nv) / d);
-      sum += (s.power * s.area * (0.18 + out * 0.82) * (0.3 + here * 0.7)) / (d2 + 3) * 0.85;
+      sum += (s.power * s.area * (0.18 + out * 0.82) * (0.3 + here * 0.7)) / (d2 + 3) * 1.7;
     }
     return Math.min(1.15, sum);
   }

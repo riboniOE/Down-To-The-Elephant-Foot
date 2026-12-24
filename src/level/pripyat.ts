@@ -116,6 +116,12 @@ export const PRIPYAT: LevelSource = {
     { kind: 'slogan', at: [234, 296], turn: 2.4 }, { kind: 'slogan', at: [560, 150], turn: -1.5 }, { kind: 'slogan', at: [350, -76], turn: 0.9 }, { kind: 'slogan', at: [40, 30], turn: 2.2 }, { kind: 'slogan', at: [-330, -86], turn: 2.6 }, { kind: 'slogan', at: [-214, -458], turn: 0.4 },
     { kind: 'kiosk', at: [576, 20], turn: 1.4 }, { kind: 'kiosk', at: [338, -100], turn: 0.6 }, { kind: 'kiosk', at: [-140, -10], turn: 0.6 }, { kind: 'kiosk', at: [-250, -440], turn: 1.2 },
     { kind: 'boat', at: [598, -166], turn: 0.6 }, { kind: 'boat', at: [606, -190], turn: 2.1 }, { kind: 'boat', at: [612, -130], turn: 1.2 }, { kind: 'boat', at: [586, -172], turn: 2.6 },
+    // The pitch, which was to be opened on the first of May.
+    { kind: 'goal', at: [-198, -428], turn: Math.PI / 2 }, { kind: 'goal', at: [-94, -432], turn: -Math.PI / 2 },
+    { kind: 'mast', at: [-215, -462], turn: 0.7 }, { kind: 'mast', at: [-76, -468], turn: -0.7 }, { kind: 'mast', at: [-213, -392], turn: 2.4 }, { kind: 'mast', at: [-78, -394], turn: -2.4 },
+    { kind: 'kvass', at: [22, 96], turn: 0.9 }, { kind: 'kvass', at: [352, -104], turn: -0.6 }, { kind: 'kvass', at: [-120, 130], turn: 2.2 },
+    // What people put down when the buses came.
+    { kind: 'luggage', at: [124, 55], turn: 0.4 }, { kind: 'luggage', at: [134, 47], turn: 1.9 }, { kind: 'luggage', at: [145, 39.4], turn: 2.8 }, { kind: 'luggage', at: [157, 39], turn: 4 },
     { kind: 'garage', at: [-346, 30], turn: 0.5 }, { kind: 'garage', at: [-343, 25], turn: 0.5 }, { kind: 'garage', at: [630, 210], turn: 1.5 }, { kind: 'garage', at: [630, 214], turn: 1.5 }, { kind: 'garage', at: [630, 218], turn: 1.5 },
   ],
   barrels: [[44, 86], [-44, -122], [76, 160]],

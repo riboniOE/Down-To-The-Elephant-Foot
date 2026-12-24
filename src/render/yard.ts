@@ -6,6 +6,7 @@ import { signTexture } from './textures';
 
 const SLOGANS = [['МИР', 'ТРУД', 'МАЙ'], ['СЛАВА', 'ПРАЦІ!'], ['МИРНИЙ АТОМ', 'У КОЖЕН ДІМ']];
 let boards: THREE.Material[] | null = null;
+let kvass: THREE.Material | null = null;
 
 export const YARD: Record<YardThing, (rnd: () => number) => THREE.Group> = {
   swing(rnd) {
@@ -121,6 +122,86 @@ export const YARD: Record<YardThing, (rnd: () => number) => THREE.Group> = {
     box(g, m, [3, 2.2, 5], [0, 1.1, 0]);
     for (const x of [-0.75, 0.75]) { box(g, m, [1.35, 1.9, 0.06], [x, 1, 2.53]); box(g, MAT.steel, [0.06, 1.9, 0.08], [x, 1, 2.56]); }
     box(g, m, [1.6, 0.05, 5.1], [-0.76, 2.32, 0], [0, 0, 0.12]); box(g, m, [1.6, 0.05, 5.1], [0.76, 2.32, 0], [0, 0, -0.12]);
+    return g;
+  },
+  goal() {
+    const g = new THREE.Group(), W = 3.66, H = 2.44;
+    for (const x of [-W, W]) { rod(g, MAT.white, v(x, -0.3, 0), v(x, H, 0), 0.06, 0.06, 8); rod(g, MAT.rust, v(x, H, 0), v(x, 0, -1.7), 0.025, 0.025, 4); }
+    rod(g, MAT.white, v(-W, H, 0), v(W, H, 0), 0.06, 0.06, 8);
+    rod(g, MAT.rust, v(-W, 0.05, -1.7), v(W, 0.05, -1.7), 0.025, 0.025, 4);
+    // What the wind has left of the net.
+    for (let i = 0; i <= 18; i++) if (i % 7 !== 3) { const x = -W + (i / 18) * W * 2, low = i % 5 === 1 ? 0.5 : 0; rod(g, MAT.white, v(x, H, 0), v(x, H * low, -1.7 * (1 - low)), 0.008, 0.008, 3); }
+    for (const k of [0.2, 0.4, 0.6, 0.8]) rod(g, MAT.white, v(-W, H * k, -1.7 * (1 - k)), v(W * (k === 0.4 ? 0.3 : 1), H * k, -1.7 * (1 - k)), 0.008, 0.008, 3);
+    return g;
+  },
+  mast() {
+    // A lattice mast with rows of floodlights, some of them hanging.
+    const g = new THREE.Group(), H = 21, at = (i: number, y: number) => { const a = (i * Math.PI) / 2 + 0.785, r = 1 - (y / H) * 0.6; return v(Math.cos(a) * r, y, Math.sin(a) * r); };
+    for (let i = 0; i < 4; i++) {
+      rod(g, MAT.rust, at(i, -0.5), at(i, H), 0.07, 0.05, 5);
+      for (let k = 0; k < 9; k++) rod(g, MAT.rust, at(i, (k * H) / 9), at(i + 1, ((k + 1) * H) / 9), 0.03, 0.03, 4);
+    }
+    box(g, MAT.concrete, [2, 0.7, 2], [0, 0, 0]);
+    for (let r = 0; r < 3; r++) {
+      box(g, MAT.steel, [4.2, 0.08, 0.08], [0, H + r * 0.85, 0.4]);
+      for (let c = 0; c < 6; c++) if ((r * 6 + c) % 7 !== 4) box(g, MAT.dark, [0.52, 0.52, 0.3], [-1.75 + c * 0.7, H + r * 0.85, 0.6], [(r + c) % 5 === 2 ? 1.1 : 0.35, 0, 0]);
+    }
+    for (const x of [-1.6, 1.6]) rod(g, MAT.steel, v(x, H - 0.6, 0.3), v(x, H + 2, 0.4), 0.04);
+    return g;
+  },
+  kvass() {
+    // The yellow tank on wheels that sold bread beer on every corner in summer.
+    const g = new THREE.Group(), tank = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 2.5, 18).rotateX(Math.PI / 2), MAT.bright);
+    tank.position.y = 1.28; tank.castShadow = tank.receiveShadow = true;
+    g.add(tank);
+    for (const z of [-1.25, 1.25]) { const cap = new THREE.Mesh(new THREE.SphereGeometry(0.72, 16, 6, 0, 6.3, 0, 1.571).scale(1, 0.25, 1).rotateX(z < 0 ? -Math.PI / 2 : Math.PI / 2), MAT.bright); cap.position.set(0, 1.28, z); g.add(cap); }
+    for (const [text, s] of [['КВАС', 1], ['КВАС', -1]] as const) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.55), kvass ??= new THREE.MeshLambertMaterial({ map: signTexture([text], '#8a2a16', null, 256, 94), transparent: true }));
+      m.position.set(s * 0.74, 1.32, 0); m.rotation.y = (s * Math.PI) / 2;
+      g.add(m);
+    }
+    for (const x of [-0.72, 0.72]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.18, 14).rotateZ(Math.PI / 2), MAT.dark); w.position.set(x, 0.32, 0.15); g.add(w); }
+    box(g, MAT.steel, [1.1, 0.1, 2.7], [0, 0.52, 0]);
+    rod(g, MAT.steel, v(-0.45, 0.5, 1.3), v(0, 0.12, 2.5), 0.04); rod(g, MAT.steel, v(0.45, 0.5, 1.3), v(0, 0.12, 2.5), 0.04);
+    box(g, MAT.white, [0.9, 0.05, 0.4], [0, 0.95, -1.62]);
+    return g;
+  },
+  junk(rnd) {
+    const g = new THREE.Group(), some = <T,>(list: T[]) => list[Math.floor(rnd() * list.length)];
+    const sofa = () => { const o = new THREE.Group(), m = some([MAT.red, MAT.olive, MAT.blue]); box(o, m, [1.7, 0.35, 0.8], [0, 0.3, 0]); box(o, m, [1.7, 0.6, 0.2], [0, 0.6, -0.35], [-0.15, 0, 0]); for (const x of [-0.85, 0.85]) box(o, MAT.bark, [0.14, 0.55, 0.8], [x, 0.33, 0]); return o; };
+    const telly = () => { const o = new THREE.Group(); box(o, MAT.bark, [0.7, 0.5, 0.45], [0, 0.25, 0]); box(o, MAT.dark, [0.44, 0.36, 0.02], [-0.08, 0.26, 0.23]); for (const y of [0.16, 0.26, 0.36]) box(o, MAT.steel, [0.05, 0.05, 0.03], [0.26, y, 0.235]); return o; };
+    const drawers = () => { const o = new THREE.Group(); box(o, MAT.bark, [0.9, 1, 0.45], [0, 0.5, 0]); for (const y of [0.2, 0.5, 0.8]) { box(o, MAT.rust, [0.8, 0.24, 0.05], [0, y, 0.24 + rnd() * 0.12]); } return o; };
+    const stove = () => { const o = new THREE.Group(); box(o, MAT.white, [0.55, 0.85, 0.55], [0, 0.43, 0]); box(o, MAT.dark, [0.4, 0.35, 0.03], [0, 0.35, 0.28]); for (const x of [-0.13, 0.13]) for (const z of [-0.13, 0.13]) box(o, MAT.dark, [0.16, 0.03, 0.16], [x, 0.87, z]); return o; };
+    const mattress = () => { const o = new THREE.Group(); box(o, MAT.white, [0.85, 0.14, 1.8], [0, 0.1, 0]); return o; };
+    const count = 2 + Math.floor(rnd() * 3);
+    for (let i = 0; i < count; i++) {
+      const o = some([sofa, telly, drawers, stove, mattress])(), a = (i / count) * 6.28 + rnd(), tipped = rnd() < 0.45;
+      o.position.set(Math.cos(a) * 0.85, tipped ? 0.32 : 0, Math.sin(a) * 0.85);
+      o.rotation.set(tipped ? 1.45 : (rnd() - 0.5) * 0.2, rnd() * 6.28, (rnd() - 0.5) * 0.25, 'YXZ');
+      g.add(o);
+    }
+    for (let i = 0; i < 7; i++) box(g, some([MAT.bark, MAT.white, MAT.concrete]), [0.12 + rnd() * 0.5, 0.05, 0.1 + rnd() * 0.2], [(rnd() - 0.5) * 3, 0.03, (rnd() - 0.5) * 3], [0, rnd() * 3, 0]);
+    return g;
+  },
+  luggage(rnd) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const w = 0.45 + rnd() * 0.3, h = 0.3 + rnd() * 0.18, o = new THREE.Group(), lying = rnd() < 0.4, m = [MAT.bark, MAT.red, MAT.olive, MAT.blue][i % 4];
+      box(o, m, [w, h, 0.17], [0, h / 2, 0]); for (const x of [-w * 0.3, w * 0.3]) box(o, MAT.dark, [0.035, h + 0.01, 0.18], [x, h / 2, 0]); box(o, MAT.dark, [0.16, 0.03, 0.03], [0, h + 0.04, 0]);
+      o.position.set((rnd() - 0.5) * 1.7, lying ? 0.09 : 0, (rnd() - 0.5) * 1.2); o.rotation.set(lying ? 1.5 : 0, rnd() * 6, 0, 'YXZ');
+      g.add(o);
+    }
+    // A doll sits on the last one.
+    box(g, MAT.white, [0.1, 0.16, 0.08], [0.1, 0.08, 0.9]); const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), MAT.white); head.position.set(0.1, 0.22, 0.9); g.add(head);
+    return g;
+  },
+  bike(rnd) {
+    const g = new THREE.Group(), o = new THREE.Group(), m = rnd() < 0.5 ? MAT.blue : MAT.red;
+    for (const z of [-0.5, 0.5]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.018, 5, 20).rotateY(Math.PI / 2), MAT.dark); w.position.set(0, 0.32, z); o.add(w); for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; rod(o, MAT.steel, v(0, 0.32 + Math.cos(a) * 0.3, z + Math.sin(a) * 0.3), v(0, 0.32 - Math.cos(a) * 0.3, z - Math.sin(a) * 0.3), 0.005, 0.005, 3); } }
+    for (const [a, b] of [[[0.32, -0.5], [0.35, 0]], [[0.35, 0], [0.8, 0.34]], [[0.35, 0], [0.82, -0.16]], [[0.8, -0.14], [0.8, 0.34]], [[0.32, -0.5], [0.8, -0.14]], [[0.32, 0.5], [0.98, 0.32]]]) rod(o, m, v(0, a[0], a[1]), v(0, b[0], b[1]), 0.018, 0.018, 5);
+    rod(o, MAT.steel, v(-0.26, 0.98, 0.28), v(0.26, 0.98, 0.28), 0.014); box(o, MAT.dark, [0.13, 0.05, 0.24], [0, 0.88, -0.18]);
+    o.rotation.z = 1.42; o.position.y = 0.08;
+    g.add(o);
     return g;
   },
 };

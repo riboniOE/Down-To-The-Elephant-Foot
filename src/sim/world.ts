@@ -356,7 +356,8 @@ export class World {
       this.route = this.terrain.distancesTo(gx, gz, [], 30000, goal.y); this.closest = Infinity; this.guided.until = 0; }
     // Outdoors the way is long, so it is not worked out again for every picture.
     if (this.guided.until > this.time && this.guided.until < this.time + 1) return this.guided.at;
-    const at = this.level.inside ? this.follow(goal) : (this.terrain.nextStep(this.x, this.z, this.route, this.y) && this.follow(goal)) || goal;
+    const near = !this.level.inside && this.distance(goal) < 12 && Math.abs((goal.y ?? this.y) - this.y) < 2 && this.terrain.clear(this.x, this.z, goal.x, goal.z, this.y);
+    const at = near ? goal : this.level.inside ? this.follow(goal) : (this.terrain.nextStep(this.x, this.z, this.route, this.y) && this.follow(goal)) || goal;
     if (!this.level.inside) this.guided = { at, until: this.time + 0.25 };
     return at;
   }
