@@ -2,9 +2,9 @@
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl forty years after the explosion.
 The first chapter leads along the real road, past the town sign, through the real city and into its buildings, and ends behind the gate of the Jupiter
-factory. The second
-goes through the sewers below. The third begins as you climb out of them on the real road to the power plant, and the fourth leads around
-reactor four itself. The city, the road and the plant are at true scale. The fifth goes inside the plant, down to the Elephant's Foot.
+factory. The second goes through that factory and down into its laboratory, the third through the sewers below, and the fourth through Yaniv,
+the railway station of the town. The fifth follows the real railway to the bridge and the Red Forest, and the sixth leads under the steel dome
+and around reactor four itself. The city, the road and the plant are at true scale. The seventh goes inside the plant, down to the Elephant's Foot.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
 down to the Elephant's Foot under reactor four.
 
@@ -90,12 +90,17 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What the rooms look like: daylight, broken glass, wall paint | `src/render/houses.ts`, `src/render/linings.ts` |
 | Furniture | `src/render/furniture.ts` |
 | Playgrounds, kiosks, boats, floodlights and what lies about in the yards | `src/render/yard.ts` |
-| Tunnels, valves, water, lamps, creatures and notes of the sewers, chapter two | `src/level/sewer.ts` (places are metres from the shaft under the wheel) |
-| Creatures, items, anomalies, radiation, fences and signs of chapter three | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
-| The same for chapter four, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
-| Rooms, stairs, lamps, wreckage, creatures and items of chapter five | `src/level/inside.ts` |
+| Rooms, switches, doors, goals, creatures and notes of the Jupiter factory, chapter two | `src/level/jupiter.ts` (places are metres from the front corner of its gatehouse) |
+| The same for Yaniv station, chapter four, and how the train moves | `src/level/yaniv.ts` (places are metres from the west end of the platform) |
+| What is said in those two chapters | `src/story/jupiter.ts`, `src/story/yaniv.ts` |
+| How goals that follow one another, switches and doors work | `src/sim/tasks.ts` |
+| Furniture of those two chapters, and what moves there | `src/level/works.ts` (size), `src/render/works.ts` (shape), `src/render/tasks.ts` (doors, cloud, train, reflections) |
+| Tunnels, valves, water, lamps, creatures and notes of the sewers, chapter three | `src/level/sewer.ts` (places are metres from the shaft under the wheel) |
+| Creatures, items, anomalies, radiation, fences and signs of chapter five | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
+| The same for chapter six, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
+| Rooms, stairs, lamps, wreckage, creatures and items of chapter seven | `src/level/inside.ts` |
 | What the night shift says, and the exit signs | `GHOSTS` and `EXITS` in `src/level/inside.ts` |
-| How that plan, and that of the sewers, becomes walls and floors | `src/level/rooms.ts` |
+| How that plan, and those of the factory, the sewers and the station, become walls and floors | `src/level/rooms.ts` |
 | What the inside of the plant and the sewers look like | `src/render/inside.ts`, `src/render/insideTextures.ts` |
 | Which chapters there are, and their order | `src/chapters.ts` |
 | How map data becomes a city | `src/level/city.ts` |
@@ -139,8 +144,9 @@ The buildings and streets come from [OpenStreetMap](https://www.openstreetmap.or
 npm run import-map
 ```
 
-`src/level/outskirts-map.json` holds the road into the town and its west with the factory, also for chapter one. `src/level/road-map.json` holds the road to the power plant, for chapter three, and `src/level/plant-map.json` the plant itself,
-for chapter four. These are OpenStreetMap data too, read from the
+`src/level/outskirts-map.json` holds the road into the town and its west with the factory, also for chapter one. `src/level/road-map.json` holds the road to the power plant and
+`src/level/rails-map.json` the railway that leads there from the station, both for chapter five, and `src/level/plant-map.json` the plant itself,
+for chapter six. These are OpenStreetMap data too, read from the
 [Overture Maps](https://docs.overturemaps.org/) releases. To fetch it again you need [Python](https://www.python.org):
 
 ```bash
@@ -149,6 +155,7 @@ pip install pyarrow shapely numpy pillow
 
 ```bash
 python tools/import-land.py road
+python tools/import-land.py rails
 python tools/import-land.py plant
 python tools/import-outskirts.py
 ```
@@ -168,19 +175,25 @@ of Culture, the Azure pool, School No. 3, the supermarket and the gatehouse of t
 plans after published descriptions: which halls there are is mostly real, but their size, order, stairs and furniture are guessed. The seven listening posts,
 the goals and floodlights at the stadium, the wrecks and everything else that lies about are invented.
 
-Chapter two, the sewers, is invented from the first shaft to the last, because no open map shows them. The two ends are about 1.5 km
-apart on the map, and the walk is about a third of that. The story says why.
+In chapter two, the gatehouse, the link behind it, the office block and the outer walls of the shop floor lie where the map has them, and every room
+upstairs lies within those outlines. The rooms, the locked wing, the lift, the basement and the drain are invented.
 
-In chapter three the avenue, the bridge, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
-bridge and its bank, the vehicles, the wagons, the trenches and the last stretch of the heating main are invented. The valve house stands on
-a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The plant on the horizon
-is in its true direction, but drawn larger than life, and it is still the old shelter without the arch.
+In chapter four, the number of tracks, the space between them, their direction and the side on which the station stands follow the map, and so does the distance
+to the railway bridge. The real station lies under the open sky: the covered cutting, the crash, the trains and the signal room are invented.
 
-In chapter four the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
-The steel arch that has covered reactor four since 2016 is left out, and the older shelter stands in its place. Its map outline is real;
-its height and shape, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
+Chapter three, the sewers, is invented from the first shaft to the last, because no open map shows them. The two ends are about as far
+apart as on the map, 1.4 km.
 
-Chapter five uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
+In chapter five the avenue, the bridge, the 900 metres of railway from the station, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
+bridge and its bank, the vehicles, the wagons, the trenches, the tunnel mouth and the last stretch of the heating main are invented. The valve house stands on
+a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The dome on the horizon
+stands in its true direction and size. The green cloud over the city is invented.
+
+In chapter six the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
+The steel dome that has covered reactor four since 2016 has its real length, width and height, and by day the older shelter stands inside it.
+The small hole in the dome is invented. The exact shape of both, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
+
+Chapter seven uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
 and the place of the Foot follow published descriptions. The size and shape of most rooms, the stairs, the ladder and the flooded corridors
 are our own guess. [docs/STORY.md](docs/STORY.md) lists which is which.
 

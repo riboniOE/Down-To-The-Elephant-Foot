@@ -1,13 +1,15 @@
 """
 Fetches the land of the later chapters: the road to the power plant (src/level/road-map.json), the radar with its
 closed town (src/level/duga-map.json), the way from Reactor Five to Block Four (src/level/walk-map.json), or the
-plant itself (src/level/plant-map.json).
+plant itself (src/level/plant-map.json). `rails` adds the land west of the road, along the railway from Yaniv station
+(src/level/rails-map.json), which is laid beside the map of the road.
 
     pip install pyarrow shapely numpy pillow
     python tools/import-land.py road
     python tools/import-land.py duga
     python tools/import-land.py walk
     python tools/import-land.py plant
+    python tools/import-land.py rails
 
 The map comes from OpenStreetMap by way of the Overture Maps releases, which can be read piece by piece.
 Map data (c) OpenStreetMap contributors, Overture Maps Foundation, available under the Open Database License.
@@ -32,14 +34,14 @@ from shapely.geometry import LineString, box
 
 AREA_NAME = sys.argv[1] if len(sys.argv) > 1 else ''
 # The middle of each chapter in metres east and south of the square of Pripyat, and how far its land reaches.
-AREAS = {'road': ((1060, 1360), 640), 'duga': ((940, 11200), 760), 'walk': ((3700, 2320), 840), 'plant': ((2930, 1890), 640)}
+AREAS = {'road': ((1060, 1360), 640), 'duga': ((940, 11200), 760), 'walk': ((3700, 2320), 840), 'plant': ((2930, 1890), 640), 'rails': ((1060, 1360), 1280)}
 if AREA_NAME not in AREAS:
     sys.exit('Say which land to fetch: ' + ', '.join(AREAS))
 PLANT, RADAR = AREA_NAME in ('plant', 'walk'), AREA_NAME == 'duga'
 # The square of Pripyat. For the plant the middle is reactor four.
 LAT, LON, (MIDDLE, REACH) = 51.4066, 30.057, AREAS[AREA_NAME]
 # The walk from Reactor Five to Block Four, in metres from the middle. Only what stands near it is kept.
-WALK = LineString([(560, 520), (500, 250), (430, 8), (10, 10), (-520, 50)]) if AREA_NAME == 'walk' else None
+WALK = LineString([(560, 520), (500, 250), (430, 8), (10, 10), (5, -90), (143, -130), (145, -530), (-140, -532)]) if AREA_NAME == 'walk' else None
 # The ends of the two antennas, which the height measurements saw as a hill.
 WALLS = [LineString([(-457, 161), (-55, -144)]), LineString([(-484, 180), (-688, 335)])] if RADAR else []
 near = lambda shape: WALK is None or shapely.distance(shape, WALK) < 380
@@ -47,7 +49,7 @@ EAST, SOUTH = math.cos(math.radians(LAT)) * 111_320, 111_320
 BUCKET = 'overturemaps-us-west-2'
 WIDTH = {'tertiary': 9, 'residential': 7, 'unclassified': 8, 'living_street': 5, 'service': 4, 'track': 2.8, 'path': 1.6, 'footway': 2.4}
 
-AREA = box(-REACH, -REACH, REACH, REACH)
+AREA = box(-REACH, -440, -640, 440) if AREA_NAME == 'rails' else box(-REACH, -REACH, REACH, REACH)
 lon = lambda x: LON + (x + MIDDLE[0]) / EAST
 lat = lambda z: LAT - (z + MIDDLE[1]) / SOUTH
 
@@ -80,7 +82,7 @@ def points(line):
 
 def lines(shape):
     """The pieces of a line that lie inside the area."""
-    return [points(p) for p in parts(shape.intersection(AREA)) if p.geom_type == 'LineString']
+    return [points(p) for p in parts(shape.intersection(AREA)) if p.geom_type == 'LineString' and not p.is_empty]
 
 
 listing = read(f'https://{BUCKET}.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/').decode()

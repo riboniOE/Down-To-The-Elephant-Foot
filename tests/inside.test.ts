@@ -30,7 +30,7 @@ describe('the inside of the plant', () => {
     w.terrain.doorShut = false;
     // Each floor is reached from where the ladder or the hole ends.
     const ways = [at(source.start.at), ...PLAN.links.map((l) => at(l.to))].map((p) => w.terrain.distancesTo(p.x, p.z));
-    const spots = [...INSIDE.hagAmbush!, ...INSIDE.way!, ...PLAN.links.map((l) => l.to), PLAN.finale!.give, PLAN.finale!.keep, PLAN.deeper[1]].map(at);
+    const spots = [...INSIDE.hagAmbush!, ...INSIDE.way!, ...PLAN.links.map((l) => l.to), PLAN.finale!.give, PLAN.deeper[1]].map(at);
     for (const p of [...w.pickups, ...w.notes, ...w.ghosts, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
       const name = `${(p as { kind?: string }).kind ?? ''} ${p.x}, ${p.z}`;
       if (!level.inside!.roomAt(p.x, p.z)) bad.push(`${name} is in no room`);
@@ -83,6 +83,17 @@ describe('the minute that breaks', () => {
     run(w, 0.3);
     expect(w.dark && w.shaded).toBe(true);
     expect(north.status).toBe('playing');
+  });
+
+  it('remarks on somebody who came out of the light alive', () => {
+    const w = broken(), beat = story.beats.find((b) => b.id === 'light')!;
+    put(w, -80, 14);
+    run(w, 4);
+    w.reached = 5;
+    expect(beat.when(w)).toBe(false);
+    put(w, -80, -11);
+    run(w, 0.5);
+    expect(beat.when(w)).toBe(true);
   });
 
   it('has a shadow close to every place on the way round the shaft', () => {
@@ -236,13 +247,13 @@ describe('the fifth chapter', () => {
     walkTo(at(PLAN.links[2].at), 0.1);
     ride();
     expect(w.y).toBe(6);
-    walkTo(at(PLAN.finale![ending]), 0.8);
-    expect(w.usable).toBe(ending);
+    walkTo(at(PLAN.finale!.give), 0.8);
+    expect(w.usable).toBe('give');
     const again = makeWorld();
     again.load(w.saved!);
     expect(again.dark).toBe(false);
     expect(again.door.opening).toBe(true);
-    tick({ use: true });
+    tick(ending === 'give' ? { use: true } : { keep: true });
     expect(w.status).toBe('won');
     expect(w.ending).toBe(ending);
     expect(story.endings![ending].length).toBeGreaterThan(100);
@@ -250,7 +261,8 @@ describe('the fifth chapter', () => {
   };
   it('can be finished in both ways, and every line is spoken', () => {
     const { spoken, happened, time } = play('give');
-    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).sort());
+    spoken.delete('light');
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'light').sort());
     for (const e of ['button', 'climb', 'fall', 'landed', 'checkpoint']) expect(happened).toContain(e);
     play('keep');
     console.log('walk', Math.round(time), 's');

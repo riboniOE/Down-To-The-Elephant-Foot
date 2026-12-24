@@ -1,9 +1,11 @@
 /** Turns a plan of rooms on several floors into walls, ceilings, stairs and shafts. Knows nothing about one certain building. */
 import { extras, type Level, type LevelSource } from './city';
 import { Ground } from './ground';
+import { WORKS_ROUND, WORKS_SOLID, type WorksKind } from './works';
+import { gateWall } from '../sim/tasks';
 import { block, circle, strip, type Prism, type Spot } from './shapes';
 
-export type Finish = 'gold' | 'paint' | 'bare' | 'hall' | 'burnt' | 'marble' | 'slab' | 'tiles' | 'steel' | 'sewer' | 'brick' | 'silt';
+export type Finish = 'gold' | 'paint' | 'bare' | 'hall' | 'burnt' | 'marble' | 'slab' | 'tiles' | 'steel' | 'sewer' | 'brick' | 'silt' | 'white' | 'gravel' | 'coach' | 'carpet';
 
 /** A rectangle on the plan. Every side lies on an even number of metres. Rooms that touch are open to each other. */
 export interface Room {
@@ -19,6 +21,8 @@ export interface Room {
   vault?: number;
   /** Depth of the water, in metres, and how much more there is until the way on has been opened. */
   water?: number; flood?: number;
+  /** Metres between the places where light is stored, for rooms so long that a finer grid would be a waste. */
+  cut?: number;
   /** The ceiling has a hole in it and is drawn by hand. */
   open?: boolean;
   /** Kilometres of the same. Only the piece around the player is drawn, by render/longWay.ts. A `hatch` is a hole in the ground to look out of. */
@@ -31,8 +35,8 @@ export interface Room {
  */
 export interface Storey { shift: Spot; rooms: Room[] }
 
-/** A way from one floor to another: a ladder to climb, or a hole to fall through. */
-export interface Link { kind: 'climb' | 'drop' | 'lift'; at: Spot; r: number; to: Spot; from: number; down: number }
+/** A way from one floor to another: a ladder to climb, a hole to fall through, or a lift whose cabins look the same on both floors. */
+export interface Link { kind: 'climb' | 'drop' | 'lift' | 'hoist'; at: Spot; r: number; to: Spot; from: number; down: number }
 
 export interface Lamp {
   at: Spot; y: number; color: [number, number, number]; power: number; range: number;
@@ -40,14 +44,16 @@ export interface Lamp {
   when: 'then' | 'now' | 'both';
   /** `tube` is a lamp under the ceiling; other lights have nothing to look at. */
   tube?: boolean;
+  /** Seen through any haze, from one end of a tunnel to the other. */
+  far?: boolean;
 }
 
 /** What the builders of Reactor Five left; see render/five.ts. */
-export type BuilderKind = 'bricked' | 'birch' | 'basins' | 'holes' | 'spare' | 'bed' | 'lever' | 'board' | 'scaffold' | 'trolley';
-export type PropKind =
+export type BuilderKind = 'bricked' | 'birch' | 'basins' | 'holes' | 'spare' | 'plinth' | 'lever' | 'crane5' | 'scaffold' | 'trolley';
+export type PropKind = WorksKind | BuilderKind
   | 'turbine' | 'rubble' | 'slab' | 'pillar' | 'cabinet' | 'desk' | 'panel' | 'console' | 'lid' | 'crane' | 'plate' | 'pipes' | 'valve'
   | 'lava' | 'foot' | 'ladder' | 'truss' | 'cables' | 'button' | 'fire' | 'stream'
-  | 'column' | 'pump' | 'spout' | 'roots' | 'rungs' | 'sluice' | 'raft' | 'bunk' | 'crates' | 'bedroll' | 'lantern' | BuilderKind;
+  | 'column' | 'pump' | 'spout' | 'roots' | 'rungs' | 'sluice' | 'raft' | 'bunk' | 'crates' | 'bedroll' | 'tied' | 'lantern';
 export interface Prop { kind: PropKind; at: Spot; turn?: number; size?: number; /** Height above the floor. */ up?: number }
 
 /** One of the night shift, a figure of light. Speaks to whoever comes near, and shows the way to whoever asks. */
@@ -79,19 +85,21 @@ export interface InsidePlan {
   exits: { at: Spot; y: number; turn: number; arrow: string; post?: boolean; dark?: boolean }[];
   /** A ladder that leads out of the chapter. */
   out?: Spot;
+  /** It is a hole in the floor instead, or a way that leads on at the same height. */
+  leads?: 'down' | 'on';
   /** The two ways the story can end. */
-  finale?: { give: Spot; keep: Spot };
+  finale?: { give: Spot };
 }
 
 /** Length, width and height of what blocks the way. Things that are left out block nothing. */
 const SOLID: Partial<Record<PropKind, [long: number, wide: number, high: number]>> = {
   turbine: [34, 7, 6.4], slab: [3.4, 1.5, 3.1], pillar: [1.1, 1.1, 30], cabinet: [2.2, 0.9, 2.2], desk: [2, 1, 0.9], panel: [2.25, 0.5, 3.8],
   console: [2.05, 1.1, 1.15], lid: [16.4, 3, 0], crane: [5, 4, 9], pipes: [6, 1.4, 2.3],
-  bed: [9, 5, 1.6], basins: [12, 0.7, 1.3], spare: [2.05, 1.1, 1.15], lever: [1.4, 0.8, 1.3], scaffold: [4, 1.6, 6], trolley: [2.4, 1.5, 1.1],
-  column: [1.2, 1.2, 8], bunk: [2, 0.9, 1.8], crates: [1.5, 0.8, 1.1], sluice: [2.6, 0.7, 2.4], raft: [2.6, 1.5, 0.8],
+  plinth: [9, 5, 1.6], basins: [12, 0.7, 1.3], spare: [2.05, 1.1, 1.15], lever: [1.4, 0.8, 1.3], scaffold: [4, 1.6, 6], trolley: [2.4, 1.5, 1.1],
+  column: [1.2, 1.2, 8], bunk: [2, 0.9, 1.8], crates: [1.5, 0.8, 1.1], sluice: [2.6, 0.7, 2.4], raft: [2.6, 1.5, 0.8], ...WORKS_SOLID,
 };
 /** The same for round things: only how wide they are. */
-const ROUND: Partial<Record<PropKind, number>> = { rubble: 1.5, valve: 0.5, plate: 5.4, lava: 0.8, foot: 2.1, pump: 1.35, birch: 0.2 };
+const ROUND: Partial<Record<PropKind, number>> = { rubble: 1.5, valve: 0.5, plate: 5.4, lava: 0.8, foot: 2.1, pump: 1.35, birch: 0.2, ...WORKS_ROUND };
 
 export interface PlacedRoom extends Room { storey: number }
 /** One side of a room, seen from inside it. */
@@ -215,7 +223,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
 
   const ground = new Floors(bounds, roomAt, plan.links, Math.max(...rooms.map((r) => Math.max(r.y, r.stairs?.to ?? 0))));
   const { corner, along } = source.station, x = (corner[0] + along[0]) / 2, z = (corner[1] + along[1]) / 2, base = ground.at(x, z);
-  const [ex, ez] = plan.finale?.keep ?? plan.out!;
+  const [ex, ez] = plan.finale?.give ?? plan.out!;
   const level: Level = {
     source, ground, sights: source.sights ?? [], signs: source.signs, beacons: (source.beacons ?? []).map(({ at: [bx, bz], name }) => ({ x: bx, z: bz, y: ground.at(bx, bz), name })), radiation: source.radiation, notes: source.notes.map(({ title, text }) => ({ title, text })), prisms, posts, bounds,
     slopes: [], trestles: [], hollows: [], decks: [], roads: [], rails: [], paving: [], beds: [], crossings: [], crests: [], mosaics: [], entities: [], marks: [],
@@ -227,6 +235,10 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
       isPit: (px, pz) => plan.links.some((l) => l.kind === 'drop' && Math.hypot(px - l.at[0], pz - l.at[1]) < l.r + 0.3),
     },
   };
+  if (source.tasks) level.bars = source.tasks.gates.map((g) => {
+    const wall = gateWall(g, ground.at((g.corner[0] + g.along[0]) / 2, (g.corner[1] + g.along[1]) / 2));
+    return { ...block(wall.outline, 0, g.high, 'metal', [1, 1, 1], wall.base), unseen: true };
+  });
   const put = (kind: Level['entities'][number]['kind'], list: Spot[] = []) => { for (const p of list) level.entities.push({ kind, x: p[0], z: p[1], turn: 0, size: 1 }); };
   put('monster', source.monsters);
   put('anomaly', source.anomalies);

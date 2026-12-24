@@ -49,6 +49,14 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.6, this.ctx.currentTime, 0.03);
   }
 
+  /** Everything falls silent, as long as the choice is open. */
+  private silent = false;
+  silence(on: boolean): void {
+    if (on === this.silent || !this.ctx) return;
+    this.silent = on;
+    if (!this.muted) this.master.gain.setTargetAtTime(on ? 0.05 : 0.6, this.ctx.currentTime, on ? 0.9 : 0.1);
+  }
+
   private loop(type: BiquadFilterType, freq: number, q: number, level: number) {
     const ctx = this.ctx!;
     const s = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
@@ -360,6 +368,8 @@ export class Sound {
   splash(at?: P): void { this.burst('bandpass', 1300, 320, 0.4, 0.9, at, 0, 0.8); this.burst('highpass', 2600, 1200, 0.3, 0.2, at, 0.05); }
   /** A boot in shallow water. */
   wade(): void { this.burst('bandpass', 900, 420, 0.2, 0.2); this.tone('sine', 75, 38, 0.12, 0.25); }
+  /** Somebody else's foot in the water, a moment after the hero's own. */
+  second(at: P): void { this.burst('bandpass', 700, 330, 0.22, 0.5, at, 0.17); this.tone('sine', 68, 34, 0.14, 0.6, at, 0.17); }
   /** Something breathes out under the water. */
   gurgle(at: P): void { for (let i = 0; i < 6; i++) this.tone('sine', 90 + Math.random() * 70, 190 + Math.random() * 160, 0.12, 0.6, at, i * 0.11 + Math.random() * 0.05); }
   drip(): void { const f = 1100 + Math.random() * 900; this.tone('sine', f, f * 1.6, 0.07, 0.05); }
@@ -394,6 +404,47 @@ export class Sound {
       this.burst('bandpass', 700 + Math.random() * 900, 600, 0.13, 0.16, at, t, 5);
     }
   }
+  /** A hand crank on a chain, and slats that come down one after another. */
+  crank(at: P): void {
+    for (let i = 0; i < 14; i++) { this.tone('triangle', 900 + (i % 2) * 180, 620, 0.06, 0.3, at, i * 0.13); this.burst('bandpass', 1100, 500, 0.12, 0.6, at, i * 0.13 + 0.05, 4); }
+    this.tone('sine', 90, 30, 0.4, 1, at, 1.9);
+    this.burst('lowpass', 900, 120, 0.4, 0.8, at, 1.9);
+  }
+  /** A big knife switch goes over, and something far away starts to hum. */
+  breaker(at: P): void { this.burst('lowpass', 2400, 200, 0.12, 1, at); this.tone('square', 170, 60, 0.12, 0.5, at); this.burst('highpass', 3500, 1600, 0.18, 0.4, at, 0.03); this.tone('sawtooth', 50, 50.4, 1.6, 0.16, at, 0.15); }
+  /** The hall wakes: motors, belts, and lamps that ping one after another. */
+  hall(at: P): void {
+    this.breaker(at);
+    this.tone('sawtooth', 24, 96, 2.2, 0.35, undefined, 0.3);
+    this.burst('lowpass', 160, 620, 2.8, 0.5, undefined, 0.3, 2);
+    for (let i = 0; i < 9; i++) this.tone('triangle', 2300 + Math.random() * 900, 2100, 0.08, 0.09, undefined, 0.3 + i * 0.12);
+  }
+  /** Forty recorders say the same thing at once, and stop. */
+  choir(places: P[]): void { for (const at of places) for (const late of [0, 0.02 + Math.random() * 0.05]) for (let i = 0; i < 13; i++) { const f = 210 + ((i * 53) % 90); this.tone('sawtooth', f, f * 0.9, 0.15, 0.07, at, late + i * 0.2); this.burst('bandpass', 900 + ((i * 397) % 1300), 700, 0.14, 0.13, at, late + i * 0.2, 6); } }
+  /** A key goes down, and a tape begins to turn. */
+  tape(at: P): void { this.burst('bandpass', 1800, 700, 0.05, 0.8, at, 0, 3); this.tone('square', 150, 90, 0.05, 0.3, at); this.burst('highpass', 3800, 4200, 5, 0.05, at, 0.1); }
+  /** The goods lift, for so many seconds. */
+  lift(seconds: number): void {
+    this.burst('bandpass', 700, 240, 0.7, 0.8, undefined, 0, 5);
+    this.tone('sine', 80, 30, 0.4, 0.9, undefined, 0.6);
+    this.tone('sawtooth', 62, 58, seconds, 0.12, undefined, 0.7);
+    this.burst('lowpass', 260, 200, seconds, 0.35, undefined, 0.7, 4);
+    for (let t = 1.2; t < seconds; t += 0.7 + Math.random() * 0.5) this.tone('triangle', 380 + Math.random() * 200, 250, 0.2, 0.12, undefined, t);
+    this.tone('sine', 95, 28, 0.5, 1, undefined, seconds + 0.5);
+  }
+  /** Four notes before an announcement at the station. */
+  chime(at: P): void { [392, 494, 587, 494].forEach((f, i) => { this.tone('sine', f, f * 0.998, 1.3, 0.5, at, i * 0.34); this.tone('triangle', f * 2, f * 2, 0.6, 0.08, at, i * 0.34); }); }
+  /** A set of points that has not moved for forty years. */
+  points(at: P): void { this.lid(1.1, at); this.burst('bandpass', 1500, 500, 0.12, 1, at, 1.2, 4); this.tone('triangle', 820, 780, 1.6, 0.3, at, 1.2); }
+  /** An engine without fuel starts all the same. */
+  engine(at: P): void {
+    for (let i = 0; i < 6; i++) this.burst('lowpass', 420, 90, 0.2, 1, at, i * 0.24);
+    this.tone('sawtooth', 26, 62, 3, 0.7, at, 1.3);
+    this.tone('sawtooth', 311, 308, 1.1, 0.25, at, 2.2); this.tone('sawtooth', 370, 366, 1.1, 0.25, at, 2.2);
+    for (let i = 0; i < 5; i++) this.tone('sine', 90, 30, 0.3, 1, at, 2.4 + i * 0.16);
+  }
+  /** One turn of the wheels, over a gap in the rails. */
+  wheels(at: P): void { for (const d of [0, 0.13]) { this.tone('sine', 105, 42, 0.12, 0.9, at, d); this.burst('bandpass', 1300, 700, 0.07, 0.6, at, d, 4); } this.tone('sawtooth', 48, 44, 0.7, 0.3, at); }
   radio(): void { this.burst('bandpass', 1900, 2600, 0.12, 0.16, undefined, 0, 2); this.tone('square', 1250, 1250, 0.05, 0.04, undefined, 0.1); }
   detector(closeness: number): void { this.tone('sine', 640 + closeness * 700, 640 + closeness * 700, 0.07, 0.09); }
   end(won: boolean): void { (won ? [196, 233, 294, 349] : [110, 104, 98, 55]).forEach((f, i) => this.tone('triangle', f, f, 2.6, 0.25, undefined, i * 0.4)); }

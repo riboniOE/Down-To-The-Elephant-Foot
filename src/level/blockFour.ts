@@ -11,6 +11,18 @@ export const SHELTER = { x0: -37, z0: -63, x1: 57, z1: 64.3 };
 /** The striped stack between blocks three and four. */
 export const STACK = { x: 68, z: 8, y0: 58, y1: 148, r: 4.6 };
 
+/** Ground that the steel dome of 2016 covers: 165 metres long, 257 wide and 108 high. Its walls stand only by day. */
+export const DOME = { x0: -108, z0: -122, x1: 57.6, z1: 135.5, high: 108 };
+/** Half the width of the dome at a height, as a part of the whole: steep at the foot and round at the crown. */
+export const arch = (k: number): [number, number] => { const a = Math.PI * k; return [-Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.8, Math.sin(a) ** 0.72]; };
+export const inDome = (x: number, z: number, more = 0): boolean => x > DOME.x0 - more && x < DOME.x1 + more && z > DOME.z0 - more && z < DOME.z1 + more;
+/** The walls of the dome near the ground. In the east it closes against block three and the turbine hall. */
+export function domeWalls(base: number): Prism[] {
+  const { x0, z0, x1, z1 } = DOME, T = 1;
+  return [room(x0 - T, z0 - T, x1 + T, z0 + T), room(x0 - T, z1 - T, x1 + T, z1 + T), room(x0 - T, z0, x0 + T, z1), room(x1 - T, z0, x1 + T, SHELTER.z0), room(x1 - T, HALL.z1, x1 + T, z1)]
+    .map((p) => block(p, DEEP, 40, 'plate', [1, 1, 1], base));
+}
+
 export function buildBlockFour(base: number, prisms: Prism[], slopes: Slope[]): void {
   const add = (outline: Spot[], y0: number, y1: number, side: Prism['side'], tint: Prism['tint'], shelter = false) =>
     prisms.push({ ...block(outline, y0, y1, side, tint, base), shelter });
