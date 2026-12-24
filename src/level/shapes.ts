@@ -16,6 +16,8 @@ export interface Prism {
   base: number;
   /** Bars and rails: they stop a body, but not a look or a shot. */
   open?: boolean;
+  /** Low enough to jump over or onto. Whatever is not marked stops a jump too, however low it is. */
+  hop?: boolean;
   /** Stops bodies and shots, but is drawn by something else, such as the model of a bus. */
   unseen?: boolean;
   /** Storeys of flats, which get balconies, entrances and things on the roof. */

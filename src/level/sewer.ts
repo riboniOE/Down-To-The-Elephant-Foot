@@ -3,7 +3,7 @@ import type { InsidePlan, Lamp, Prop, Room } from './rooms';
 import type { Spot } from './shapes';
 
 /**
- * Chapter two: the storm sewers, from the shaft under the Ferris wheel to a manhole on the avenue
+ * Chapter two: the storm sewers, from the shaft where the hero climbs down to a manhole on the avenue
  * south of the city. Places are metres east and south of that first shaft, heights count from the street.
  *
  * Nothing here is known from a map. The real way would be almost 1.5 km; the Zone has folded it to about a third.
@@ -149,7 +149,7 @@ export const SEWER: LevelSource = {
   power: [[41, 13], [122.6, 96], [146, 145.4]],
   radiation: [{ at: [66, 98], radius: 9, rate: 3 }, { at: [156, 147], radius: 15, rate: 1.7 }, { at: [186, 156], radius: 9, rate: 3 }],
   notes: [
-    { at: [42.6, 13.6], title: 'Expedition log, day three', text: 'Came down under the wheel. The sluice in the pump hall holds the water back, and the way south lies behind it. It will not turn without pressure. '
+    { at: [42.6, 13.6], title: 'Expedition log, day three', text: 'Came down under the factory. The sluice in the pump hall holds the water back, and the way south lies behind it. It will not turn without pressure. '
       + 'Two valves: one north of this camp, one in the shelter west of the settling tank. We opened neither. Something in the tank listens.' },
     { at: [34.4, 86], title: 'Scratched into the brick', text: 'IT IS BLIND. Walk. Do not run, do not shoot. Throw something, and go the other way.' },
     { at: [6.4, 95.4], title: 'Shelter register', text: 'Places for 300 people. Water for three days. Checked every spring and always in order. On 26 April the keys were asked for at noon. '

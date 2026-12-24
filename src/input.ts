@@ -18,8 +18,6 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (!this.enabled || e.metaKey) return;
       if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault();
-      // Space may still be held from skipping the opening.
-      if (e.repeat && e.code === 'Space') return;
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });
@@ -75,9 +73,10 @@ export class Input {
       forward: axis(down('KeyS', 'ArrowDown'), down('KeyW', 'ArrowUp')) + this.stick.y,
       strafe: axis(down('KeyA'), down('KeyD')) + this.stick.x,
       sprint: down('ShiftLeft', 'ShiftRight') || this.stick.sprint,
+      jump: hit('Space'),
       yaw: this.yaw,
       pitch: this.pitch,
-      fire: this.firing || this.trigger || down('Space'),
+      fire: this.firing || this.trigger,
       bolt: hit('Bolt', 'KeyQ'),
       reload: hit('KeyR'),
       use: hit('KeyE'),

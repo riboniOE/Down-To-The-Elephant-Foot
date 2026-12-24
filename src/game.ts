@@ -3,11 +3,14 @@ import { Sound } from './audio';
 import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
-import { buildCity, type Level } from './level/city';
+import { LANDING, buildCity, type Level } from './level/city';
 import { within } from './level/houses';
+import { nearestOn } from './level/shapes';
 import { beastActor, type BeastActor } from './render/beastActors';
 import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
+import { AlarmView } from './render/alarm';
+import { BAR } from './render/visit';
 import { Climb } from './render/climb';
 import { Intro, type Opening } from './render/intro';
 import { Effects } from './render/effects';
@@ -22,7 +25,7 @@ import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
 import type { Belt } from './sim/weapons';
 import type { ClimbCue } from './sim/climb';
-import { SQUARE, type Cue } from './sim/flight';
+import type { Cue } from './sim/flight';
 
 const PICKED = {
   medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
@@ -36,6 +39,9 @@ type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort;
 const SEEN = 130;
 /** Things to pick up are too small to notice beyond this. */
 const SMALL = 75;
+
+/** The colours of the way out: haze, sun and cloud. */
+const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GREEN = new THREE.Color(0x55661f);
 
 /** Beyond this many metres a creature is drawn with a rougher shape. */
 const FINE = 20;
@@ -102,6 +108,11 @@ export class Game {
   private drip = 0;
   private shift: Shift | null = null;
   private guide: Guide | null = null;
+  private alarm: AlarmView | null = null;
+  /** How far the light has turned yellow on the way out, 0 to 1. */
+  private yellow = 0;
+  /** How far the player bends down under a barrier, in metres. */
+  private ducked = 0;
   private trailUntil = 0;
   private stepSide = 1;
 
@@ -185,6 +196,10 @@ export class Game {
     this.shift = this.level.inside ? new Shift(this.level.inside.plan.ghosts, scene, (x, z) => w.terrain.floorAt(x, z)) : null;
     this.guide = this.level.inside || w.beacons.length ? new Guide(scene, (x, z, y) => w.terrain.floorAt(x, z, y)) : null;
     this.trailUntil = 0;
+    this.alarm = this.level.gate ? new AlarmView(this.level) : null;
+    if (this.alarm) scene.add(this.alarm.root);
+    this.yellow = w.sealed ? 1 : 0;
+    this.sound.alarm(0);
     this.effects = new Effects(scene);
     this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
@@ -249,6 +264,7 @@ export class Game {
     this.uncovered = false;
     this.sound.roar(0);
     this.sound.flight(0, 0);
+    this.sound.alarm(0);
     this.scene.remove(this.city.root);
     if (this.grass) this.scene.remove(this.grass.mesh);
     this.scene.traverse((o) => {
@@ -286,7 +302,8 @@ export class Game {
         if (this.played.has(beat.id) || !beat.when(w)) continue;
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
-        this.hud.say(beat.lines, beat.id !== 'start');
+        if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start');
+        if (beat.lines[0].who === 'LOUDSPEAKER') this.announce();
       }
       for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
       this.hud.calm = this.calm;
@@ -294,9 +311,16 @@ export class Game {
       this.sound.update(w, w.dose, w.interference);
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : 0);
       this.detect(dt);
+      if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
       if (this.level.inside) this.indoors(dt);
     }
     this.draw(dt);
+  }
+
+  /** The horns nearest to the player speak, all at once and not quite together. */
+  private announce(): void {
+    const w = this.world, horns = this.level.entities.filter((e) => e.kind === 'horn').sort((a, b) => w.distance(a) - w.distance(b));
+    for (const { x, z } of horns.slice(0, 2)) this.sound.murmur({ x, z });
   }
 
   /** The suit explains something new, once. */
@@ -351,7 +375,9 @@ export class Game {
 
   private cue(cue: Cue): void {
     const s = this.sound, { x, y, z } = this.world;
-    if (cue === 'alert') s.alert(SQUARE);
+    if (cue === 'alert') s.alert(LANDING);
+    if (cue === 'screech') s.screech(LANDING);
+    if (cue === 'touch') s.land();
     if (cue === 'jolt') s.jolt();
     if (cue === 'jump') s.throwBolt();
     if (cue === 'title') s.title();
@@ -444,10 +470,21 @@ export class Game {
       case 'flap': s.flap(e.at); fx.burst(e.at, 14, 0x9a8f78, 3, 0.08, 1, 3); break;
       case 'stomp': s.stomp(e.at); fx.burst(e.at, 14, 0x9a8f78, 4, 0.12, 0.9); break;
       case 'roar': if (!w.hushed) s.roarAt(e.at); break;
-      case 'slam': s.slam(e.at); fx.burst(e.at, 40, 0x9a8f78, 7, 0.13, 1.1); this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 18)); break;
+      case 'sight': {
+        const lines = this.chapter.story.sights?.[e.id];
+        // What the player has stopped for is spoken at once; the rest waits for its turn.
+        if (lines) this.hud.say(lines, this.level.sights.find((o) => o.id === e.id)!.y !== undefined);
+        break;
+      }
+      case 'sealed': s.denied(); break;
+      case 'box': s.artefact(); s.mains(this.level.gate!); this.hud.toast('The gate has current'); break;
+      case 'count': s.wail(this.level.gate!); break;
+      case 'slam': if (w.escape) { s.slamGate(); this.shake = 1; fx.burst({ x: w.x, y: w.y + 2.5, z: w.z }, 90, 0x9a8f78, 5, 0.1, 2.4, 3); break; } s.slam(e.at); fx.burst(e.at, 40, 0x9a8f78, 7, 0.13, 1.1); this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 18)); break;
       case 'dry': s.dry(); break;
       case 'reload': s.reload(); break;
       case 'throw': s.throwBolt(); this.weapon.thrown(); break;
+      case 'jump': s.jump(); break;
+      case 'touchdown': s.step(); s.touchdown(); this.shake = Math.max(this.shake, 0.3); fx.burst({ x: w.x, y: w.y + 0.1, z: w.z }, 8, 0x9a8f78, 2, 0.08, 0.6, 5); if (this.level.inside?.roomAt(w.x, w.z)?.water) s.splash(); break;
       case 'climb': s.rung(); this.shake = Math.max(this.shake, 0.15); break;
       case 'fall': s.throwBolt(); break;
       case 'landed':
@@ -597,9 +634,35 @@ export class Game {
     this.sun.intensity = Math.abs(k - 0.5) * 2 * (open ? 6 : 3);
   }
 
+  /** How far to bend down here, in metres: barriers hang lower than the helmet. */
+  private stoop(): number {
+    const { x, z } = this.world;
+    for (const [a, b] of this.level.source.barriers ?? []) {
+      const [px, pz] = nearestOn(a, b, x, z);
+      if (Math.hypot(px - x, pz - z) < 1.7) return RULES.eye - BAR + 0.3;
+    }
+    return 0;
+  }
+
+  /** On the way out the light turns yellow, and the cloud colours everything it reaches. */
+  private weather(dt: number): void {
+    const w = this.world, { alarm } = this;
+    if (!alarm) return;
+    alarm.update(w, this.time, this.renderer.domElement.height);
+    this.yellow += ((w.sealed ? 1 : 0) - this.yellow) * Math.min(1, dt * 0.12);
+    const deep = alarm.depth, k = this.yellow, fog = this.scene.fog as THREE.FogExp2;
+    this.scenery.yellow = k;
+    fog.color.setHex(this.level.source.haze ?? 0x5a472a).lerp(YELLOW, k * 0.8).lerp(GREEN, deep);
+    fog.density = 0.0044 + k * 0.0008 + deep * 0.05;
+    this.sun.color.setHex(0xffa860).lerp(SUNLIT, k);
+    this.sun.intensity = 3 * (1 - deep * 0.7);
+    this.sky.color.setHex(0xa99a78).lerp(YELLOW, k * 0.45).lerp(GREEN, deep * 0.6);
+  }
+
   private draw(dt: number): void {
     const w = this.world, t = this.time, cam = this.camera;
     this.nightfall(dt);
+    this.weather(dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     const shake = this.calm ? 0 : this.shake * this.shake * 0.06;
@@ -611,9 +674,12 @@ export class Game {
     // Down through the manhole, or up the ladder, while the picture turns black.
     if (w.status === 'won' && this.chapter.flows) this.leaving = Math.min(1.4, this.leaving + dt);
     const gone = this.leaving ** 2 * (this.level.source.drain ? -0.6 : 0.8), over = this.leaving / 1.4;
-    if (!flying) cam.position.set(w.x + (w.exit.x - w.x) * over, w.y + RULES.eye - deadMix.value * 1.4 + gone, w.z + (w.exit.z - w.z) * over);
+    // Behind the factory gate there is nothing to climb into; the picture only goes black.
+    const [ex, ez] = w.escape ? [w.x, w.z] : [w.exit.x, w.exit.z], sinks = w.escape ? 0 : gone;
+    this.ducked += (this.stoop() - this.ducked) * Math.min(1, dt * 9);
+    if (!flying) cam.position.set(w.x + (ex - w.x) * over, w.y + RULES.eye - this.ducked - deadMix.value * 1.4 + sinks, w.z + (ez - w.z) * over);
     if (!flying) cam.rotation.set(
-      w.pitch + Math.sign(gone) * Math.min(0.7, this.leaving * 0.7) + (Math.random() - 0.5) * shake,
+      w.pitch + Math.sign(sinks) * Math.min(0.7, this.leaving * 0.7) + (Math.random() - 0.5) * shake,
       w.yaw + (Math.random() - 0.5) * shake,
       this.stepSide * Math.min(1, w.speed / 5) * 0.004 + deadMix.value * 0.6, 'YXZ',
     );

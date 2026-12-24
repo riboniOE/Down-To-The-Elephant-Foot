@@ -34,7 +34,7 @@ export interface Link { kind: 'climb' | 'drop'; at: Spot; r: number; to: Spot; f
 
 export interface Lamp {
   at: Spot; y: number; color: [number, number, number]; power: number; range: number;
-  /** Shines in the night of the accident, ten years later, or in both. */
+  /** Shines in the night of the accident, forty years later, or in both. */
   when: 'then' | 'now' | 'both';
   /** `tube` is a lamp under the ceiling; other lights have nothing to look at. */
   tube?: boolean;
@@ -151,8 +151,8 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   };
 
   const prisms: Prism[] = [], faces: Face[] = [];
-  const solid = (outline: Spot[], y0: number, y1: number, base: number, open = false) =>
-    prisms.push({ ...block(outline, y0 - base, y1 - base, 'concrete', [1, 1, 1], base), open, unseen: !open });
+  const solid = (outline: Spot[], y0: number, y1: number, base: number, open = false, hop = false) =>
+    prisms.push({ ...block(outline, y0 - base, y1 - base, 'concrete', [1, 1, 1], base), open, hop, unseen: !open });
   /** Joins sides that continue each other, so that a long wall is one block. */
   const add = (f: Face) => {
     const last = faces.find((o) => o.room === f.room && o.y0 === f.y0 && o.y1 === f.y1 && o.n[0] === f.n[0] && o.n[1] === f.n[1] && o.b[0] === f.a[0] && o.b[1] === f.a[1]);
@@ -199,7 +199,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
     const [long, wide, high] = box, dx = Math.cos(turn) * long * 0.5, dz = -Math.sin(turn) * long * 0.5;
     // The lid of the reactor stands in the shaft, half above the floor.
     if (kind === 'lid') solid(strip([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], wide), 25, 43, 35.5);
-    else solid(strip([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], wide), floor, floor + (kind === 'slab' ? high * size : high), floor);
+    else solid(strip([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], wide), floor, floor + (kind === 'slab' ? high * size : high), floor, false, high < 1.4);
   }
   const { shaft } = plan, STEPS = 28;
   if (shaft) for (let i = 0; i < STEPS; i++) {
@@ -212,11 +212,11 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   const { corner, along } = source.station, x = (corner[0] + along[0]) / 2, z = (corner[1] + along[1]) / 2, base = ground.at(x, z);
   const [ex, ez] = plan.finale?.keep ?? plan.out!;
   const level: Level = {
-    source, ground, signs: source.signs, beacons: (source.beacons ?? []).map(({ at: [bx, bz], name }) => ({ x: bx, z: bz, y: ground.at(bx, bz), name })), radiation: source.radiation, notes: source.notes.map(({ title, text }) => ({ title, text })), prisms, posts, bounds,
+    source, ground, sights: source.sights ?? [], signs: source.signs, beacons: (source.beacons ?? []).map(({ at: [bx, bz], name }) => ({ x: bx, z: bz, y: ground.at(bx, bz), name })), radiation: source.radiation, notes: source.notes.map(({ title, text }) => ({ title, text })), prisms, posts, bounds,
     slopes: [], trestles: [], hollows: [], decks: [], roads: [], rails: [], paving: [], beds: [], crossings: [], crests: [], mosaics: [], entities: [], marks: [],
     door: { ...block(strip(corner, along, 0.4), 0, 2.8, 'concrete', [1, 1, 1], base), x, z, turn: Math.atan2(-(along[1] - corner[1]), along[0] - corner[0]) },
     exit: { x: ex, z: ez },
-    start: { ...source.start, y: ground.at(...source.start.at) },
+    start: { ...source.start, y: ground.at(...source.start.at), floor: (px, pz) => ground.at(px, pz) },
     inside: {
       plan, rooms, faces, roomAt,
       isPit: (px, pz) => plan.links.some((l) => l.kind === 'drop' && Math.hypot(px - l.at[0], pz - l.at[1]) < l.r + 0.3),

@@ -4,7 +4,9 @@ import { Game } from './game';
 import { Touch } from './touch';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const menu = $('menu'), play = $<HTMLButtonElement>('play');
+const menu = $('menu'), play = $<HTMLButtonElement>('play'), over = $<HTMLButtonElement>('over');
+/** The published game goes through the chapters in order. Only the test version and `npm run dev` offer a list of them. */
+const LIST = import.meta.env.MODE !== 'production';
 const sensitivity = $<HTMLInputElement>('sensitivity'), calm = $<HTMLInputElement>('calm');
 
 // Remembered between visits. Storage can be blocked, which must not stop the game.
@@ -32,7 +34,13 @@ let playing = false;
 let next: 'opening' | 'start' | 'checkpoint' | 'chapter' | null = null;
 
 function showChapters(): void {
-  [...$('chapters').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)));
+  [...$('chapters').children].slice(0, CHAPTERS.length).forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)));
+}
+/** Without the list, this is the way back to the first chapter. The first press only asks. */
+function offerOver(sure = false): void {
+  over.hidden = LIST || current === 0;
+  over.dataset.sure = String(sure);
+  over.textContent = sure ? 'Leave this chapter and start over? Press again' : 'Start over from chapter one';
 }
 /** The menu as it stands before a chapter begins. */
 function offer(): void {
@@ -41,6 +49,7 @@ function offer(): void {
   $('message').textContent = story.opening;
   play.textContent = 'Enter the Zone';
   showChapters();
+  offerOver();
 }
 /** Changes to another chapter. Building its land takes a moment, so the button says so first. */
 function choose(index: number): void {
@@ -58,7 +67,7 @@ function choose(index: number): void {
     if (!touch.active) play.focus();
   }, 60);
 }
-CHAPTERS.forEach(({ title }, i) => {
+if (LIST) CHAPTERS.forEach(({ title }, i) => {
   const b = document.createElement('button');
   b.textContent = title;
   b.addEventListener('click', () => choose(i));
@@ -75,6 +84,7 @@ function openMenu(subtitle: string, message: string, button: string): void {
   $('subtitle').textContent = subtitle;
   $('message').textContent = message;
   play.textContent = button;
+  offerOver();
   menu.hidden = false;
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -159,11 +169,12 @@ game.onEnd = (won) => {
   setTimeout(() => {
     game.hud.show(false);
     if (won) openMenu(`End of ${title}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} ${tally()}`, more ? 'Go on to the next chapter' : 'Play again');
-    else openMenu('You stay in the Zone', w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
+    else openMenu('You stay in the Zone', w.lateBy && story.late ? story.late : w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
   }, won ? 900 : 2200);
 };
 
 play.addEventListener('click', resume);
+over.addEventListener('click', () => { if (over.dataset.sure === 'true') choose(0); else if (!play.disabled) offerOver(true); });
 $('pause').addEventListener('click', pause);
 $('fill').addEventListener('click', () => void fillScreen());
 watchScreen();
@@ -205,6 +216,16 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// `vite build --mode trial` makes a test version that can begin farther on.
+if (import.meta.env.MODE === 'trial') {
+  void import('./shortcuts').then(({ addShortcuts }) => addShortcuts($('chapters'), () => game, () => {
+    if (current !== 0) { current = 0; game.open(CHAPTERS[0]); offer(); }
+    game.restart(false, false);
+    next = null;
+    resume();
+  }));
+}
 
 // Lets tests and the browser console look inside a development build.
 if (import.meta.env.DEV) Object.assign(window, { game, touch, choose });

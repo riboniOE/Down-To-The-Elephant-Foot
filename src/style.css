@@ -16,6 +16,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #strip span { position: absolute; left: 50%; top: 2px; }
 .compass b { position: absolute; left: 50%; bottom: 0; width: 1px; height: 6px; background: var(--amber); }
 #goal { position: absolute; bottom: 1px; left: 50%; width: 9px; height: 9px; margin-left: -4px; background: #fff3cf; transform: rotate(45deg); }
+#goal { transition: opacity .4s; }
+#goal.asleep { opacity: 0; }
 #objective { margin-top: 6px; font-size: 13px; color: #ffd9a0; }
 #depth { color: #ffe2b4; }
 #height[hidden] { display: none; }
@@ -89,7 +91,7 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #passage.on { opacity: 1; }
 #passage > div { width: min(560px, 100%); }
 #passage h2 { color: var(--amber); }
-#passageText { font: 20px/1.5 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-wrap: pretty; }
+#passageText { white-space: pre-line; font: 20px/1.5 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-wrap: pretty; }
 #passageCount { margin-top: 14px; font-size: 14px; color: #c9a878; }
 #passageNext { margin-top: 30px; font-size: 14px; color: #a98c62; }
 
@@ -108,6 +110,9 @@ dt { width: 96px; flex: none; color: #ffe2b4; }
 dd { color: #c9a878; }
 #chapters { display: flex; flex-wrap: wrap; gap: 10px; margin: -8px 0 20px; }
 #chapters button { margin: 0; padding: 9px 14px; font-weight: 400; font-size: 14px; color: #e9d3ae; background: none; border: 1px solid #7a6038; }
+#chapters:empty { display: none; }
+button#over { display: block; margin: -8px 0 20px; padding: 9px 14px; font-weight: 400; font-size: 14px; color: #e9d3ae; background: none; border: 1px solid #7a6038; }
+button#over:hover { background: rgba(255, 190, 100, .12); }
 #chapters button:hover { background: rgba(255, 190, 100, .12); }
 #chapters button[aria-pressed=true] { color: #ffe2b4; border-color: var(--amber); background: rgba(255, 190, 100, .16); }
 .options { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 18px; color: #e9d3ae; }
@@ -139,7 +144,8 @@ input { accent-color: var(--amber); }
 #touch #reload { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 88px); width: 62px; height: 62px; }
 #touch #swap { right: calc(var(--r) + 188px); bottom: calc(var(--b) + 56px); width: 70px; height: 70px; line-height: 1.25; }
 #touch #swap small { display: block; font-size: 10px; color: #d9b07a; }
-#touch #use { right: calc(var(--r) + 14px); bottom: calc(var(--b) + 162px); min-width: 100px; height: 48px; padding: 0 16px; border-radius: 24px; color: var(--ink); background: var(--amber); font-size: 14px; }
+#touch #jump { right: calc(var(--r) + 32px); bottom: calc(var(--b) + 124px); width: 66px; height: 66px; }
+#touch #use { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 162px); min-width: 100px; height: 48px; padding: 0 16px; border-radius: 24px; color: var(--ink); background: var(--amber); font-size: 14px; }
 #stick { position: absolute; left: calc(var(--l) + 86px); top: calc(100% - var(--b) - 86px); width: 116px; height: 116px; margin: -58px; border: 2px solid rgba(255, 179, 71, .35); border-radius: 50%; pointer-events: none; opacity: .6; }
 #stick.held { opacity: 1; }
 #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgba(255, 179, 71, .5); }
@@ -178,7 +184,7 @@ input { accent-color: var(--amber); }
 
 .touch #menu { padding: 20px max(20px, env(safe-area-inset-right)) 20px max(20px, env(safe-area-inset-left)); }
 .touch button#play { min-height: 48px; }
-.touch #chapters button { min-height: 44px; }
+.touch #chapters button, .touch button#over { min-height: 44px; }
 .touch input[type=checkbox] { width: 22px; height: 22px; }
 .touch input[type=range] { height: 32px; }
 
@@ -189,5 +195,5 @@ input { accent-color: var(--amber); }
 @keyframes turn { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { #turn b { animation: none; transform: rotate(-90deg); } }
 @media (max-height: 480px) {
-  h1 { font-size: 30px; } h2 { margin: 4px 0 8px; } #message { font-size: 13px; } button#play { margin: 12px 0; } #chapters { margin: 0 0 12px; }
+  h1 { font-size: 30px; } h2 { margin: 4px 0 8px; } #message { font-size: 13px; } button#play { margin: 12px 0; } #chapters, button#over { margin: 0 0 12px; }
 }

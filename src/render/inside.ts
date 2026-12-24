@@ -9,7 +9,7 @@ import { MAT, box, freeze, glow, rod, v, type Scenery } from './scenery';
 import { grain, signTexture } from './textures';
 
 type P3 = [number, number, number];
-/** Shared by everything that is lit by lamps: 1 in the night of the accident, 0 ten years later, and the flicker of old tubes. */
+/** Shared by everything that is lit by lamps: 1 in the night of the accident, 0 forty years later, and the flicker of old tubes. */
 const mood = { dark: { value: 1 }, flick: { value: 1 } };
 
 /**

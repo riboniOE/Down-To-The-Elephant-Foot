@@ -4,7 +4,7 @@ import { inside, type Spot } from './shapes';
 /**
  * Chapter four, in the yards around Block Four of the power plant. Buildings, railway lines, pipes, tanks and the
  * cooling channel come from OpenStreetMap (plant-map.json, made by tools/import-land.py). The steel arch
- * of 2016 is left out, because the story takes place ten years after the explosion.
+ * of 2016 is left out, because the game was first set ten years after the explosion.
  *
  * A place is [x, z]: metres east and south of reactor four.
  */
@@ -30,7 +30,7 @@ export const PLANT: LevelSource = {
   ],
   asphalt: [{ outline: [[-112, 131], [213, 131], [213, 172], [-112, 172]], turn: 0 }],
   /** Nothing tall grows on the poisoned side. */
-  cleared: [[-150, -228], [175, -228], [175, 70], [214, 126], [214, 338], [-150, 338]],
+  cleared: [[[-150, -228], [175, -228], [175, 70], [214, 126], [214, 338], [-150, 338]]],
   sludge: [],
   stage: (x, z) => (z > 140 ? 2 : inside(WEST, x, z) ? 1 : 0),
   way: [[-92, -96], [-88, 152]],

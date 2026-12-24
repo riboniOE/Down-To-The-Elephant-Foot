@@ -1,7 +1,8 @@
 # Down To The Elephant's Foot
 
-A first-person shooter that runs in the browser, set in Pripyat and Chernobyl ten years after the explosion.
-The first chapter leads through the real city and into nine of its buildings, and ends at a manhole under the Ferris wheel. The second
+A first-person shooter that runs in the browser, set in Pripyat and Chernobyl forty years after the explosion.
+The first chapter leads along the real road, past the town sign, through the real city and into its buildings, and ends behind the gate of the Jupiter
+factory. The second
 goes through the sewers below. The third begins as you climb out of them on the real road to the power plant, and the fourth leads around
 reactor four itself. The city, the road and the plant are at true scale. The fifth goes inside the plant, down to the Elephant's Foot.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
@@ -39,16 +40,17 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | --- | --- |
 | W A S D | Walk |
 | Mouse, or left and right arrows | Look |
-| Left click, or space | Fire |
+| Left click | Fire |
 | Right click, or Q | Throw a bolt |
-| Shift | Sprint (uses power) |
+| Shift | Sprint (uses power, except on the road into town) |
+| Space | Jump, over low walls and onto cars |
 | 1 2 3 4, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
-drags to look. Buttons fire, throw bolts, reload, change to the next weapon, and take or open things.
+drags to look. Buttons fire, jump, throw bolts, reload, change to the next weapon, and take or open things.
 
 Android phones and iPads fill the screen by themselves. iPhones allow that only for games opened from the Home Screen:
 in Safari, tap Share, then "Add to Home Screen", keep "Open as Web App" on, and open the game from its icon.
@@ -63,12 +65,27 @@ GitHub Pages works for private repositories only on a paid plan. The published g
 
 For any other web host, run `npm run build` and upload what is in the `dist` folder.
 
+## Test version and published version
+
+| | Published version | Test version |
+| --- | --- | --- |
+| Made with | `npm run build` | `npm run build:test` |
+| Where it ends up | `dist`, and on GitHub Pages after every change on `main` | `dist-test/index.html`, a single file to share privately |
+| Chapters | In order. The browser remembers the chapter reached, and the menu can start over | A list in the menu starts any of them |
+
+`npm run dev` shows the list too. In the code, `import.meta.env.MODE` tells the versions apart: `production` or `trial`.
+
 ## Change the game
 
 | To change | Edit |
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
 | Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
+| The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
+| What Vera says about the places you look at | `sights` in `src/level/pripyat.ts` (where) and `CITY_SIGHTS` in `src/story.ts` (what) |
+| The siren, the cloud and the factory gate: timing | `src/sim/escape.ts` |
+| What the siren run looks like | `src/render/alarm.ts` |
+| The town sign, the barrier, the loudspeakers, the switch box and today's arch on the horizon | `src/render/visit.ts` |
 | How those plans become walls, floors and stairs | `src/level/houses.ts` |
 | What the rooms look like: daylight, broken glass, wall paint | `src/render/houses.ts`, `src/render/linings.ts` |
 | Furniture | `src/render/furniture.ts` |
@@ -92,6 +109,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The car | `src/render/car.ts` |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
+| What can be jumped over or onto | `hop` on the block, in `src/level/`. Without it a block stops every jump, however low it is |
 | Damage, magazines and reach of each weapon | `src/sim/weapons.ts` |
 | How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
 | What the suit says about them | `src/bestiary.ts` |
@@ -121,8 +139,8 @@ The buildings and streets come from [OpenStreetMap](https://www.openstreetmap.or
 npm run import-map
 ```
 
-`src/level/road-map.json` holds the road to the power plant, for chapter three, and `src/level/plant-map.json` the plant itself,
-for chapter four. They are OpenStreetMap data too, read from the
+`src/level/outskirts-map.json` holds the road into the town and its west with the factory, also for chapter one. `src/level/road-map.json` holds the road to the power plant, for chapter three, and `src/level/plant-map.json` the plant itself,
+for chapter four. These are OpenStreetMap data too, read from the
 [Overture Maps](https://docs.overturemaps.org/) releases. To fetch it again you need [Python](https://www.python.org):
 
 ```bash
@@ -132,6 +150,7 @@ pip install pyarrow shapely numpy pillow
 ```bash
 python tools/import-land.py road
 python tools/import-land.py plant
+python tools/import-outskirts.py
 ```
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Overture Maps Foundation](https://overturemaps.org),
@@ -140,8 +159,12 @@ The map gives outlines, floor counts, tree rows, pools, lawns, ditches, crossing
 Building fronts, ruins, fences, single trees, potholes and burial mounds are invented. So are the small hills, which are
 rougher than the real, gentle land.
 
-Nine buildings of chapter one can be walked into: the hospital, Café Pripyat, the Prometheus cinema, the music school, Hotel Polissya, the Palace
-of Culture, the Azure pool, School No. 3 and the supermarket. Where they stand and roughly how large they are comes from the map. The rooms are our own
+In chapter one you start at the stone sign on the road from the plant, where the map has it, and walk about 1.6 km over the railway bridge to the checkpoint.
+The Jupiter factory is where the map has it too, at the western edge of the town. Its gate, the switch box and the lamps along the footpath are invented.
+The arch that has covered reactor four since 2016 stands on the horizon in its true direction and size.
+
+Ten buildings of chapter one can be walked into: the hospital, Café Pripyat, the Prometheus cinema, the music school, Hotel Polissya, the Palace
+of Culture, the Azure pool, School No. 3, the supermarket and the gatehouse of the Jupiter factory. Where they stand and roughly how large they are comes from the map. The rooms are our own
 plans after published descriptions: which halls there are is mostly real, but their size, order, stairs and furniture are guessed. The seven listening posts,
 the goals and floodlights at the stadium, the wrecks and everything else that lies about are invented.
 
@@ -151,7 +174,7 @@ apart on the map, and the walk is about a third of that. The story says why.
 In chapter three the avenue, the bridge, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
 bridge and its bank, the vehicles, the wagons, the trenches and the last stretch of the heating main are invented. The valve house stands on
 a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The plant on the horizon
-is in its true direction, but drawn larger than life.
+is in its true direction, but drawn larger than life, and it is still the old shelter without the arch.
 
 In chapter four the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
 The steel arch that has covered reactor four since 2016 is left out, and the older shelter stands in its place. Its map outline is real;
@@ -173,3 +196,5 @@ npm test
 ```bash
 npm run build
 ```
+
+`npx vite build --mode trial` makes a test version whose menu can start chapter one farther on.

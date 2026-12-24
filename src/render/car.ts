@@ -67,7 +67,7 @@ export function car(rnd: () => number): THREE.Group {
   }
   box(g, MAT.steel, [0.12, 0.08, 0.04], [-0.86, 0.99, -0.55]);
 
-  // Ten years on flat tyres. Now and then somebody has taken a wheel, and the car rests on its axle.
+  // Forty years on flat tyres. Now and then somebody has taken a wheel, and the car rests on its axle.
   const gone = rnd() < 0.35 ? Math.floor(rnd() * 4) : -1;
   [[-1, FRONT], [1, FRONT], [-1, REAR], [1, REAR]].forEach(([s, z], i) => {
     if (i === gone) return;
