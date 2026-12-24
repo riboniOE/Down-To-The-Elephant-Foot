@@ -1,207 +1,290 @@
 import * as THREE from 'three';
 import type { Anomaly, Monster } from '../sim/world';
-import { MAT, box, glow, rod, v } from './scenery';
+import { ashes, hag, khort, leshy, likho, rigOf, vodyanoy } from './creatures';
+import { glow } from './scenery';
+import { skinOf, type Rig } from './sculpt';
 import { grimeTexture } from './textures';
 
-const hide = new THREE.MeshLambertMaterial({ map: grimeTexture([104, 92, 80], 21) });
-const cloth = new THREE.MeshLambertMaterial({ map: grimeTexture([52, 48, 42], 22) });
-const bone = new THREE.MeshLambertMaterial({ map: grimeTexture([168, 156, 130], 23) });
+type Glow = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
-/** The Likho: a one-eyed bringer of misfortune from Slavic folklore. */
-export class Likho {
+/** A glowing ball. Each has its own colour, so that eyes can go out one by one. */
+function ball(r: number, color: number, strength: number): Glow {
+  return new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), glow(color, strength));
+}
+
+let haloMap: THREE.Texture | null = null;
+/** The soft shine around an eye, which carries through haze. */
+function halo(color: number, size: number): THREE.Sprite {
+  if (!haloMap) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!, ring = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    ring.addColorStop(0, 'rgba(255,255,255,1)');
+    ring.addColorStop(0.25, 'rgba(255,255,255,.35)');
+    ring.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = ring;
+    g.fillRect(0, 0, 64, 64);
+    haloMap = new THREE.CanvasTexture(c);
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(size);
+  return s;
+}
+
+const SIDES = [[-1, 'L'], [1, 'R']] as const;
+const ease = (from: number, to: number, rate: number) => from + (to - from) * Math.min(1, rate);
+
+/** Coats of the pack: grey, nearly black, and rusty. */
+const COATS = [0xa2aab0, 0x64666c, 0xa8845f];
+
+/** The Khort: a wild dog of the Zone, named after the wolfhound of Slavic folklore. */
+export class Khort {
   readonly root = new THREE.Group();
-  private readonly body = new THREE.Group();
-  private readonly head = new THREE.Group();
-  private readonly arms: THREE.Group[] = [];
-  private readonly legs: THREE.Group[] = [];
-  private readonly eye: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly rig: Rig;
+  private readonly eyes: Glow[] = [];
+  private readonly halos: THREE.Sprite[] = [];
+  private readonly size: number;
   private phase = Math.random() * 6;
   private flinch = 0;
+  /** 0 is standing, 1 is a flat run. */
+  private pace = 0;
+  private crouch = 0;
+  private jaw = 0;
+  private last = { x: NaN, z: 0 };
   /** How far the head is tilted up. */
   gaze = 0;
 
-  constructor() {
-    this.root.add(this.body);
-    box(this.body, cloth, [0.5, 0.35, 0.32], [0, 1.08, 0]);
-    box(this.body, hide, [0.42, 0.55, 0.28], [0, 1.45, -0.05], [-0.25, 0, 0]);
-    box(this.body, hide, [0.72, 0.34, 0.36], [0, 1.8, -0.14], [-0.45, 0, 0]);
-    for (let i = 0; i < 4; i++) {
-      box(this.body, bone, [0.5 - i * 0.04, 0.05, 0.05], [0, 1.68 - i * 0.12, -0.24 + i * 0.03]);
-      box(this.body, bone, [0.07, 0.13, 0.1], [0, 1.95 - i * 0.16, 0.1 - i * 0.01], [0.5, 0, 0]);
-    }
-    for (let i = 0; i < 6; i++) box(this.body, cloth, [0.11, 0.4 + (i % 3) * 0.12, 0.03], [-0.22 + i * 0.09, 0.8, i % 2 ? 0.16 : -0.17]);
-
-    this.head.position.set(0, 1.98, -0.3);
-    this.body.add(this.head);
-    box(this.head, bone, [0.32, 0.36, 0.34], [0, 0.14, -0.04]);
-    box(this.head, hide, [0.34, 0.14, 0.38], [0, 0.32, 0]);
-    box(this.head, cloth, [0.26, 0.12, 0.05], [0, -0.05, -0.2]);
-    for (let i = 0; i < 4; i++) box(this.head, bone, [0.03, 0.1, 0.04], [-0.09 + i * 0.06, -0.04, -0.23]);
-    this.eye = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), glow(0xff5a1e, 2.5));
-    this.eye.position.set(0, 0.17, -0.2);
-    this.head.add(this.eye);
-
-    for (const side of [-1, 1]) {
-      const arm = new THREE.Group();
-      arm.position.set(side * 0.42, 1.88, -0.15);
-      box(arm, hide, [0.13, 0.72, 0.13], [0, -0.34, 0]);
-      box(arm, hide, [0.1, 0.72, 0.1], [0, -0.95, -0.12], [0.35, 0, 0]);
-      for (let i = 0; i < 3; i++) box(arm, bone, [0.03, 0.3, 0.03], [-0.05 + i * 0.05, -1.42, -0.28], [0.4, 0, 0]);
-      this.body.add(arm);
-      this.arms.push(arm);
-      const leg = new THREE.Group();
-      leg.position.set(side * 0.16, 1, 0);
-      box(leg, cloth, [0.18, 0.52, 0.2], [0, -0.24, -0.04], [0.2, 0, 0]);
-      box(leg, hide, [0.12, 0.55, 0.13], [0, -0.72, 0], [-0.2, 0, 0]);
-      box(leg, hide, [0.14, 0.08, 0.34], [0, -0.96, -0.08]);
-      this.body.add(leg);
-      this.legs.push(leg);
+  constructor(id = 0) {
+    const n = Math.abs(id);
+    this.rig = rigOf(khort, skinOf(COATS[n % 3], 85, 0.006));
+    this.size = 1 + ((n * 7) % 5) * 0.045;
+    this.root.scale.setScalar(this.size);
+    this.root.add(this.rig.mesh);
+    for (const [k] of SIDES) {
+      const eye = ball(0.019, 0x5cff3a, 3), shine = halo(0x2cff1c, 0.17);
+      this.rig.hang('head', eye, [k * 0.056, 1.168, -0.955]);
+      this.rig.hang('head', shine, [k * 0.075, 1.168, -0.99]);
+      this.eyes.push(eye);
+      this.halos.push(shine);
     }
   }
 
   hit(): void { this.flinch = 1; }
+  far(far: boolean): void { this.rig.far(far); }
 
   update(m: Monster, dt: number, time: number): void {
+    const { rig } = this, dead = m.state === 'dead', t = time + this.phase;
+    this.root.position.set(m.x, m.y, m.z);
+    this.root.rotation.y = m.yaw;
+    this.flinch = Math.max(0, this.flinch - dt * 4);
+    // The legs follow the ground that is really covered.
+    const speed = Number.isNaN(this.last.x) || !dt ? 0 : Math.min(12, Math.hypot(m.x - this.last.x, m.z - this.last.z) / dt);
+    this.last = { x: m.x, z: m.z };
+    const leap = m.state === 'attack' ? 1 - m.timer / 0.6 : 0, air = leap > 0.4 ? Math.sin(((leap - 0.4) / 0.6) * Math.PI) : 0;
+    this.pace = ease(this.pace, dead ? 0 : Math.min(1, speed / 7), dt * 8);
+    this.crouch = ease(this.crouch, m.state === 'attack' && leap < 0.4 ? 1 : 0, dt * 14);
+    this.jaw = ease(this.jaw, m.state === 'attack' ? 1 : m.state === 'chase' ? 0.3 + 0.12 * Math.sin(t * 11) : 0.05, dt * 12);
+
+    const { pace } = this, trot = Math.min(1, pace * 2.2) * (1 - pace) * 1.4;
+    this.phase += dt * (pace > 0.03 ? 5 + pace * 9 : 0);
+    const p = this.phase, bound = pace * pace, fall = dead ? Math.min(1, m.timer / 0.45) : 0;
+    const drop = -0.16 * this.crouch - 0.05 * (1 - pace) * (m.state === 'chase' ? 1 : 0);
+    rig.shift('body', 0, drop + Math.sin(p) * 0.07 * bound + air * 0.3 + (pace < 0.05 ? Math.sin(t * 2) * 0.006 : 0), 0);
+    rig.turn('body', Math.sin(p + 0.6) * 0.12 * bound - this.crouch * 0.05 + air * 0.35 + this.flinch * 0.2, 0, this.flinch * 0.15);
+    // The back folds and stretches at a run.
+    rig.turn('hips', Math.sin(p) * 0.3 * bound - air * 0.3, 0);
+    rig.turn('chest', -Math.sin(p) * 0.14 * bound, 0);
+    for (const [k, n] of SIDES) {
+      const side = k > 0 ? Math.PI : 0, late = k > 0 ? 0.5 : 0;
+      const front = Math.sin(p + late) * 0.95 * bound + Math.sin(p + side) * 0.5 * trot + air * 1.1;
+      const back = -Math.sin(p + late + 0.5) * 0.95 * bound + Math.sin(p + side + Math.PI) * 0.5 * trot - air * 0.9;
+      const lift = Math.max(0, Math.cos(p + late)) * bound + Math.max(0, Math.cos(p + side)) * trot * 0.7;
+      const push = Math.max(0, -Math.cos(p + late + 0.5)) * bound + Math.max(0, Math.cos(p + side + Math.PI)) * trot * 0.7;
+      const low = Math.max(0, -drop) * 4.2;
+      rig.turn(`arm${n}`, front - low * 0.9 + fall * 0.6, 0, k * fall * 0.15);
+      rig.turn(`fore${n}`, -lift * 1.1 + low * 1.6 - fall * 0.8);
+      rig.turn(`hand${n}`, -lift * 0.7 - low * 0.7 - air * 0.5);
+      rig.turn(`thigh${n}`, back + low * 0.9 - fall * 0.5, 0, k * fall * 0.1);
+      rig.turn(`shank${n}`, -push * 0.75 - low * 1.5 + fall * 0.3);
+      rig.turn(`foot${n}`, push * 0.75 + low * 0.7);
+      rig.turn(`jaw${n}`, -this.jaw * 0.42 - fall * 0.2, -k * this.jaw * 0.3, k * this.jaw * 0.35);
+      // Ears lie flat before a bite.
+      rig.turn(`ear${n}`, -0.75 * Math.max(this.crouch, this.jaw - 0.3) - pace * 0.3 + (Math.sin(t * 1.3 + k) > 0.97 ? 0.3 : 0), 0, 0);
+    }
+    const hunting = m.state === 'chase' || m.state === 'attack', look = m.state === 'idle' ? Math.sin(t * 0.6) * 0.5 : 0;
+    // At rest it sniffs the ground, on the hunt the head stays low and level.
+    const sniff = m.state === 'idle' ? 0.5 + 0.5 * Math.sin(t * 0.35) : 0;
+    rig.turn('neck', -(hunting ? 0.28 : 0) - sniff * 0.75 - Math.sin(p) * 0.12 * bound + this.gaze * 0.6 - fall * 0.5, look * 0.5, 0);
+    rig.turn('head', (hunting ? 0.22 : 0) + sniff * 0.1 + this.gaze * 0.6 + this.crouch * 0.1 - this.flinch * 0.4, look * 0.6, Math.sin(t * 0.8) * 0.06);
+    const wag = Math.sin(t * (hunting ? 5 : 1.2)) * 0.16;
+    rig.turn('tail0', (hunting ? 0.75 : 0.05) * (1 - fall) + bound * 0.25, wag, 0);
+    rig.turn('tail1', hunting ? 0.25 : -0.1, wag * 1.6, 0);
+
+    // Falls on its side, and sinks into the ground after a while.
+    rig.mesh.rotation.z = fall * fall * 1.45 * (m.id % 2 ? 1 : -1);
+    rig.mesh.position.y = fall * 0.15 / this.size;
+    if (dead) {
+      this.root.position.y -= Math.max(0, m.timer - 12) * 0.1;
+      this.root.visible = m.timer < 18;
+    }
+    const light = (1 - fall) * (hunting ? 1 : 0.7) * (0.9 + 0.1 * Math.sin(t * 7)) * (Math.sin(t * 0.9) > 0.985 ? 0.1 : 1);
+    for (const eye of this.eyes) eye.material.color.setRGB(0.1, 1.7, 0.06).multiplyScalar(light + 0.01);
+    for (const shine of this.halos) shine.material.opacity = light * 0.35;
+  }
+}
+
+/** The Likho: a one-eyed bringer of misfortune from Slavic folklore. */
+export class Likho {
+  readonly root = new THREE.Group();
+  private readonly rig = rigOf(likho, skinOf(0xc2bab0, 60, 0.006));
+  private readonly eye = ball(0.05, 0xff5a1e, 1);
+  private readonly shine = halo(0xff4a10, 0.42);
+  private phase = Math.random() * 6;
+  private flinch = 0;
+  private walk = 0;
+  private hunt = 0;
+  /** How far the head is tilted up. */
+  gaze = 0;
+
+  constructor() {
+    this.root.add(this.rig.mesh);
+    this.rig.hang('head', this.eye, [0, 2.17, -0.392]);
+    this.rig.hang('head', this.shine, [0, 2.17, -0.47]);
+    // A slit, so that it looks at you and does not merely glow.
+    const slit = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0x160402 }));
+    slit.scale.set(0.5, 1.9, 0.5);
+    this.rig.hang('head', slit, [0, 2.17, -0.436]);
+  }
+
+  hit(): void { this.flinch = 1; }
+  far(far: boolean): void { this.rig.far(far); }
+
+  update(m: Monster, dt: number, time: number): void {
+    const { rig } = this;
     this.root.position.set(m.x, m.y, m.z);
     this.root.rotation.y = m.yaw;
     this.flinch = Math.max(0, this.flinch - dt * 4);
     if (m.state === 'dead') {
-      const t = Math.min(1, m.timer / 0.6);
-      this.body.rotation.x = 1.5 * t * t;
-      this.body.position.y = 0.16 * t;
-      this.arms.forEach((a, i) => { a.rotation.set(-1.2 * t, 0, (i ? 1 : -1) * 0.7 * t); });
-      this.eye.material.color.setRGB(2.5 * (1 - t), 0.35 * (1 - t), 0.1 * (1 - t));
+      // The knees give way first, then it falls on its face.
+      const t = Math.min(1, m.timer / 0.75), knees = Math.min(1, t * 2), over = Math.max(0, t * 1.6 - 0.6) ** 2;
+      rig.mesh.rotation.x = -1.42 * over;
+      rig.mesh.position.y = -0.42 * knees * (1 - over) + 0.14 * over;
+      for (const [k, n] of SIDES) {
+        rig.turn(`thigh${n}`, 0.9 * knees * (1 - over), 0, k * 0.1);
+        rig.turn(`shin${n}`, -1.7 * knees * (1 - over) - 0.15 * over);
+        rig.turn(`arm${n}`, 0.4 + 1.3 * over, 0, k * 0.5 * over);
+        rig.turn(`fore${n}`, 0.4);
+      }
+      rig.turn('spine', -0.3 * knees * (1 - over));
+      rig.turn('head', 0.5 * over, 0.5 * over);
+      rig.turn('jaw', -0.6);
+      this.eye.material.color.setRGB(1.7, 0.26, 0.04).multiplyScalar(1 - t);
+      this.shine.material.opacity = 0.6 * (1 - t);
       // Bodies sink into the ground after a while.
       this.root.position.y -= Math.max(0, m.timer - 12) * 0.12;
       this.root.visible = m.timer < 18;
       return;
     }
     if (m.moving) this.phase += dt * 8.5;
-    const swing = m.moving ? Math.sin(this.phase) : 0;
-    this.legs[0].rotation.x = swing * 0.75;
-    this.legs[1].rotation.x = -swing * 0.75;
+    this.walk = ease(this.walk, m.moving ? 1 : 0, dt * 9);
+    this.hunt = ease(this.hunt, m.state === 'idle' ? 0.3 : 1, dt * 5);
+    const { walk, hunt } = this, p = this.phase, breath = Math.sin(time * 1.7 + m.id);
     const attack = m.state === 'attack' ? 1 - m.timer / 0.45 : 0;
     // The arms rise through the wind-up and rake down at the end.
-    const raise = attack < 0.75 ? attack / 0.75 * 2.6 : 2.6 - (attack - 0.75) * 9;
-    const hang = m.state === 'idle' ? 0.1 : 0.5;
-    this.arms[0].rotation.set(hang - swing * 0.4 + raise, 0, -0.12);
-    this.arms[1].rotation.set(hang + swing * 0.4 + raise, 0, 0.12);
-    this.body.position.y = m.moving ? Math.abs(Math.cos(this.phase)) * 0.08 : Math.sin(time * 1.6 + this.phase) * 0.02;
-    this.body.rotation.x = (m.moving ? -0.12 : 0) + this.flinch * 0.4;
-    this.head.rotation.x = this.gaze;
-    this.head.rotation.z = Math.sin(time * 0.9 + this.phase) * 0.18;
-    this.head.rotation.y = m.state === 'idle' ? Math.sin(time * 0.5 + this.phase) * 0.7 : 0;
-    this.eye.material.color.setRGB(2.5, 0.35, 0.1).multiplyScalar(0.75 + 0.25 * Math.sin(time * 9 + this.phase));
+    const raise = attack < 0.75 ? (attack / 0.75) * 2.5 : 2.5 - (attack - 0.75) * 9;
+    rig.shift('pelvis', 0, -0.05 * hunt - Math.cos(p * 2) * 0.035 * walk, 0);
+    rig.turn('pelvis', -0.1 * walk, Math.sin(p) * 0.12 * walk, Math.sin(p) * 0.04 * walk);
+    rig.turn('spine', -0.16 * hunt - attack * 0.2 + this.flinch * 0.45 + breath * 0.012, -Math.sin(p) * 0.16 * walk);
+    rig.turn('chest', -0.1 * hunt + breath * 0.02 + this.flinch * 0.2, -Math.sin(p) * 0.1 * walk, 0);
+    for (const [k, n] of SIDES) {
+      const s = Math.sin(p + (k > 0 ? Math.PI : 0)), lift = Math.max(0, Math.cos(p + (k > 0 ? Math.PI : 0)));
+      rig.turn(`thigh${n}`, (s * 0.7 + 0.12) * walk + 0.16 * hunt, 0, 0);
+      rig.turn(`shin${n}`, -(lift * 1.05 + 0.1) * walk - 0.3 * hunt);
+      rig.turn(`foot${n}`, (lift * 0.4) * walk + 0.14 * hunt);
+      rig.turn(`arm${n}`, -s * 0.45 * walk + 0.55 * hunt + raise + breath * 0.02, 0, k * (0.06 + 0.16 * hunt + attack * 0.15));
+      rig.turn(`fore${n}`, 0.12 + 0.5 * hunt + Math.min(0.7, raise * 0.35));
+      rig.turn(`hand${n}`, 0.1 + 0.35 * hunt - raise * 0.2 + Math.sin(time * 3.1 + k) * 0.06);
+    }
+    const idle = 1 - hunt, twitch = Math.sin(time * 1.9 + m.id * 2) > 0.94 ? Math.sin(time * 40) * 0.1 : 0;
+    rig.turn('head', this.gaze + 0.24 * hunt - this.flinch * 0.5, Math.sin(time * 0.5 + this.phase) * 0.7 * idle, Math.sin(time * 0.9 + m.id) * 0.16 + twitch);
+    rig.turn('jaw', -0.06 - 0.16 * hunt * (1 + Math.sin(time * 2.7)) - (attack ? 0.55 : 0) - this.flinch * 0.4);
+    const light = 0.75 + 0.25 * Math.sin(time * 9 + m.id);
+    this.eye.material.color.setRGB(1.7, 0.26, 0.04).multiplyScalar(light);
+    this.shine.material.opacity = 0.6 * light;
   }
 }
 
 /** The Leshy: the keeper of the forest in Slavic folklore. Standing still, it is one more dead pine. */
 export class Leshy {
   readonly root = new THREE.Group();
-  private readonly body = new THREE.Group();
-  private readonly arms: THREE.Group[] = [];
-  private readonly face: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly rig = rigOf(leshy, skinOf(0xffffff, 30, 0.015));
+  private readonly eyes: Glow[] = [];
   private flinch = 0;
 
   constructor() {
-    this.root.add(this.body);
-    rod(this.body, MAT.bark, v(0, 1, 0), v(0.05, 3.3, 0), 0.27, 0.14, 6);
-    // Two roots that pass for one trunk.
-    for (const s of [-1, 1]) rod(this.body, MAT.bark, v(s * 0.22, -0.3, 0), v(s * 0.05, 1.3, 0), 0.13, 0.2, 5);
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.15 + 0.3, y = 2.7 + (i % 3) * 0.24;
-      rod(this.body, MAT.bark, v(0, y, 0), v(Math.cos(a) * 0.7, y + 0.8 + (i % 2) * 0.5, Math.sin(a) * 0.7), 0.05, 0.015, 3);
+    this.root.add(this.rig.mesh);
+    for (const [k] of SIDES) {
+      const eye = ball(0.03, 0x8dff6a, 1);
+      this.rig.hang('trunk', eye, [k * 0.085, 2.62, -0.155]);
+      this.eyes.push(eye);
     }
-    for (const s of [-1, 1]) {
-      const arm = new THREE.Group();
-      arm.position.set(s * 0.15, 2.45, 0);
-      rod(arm, MAT.bark, v(0, 0, 0), v(s * 0.75, -0.25, -0.15), 0.08, 0.05, 4);
-      rod(arm, MAT.bark, v(s * 0.75, -0.25, -0.15), v(s * 0.95, -1.35, -0.45), 0.05, 0.03, 4);
-      for (let i = 0; i < 4; i++) rod(arm, MAT.bark, v(s * 0.95, -1.35, -0.45), v(s * (0.75 + i * 0.13), -1.85, -0.6), 0.025, 0.006, 3);
-      this.body.add(arm);
-      this.arms.push(arm);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), glow(0x8dff6a, 1));
-      eye.position.set(s * 0.075, 2.62, -0.17);
-      this.body.add(eye);
-      this.face.push(eye);
-    }
-    box(this.body, cloth, [0.17, 0.05, 0.05], [0, 2.44, -0.17]);
   }
 
   hit(): void { this.flinch = 1; }
+  far(far: boolean): void { this.rig.far(far); }
 
   update(m: Monster, dt: number, time: number): void {
+    const { rig } = this, { mesh } = rig;
     this.root.position.set(m.x, m.y, m.z);
     this.root.rotation.y = m.yaw;
     this.flinch = Math.max(0, this.flinch - dt * 5);
     const awake = m.state === 'chase' || m.state === 'attack' ? 1 : m.state === 'idle' ? 0.12 : 0;
-    for (const eye of this.face) eye.material.color.setRGB(0.55, 1, 0.4).multiplyScalar(awake * 1.6 + 0.02);
+    for (const eye of this.eyes) eye.material.color.setRGB(0.3, 1, 0.16).multiplyScalar(awake * 1.3 + 0.02);
     if (m.state === 'dead') {
       const t = Math.min(1, m.timer / 0.9);
-      this.body.rotation.x = 1.52 * t * t;
-      this.body.position.y = 0.2 * t;
+      mesh.rotation.x = 1.52 * t * t;
+      mesh.position.y = 0.2 * t;
       this.root.position.y -= Math.max(0, m.timer - 12) * 0.12;
       this.root.visible = m.timer < 18;
       return;
     }
     // It keeps the pose in which it was caught.
     const raise = m.state === 'attack' ? 1 - m.timer / 0.45 : 0;
-    if (m.moving || raise) this.arms.forEach((a, i) => { a.rotation.set(raise * 2 + Math.sin(time * 9 + i * 3) * 0.25, 0, (i ? 1 : -1) * (0.2 + raise * 0.4)); });
-    this.body.rotation.z = this.flinch * 0.12 * Math.sin(time * 50);
-    this.body.rotation.x = m.state === 'idle' ? 0 : -0.1;
+    if (m.moving || raise) SIDES.forEach(([k, n], i) => {
+      rig.turn(`arm${n}`, raise * 1.9 + Math.sin(time * 9 + i * 3) * 0.25, 0, k * (0.2 + raise * 0.4));
+      rig.turn(`fore${n}`, raise * 0.5 + 0.25 + Math.sin(time * 7 + i * 2) * 0.3);
+    });
+    mesh.rotation.z = this.flinch * 0.12 * Math.sin(time * 50);
+    mesh.rotation.x = m.state === 'idle' ? 0 : -0.1;
   }
 }
-
-const ashen = new THREE.MeshLambertMaterial({ map: grimeTexture([96, 94, 92], 24) });
 
 /** The Nochnitsa: a night hag from Slavic folklore. By day a heap of ash, at night a tall figure made of it. */
 export class Hag {
   readonly root = new THREE.Group();
-  private readonly heap = new THREE.Group();
-  private readonly body = new THREE.Group();
-  private readonly arms: THREE.Group[] = [];
-  private readonly shreds: THREE.Mesh[] = [];
-  private readonly eyes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly pile = rigOf(ashes, skinOf(0xffffff, 40, 0.01));
+  private readonly heap = this.pile.mesh;
+  private readonly rig = rigOf(hag, skinOf(0xffffff, 45, 0.007));
+  private readonly eyes: Glow[] = [];
   private up = 0;
   private flinch = 0;
 
   constructor() {
-    this.root.add(this.heap, this.body);
-    rod(this.heap, ashen, v(0, -0.1, 0), v(0, 0.55, 0), 0.95, 0.12, 9);
-    for (let i = 0; i < 5; i++) rod(this.heap, ashen, v(Math.cos(i * 1.3) * 0.6, -0.1, Math.sin(i * 1.3) * 0.6), v(Math.cos(i * 1.3) * 0.55, 0.22, Math.sin(i * 1.3) * 0.55), 0.45, 0.08, 6);
-    // Something that could be a hand sticks out.
-    for (let i = 0; i < 4; i++) rod(this.heap, bone, v(0.32 + i * 0.05, 0.25, 0.2), v(0.42 + i * 0.07, 0.62 - Math.abs(i - 1.5) * 0.07, 0.24), 0.018, 0.01, 4);
-
-    rod(this.body, cloth, v(0, 0.15, 0), v(0, 1.5, 0), 0.52, 0.27, 9);
-    rod(this.body, cloth, v(0, 1.5, 0), v(0, 2.1, -0.06), 0.27, 0.34, 9);
-    rod(this.body, cloth, v(0, 2.1, -0.06), v(0, 2.72, -0.16), 0.33, 0.06, 9);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), ashen);
-    face.position.set(0, 2.24, -0.24);
-    face.scale.set(0.85, 1.25, 0.7);
-    this.body.add(face);
-    box(this.body, MAT.dark, [0.09, 0.2, 0.05], [0, 2.1, -0.37]);
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), glow(0xbfe6ff, 1.6));
-      eye.position.set(s * 0.08, 2.3, -0.36);
-      this.body.add(eye);
+    this.root.add(this.heap, this.rig.mesh);
+    for (const [k] of SIDES) {
+      const eye = ball(0.02, 0xbfe6ff, 1.6), shine = halo(0x9fd4ff, 0.2);
+      this.rig.hang('head', eye, [k * 0.06, 2.33, -0.305]);
+      this.rig.hang('head', shine, [k * 0.062, 2.33, -0.36]);
+      shine.material.opacity = 0.55;
       this.eyes.push(eye);
-      const arm = new THREE.Group();
-      arm.position.set(s * 0.3, 1.95, -0.05);
-      rod(arm, cloth, v(0, 0, 0), v(s * 0.2, -0.85, -0.2), 0.12, 0.17, 6);
-      rod(arm, bone, v(s * 0.2, -0.8, -0.2), v(s * 0.2, -1.2, -0.34), 0.045, 0.035, 5);
-      for (let i = 0; i < 4; i++) rod(arm, bone, v(s * 0.2, -1.2, -0.34), v(s * (0.11 + i * 0.06), -1.6, -0.46), 0.018, 0.006, 3);
-      this.body.add(arm);
-      this.arms.push(arm);
-    }
-    for (let i = 0; i < 9; i++) {
-      const shred = box(this.body, i % 2 ? cloth : ashen, [0.16, 0.75, 0.03], [Math.cos(i * 0.7) * 0.46, 0.35, Math.sin(i * 0.7) * 0.46], [0, -i * 0.7 + 1.57, 0]);
-      this.shreds.push(shred);
     }
   }
 
   hit(): void { this.flinch = 1; }
+  far(far: boolean): void { this.rig.far(far); this.pile.far(far); }
 
   update(m: Monster, dt: number, time: number, dark: boolean): void {
+    const { rig } = this, body = rig.mesh, t = time + m.id * 1.7;
     this.root.position.set(m.x, m.y, m.z);
     this.root.rotation.y = m.yaw;
     this.flinch = Math.max(0, this.flinch - dt * 5);
@@ -214,17 +297,79 @@ export class Hag {
       this.up = Math.max(0, Math.min(1, this.up + (dark ? dt * 1.6 : -dt * 2.2)));
       this.heap.scale.set(1, 1 - this.up * 0.85, 1);
     }
-    this.body.visible = this.up > 0.01;
-    this.body.scale.set(0.5 + this.up * 0.5, Math.max(0.01, this.up), 0.5 + this.up * 0.5);
-    const attack = m.state === 'attack' ? 1 - m.timer / 0.45 : 0, float = m.moving ? 0.12 : 0.04;
-    this.body.position.y = float + Math.sin(time * 2.3 + m.id) * 0.05;
-    this.body.rotation.x = (m.moving ? -0.22 : 0) + this.flinch * 0.4;
-    const reach = m.state === 'chase' ? 0.9 : 0.1;
-    this.arms.forEach((a, i) => { a.rotation.set(reach + attack * 1.4 + Math.sin(time * 3 + i * 2) * 0.12, 0, (i ? 1 : -1) * 0.1); });
-    this.shreds.forEach((s, i) => { s.rotation.x = Math.sin(time * 4 + i * 1.9) * 0.25 + (m.moving ? 0.35 : 0); });
+    body.visible = this.up > 0.01;
+    body.scale.set(0.5 + this.up * 0.5, Math.max(0.01, this.up), 0.5 + this.up * 0.5);
+    const attack = m.state === 'attack' ? 1 - m.timer / 0.45 : 0, run = m.moving ? 1 : 0;
+    body.position.y = (m.moving ? 0.12 : 0.04) + Math.sin(t * 2.3) * 0.05;
+    // The hem trails behind while she glides.
+    rig.turn('hem', 0.06 * Math.sin(t * 2.6) + run * 0.1, 0, Math.sin(t * 1.9) * 0.05);
+    rig.turn('waist', -run * 0.24 + Math.sin(t * 2.6 + 1) * 0.04 + this.flinch * 0.3, 0, -Math.sin(t * 1.9) * 0.05);
+    rig.turn('chest', -run * 0.1 - attack * 0.25 + this.flinch * 0.2, Math.sin(t * 1.1) * 0.08);
+    rig.turn('head', run * 0.3 + attack * 0.2, 0, Math.sin(t * 0.8) * 0.22);
+    const reach = m.state === 'chase' ? 0.95 : 0.1;
+    SIDES.forEach(([k, n], i) => {
+      rig.turn(`arm${n}`, reach + attack * 1.3 + Math.sin(t * 3 + i * 2) * 0.12, 0, k * (0.1 + attack * 0.3));
+      rig.turn(`fore${n}`, 0.2 + reach * 0.35 + Math.sin(t * 2.4 + i) * 0.12);
+      rig.turn(`hand${n}`, 0.25 * reach + Math.sin(t * 4 + i * 3) * 0.12);
+    });
     for (const eye of this.eyes) eye.material.color.setRGB(0.75, 0.9, 1).multiplyScalar(m.state === 'dead' ? 0 : 1.7);
   }
 }
+
+/** The Vodyanoy: the old man of the water in Slavic folklore. Blind down here, with only its pale eyes above the surface. */
+export class Vodyanoy {
+  readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly rig = rigOf(vodyanoy, skinOf(0xffffff, 34, 0.008));
+  private readonly rings: Glow[] = [];
+  private up = 0;
+  private flinch = 0;
+
+  constructor() {
+    this.root.add(this.body);
+    this.body.add(this.rig.mesh);
+    for (const [k] of SIDES) this.rig.hang('head', ball(0.092, 0xb4c49a, 0.75), [k * 0.245, 1.895, -0.345]);
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 28), new THREE.MeshBasicMaterial({ color: 0x9ab88a, transparent: true, opacity: 0.4, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.renderOrder = 2;
+      this.root.add(ring);
+      this.rings.push(ring);
+    }
+  }
+
+  hit(): void { this.flinch = 1; }
+  far(far: boolean): void { this.rig.far(far); }
+
+  update(m: Monster, dt: number, time: number): void {
+    const { rig } = this;
+    this.root.position.set(m.x, m.y, m.z);
+    this.body.rotation.y = m.yaw;
+    this.flinch = Math.max(0, this.flinch - dt * 5);
+    const goal = m.state === 'idle' || m.state === 'dead' ? 0 : m.state === 'attack' ? 1 : 0.62;
+    this.up += (goal - this.up) * Math.min(1, dt * (goal > this.up ? 9 : 3));
+    // At rest only the eyes and the crown of the head are above the water.
+    this.body.position.y = -1.42 + this.up * 1.4 + Math.sin(time * 1.4 + m.id) * 0.03 - (m.state === 'dead' ? Math.min(1, m.timer) * 0.9 : 0);
+    this.body.rotation.x = this.flinch * 0.3 - (m.moving ? 0.2 : 0);
+    const attack = m.state === 'attack' ? 1 - m.timer / 0.5 : 0;
+    rig.turn('head', attack * 0.25, Math.sin(time * 0.7 + m.id) * 0.12, 0);
+    rig.turn('jaw', -attack * 0.75 - this.up * 0.12 * (1 + Math.sin(time * 2)));
+    SIDES.forEach(([k, n], i) => {
+      rig.turn(`arm${n}`, 0.2 + attack * 1.3 + Math.sin(time * 6 + i * 3) * (m.moving ? 0.35 : 0.04), 0, k * attack * 0.3);
+      rig.turn(`fore${n}`, attack * 0.4 + Math.sin(time * 6 + i * 3 + 1) * (m.moving ? 0.3 : 0.05));
+      rig.turn(`hand${n}`, Math.sin(time * 3 + i) * 0.1 + attack * 0.4);
+    });
+    this.root.visible = m.state !== 'dead' || m.timer < 3;
+    this.rings.forEach((ring, i) => {
+      const k = (time * (m.moving ? 1.6 : 0.35) + i / 3 + m.id * 0.17) % 1;
+      ring.position.y = 0.37;
+      ring.scale.setScalar(0.5 + k * (m.moving ? 2 : 1.5));
+      ring.material.opacity = (1 - k) * (m.moving ? 0.5 : 0.28);
+    });
+  }
+}
+
+const grit = new THREE.MeshLambertMaterial({ map: grimeTexture([52, 48, 42], 22) });
 
 /** Nearly invisible: turning grit, bent air and a dark patch give it away. */
 export class AnomalyView {
@@ -244,7 +389,7 @@ export class AnomalyView {
     this.root.add(patch);
     for (let i = 0; i < 16; i++) {
       const s = 0.05 + Math.random() * 0.11;
-      const bit = new THREE.Mesh(new THREE.TetrahedronGeometry(s), cloth);
+      const bit = new THREE.Mesh(new THREE.TetrahedronGeometry(s), grit);
       this.root.add(bit);
       this.bits.push(bit);
     }
@@ -282,72 +427,5 @@ export class AnomalyView {
     this.shell.scale.setScalar(awake * (1 - charge * 0.6));
     this.shell.material.uniforms.time.value = time;
     this.shell.material.uniforms.power.value = charge;
-  }
-}
-
-const drowned = new THREE.MeshLambertMaterial({ map: grimeTexture([58, 74, 60], 25) });
-const weed = new THREE.MeshLambertMaterial({ map: grimeTexture([38, 52, 26], 26) });
-
-/** The Vodyanoy: the old man of the water in Slavic folklore. Blind down here, with only its pale eyes above the surface. */
-export class Vodyanoy {
-  readonly root = new THREE.Group();
-  private readonly body = new THREE.Group();
-  private readonly arms: THREE.Group[] = [];
-  private readonly rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
-  private up = 0;
-  private flinch = 0;
-
-  constructor() {
-    this.root.add(this.body);
-    rod(this.body, drowned, v(0, 0, 0.05), v(0, 0.9, 0), 0.5, 0.62, 10);
-    rod(this.body, drowned, v(0, 0.9, 0), v(0, 1.45, -0.05), 0.62, 0.4, 10);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), drowned);
-    head.scale.set(1.15, 0.72, 1);
-    head.position.set(0, 1.68, -0.18);
-    this.body.add(head);
-    box(this.body, MAT.dark, [0.62, 0.07, 0.1], [0, 1.55, -0.55]);
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow(0xd8e8c8, 1.1));
-      eye.position.set(s * 0.24, 1.94, -0.3);
-      this.body.add(eye);
-      const arm = new THREE.Group();
-      arm.position.set(s * 0.55, 1.25, -0.1);
-      rod(arm, drowned, v(0, 0, 0), v(s * 0.22, -0.55, -0.25), 0.16, 0.12, 7);
-      rod(arm, drowned, v(s * 0.22, -0.55, -0.25), v(s * 0.12, -0.8, -0.8), 0.12, 0.08, 7);
-      for (let i = 0; i < 4; i++) rod(arm, bone, v(s * 0.12, -0.8, -0.8), v(s * 0.12 + (i - 1.5) * 0.12, -0.86, -1.1), 0.03, 0.01, 4);
-      this.body.add(arm);
-      this.arms.push(arm);
-    }
-    // A beard of weed.
-    for (let i = 0; i < 9; i++) rod(this.body, weed, v(-0.36 + i * 0.09, 1.5, -0.46), v(-0.42 + i * 0.105, 0.75 - (i % 3) * 0.12, -0.66), 0.045, 0.015, 4);
-    for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 28), new THREE.MeshBasicMaterial({ color: 0x9ab88a, transparent: true, opacity: 0.4, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2;
-      ring.renderOrder = 2;
-      this.root.add(ring);
-      this.rings.push(ring);
-    }
-  }
-
-  hit(): void { this.flinch = 1; }
-
-  update(m: Monster, dt: number, time: number): void {
-    this.root.position.set(m.x, m.y, m.z);
-    this.body.rotation.y = m.yaw;
-    this.flinch = Math.max(0, this.flinch - dt * 5);
-    const goal = m.state === 'idle' || m.state === 'dead' ? 0 : m.state === 'attack' ? 1 : 0.62;
-    this.up += (goal - this.up) * Math.min(1, dt * (goal > this.up ? 9 : 3));
-    // At rest only the eyes and the crown of the head are above the water.
-    this.body.position.y = -1.42 + this.up * 1.4 + Math.sin(time * 1.4 + m.id) * 0.03 - (m.state === 'dead' ? Math.min(1, m.timer) * 0.9 : 0);
-    this.body.rotation.x = this.flinch * 0.3 - (m.moving ? 0.2 : 0);
-    const attack = m.state === 'attack' ? 1 - m.timer / 0.5 : 0;
-    this.arms.forEach((a, i) => { a.rotation.x = 0.2 + attack * 1.5 + Math.sin(time * 6 + i * 3) * (m.moving ? 0.35 : 0.04); });
-    this.root.visible = m.state !== 'dead' || m.timer < 3;
-    this.rings.forEach((ring, i) => {
-      const k = (time * (m.moving ? 1.6 : 0.35) + i / 3 + m.id * 0.17) % 1;
-      ring.position.y = 0.37;
-      ring.scale.setScalar(0.5 + k * (m.moving ? 2 : 1.5));
-      ring.material.opacity = (1 - k) * (m.moving ? 0.5 : 0.28);
-    });
   }
 }

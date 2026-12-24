@@ -179,6 +179,23 @@ export class Sound {
     this.tone('sawtooth', f * 1.52, f * 0.7, 0.8, 0.25, at, 0.03);
     this.burst('bandpass', 420, 210, 0.85, 0.4, at, 0, 5);
   }
+  /** The pack gathers. A second voice answers the first. */
+  howl(at: P): void {
+    const f = 270 + Math.random() * 50;
+    [[1, 0], [1.26, 0.9]].forEach(([k, late]) => {
+      this.tone('triangle', f * k, f * k * 2.1, 0.5, 0.34, at, late);
+      this.tone('triangle', f * k * 2.1, f * k * 1.75, 1.7, 0.42, at, late + 0.38);
+      this.tone('sawtooth', f * k * 2.09, f * k * 1.72, 1.6, 0.06, at, late + 0.4);
+    });
+  }
+  bark(at: P): void {
+    const f = 250 + Math.random() * 90;
+    for (let i = 0; i < 1 + Math.random() * 2; i++) {
+      this.tone('sawtooth', f * 1.6, f * 0.6, 0.13, 0.42, at, i * 0.21);
+      this.burst('bandpass', 1300, 480, 0.12, 0.7, at, i * 0.21, 2);
+    }
+  }
+  yelp(at: P): void { this.tone('triangle', 620, 1250, 0.09, 0.45, at); this.tone('triangle', 1250, 430, 0.26, 0.45, at, 0.08); this.burst('lowpass', 1200, 200, 0.1, 0.4, at); }
   /** Wood under strain, when something that looks like a tree takes a step. */
   creak(at: P): void {
     const f = 150 + Math.random() * 90;

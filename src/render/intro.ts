@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CUES, PART, SQUARE, eyeAt, helicopterAt, type Cue, type Start } from '../sim/flight';
 import type { Monster } from '../sim/world';
 import { INTRO_LINES } from '../story';
-import { Likho } from './actors';
+import { Khort, Likho } from './actors';
 import { Helicopter } from './helicopter';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -14,19 +14,21 @@ export class Intro {
   /** Where shadows and grass are needed. */
   readonly focus = { x: 0, z: 0 };
   private readonly heli = new Helicopter();
-  private readonly pack: { view: Likho; m: Monster; dx: number; dz: number }[] = [];
+  private readonly pack: { view: Likho | Khort; m: Monster; dx: number; dz: number }[] = [];
   private jolt = 0;
 
   constructor(private readonly start: Start, private readonly floor: (x: number, z: number) => number, private readonly onCue: (cue: Cue) => void) {
     this.root.add(this.heli.root);
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4, r = 3 + (i % 4) * 2.6;
-      const view = new Likho();
+      const wild = i % 3 === 1, view = wild ? new Khort(i) : new Likho();
       const m: Monster = {
-        id: -1 - i, kind: 'likho', x: SQUARE.x + Math.cos(a) * (r + 6), z: SQUARE.z + Math.sin(a) * (r + 6), y: 0,
+        id: -1 - i, kind: wild ? 'khort' : 'likho', x: SQUARE.x + Math.cos(a) * (r + 6), z: SQUARE.z + Math.sin(a) * (r + 6), y: 0,
         yaw: a, hp: 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
       };
       this.pack.push({ view, m, dx: Math.cos(a) * r, dz: Math.sin(a) * r });
+      // Seen from the air, all of them are small.
+      view.far(true);
       this.root.add(view.root);
     }
     this.root.visible = false;
@@ -96,7 +98,7 @@ export class Intro {
       const d = Math.hypot(tx, tz);
       m.moving = m.state === 'chase' && d > 0.6;
       if (m.moving) {
-        const step = Math.min(d, 5.2 * dt);
+        const step = Math.min(d, (m.kind === 'khort' ? 6.4 : 5.2) * dt);
         m.x += (tx / d) * step;
         m.z += (tz / d) * step;
       }

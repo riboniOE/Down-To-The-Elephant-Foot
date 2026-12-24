@@ -53,8 +53,16 @@ const CITY_BEATS: Beat[] = [
   },
   {
     id: 'monster',
-    when: (w) => w.monsters.some((m) => m.state === 'chase'),
+    when: (w) => w.monsters.some((m) => m.kind === 'likho' && m.state === 'chase'),
     lines: [{ who: 'VERA', text: 'Static on your line means a Likho is near. One eye. Aim for it.' }],
+  },
+  {
+    id: 'khort',
+    when: (w) => w.monsters.some((m) => m.kind === 'khort' && m.state === 'chase' && w.distance(m) < 34),
+    lines: [
+      { who: 'VERA', text: 'Green eyes, low to the ground. Khorts. Their grandparents were the pets this town left behind.' },
+      { who: 'VERA', text: 'They hunt in packs and circle you. When one crouches it is about to leap. Shoot it then, or step aside.' },
+    ],
   },
   {
     id: 'square',

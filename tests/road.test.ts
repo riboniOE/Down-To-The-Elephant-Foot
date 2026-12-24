@@ -36,7 +36,7 @@ describe('road level', () => {
     const w = makeWorld();
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(w.x, w.z);
-    const spots = [...ROAD.ambush, ...ROAD.leshyAmbush!].map(([x, z]) => ({ x, z }));
+    const spots = [...ROAD.ambush, ...ROAD.khortAmbush!, ...ROAD.leshyAmbush!].map(([x, z]) => ({ x, z }));
     for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
       expect(w.terrain.isBlocked(p.x, p.z), `${JSON.stringify(p)} is in a wall`).toBe(false);
       expect(w.terrain.nextStep(p.x, p.z, dist), `${JSON.stringify(p)} is out of reach`).not.toBeNull();

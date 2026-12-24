@@ -46,6 +46,8 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - In the returning night, shadow is life. Whatever hides you from the open reactor saves you.
 - The Minute makes one minute stay. It keeps a door open, and everything else of that night with it.
 - The Nochnitsa, a night hag from Slavic folklore, is a heap of ash by day and gets up when the night returns.
+- The Khort, named after the wolfhound of Slavic folklore, is what became of the pets that the town left behind. Its eyes shine green. It hunts in
+  packs, circles, crouches and leaps.
 - The Likho, a one-eyed bringer of misfortune, comes from Slavic folklore.
 - Names, creatures and artefacts are our own. Fallout, S.T.A.K.E.R. and Roadside Picnic are inspirations, not sources to copy.
 - The Vodyanoy, a water spirit from Slavic folklore, is blind. It lies in flooded rooms and swims to whatever is loud: a sprint, a shot or a thrown bolt.

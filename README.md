@@ -84,7 +84,9 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Radio lines and objectives | `src/story.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |
-| Creatures and anomalies | `src/render/actors.ts` |
+| How creatures move, and anomalies | `src/render/actors.ts` |
+| The shape, colours, fur and teeth of each creature | `src/render/creatures.ts` |
+| The clay all creatures are made of | `src/render/sculpt.ts` |
 | Sounds | `src/audio.ts` |
 | Touch controls | `src/touch.ts` and the end of `src/style.css` |
 

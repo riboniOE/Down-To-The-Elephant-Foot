@@ -11,7 +11,7 @@ import {
 
 export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
-  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy';
+  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy' | 'khort';
 /** What grows in the city after ten years without people. */
 export type Tree = 'bare' | 'birch' | 'poplar' | 'pine' | 'bush' | 'dead' | 'snag';
 /** `engine` is a fire engine, `wagon` a goods wagon that stands within reach. */
@@ -97,6 +97,9 @@ export interface LevelSource {
   station: { corner: Spot; along: Spot };
   monsters: Spot[];
   ambush: Spot[];
+  /** Wild dogs. Those that stand near each other hunt as a pack. */
+  khorts?: Spot[];
+  khortAmbush?: Spot[];
   /** Creatures that look like dead trees, and those that join the ambush. */
   leshies?: Spot[];
   leshyAmbush?: Spot[];
@@ -201,7 +204,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   const front: Spot = [(corner[0] + along[0]) / 2, (corner[1] + along[1]) / 2];
   const busy: Spot[] = [source.start.at, source.artefact, front, ...source.anomalies, ...source.monsters,
     ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
-    ...source.notes.map((n) => n.at), ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...(source.vehicles ?? []).map((v) => v.at)];
+    ...source.notes.map((n) => n.at), ...source.khorts ?? [], ...source.khortAmbush ?? [], ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...(source.vehicles ?? []).map((v) => v.at)];
   const rails = (map.rails ?? []) as Spot[][];
   const ring = Array.from({ length: 8 }, (_, i): Spot => {
     const a = (i / 8) * Math.PI * 2;
@@ -450,6 +453,7 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   put('flagpole', source.flagpoles ?? []);
   put('leshy', source.leshies ?? []);
   put('hag', source.hags ?? []);
+  put('khort', source.khorts ?? []);
   for (const { kind, at: [x, z], turn } of source.vehicles ?? []) {
     add(level, kind, [x, z], 1, turn);
     const { long, wide, high } = SIZE[kind], sin = Math.sin(turn) * long / 2, cos = Math.cos(turn) * long / 2;
