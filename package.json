@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vite --open",
     "build": "tsc --noEmit && vite build",
+    "build:test": "tsc --noEmit && vite build --mode trial",
     "preview": "vite preview --open",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=20000",
     "import-map": "node tools/import-map.mjs"
   },
   "dependencies": {

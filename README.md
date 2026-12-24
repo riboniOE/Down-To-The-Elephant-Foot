@@ -63,6 +63,16 @@ GitHub Pages works for private repositories only on a paid plan. The published g
 
 For any other web host, run `npm run build` and upload what is in the `dist` folder.
 
+## Test version and published version
+
+| | Published version | Test version |
+| --- | --- | --- |
+| Made with | `npm run build` | `npm run build:test` |
+| Where it ends up | `dist`, and on GitHub Pages after every change on `main` | `dist-test/index.html`, a single file to share privately |
+| Chapters | In order. The browser remembers the chapter reached, and the menu can start over | A list in the menu starts any of them |
+
+`npm run dev` shows the list too. In the code, `import.meta.env.MODE` tells the versions apart: `production` or `trial`.
+
 ## Change the game
 
 | To change | Edit |
