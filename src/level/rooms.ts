@@ -3,7 +3,7 @@ import { extras, type Level, type LevelSource } from './city';
 import { Ground } from './ground';
 import { block, circle, strip, type Prism, type Spot } from './shapes';
 
-export type Finish = 'gold' | 'paint' | 'bare' | 'hall' | 'burnt' | 'marble' | 'slab' | 'tiles' | 'steel';
+export type Finish = 'gold' | 'paint' | 'bare' | 'hall' | 'burnt' | 'marble' | 'slab' | 'tiles' | 'steel' | 'sewer' | 'brick' | 'silt';
 
 /** A rectangle on the plan. Every side lies on an even number of metres. Rooms that touch are open to each other. */
 export interface Room {
@@ -13,8 +13,12 @@ export interface Room {
   /** Stairs: the height at the far end, and the direction they run in. */
   stairs?: { to: number; along: 'x' | 'z' };
   wall: Finish; floor: Finish;
-  /** Depth of the water, in metres. */
-  water?: number;
+  /** What the ceiling is made of, if not of panels. */
+  ceiling?: Finish | 'ceiling';
+  /** The roof is round, like that of a tunnel, and rises by this much from the walls to the middle. Doors in the long walls stay below it. */
+  vault?: number;
+  /** Depth of the water, in metres, and how much more there is until the way on has been opened. */
+  water?: number; flood?: number;
   /** The ceiling has a hole in it and is drawn by hand. */
   open?: boolean;
 }
@@ -38,7 +42,8 @@ export interface Lamp {
 
 export type PropKind =
   | 'turbine' | 'rubble' | 'slab' | 'pillar' | 'cabinet' | 'desk' | 'panel' | 'console' | 'lid' | 'crane' | 'plate' | 'pipes' | 'valve'
-  | 'lava' | 'foot' | 'ladder' | 'truss' | 'cables' | 'button' | 'fire' | 'stream';
+  | 'lava' | 'foot' | 'ladder' | 'truss' | 'cables' | 'button' | 'fire' | 'stream'
+  | 'column' | 'pump' | 'spout' | 'roots' | 'rungs' | 'sluice' | 'raft' | 'bunk' | 'crates' | 'bedroll' | 'lantern';
 export interface Prop { kind: PropKind; at: Spot; turn?: number; size?: number; /** Height above the floor. */ up?: number }
 
 /** One of the night shift, a figure of light. Speaks to whoever comes near, and shows the way to whoever asks. */
@@ -60,23 +65,28 @@ export interface InsidePlan {
   links: Link[];
   lamps: Lamp[];
   props: Prop[];
+  /** Shafts up to the street: how wide, and how far up. `bars` close it, and `shut` keeps the daylight out. */
+  wells?: { at: Spot; r: number; up: number; bars?: boolean; shut?: boolean }[];
   /** The round shaft of the reactor: a railing runs around it, with a gap at `gap` radians. */
-  shaft: { at: Spot; r: number; gap: number; open: number };
+  shaft?: { at: Spot; r: number; gap: number; open: number };
   /** Where to go once the button is pressed and the door is open, one place for each checkpoint. */
   deeper: Spot[];
   /** Lit signs over the ways out. `post` stands on the floor and is read from both sides, `dark` has a black doorway under it. */
   exits: { at: Spot; y: number; turn: number; arrow: string; post?: boolean; dark?: boolean }[];
+  /** A ladder that leads out of the chapter. */
+  out?: Spot;
   /** The two ways the story can end. */
-  finale: { give: Spot; keep: Spot };
+  finale?: { give: Spot; keep: Spot };
 }
 
 /** Length, width and height of what blocks the way. Things that are left out block nothing. */
 const SOLID: Partial<Record<PropKind, [long: number, wide: number, high: number]>> = {
   turbine: [34, 7, 6.4], slab: [3.4, 1.5, 3.1], pillar: [1.1, 1.1, 30], cabinet: [2.2, 0.9, 2.2], desk: [2, 1, 0.9], panel: [2.25, 0.5, 3.8],
   console: [2.05, 1.1, 1.15], lid: [16.4, 3, 0], crane: [5, 4, 9], pipes: [6, 1.4, 2.3],
+  column: [1.2, 1.2, 8], bunk: [2, 0.9, 1.8], crates: [1.5, 0.8, 1.1], sluice: [2.6, 0.7, 2.4], raft: [2.6, 1.5, 0.8],
 };
 /** The same for round things: only how wide they are. */
-const ROUND: Partial<Record<PropKind, number>> = { rubble: 1.5, valve: 0.5, plate: 5.4, lava: 0.8, foot: 2.1 };
+const ROUND: Partial<Record<PropKind, number>> = { rubble: 1.5, valve: 0.5, plate: 5.4, lava: 0.8, foot: 2.1, pump: 1.35 };
 
 export interface PlacedRoom extends Room { storey: number }
 /** One side of a room, seen from inside it. */
@@ -183,7 +193,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
     if (round) {
       posts.push({ x: at[0], z: at[1], r: round * size });
       // A post stops bodies only, and these stop a shot as well.
-      if (kind !== 'valve') solid(circle(...at, round * size * 0.8, 8), floor - 0.5, floor + (kind === 'plate' ? 1.8 : kind === 'foot' ? 2 : size), floor);
+      if (kind !== 'valve') solid(circle(...at, round * size * 0.8, 8), floor - 0.5, floor + (kind === 'plate' ? 1.8 : kind === 'foot' ? 2 : kind === 'pump' ? 3 : size), floor);
     }
     if (!box) continue;
     const [long, wide, high] = box, dx = Math.cos(turn) * long * 0.5, dz = -Math.sin(turn) * long * 0.5;
@@ -192,7 +202,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
     else solid(strip([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], wide), floor, floor + (kind === 'slab' ? high * size : high), floor);
   }
   const { shaft } = plan, STEPS = 28;
-  for (let i = 0; i < STEPS; i++) {
+  if (shaft) for (let i = 0; i < STEPS; i++) {
     const p = (k: number): Spot => [shaft.at[0] + Math.cos((k / STEPS) * Math.PI * 2) * (shaft.r + 0.35), shaft.at[1] + Math.sin((k / STEPS) * Math.PI * 2) * (shaft.r + 0.35)];
     const off = ((i + 0.5) / STEPS) * Math.PI * 2 - shaft.gap;
     if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > shaft.open) rail(p(i), p(i + 1), 35.5);
@@ -200,11 +210,12 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
 
   const ground = new Floors(bounds, roomAt, plan.links, Math.max(...rooms.map((r) => Math.max(r.y, r.stairs?.to ?? 0))));
   const { corner, along } = source.station, x = (corner[0] + along[0]) / 2, z = (corner[1] + along[1]) / 2, base = ground.at(x, z);
+  const [ex, ez] = plan.finale?.keep ?? plan.out!;
   const level: Level = {
-    source, ground, signs: source.signs, beacons: [], radiation: source.radiation, notes: source.notes.map(({ title, text }) => ({ title, text })), prisms, posts, bounds,
+    source, ground, signs: source.signs, beacons: (source.beacons ?? []).map(({ at: [bx, bz], name }) => ({ x: bx, z: bz, y: ground.at(bx, bz), name })), radiation: source.radiation, notes: source.notes.map(({ title, text }) => ({ title, text })), prisms, posts, bounds,
     slopes: [], trestles: [], hollows: [], decks: [], roads: [], rails: [], paving: [], beds: [], crossings: [], crests: [], mosaics: [], entities: [], marks: [],
     door: { ...block(strip(corner, along, 0.4), 0, 2.8, 'concrete', [1, 1, 1], base), x, z, turn: Math.atan2(-(along[1] - corner[1]), along[0] - corner[0]) },
-    exit: { x: plan.finale.keep[0], z: plan.finale.keep[1] },
+    exit: { x: ex, z: ez },
     start: { ...source.start, y: ground.at(...source.start.at) },
     inside: {
       plan, rooms, faces, roomAt,

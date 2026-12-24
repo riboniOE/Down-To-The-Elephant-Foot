@@ -7,8 +7,28 @@ import { Helicopter } from './helicopter';
 
 const $ = (id: string) => document.getElementById(id)!;
 
+/** Something that plays before the player gets the controls, and holds the camera until then. */
+export interface Opening {
+  time: number;
+  readonly root: THREE.Group;
+  /** Where shadows and grass are needed. */
+  readonly focus: { x: number; z: number };
+  readonly suitOn: boolean;
+  readonly done: boolean;
+  /** Height of the weapon while it is being raised: 0 is ready. */
+  readonly lowered: number;
+  /** How much the electronics suffer. */
+  readonly noise: number;
+  readonly loudness: { rotor: number; wind: number };
+  /** How far the lid of a manhole is open, if there is one. */
+  readonly lid?: number;
+  update(dt: number, camera: THREE.PerspectiveCamera, calm: boolean): void;
+  /** Clears everything the opening put on screen. */
+  end(camera: THREE.PerspectiveCamera): void;
+}
+
 /** Plays the opening flight and the drop. */
-export class Intro {
+export class Intro implements Opening {
   time = 0;
   readonly root = new THREE.Group();
   /** Where shadows and grass are needed. */

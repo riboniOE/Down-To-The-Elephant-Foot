@@ -57,6 +57,7 @@ export const ROAD: LevelSource = {
   ],
   artefact: [165, 70],
   hush: true,
+  climbs: true,
   carried: { power: 1.4, dose: 0.12 },
   anomalies: [
     road(RISE + 167, 3.8), road(RISE + 167, 0), road(RISE + 167, -3.8), [62, 146], [-30, 108], [214, 148], [132, 38], [100, 88],
@@ -104,7 +105,7 @@ export const ROAD: LevelSource = {
     {
       at: road(122, 5.5),
       title: 'Chalk on the hatch',
-      text: 'Tunnel flooded from here to the plant. Go over ground: the avenue, the railway bridge, then the forest. '
+      text: 'Sewer fallen in from here to the plant. Go over ground: the avenue, the railway bridge, then the forest. '
         + 'The heating main is dry. Its valve house stands inside the wire, on the far side of the trees.',
     },
     {

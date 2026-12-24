@@ -108,6 +108,11 @@ export const RULES = {
   /** How far each noise carries to it, in metres. */
   loud: { walk: 2.6, sprint: 15, bolt: 15, crush: 22 },
   climbSpeed: 6.4,
+  /** Water deeper than this slows the player down, to this part of the usual speed. */
+  deep: 0.6,
+  wade: 0.72,
+  /** Seconds that the lid of a manhole takes to grind open, with everything in the park on its way. */
+  lid: 11,
   gravity: 15,
   /** Anything deeper than this is a fall and not a step. */
   step: 0.8,
@@ -156,6 +161,8 @@ export class World {
   ride: { link: Link; time: number; from: Point } | null = null;
   /** What the player did with the stones, once the story is over. */
   ending: 'give' | 'keep' | null = null;
+  /** The player has taken the ladder out of the chapter. */
+  left = false;
   /** The night of the accident: what part of its round it is in, and for how many more seconds. */
   night: { phase: 'day' | 'siren' | 'dark'; timer: number; count: number } | null = null;
   /** Something solid stands between the player and the open reactor. */
@@ -287,7 +294,7 @@ export class World {
   }
 
   /** Number of the checkpoint that comes with the artefact. */
-  private get last(): number { return this.beacons.length ? 90 : (this.level.source.way?.length ?? 1) + 1; }
+  get last(): number { return this.beacons.length ? 90 : (this.level.source.way?.length ?? 1) + 1; }
 
   /** Walking distance to the player from everywhere near, worked out only when a creature asks for the way. */
   private get toPlayer(): Int16Array {
@@ -321,7 +328,7 @@ export class World {
 
   private checkpoints(): void {
     if (this.beacons.length) this.explore();
-    const { last } = this, here = this.beacons.length ? this.tuned + this.visited.length : this.level.source.stage(this.x, this.z);
+    const { last } = this, here = this.beacons.length && !(this.level.inside && this.artefact.taken) ? this.tuned + this.visited.length : this.level.source.stage(this.x, this.z);
     const done = this.artefact.taken ? Math.max(last, here) : here;
     // Nobody should wake up in the light of the reactor.
     if (this.dark && !this.shaded) return;
@@ -353,7 +360,7 @@ export class World {
     const key = `${goal.x},${goal.z},${this.terrain.doorShut}`;
     if (key !== this.routeKey) { this.routeKey = key; const { door } = this.level;
       // The door of the station is shut, so the way ends in front of it.
-      const [gx, gz] = goal === this.door && !this.level.inside ? [door.x + Math.sin(door.turn) * 3, door.z + Math.cos(door.turn) * 3] : [goal.x, goal.z];
+      const [gx, gz] = goal === this.door && !this.level.inside && !this.level.source.drain ? [door.x + Math.sin(door.turn) * 3, door.z + Math.cos(door.turn) * 3] : [goal.x, goal.z];
       this.route = this.terrain.distancesTo(gx, gz, [], 30000, goal.y); this.closest = Infinity; this.guided.until = 0; }
     // Outdoors the way is long, so it is not worked out again for every picture.
     if (this.guided.until > this.time && this.guided.until < this.time + 1) return this.guided.at;
@@ -409,7 +416,7 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | null {
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | 'out' | null {
     if (this.ride) return null;
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (!this.artefact.taken && !this.hidden && this.distance(this.artefact) < 2.2) return 'artefact';
@@ -419,8 +426,9 @@ export class World {
     if (plan) {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
       if (plan.links.some((l) => l.kind === 'climb' && at(l.at, l.r))) return 'climb';
-      if (at(plan.finale.give, 1.9)) return 'give';
-      if (at(plan.finale.keep, 2.8)) return 'keep';
+      if (plan.finale && at(plan.finale.give, 1.9)) return 'give';
+      if (plan.finale && at(plan.finale.keep, 2.8)) return 'keep';
+      if (plan.out && this.door.opening && at(plan.out, 1.9)) return 'out';
     }
     if (this.notes.some((n) => !n.read && near(n))) return 'note';
     if (this.asked >= 0) return 'talk';
@@ -515,13 +523,13 @@ export class World {
     this.checkpoints();
 
     if (this.door.opening && this.door.open < 1) {
-      this.door.open = Math.min(1, this.door.open + dt / 2.2);
+      this.door.open = Math.min(1, this.door.open + dt / (this.level.source.drain ? RULES.lid : 2.2));
       if (this.door.open >= 0.8) this.terrain.doorShut = false;
     }
     if (this.suit.dead) {
       this.status = 'dead';
       this.events.push({ type: 'dead' });
-    } else if (this.ending || (!this.level.inside && this.distance(this.exit) < 1.6)) {
+    } else if (this.ending || this.left || (!this.level.inside && this.distance(this.exit) < 1.6 && (!this.level.source.drain || this.door.open >= 1))) {
       this.status = 'won';
       this.events.push({ type: 'won' });
     }
@@ -531,7 +539,7 @@ export class World {
     const length = Math.max(1, Math.hypot(c.forward, c.strafe));
     const f = c.forward / length, s = c.strafe / length;
     this.sprinting = c.sprint && f > 0 && this.suit.powered;
-    const speed = this.sprinting ? RULES.sprint : RULES.walk;
+    const speed = (this.sprinting ? RULES.sprint : RULES.walk) * (this.depth > RULES.deep ? RULES.wade : 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
@@ -548,6 +556,21 @@ export class World {
       this.stride = 0;
       this.events.push({ type: 'step' });
       this.noise(this, this.sprinting ? RULES.loud.sprint : RULES.loud.walk);
+    }
+  }
+
+  /** Depth of the water the player stands in. Opening the sluice lets most of it out. */
+  get depth(): number {
+    const room = this.level.inside?.roomAt(this.x, this.z);
+    return (room?.water ?? 0) + (room?.flood ?? 0) * (1 - this.door.open);
+  }
+
+  /** Takes over what was carried in the chapter before, wherever that is more. */
+  outfit(arms: Belt): void {
+    for (const id of WEAPONS) {
+      const mine = this.arms[id], had = arms[id];
+      if (!had.owned) continue;
+      Object.assign(mine, { owned: true, magazine: mine.owned ? Math.max(mine.magazine, had.magazine) : had.magazine, reserve: Math.max(mine.reserve, had.reserve) });
     }
   }
 
@@ -663,6 +686,8 @@ export class World {
       this.leave(this.level.inside!.plan.links.find((l) => l.kind === 'climb')!);
     } else if (target === 'give' || target === 'keep') {
       this.ending = target;
+    } else if (target === 'out') {
+      this.left = true;
     } else if (target === 'door') {
       if (this.artefact.taken) {
         this.door.opening = true;

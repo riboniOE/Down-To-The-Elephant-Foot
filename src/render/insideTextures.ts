@@ -5,6 +5,18 @@ import { canvas, crack, grime, speck, streaks, type Ctx } from './textures';
 type Paint = [w: number, h: number, metres: [number, number], (g: Ctx, r: () => number) => void];
 const N = 128;
 
+/** Courses of brick, every other one shifted by half a brick. */
+function bricks(g: Ctx, r: () => number, base: [number, number, number]): void {
+  grime(g, r, [base[0] * 0.42, base[1] * 0.45, base[2] * 0.48], 14, 20, 0.2);
+  const W = 9.142857, H = 3.2;
+  for (let row = 0; row < N / H; row++) for (let i = -1; i < N / W; i++) {
+    const k = 0.62 + r() * 0.5, dark = r() < 0.07 ? 0.35 : 1, x = i * W + (row % 2) * (W / 2);
+    g.fillStyle = `rgb(${base.map((c) => Math.round(c * k * dark)).join()})`;
+    g.fillRect(x + 0.35, row * H + 0.35, W - 0.7, H - 0.7);
+  }
+  for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.28})`; speck(g, r() * N, r() * N, 6 + r() * 26, 3 + r() * 14); }
+}
+
 /** Walls, floors and machines inside the plant. All of them are drawn by code; photographs were only looked at. */
 const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark' | 'ceiling' | 'cabinet' | 'casing', Paint> = {
   gold: [N, N, [3, 3.2], (g, r) => {
@@ -94,6 +106,26 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.fillStyle = (x + y) % 2 ? 'rgba(200,196,180,.2)' : 'rgba(0,0,0,.25)'; g.fillRect(x * 8 + 2, y * 8 + 3, 5, 2); }
     g.fillStyle = 'rgba(14,12,10,.8)'; g.fillRect(0, 0, N, 2); g.fillRect(0, 0, 2, N);
     for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(116,62,30,${r() * 0.6})`; speck(g, r() * N, r() * N, 3 + r() * 16, 2 + r() * 8); }
+  }],
+  sewer: [N, N, [3.4, 3.4], (g, r) => {
+    // Old brick that has stood in water: black slime up to the tide line, and white salt above it.
+    bricks(g, r, [104, 74, 56]);
+    const line = N * 0.62;
+    for (let i = 0; i < 90; i++) { const x = r() * N, w = 2 + r() * 9, y = line - r() * 9, s = g.createLinearGradient(0, y, 0, N); s.addColorStop(0, 'rgba(20,30,16,0)'); s.addColorStop(0.25, 'rgba(22,32,18,.34)'); s.addColorStop(1, 'rgba(8,12,8,.5)'); g.fillStyle = s; g.fillRect(x, y, w, N - y); }
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(196,190,168,${r() * 0.22})`; speck(g, r() * N, line - 4 - r() * 22, 3 + r() * 14, 1 + r() * 4); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(74,104,40,${r() * 0.4})`; speck(g, r() * N, line - 3 + r() * 30, 2 + r() * 8, 1 + r() * 4); }
+    streaks(g, r, 36, 'rgba(24,26,16,.5)');
+  }],
+  brick: [N, N, [3.4, 3.4], (g, r) => {
+    bricks(g, r, [108, 80, 62]);
+    streaks(g, r, 40, 'rgba(26,24,18,.45)'); streaks(g, r, 12, 'rgba(196,190,170,.28)');
+    for (let i = 0; i < 5; i++) crack(g, r, 'rgba(14,12,10,.85)', 60);
+  }],
+  silt: [N, N, [4, 4], (g, r) => {
+    // Mud, gravel and whatever ten years of rain have washed in.
+    grime(g, r, [62, 58, 44], 30, 70, 0.3);
+    for (let i = 0; i < 160; i++) { const n = 34 + r() * 74; g.fillStyle = `rgba(${n},${n * 0.94},${n * 0.78},.7)`; speck(g, r() * N, r() * N, 1 + r() * 4, 1 + r() * 3); }
+    for (let i = 0; i < 24; i++) { g.fillStyle = `rgba(20,24,14,${0.2 + r() * 0.4})`; speck(g, r() * N, r() * N, 6 + r() * 20, 3 + r() * 9); }
   }],
   ceiling: [N, N, [4, 4], (g, r) => {
     grime(g, r, [94, 92, 86], 16, 30, 0.2);

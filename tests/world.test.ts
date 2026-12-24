@@ -48,9 +48,20 @@ describe('city', () => {
     }
   });
 
-  it('keeps the way down shut until the door opens', () => {
+  it('keeps the drain under the Ferris wheel shut until its lid is open', () => {
     const w = makeWorld();
-    expect(w.terrain.nextStep(w.exit.x, w.exit.z, w.terrain.distancesTo(w.x, w.z))).toBeNull();
+    w.monsters.length = 0;
+    w.artefact.taken = true;
+    for (const b of w.beacons) b.on = true;
+    [w.x, w.z] = [w.exit.x, w.exit.z];
+    run(w, 1);
+    expect(w.status).toBe('playing');
+    const seen = run(w, DT, { use: true });
+    expect(seen).toContain('doorOpen');
+    run(w, RULES.lid - 1);
+    expect(w.status).toBe('playing');
+    run(w, 1.2);
+    expect(w.status).toBe('won');
   });
 });
 
@@ -109,10 +120,10 @@ describe('ground', () => {
     expect(w.terrain.canSee(m.x - side, y + 6, m.z, m.x + side, y + 6, m.z)).toBe(true);
   });
 
-  it('is level where the stairs begin', () => {
-    const w = makeWorld();
-    expect(w.terrain.floorAt(w.door.x + 1.5, w.door.z - 1)).toBeCloseTo(city.door.base, 1);
-    expect(w.terrain.floorAt(w.exit.x, w.exit.z)).toBeLessThan(city.door.base - 2.4);
+  it('is level around the drain, which lies under the wheel', () => {
+    const w = makeWorld(), { x, z } = w.exit;
+    for (let i = 0; i < 8; i++) expect(w.terrain.floorAt(x + Math.cos(i) * 2, z + Math.sin(i) * 2)).toBeCloseTo(city.door.base, 1);
+    expect(Math.hypot(x - PRIPYAT.wheel!.at[0], z - PRIPYAT.wheel!.at[1])).toBeLessThan(6);
   });
 });
 
@@ -332,10 +343,11 @@ describe('story', () => {
     // The way back out: wait for the ring to wake, then do it again.
     cross(south, w.artefact, clearing);
     cross(gate, within, outside);
-    walkTo({ x: w.door.x + 2.1, z: w.door.z - 1.4 }, 0.5);
+    walkTo(w.door, 1.8);
     run(w, DT, { use: true });
     expect(w.door.opening).toBe(true);
-    run(w, 2.5);
+    w.monsters.length = 0;
+    for (let t = 0; t < RULES.lid + 0.5 && w.status === 'playing'; t += DT) { w.monsters.length = 0; w.update(DT, { ...IDLE, yaw: w.yaw }); }
     walkTo(w.exit, 0.5);
     expect(w.status).toBe('won');
     // The radiation has to be felt, but not decide the run on its own.

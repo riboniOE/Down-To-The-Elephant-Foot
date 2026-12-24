@@ -1,6 +1,6 @@
 # Story plan
 
-All four chapters are built. The first three are outdoors; chapter IV goes inside.
+All four chapters are built, and an interlude between the first two. Chapters I to III are outdoors; the interlude and chapter IV go below.
 
 **Premise.** Ten years ago reactor four opened, and something answered. The Zone around it is full of artefacts that
 all hum the same note. The note comes from the Elephant's Foot, the mass of melted core under the reactor.
@@ -8,8 +8,9 @@ You are Sapper, in salvaged power armour. Vera talks to you by radio from outsid
 
 | Chapter | Place | What happens |
 | --- | --- | --- |
-| I. The Dead City (built) | The real city of Pripyat, and inside nine of its buildings | A helicopter drops you over the avenue. Switch on seven listening posts, in the hospital, the cinema, the hotel, the Palace of Culture, the pool, the school and at the stadium. Then the Everember unfolds by the Ferris wheel. Take it and use its endless current to open the pump station by the square |
-| II. The Red Forest (built) | The real avenue south of Pripyat, the railway bridge and the Red Forest | The tunnel is flooded, so you go over ground. No radio. The first voice that answers is not Vera: it leads you to a second artefact, the Hush, and into the heating main that runs to the plant |
+| I. The Dead City (built) | The real city of Pripyat, and inside nine of its buildings | A helicopter drops you over the avenue. Switch on seven listening posts, in the hospital, the cinema, the hotel, the Palace of Culture, the pool, the school and at the stadium. Then the Everember unfolds by the Ferris wheel. Take it, and use its endless current to drag the lid off the storm drain under the wheel. That takes a while and is loud. Then climb in |
+| Interlude. Under the Wheel (built) | The storm sewers below Pripyat | Vera's voice breaks off. Black water stands to the waist, and what lives in it hunts by ear. Open two valves, one past the camp of an earlier expedition and one in an air-raid shelter, then turn the great sluice in the pump hall. The water runs off and the way south is free. The Zone has folded the tunnel: a kilometre and a half is over in ten minutes. A ladder leads up to a manhole |
+| II. The Red Forest (built) | The real avenue south of Pripyat, the railway bridge and the Red Forest | You push the lid aside and climb out onto the road. Behind you the sewer has fallen in, so from here you go over ground. No radio. The first voice that answers is not Vera: it leads you to a second artefact, the Hush, and into the heating main that runs to the plant |
 | III. Block Four (built) | The yards of the power plant, around the shelter over reactor four | The Zone repeats the night of the explosion. A siren sounds, the shelter is gone, and the open reactor burns whoever its light falls on. The door of the turbine hall was open only that night, so you take a third artefact, the Minute, which makes the night stay |
 | IV. The Foot (built) | Inside the plant: from the turbine hall down to the corridors under the reactor | The Minute keeps you in the night until you press AZ-5, the red button in Control Room 4. That breaks it, and night and day take turns again. Climb to the reactor hall, let go into the shaft, follow the hardened melt to the Foot, and choose what to do with the stones |
 

@@ -107,6 +107,10 @@ export interface LevelSource {
   sludge: Spot[][];
   radiation: RadiationZone[];
   wheel?: { at: Spot; turn: number };
+  /** A manhole that the artefact opens. The chapter ends down there, and nobody gets into the pump station. */
+  drain?: Spot;
+  /** The chapter begins with the hero climbing out of the manhole behind the start. */
+  climbs?: boolean;
   artefact: Spot;
   /** The Hush swallows radiation, and with it every sound of warning. */
   hush?: boolean;
@@ -240,7 +244,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   const buildings = map.buildings.filter((b) => !taken.has(b.id) && !WHEEL.test(b.name ?? '') && !inside(b.p as Spot[], ...stationAt));
   const long = Math.hypot(along[0] - corner[0], along[1] - corner[1]);
   const front: Spot = [(corner[0] + along[0]) / 2, (corner[1] + along[1]) / 2];
-  const busy: Spot[] = [source.start.at, source.artefact, front, ...source.anomalies, ...source.monsters,
+  const busy: Spot[] = [source.start.at, source.artefact, front, ...source.drain ? [source.drain] : [], ...source.anomalies, ...source.monsters,
     ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
     ...source.notes.map((n) => n.at), ...source.khorts ?? [], ...source.khortAmbush ?? [], ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...extras(source).map(([, at]) => at), ...Object.values(source.beastAmbush ?? {}).flat(), ...(source.vehicles ?? []).map((v) => v.at)];
   const rails = (map.rails ?? []) as Spot[][];
@@ -255,7 +259,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     buildings: buildings.filter((b) => b.kind !== 'roof' && b.name !== 'Colonnade').map((b) => b.p as Spot[]),
     ditches: details('ditch'), basins: [...details('basin'), ...source.pools ?? []], channel: details('channel')[0], sludge: source.sludge,
     bowls: [...source.anomalies, ...ring],
-    pads: [{ at: front, r: 9 }, ...source.wheel ? [{ at: source.wheel.at, r: 8 }, { at: [CAROUSEL.x, CAROUSEL.z] as Spot, r: 8 }] : [], { at: source.start.at, r: 3 }],
+    pads: [{ at: front, r: 9 }, ...source.drain ? [{ at: source.drain, r: 4 }] : [], ...source.wheel ? [{ at: source.wheel.at, r: 8 }, { at: [CAROUSEL.x, CAROUSEL.z] as Spot, r: 8 }] : [], { at: source.start.at, r: 3 }],
     bank: source.bank, ridges: source.ridges, houses: source.houses?.map((h) => ({ outline: footprint(placeHouse(h, 0)), raise: h.raise ?? 0.2 })),
     // Far from the fence nobody sees the small bumps.
     edge: source.houses && source.perimeter,
@@ -420,10 +424,12 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     block(room(c - 2.1, c + 2.1, 0, 7.4), 3.4, high, 'brick', [1, 1, 1], level0),
   );
   const hollows: Hollow[] = [];
-  for (let i = 0; i < 6; i++) hollows.push({ outline: room(c - 2.1, c + 2.1, 1.4 + i, i === 5 ? 7.4 : 2.4 + i), y: level0 - 0.5 * (i + 1) });
+  if (source.drain) prisms.push(block(room(c - 2.1, c + 2.1, 0.3, 7.4), -1, 3.4, 'metal', [0.6, 0.6, 0.6], level0));
+  else for (let i = 0; i < 6; i++) hollows.push({ outline: room(c - 2.1, c + 2.1, 1.4 + i, i === 5 ? 7.4 : 2.4 + i), y: level0 - 0.5 * (i + 1) });
   const [dx, dz] = at(c, 0.5);
-  const [ex, ez] = at(c, 6.4);
-  const door = {
+  const [ex, ez] = source.drain ?? at(c, 6.4);
+  // The lid of a manhole is low enough to step on, so it is in nobody's way.
+  const door = source.drain ? { ...block(circle(ex, ez, 1, 10), 0, 0.45, 'metal' as const, [1, 1, 1], ground.at(ex, ez)), x: ex, z: ez, turn: 0 } : {
     ...block(room(c - 2.1, c + 2.1, 0.3, 0.7), 0, 3.4, 'concrete' as const, [1, 1, 1], level0),
     x: dx, z: dz, turn: Math.atan2(-u[1], u[0]) + Math.PI,
   };
