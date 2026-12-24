@@ -277,7 +277,7 @@ export class Terrain {
   }
 
   /** Whether a body, not only its middle, can walk a straight line. */
-  private clear(ax: number, az: number, bx: number, bz: number): boolean {
+  clear(ax: number, az: number, bx: number, bz: number): boolean {
     const l = Math.hypot(bx - ax, bz - az) || 1, n = Math.ceil(l / 0.5);
     // Thin trunks can stand between the middles of two squares.
     for (let i = 1; i <= n; i++) {

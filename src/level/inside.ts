@@ -1,5 +1,5 @@
 import type { LevelSource, MapData } from './city';
-import type { InsidePlan, Lamp, Prop, Room, Storey } from './rooms';
+import type { Ghost, InsidePlan, Lamp, Prop, Room, Storey } from './rooms';
 import type { Spot } from './shapes';
 
 /**
@@ -26,7 +26,7 @@ const STOREYS: Storey[] = [
     room(94, 130, 98, 134, 0, 4, 'bare', 'slab'),
     room(40, 66, 56, 68, 0, 30, 'hall', 'steel', { stairs: { to: 10, along: 'x' } }),
     room(56, 66, 60, 68, 10, 30, 'hall', 'steel'),
-    room(58, 64, 60, 66, 10, 12.8, 'paint', 'tiles'),
+    room(56, 64, 60, 66, 10, 12.8, 'paint', 'tiles'),
     // The long corridor, called golden for its metal panels.
     room(-20, 60, 86, 64, 10, 13.2, 'gold', 'tiles'),
     room(28, 58, 30, 60, 10, 12.6, 'paint', 'tiles'),
@@ -100,6 +100,23 @@ const LAMPS: Lamp[] = [
   light(D(20.6, 9), 7.6, EMBER, 1.9, 13), light(D(26, 6), 9, EMBER, 0.6, 10), tube(D(33, 11), 8.9, 'both', COLD, 1.1, 10),
 ];
 
+const EXITS: InsidePlan['exits'] = [
+  { at: A(41, 66.06), y: 3.4, turn: 0, arrow: '↑' }, { at: A(58, 66.06), y: 3.2, turn: 0, arrow: '↑' },
+  { at: A(29, 60.06), y: 2.88, turn: 0, arrow: '↑' }, { at: A(11, 57.94), y: 2.98, turn: Math.PI, arrow: '↑' },
+  { at: A(-23.94, 53), y: 3.3, turn: Math.PI / 2, arrow: '↑' }, { at: A(-6.06, 33), y: 3.2, turn: -Math.PI / 2, arrow: '↑' },
+  { at: B(-7, 30.06), y: 3.1, turn: 0, arrow: '↑' }, { at: B(6.4, -9.9), y: 2, turn: Math.PI, arrow: '↓', post: true },
+  { at: C(19.94, 5), y: 3.1, turn: -Math.PI / 2, arrow: '↑' }, { at: C(27, 9.94), y: 2.7, turn: Math.PI, arrow: '↑' }, { at: C(39.8, 25.2), y: 1.9, turn: Math.PI, arrow: '↓', post: true },
+  { at: D(38.06, 25), y: 2.7, turn: Math.PI / 2, arrow: '↑' }, { at: D(6.06, 21), y: 2.95, turn: Math.PI / 2, arrow: '↑' },
+  { at: D(-3, -13.94), y: 1.8, turn: 0, arrow: '→' }, { at: D(39.94, 11), y: 2.7, turn: -Math.PI / 2, arrow: '↓', dark: true }, { at: D(17.94, -9), y: 2.95, turn: -Math.PI / 2, arrow: '↑' },
+];
+/** Height of the floor in front of a sign. */
+function floorNear(x: number, z: number, turn: number): number {
+  const [px, pz] = [x + Math.sin(turn) * 0.7, z + Math.cos(turn) * 0.7];
+  const here = STOREYS.flatMap(({ shift: [sx, sz], rooms }) => rooms.filter(({ at: [x0, z0, x1, z1] }) => px > x0 + sx && px < x1 + sx && pz > z0 + sz && pz < z1 + sz)).at(-1);
+  return here?.y ?? 0;
+}
+LAMPS.push(...EXITS.map(({ at: [x, z], y, turn }): Lamp => light([x + Math.sin(turn) * 0.7, z + Math.cos(turn) * 0.7], floorNear(x, z, turn) + y, [0.25, 1, 0.55], 0.8, 6)));
+
 /** The curved wall of instruments in the control room, and the consoles in front of it. */
 const arc = (kind: 'panel' | 'console', r: number, half: number, n: number): Prop[] => Array.from({ length: n }, (_, i) => {
   const a = ((i + 0.5) / n - 0.5) * 2 * half;
@@ -115,20 +132,17 @@ const PROPS: Prop[] = [
   ...every(-24, 96, 24).flatMap((x) => [p('pillar', A(x, 74)), p('pillar', A(x, 124))]),
   p('truss', A(14, 104), 0.5), p('truss', A(-14, 88), -0.7), p('truss', A(36, 92), 1.9), p('cables', A(50, 90)), p('cables', A(20, 100)),
   p('fire', A(2, 104)), p('fire', A(24, 118)), p('fire', A(-24, 92)),
-  p('person', A(40, 76), 2), p('person', A(36.5, 75), 2.5),
   // The ceiling of the corridor has come down here, so the way leads through the computer room.
   p('slab', A(20, 61), 0.25), p('slab', A(20.5, 63), -0.3), p('slab', A(23, 62), 1.4), p('rubble', A(17.6, 62.4), 0, 0.8), p('rubble', A(25.6, 61.6), 0, 0.9),
   p('cables', A(24, 62)), p('cables', A(44, 62)), p('cables', A(4, 62)), p('rubble', A(68, 61.4), 1, 0.6), p('rubble', A(48, 63.2), 2, 0.45), p('rubble', A(-10, 63.2), 2, 0.5),
-  ...[12, 15, 18, 21, 24].flatMap((x) => [p('cabinet', A(x, 47.2)), ...(x === 12 ? [] : [p('cabinet', A(x + 1, 52.6))])]), p('desk', A(28, 50), 1.57), p('person', A(26.6, 50), 1.6),
+  ...[12, 15, 18, 21, 24].flatMap((x) => [p('cabinet', A(x, 47.2)), ...(x === 12 ? [] : [p('cabinet', A(x + 1, 52.6))])]), p('desk', A(28, 50), 1.57),
   ...arc('panel', 15, 0.8, 11), ...arc('console', 11.6, 0.62, 7), p('desk', A(-14, 54.4)), p('desk', A(-8.6, 54.4)), p('button', A(-11, 49)),
-  p('person', A(-14.6, 51.2), 0.15), p('person', A(-7.6, 51.2), -0.2), p('person', A(-18, 53), 0.6), p('person', A(-11.2, 56), 0),
-  p('ladder', A(-9.6, 33)), p('ladder', B(-9.6, 33)),
+  p('ladder', A(-6.4, 33), Math.PI), p('ladder', B(-6.4, 33), Math.PI),
   // The hall of the reactor. Everything heavy that lies here throws a shadow.
   p('lid', B(10, -0.4)), p('crane', B(-5, 4), 0.1),
   p('slab', B(-3.4, 19), 0.1, 1.1), p('slab', B(3, 16), -0.3, 1.1), p('slab', B(-5.6, 12), 0.2, 1.15), p('slab', B(16, 18), 0.4, 1.1), p('slab', B(23, 9), 1.2, 1.1), p('slab', B(24, -4), 1.5, 1.1),
   p('rubble', B(10, 21), 0, 1.2), p('rubble', B(24, 22), 1, 1.4), p('rubble', B(-4, -14), 2, 1.3), p('rubble', B(18, -20), 3, 1.5), p('rubble', B(4, -22), 1, 1), p('rubble', B(25, -14), 0, 1.1),
   p('truss', B(18, 20), 0.6), p('truss', B(2, -18), 2.4), p('truss', B(22, 0), 1.5), p('cables', B(4, 8)), p('cables', B(20, -10)),
-  p('person', B(-4.6, 23), 2.8),
   // Room 305/2: the bottom plate of the reactor has sunk four metres and lies here, tilted, in what flowed past it.
   p('plate', C(9.6, 2.2)), p('lava', C(16.6, 7.4), 0, 1.3), p('lava', C(2, 6.4), 1, 1.1), p('lava', C(17.4, 1), 2, 0.8), p('rubble', C(2.4, -7.6), 1, 0.8), p('rubble', C(17.6, -7.4), 2, 0.9), p('cables', C(10, -2)),
   p('stream', C(20, 5), 0, 1.4), p('stream', C(24, 6), -0.4, 1.6), p('lava', C(29, 1.2), 0, 1), p('lava', C(23, 9), 1, 0.7), p('rubble', C(28.8, 8.8), 1, 0.6),
@@ -137,14 +151,54 @@ const PROPS: Prop[] = [
   // Steam corridors: rows of pipes that led the steam down into the pool.
   p('lava', D(44.8, 21.2), 0, 0.8), p('stream', D(42, 21), 0.3, 0.8),
   ...[[10, 18.6], [18, 18.6], [10, 22.6], [18, 27]].map(([x, z]) => p('pipes', D(x, z))), p('valve', D(14, 18.6)), p('valve', D(21, 17)), p('valve', D(20.6, 21.6)),
-  ...[[6, -15], [15, -15], [10, -8.6]].map(([x, z]) => p('pipes', D(x, z))), p('valve', D(8.6, -13)), p('valve', D(6, -7)), p('valve', D(16.4, -12)),
+  ...[[6, -15], [15, -15], [10, -8.6]].map(([x, z]) => p('pipes', D(x, z))), p('valve', D(8.6, -13)), p('valve', D(6, -7)),
   p('cables', D(30, 25)), p('cables', D(-3, 4)), p('cables', D(23, -4)),
   // The Foot, in the corner, 15 metres from the reactor. More of it hangs from the cable holes above.
   p('foot', D(18.6, 11.4)), p('lava', D(24.6, 13), 0, 0.8), p('lava', D(17, 5.4), 1, 0.7), p('cables', D(24, 8)),
 ];
 
+const g = (at: Spot, turn: number, to: Spot, hail: string, hint: string, after?: Ghost['after']): Ghost => ({ at, turn, to, hail, hint, after });
+const WEST = { hint: 'It is done. The west door is open now. Follow the passage behind it to the ladder.', to: A(-25, 53) };
+/** They have no names here, and none of them stands for a certain person. */
+const GHOSTS: Ghost[] = [
+  g(A(91, 127), -2.2, A(37, 69), 'You can see me? Then listen. We are the night shift. For you it was ten years ago. For us it is always 01:23. One of us will walk ahead of you. Follow the light.',
+    'Cross the hall to the far side. Steel stairs go up along the north wall. That is your way.'),
+  g(A(40, 76), 2, A(41, 67), 'The machine is still running down. I have been listening to it for ten years, and it never stops.',
+    'Up these stairs and through the door at the top. Then left, along the golden panels.'),
+  g(A(36.5, 75), 2.5, A(41, 67), 'Nobody ever stops to talk to us. We are not what hunts you here. We only work here.',
+    'The stairs are right there. The control room is up on the long corridor.'),
+  g(A(61.4, 61), 1.2, A(36, 62), 'I was only going to fetch something. I have been walking along this corridor ever since.',
+    'West, that way. The ceiling is down further on, so go round through the computer room.'),
+  g(A(26.6, 50), 1.6, A(11, 58), 'The computer wrote everything down until 01:22:30. Then something asked us what we wished for. We thought it was a joke.',
+    'Out through the door in the corner. Right along the corridor, and then the first door on the right.'),
+  g(A(-14.6, 51.2), 0.15, A(-11, 49), 'We wished for three things that night. Current, so that the pumps would not stop. Silence from the alarms. One more minute.',
+    'The red button, in the middle of the desk. As long as nobody presses it, this minute does not end.', WEST),
+  g(A(-7.6, 51.2), -0.2, A(-11, 49), 'You carry them. The current, the silence, the minute. They were made for us, and they hold us here.',
+    'Press the red button first. Then take the stones down, to where they came from.', WEST),
+  g(A(-18, 53), 0.6, A(-11, 49), 'Is my shift over? Nobody has come to relieve me.',
+    'The west door is locked from the desk. Press the red button, and it opens.', WEST),
+  g(A(-11.2, 56), 0, A(-11, 49), 'We are not dead yet, and not alive any more. It is one minute before. Can you make it go on?',
+    'The red button. It is all right. We pressed it too.', WEST),
+  g(A(-7, 31.2), 2.6, A(-6.4, 33), 'We climbed up here to see what had happened. There was no roof any more. Only light.',
+    'Up the ladder. When the siren sounds, stand behind something thick, and wait until it is over.'),
+  g(B(-4.6, 23), 2.8, B(10, -9.8), 'I looked down into it. Only for a moment. A moment was enough.',
+    'Go round the shaft to the far side. The railing is broken there, and that is the way down.'),
+  g(B(13.4, -12), -0.6, B(10, -5), 'There is no other way out of here. The stairs are gone. The only way goes through it.',
+    'Step over the edge, here where the railing is missing. The suit will hold. Down there, follow what flowed.'),
+  g(C(14.6, -5.6), 1, C(21, 5), 'You fell just as it fell. It went through steel and concrete, and it did not hurry.',
+    'Through the gap in the wall, there. Follow the black stream until it ends at a hole.'),
+  g(C(39.2, 23), -1.6, HOLE, 'Under us there is water. Something sleeps in it, and it listens.',
+    'Into the hole. After that be quiet. Walk, and do not run.'),
+  g(D(40, 26.6), -0.8, D(30, 25), 'Quiet. It has no eyes. It hears steps, and it hears shots.',
+    'Walk west, then north, then back east. If it comes, throw a bolt far away and stand still.'),
+  g(D(-0.6, -11.6), 0.6, D(17, -9), 'We hear it humming, day and night. You are close now.',
+    'East, through the next hall and out on the other side. Then follow the glow.'),
+  g(D(26, 11), 1.2, D(21, 9.4), 'Here the way ends. There is no door behind it. What you do here is the way out, for you and for us.',
+    'Go up to the Foot and give the stones back. Then our shift is over. If you keep them and take these stairs, we all stay in this minute.'),
+];
+
 export const PLAN: InsidePlan = {
-  storeys: STOREYS, lamps: LAMPS, props: PROPS,
+  storeys: STOREYS, lamps: LAMPS, props: PROPS, ghosts: GHOSTS, exits: EXITS,
   links: [
     { kind: 'climb', at: A(-8, 33), r: 2.2, to: B(-8, 32), from: 10, down: 35.5 },
     { kind: 'drop', at: PIT, r: 8.4, to: C(10, -7), from: 35.5, down: 9 },
@@ -152,7 +206,7 @@ export const PLAN: InsidePlan = {
   ],
   shaft: { at: PIT, r: 8.4, gap: -Math.PI / 2, open: 0.36 },
   deeper: [A(-8, 33), B(10, -9.8), HOLE, D(23, 5.4), D(21, 9.4)],
-  finale: { give: D(21, 9.4), keep: D(36, 11) },
+  finale: { give: D(21, 9.4), keep: D(37.8, 11) },
 };
 
 /** No map shows the inside of the plant, so the land under this chapter is empty. */
@@ -200,7 +254,7 @@ export const INSIDE: LevelSource = {
   ],
   signs: [
     { lines: ['БЛОК 4'], at: A(57, 66.06), y: 4, width: 3, height: 0.7, turn: 0, dark: true, ink: '#d8cba4' },
-    { lines: ['БЩУ-4'], at: A(-3, 59.94), y: 2.9, width: 1.6, height: 0.4, turn: 0, dark: true, ink: '#e8dcb0' },
+    { lines: ['БЩУ-4'], at: A(-3, 60.06), y: 2.9, width: 1.6, height: 0.4, turn: 0, dark: true, ink: '#e8dcb0' },
     { lines: ['305/2'], at: C(10, -9.94), y: 2.6, width: 2, height: 0.7, turn: 0, dark: true, ink: '#c23a2a' },
     { lines: ['304/3'], at: C(22.06, 2), y: 2, width: 1.5, height: 0.5, turn: 1.571, dark: true, ink: '#c23a2a' },
     { lines: ['217/2'], at: D(26, 4.06), y: 2.4, width: 2, height: 0.7, turn: 0, dark: true, ink: '#c23a2a' },

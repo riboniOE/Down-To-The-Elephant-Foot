@@ -3,7 +3,7 @@ import type { World } from './sim/world';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder' };
+const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -41,6 +41,12 @@ export class Hud {
     if (urgent) { this.lines.unshift(...lines); this.hold = Math.min(this.hold, 0.8); }
     else this.lines.push(...lines);
   }
+  /** Says one thing at once, and drops it if it is being said already. */
+  answer(line: Line): void {
+    if (this.current?.text === line.text || this.lines.some((l) => l.text === line.text)) return;
+    if (this.current) this.hold = 0, this.shown = this.current.text.length;
+    this.lines.unshift(line);
+  }
   /** Drops lines still waiting, for when events have overtaken them. */
   hush(): void { this.lines.length = 0; this.hold = Math.min(this.hold, 0.8); }
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
@@ -77,7 +83,7 @@ export class Hud {
       return (Math.atan2(Math.sin(d), Math.cos(d)) / Math.PI) * width * 1.1;
     };
     this.marks.forEach((m, i) => { m.style.transform = `translateX(calc(${offset((i / 16) * Math.PI * 2)}px - 50%))`; });
-    const goal = offset(Math.atan2(w.goal.x - w.x, -(w.goal.z - w.z)));
+    const { guide } = w, goal = offset(Math.atan2(guide.x - w.x, -(guide.z - w.z)));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 
     const near = w.artefact.taken ? 8 : Math.round(8 * Math.max(0, 1 - w.distance(w.artefact) / 70));

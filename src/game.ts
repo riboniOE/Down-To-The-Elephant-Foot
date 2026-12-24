@@ -5,7 +5,7 @@ import { Input } from './input';
 import type { Chapter } from './chapters';
 import { buildCity, type Level } from './level/city';
 import { AnomalyView, Hag, Leshy, Likho, Vodyanoy } from './render/actors';
-import { buildInsideScenery, buildInsideView } from './render/inside';
+import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { Intro } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
@@ -69,6 +69,9 @@ export class Game {
   private time = 0;
   private beep = 0;
   private drip = 0;
+  private shift: Shift | null = null;
+  private guide: Guide | null = null;
+  private trailUntil = 0;
   private stepSide = 1;
 
   constructor(canvas: HTMLCanvasElement, public chapter: Chapter) {
@@ -142,6 +145,9 @@ export class Game {
     if (this.level.inside) { sun.castShadow = false; sun.intensity = 0; this.sky.intensity = 0.32; this.city.night!(this.dark); }
 
     this.scenery = (this.level.inside ? buildInsideScenery : buildScenery)(w.level, scene, (x, z) => w.terrain.floorAt(x, z));
+    this.shift = this.level.inside ? new Shift(this.level.inside.plan.ghosts, scene, (x, z) => w.terrain.floorAt(x, z)) : null;
+    this.guide = this.level.inside ? new Guide(scene, (x, z) => w.terrain.floorAt(x, z)) : null;
+    this.trailUntil = 0;
     this.effects = new Effects(scene);
     this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
@@ -365,6 +371,15 @@ export class Game {
         this.hud.say([{ who: note.title.toUpperCase(), text: note.text }], true);
         break;
       }
+      case 'talk': {
+        const ghost = this.level.inside!.plan.ghosts[e.index], { hint, to } = (w.artefact.taken && ghost.after) || ghost, text = e.asked ? hint : ghost.hail, [x, z] = ghost.at;
+        s.murmur({ x, z });
+        if (e.asked) this.trailUntil = this.time + 12;
+        this.shift!.point(e.index, to, this.time + (e.asked ? 7 : 3 + (ghost.hail.length + hint.length) * 0.06));
+        for (const line of e.asked ? [text] : [hint, text]) this.hud.answer({ who: 'NIGHT SHIFT', clear: true, text: line });
+        break;
+      }
+      case 'lost': this.hud.toast('Follow the small lights'); break;
       case 'artefact': s.artefact(); this.hud.toast(this.chapter.story.artefact.toast); this.scenery.flash(); break;
       case 'checkpoint': this.hud.toast('Checkpoint reached'); break;
       case 'doorLocked': s.denied(); this.hud.toast(this.chapter.story.doorLocked); break;
@@ -452,6 +467,8 @@ export class Game {
       if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;
     }
+    this.guide?.update(t, dt, w.led, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
+    this.shift?.update(t, dt, w, this.dark, away);
     w.anomalies.forEach((a, i) => {
       this.anomalies[i].update(a, dt, t);
       this.anomalies[i].root.visible = w.distance(a) < SEEN && !away(a);

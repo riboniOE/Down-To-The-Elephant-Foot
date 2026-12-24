@@ -30,8 +30,10 @@ export type GameEvent =
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
   | { type: 'siren' | 'night' | 'day' }
-  | { type: 'climb' | 'fall' | 'landed' | 'button' }
-  | { type: 'splash' | 'gurgle'; at: Point };
+  | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
+  | { type: 'splash' | 'gurgle'; at: Point }
+  /** One of the night shift speaks, for the first time or because the player asked. */
+  | { type: 'talk'; index: number; asked: boolean };
 
 export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power';
 
@@ -89,10 +91,15 @@ export const RULES = {
   anomalyRest: 5,
   anomalyDamage: 70,
   useRange: 3.8,
+  /** How near the night shift notices the player, and how near it can be asked. */
+  hail: 5,
+  ask: 2.8,
+  /** Seconds without getting nearer to the goal, after which lights show the way. */
+  lost: 15,
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'x' | 'z' | 'yaw' | 'magazine' | 'reserve' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached'>
+type Saved = Pick<World, 'x' | 'z' | 'yaw' | 'magazine' | 'reserve' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts'>
   & { health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
@@ -104,6 +111,8 @@ export class World {
   readonly bolts: Bolt[] = [];
   pickups: Pickup[] = [];
   notes: { x: number; z: number; read: boolean }[] = [];
+  /** The night shift: who has spoken to the player already, and when each spoke last. */
+  ghosts: { x: number; z: number; met: boolean; spoke: number }[] = [];
   readonly door: { x: number; z: number; open: number; opening: boolean };
   artefact: { x: number; z: number; taken: boolean };
   readonly exit: { x: number; z: number };
@@ -145,6 +154,11 @@ export class World {
   private look = 0;
   private distances: Int16Array = new Int16Array(0);
   private distancesKey = '';
+  private route: Int16Array = new Int16Array(0);
+  private routeKey = '';
+  /** The nearest the player has come to this goal, in squares, and for how many seconds that has not improved. */
+  private closest = Infinity;
+  lost = 0;
 
   constructor(readonly level: Level, private readonly random: () => number = Math.random) {
     this.terrain = new Terrain(level);
@@ -156,6 +170,7 @@ export class World {
     this.artefact = { x: artefact[0], z: artefact[1], taken: false };
     this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
     this.exit = level.exit;
+    this.ghosts = (level.inside?.plan.ghosts ?? []).map(({ at: [x, z] }) => ({ x, z, met: false, spoke: -99 }));
     for (const { kind, x, z } of level.entities) {
       if (kind === 'monster') this.spawn(x, z);
       else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy') this.spawn(x, z, kind);
@@ -169,9 +184,9 @@ export class World {
 
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, yaw, magazine, reserve, time, kills, monsters, notes, pickups, artefact, reached, suit } = this;
+    const { x, z, yaw, magazine, reserve, time, kills, monsters, notes, pickups, artefact, reached, ghosts, suit } = this;
     this.saved = structuredClone({
-      x, z, yaw, magazine, time, kills, monsters, notes, pickups, artefact, reached,
+      x, z, yaw, magazine, time, kills, monsters, notes, pickups, artefact, reached, ghosts,
       // A checkpoint in hopeless shape would be a trap.
       reserve: Math.max(30, reserve), health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
@@ -189,8 +204,8 @@ export class World {
     const plan = this.level.source.night;
     if (plan?.stays) this.night = this.restless();
     else if (plan) this.night = this.artefact.taken ? { phase: 'dark', timer: Infinity, count: 1 } : { phase: 'day', timer: plan.first, count: 1 };
-    // Whoever got past the door has opened it.
-    if (this.level.inside && this.reached > this.last) {
+    // The button opens the door for good.
+    if (this.level.inside && this.artefact.taken) {
       this.door.opening = true;
       this.door.open = 1;
       this.terrain.doorShut = false;
@@ -232,8 +247,60 @@ export class World {
     return stop ? { x: stop[0], z: stop[1] } : this.exit;
   }
 
+  /**
+   * Where the compass points. Indoors the goal is often behind three walls, so this is the farthest
+   * point on the way there that can be walked to in a straight line.
+   */
+  get guide(): { x: number; z: number } {
+    const { goal } = this;
+    if (!this.level.inside) return goal;
+    const key = `${goal.x},${goal.z},${this.terrain.doorShut}`;
+    if (key !== this.routeKey) { this.routeKey = key; this.route = this.terrain.distancesTo(goal.x, goal.z); this.closest = Infinity; }
+    let at: { x: number; z: number } = this, seen: { x: number; z: number } | null = null;
+    for (let i = 0; i < 14; i++) {
+      const next = this.terrain.nextStep(at.x, at.z, this.route);
+      if (!next || (seen && !this.terrain.clear(this.x, this.z, next.x, next.z))) break;
+      at = seen = next;
+      if (Math.hypot(goal.x - at.x, goal.z - at.z) < 2) return goal;
+    }
+    return seen ?? this.terrain.nextStep(this.x, this.z, this.route) ?? goal;
+  }
+
+  /** The next 40 metres or so of the way to the goal, starting at the player. */
+  way(): [number, number][] {
+    const path: [number, number][] = [[this.x, this.z]], { goal, guide } = this;
+    if (!guide) return path;
+    for (let i = 0, long = 0; i < 40 && long < 40; i++) {
+      const [x, z] = path[path.length - 1], next = this.terrain.nextStep(x, z, this.route);
+      if (!next || (next.x === x && next.z === z)) break;
+      long += Math.hypot(next.x - x, next.z - z);
+      path.push([next.x, next.z]);
+      if (Math.hypot(goal.x - next.x, goal.z - next.z) < 1.5) { path.push([goal.x, goal.z]); break; }
+    }
+    return path;
+  }
+
+  /** Whether one of the night shift walks ahead. It steps aside in a fight. */
+  get led(): boolean {
+    return this.status === 'playing' && !this.ride && !this.fighting;
+  }
+
+  private get fighting(): boolean {
+    return this.monsters.some((m) => (m.state === 'chase' || m.state === 'attack') && (m.kind !== 'hag' || this.dark) && this.distance(m) < 14);
+  }
+
+  /** Notices a player who does not get any nearer to the goal. */
+  private wander(dt: number): void {
+    if (!this.level.inside || !this.guide) return;
+    const here = this.route[this.terrain.cellAt(this.x, this.z)] ?? -1;
+    if (here >= 0 && here < this.closest - 1) { this.closest = here; this.lost = 0; return; }
+    const before = this.lost;
+    this.lost += dt;
+    if (before < RULES.lost && this.lost >= RULES.lost) this.events.push({ type: 'lost' });
+  }
+
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | null {
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | null {
     if (this.ride) return null;
     const near = (p: { x: number; z: number }) => this.distance(p) < RULES.useRange;
     if (!this.artefact.taken && this.distance(this.artefact) < 2.2) return 'artefact';
@@ -243,10 +310,35 @@ export class World {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
       if (plan.links.some((l) => l.kind === 'climb' && at(l.at, l.r))) return 'climb';
       if (at(plan.finale.give, 1.9)) return 'give';
-      if (at(plan.finale.keep, 1.8)) return 'keep';
+      if (at(plan.finale.keep, 2.8)) return 'keep';
     }
     if (this.notes.some((n) => !n.read && near(n))) return 'note';
+    if (this.asked >= 0) return 'talk';
     return null;
+  }
+
+  /** The one of the night shift that stands near enough to be asked, or -1. */
+  private get asked(): number { return this.nearest(RULES.ask); }
+
+  private nearest(reach: number, when: (g: World['ghosts'][number]) => boolean = () => true): number {
+    let best = -1, near = reach;
+    this.ghosts.forEach((g, i) => { const d = this.distance(g); if (d < near && when(g)) { near = d; best = i; } });
+    return best;
+  }
+
+  /** The night shift speaks first, one at a time, and not in the middle of a fight. */
+  private hail(): void {
+    if (!this.ghosts.length || this.ghosts.some((g) => this.time - g.spoke < 9)) return;
+    const index = this.nearest(RULES.hail, (g) => !g.met && this.terrain.canSee(this.x, this.y + 1.6, this.z, g.x, this.terrain.floorAt(g.x, g.z) + 1.6, g.z));
+    if (index < 0 || this.fighting) return;
+    this.speak(index, false);
+  }
+
+  private speak(index: number, asked: boolean): void {
+    const g = this.ghosts[index];
+    g.met = true;
+    g.spoke = this.time;
+    this.events.push({ type: 'talk', index, asked });
   }
 
   /** Whether the player wears the Hush, which hides every warning. */
@@ -298,6 +390,8 @@ export class World {
     this.updateAnomalies(dt);
     this.updateMonsters(dt);
     this.collect();
+    this.hail();
+    this.wander(dt);
     this.updateSuit(dt);
     this.checkpoints();
 
@@ -359,7 +453,7 @@ export class World {
     this.ride!.time = time;
     this.y = kind === 'climb' ? from.y + (down - from.y) * k : from.y - 0.5 * RULES.gravity * time * time;
     // Both floors have the same shaft, so nobody sees the change from one to the other.
-    const [gx, gz] = kind === 'climb' ? [at[0] - 0.4, at[1]] : [at[0], at[1]], there = kind === 'climb' ? k >= 1 : k > 0.55;
+    const [gx, gz] = kind === 'climb' ? [at[0] + 0.4, at[1]] : [at[0], at[1]], there = kind === 'climb' ? k >= 1 : k > 0.55;
     const near = Math.min(1, time * 3);
     if (kind === 'climb') {
       this.x = there ? to[0] : from.x + (gx - from.x) * near;
@@ -422,6 +516,7 @@ export class World {
     if (target === 'artefact') {
       this.artefact.taken = true;
       this.events.push({ type: this.level.source.button ? 'button' : 'artefact' });
+      if (this.level.source.button) { this.door.opening = true; this.events.push({ type: 'doorOpen' }); }
       for (const [x, z] of this.level.source.ambush) this.spawn(x, z).state = 'chase';
       for (const [x, z] of this.level.source.leshyAmbush ?? []) this.spawn(x, z, 'leshy').state = 'chase';
       for (const [x, z] of this.level.source.hagAmbush ?? []) this.spawn(x, z, 'hag').state = 'chase';
@@ -437,6 +532,10 @@ export class World {
         this.door.opening = true;
         this.events.push({ type: 'doorOpen' });
       } else this.events.push({ type: 'doorLocked' });
+    } else if (target === 'talk') {
+      const index = this.asked, g = this.ghosts[index];
+      // Pressing twice does not make them say it twice.
+      if (!g.met || this.time - g.spoke > 2) this.speak(index, true);
     } else if (target === 'note') {
       const index = this.notes.findIndex((n) => !n.read && this.distance(n) < RULES.useRange);
       this.notes[index].read = true;

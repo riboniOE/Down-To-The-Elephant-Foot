@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Level } from '../level/city';
-import { STAIR, floorOf, type Face, type Inside, type Lamp, type PlacedRoom, type Prop } from '../level/rooms';
-import type { Prism } from '../level/shapes';
+import { STAIR, floorOf, type Face, type Ghost, type Inside, type Lamp, type PlacedRoom, type Prop } from '../level/rooms';
+import type { Prism, Spot } from '../level/shapes';
 import { seeded } from '../random';
 import type { CityView } from './cityMesh';
 import { insideTexture, type InsideSurface } from './insideTextures';
@@ -203,21 +203,24 @@ function foot(high: number): THREE.BufferGeometry {
   return g;
 }
 
-/** A person made of light: one of the night shift, at the place where they worked. */
-function person(g: THREE.Group, m: THREE.Material): void {
+/** A person made of light: one of the night shift. The right arm is apart, so that it can point. */
+function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material): void {
   rod(g, m, v(-0.12, 0, 0), v(-0.1, 0.85, 0), 0.08, 0.1, 7);
   rod(g, m, v(0.12, 0, 0), v(0.1, 0.85, 0), 0.08, 0.1, 7);
   rod(g, m, v(0, 0.8, 0), v(0, 1.45, 0), 0.19, 0.23, 9);
   rod(g, m, v(0, 1.45, 0), v(0, 1.55, 0), 0.22, 0.07, 9);
   // Hands on the work in front of them.
-  for (const s of [-1, 1]) { rod(g, m, v(s * 0.24, 1.45, 0), v(s * 0.3, 1.12, -0.12), 0.07, 0.06, 6); rod(g, m, v(s * 0.3, 1.12, -0.12), v(s * 0.2, 1.1, -0.46), 0.06, 0.045, 6); }
+  rod(g, m, v(-0.24, 1.45, 0), v(-0.3, 1.12, -0.12), 0.07, 0.06, 6);
+  rod(g, m, v(-0.3, 1.12, -0.12), v(-0.2, 1.1, -0.46), 0.06, 0.045, 6);
+  rod(arm, m, v(0, 0, 0), v(0, 0, -0.34), 0.07, 0.06, 6);
+  rod(arm, m, v(0, 0, -0.34), v(0, 0, -0.72), 0.06, 0.04, 6);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), m);
   head.position.y = 1.68;
   g.add(head);
   rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
 }
 
-interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; ghost: THREE.Material; rnd(): number; ceiling: number; floor: number }
+interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }
 
 function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
   const { size = 1 } = prop, { rnd } = kit;
@@ -345,7 +348,6 @@ function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
       for (const z of [-0.35, 0.35]) box(g, MAT.steel, [0.07, 29, 0.07], [0, 14.5 - (kit.floor > 20 ? 25.5 : 0), z]);
       for (let y = 0.3; y < 29; y += 0.42) rod(g, MAT.rust, v(0, y - (kit.floor > 20 ? 25.5 : 0), -0.35), v(0, y - (kit.floor > 20 ? 25.5 : 0), 0.35), 0.025, 0.025, 5);
       break;
-    case 'person': person(g, kit.ghost); break;
     case 'truss': {
       // Part of the roof, hanging by what is left of its joints.
       const m = new THREE.Group(), L = 15;
@@ -414,7 +416,6 @@ export function buildInsideView(level: Level): CityView {
   });
   for (const [key, sheet] of sheets) { const [storey, s] = key.split('/'); put(Number(storey), sheet.geometry(), surface(s as InsideSurface)); }
 
-  const ghost = ghostly();
   const still = plan.storeys.map(() => new THREE.Group());
   for (const prop of plan.props) {
     const room = inside.roomAt(...prop.at)!, floor = floorOf(room, ...prop.at), g = new THREE.Group();
@@ -422,7 +423,7 @@ export function buildInsideView(level: Level): CityView {
     const y = prop.kind === 'lid' ? 35.5 : floor;
     g.position.set(prop.at[0], y + (prop.up ?? 0), prop.at[1]);
     g.rotation.y = prop.turn ?? 0;
-    drawProp(prop, g, { surface, ghost, rnd, ceiling: room.top - y - (prop.up ?? 0), floor: y });
+    drawProp(prop, g, { surface, rnd, ceiling: room.top - y - (prop.up ?? 0), floor: y });
     still[room.storey].add(g);
   }
 
@@ -527,8 +528,7 @@ export function buildInsideView(level: Level): CityView {
       tubes.then.color.setRGB(1.6, 1.35, 0.95).multiplyScalar(0.03 + dark * dip);
       for (const m of timed) if (m.userData.when === 'now') m.visible = dark < 0.5;
       for (const s of skies) s.color.setRGB(0.1 + dark * 0.05, 0.105 - dark * 0.072, 0.105 - dark * 0.098);
-      ghost.uniforms.power.value = Math.max(0, dark * 1.2 - 0.2);
-      ghost.uniforms.time.value = water.uniforms.time.value = time % 1000;
+      water.uniforms.time.value = time % 1000;
       const flame = fire.material as THREE.ShaderMaterial;
       flame.uniforms.power.value = dark;
       flame.uniforms.time.value = time % 1000;
@@ -558,6 +558,25 @@ export function buildInsideScenery(level: Level, scene: THREE.Scene, floor: (x: 
     m.position.set(s.at[0], floor(s.at[0] + Math.sin(s.turn), s.at[1] + Math.cos(s.turn)) + s.y, s.at[1]);
     m.rotation.y = s.turn;
     scene.add(m);
+  }
+  // Lit signs show every way out.
+  for (const { at: [x, z], y, turn, arrow, post, dark } of plan.exits) {
+    const g = new THREE.Group(), map = signTexture(dark ? ['017/2', arrow] : [`ВЫХОД ${arrow}`, 'EXIT'], '#eafff0', '#0c6a3c', 256, 128);
+    for (const back of post ? [0, Math.PI] : [0]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.62), new THREE.MeshBasicMaterial({ map, fog: false }));
+      m.rotation.y = back;
+      m.position.set(0, y, back ? -0.03 : 0.03);
+      g.add(m);
+    }
+    if (dark) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.2), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+      m.position.set(0, 1.1, 0.03);
+      g.add(m);
+    }
+    if (post) rod(g, MAT.steel, v(0, 0, 0), v(0, y + 0.3, 0), 0.05);
+    g.position.set(x, floor(x + Math.sin(turn) * 0.5, z + Math.cos(turn) * 0.5), z);
+    g.rotation.y = turn;
+    scene.add(g);
   }
   const flames: THREE.Mesh[] = [];
   for (const p of plan.props) if (p.kind === 'fire') for (let i = 0; i < 12; i++) {
@@ -599,4 +618,118 @@ export function buildInsideScenery(level: Level, scene: THREE.Scene, floor: (x: 
       dust.needsUpdate = true;
     },
   };
+}
+
+/** The figures of the night shift. They turn to the player, and point the way while they speak of it. */
+export class Shift {
+  private readonly all: { root: THREE.Group; arm: THREE.Group; material: ReturnType<typeof ghostly>; to: Spot | null; until: number }[];
+
+  constructor(private readonly ghosts: Ghost[], scene: THREE.Scene, private readonly floor: (x: number, z: number) => number) {
+    this.all = ghosts.map(({ at: [x, z], turn }) => {
+      const root = new THREE.Group(), body = new THREE.Group(), arm = new THREE.Group(), limb = new THREE.Group(), material = ghostly();
+      person(body, limb, material);
+      arm.add(freeze(limb));
+      arm.position.set(0.24, 1.45, 0);
+      root.add(freeze(body), arm);
+      root.position.set(x, floor(x, z), z);
+      root.rotation.y = turn;
+      scene.add(root);
+      return { root, arm, material, to: null, until: 0 };
+    });
+  }
+
+  /** Lifts the arm towards a place, for as long as the words take. */
+  point(index: number, to: Spot, until: number): void { Object.assign(this.all[index], { to, until }); }
+
+  update(time: number, dt: number, player: { x: number; z: number }, dark: number, away: (p: { x: number; z: number }) => boolean): void {
+    const ease = Math.min(1, dt * 4), near = (from: number, to: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * ease;
+    this.all.forEach((g, i) => {
+      const { root, arm, material } = g, { at: [x, z], turn } = this.ghosts[i], d = Math.hypot(player.x - x, player.z - z);
+      root.visible = d < 90 && !away({ x, z });
+      if (!root.visible) return;
+      const pointing = g.to && time < g.until, bearing = (px: number, pz: number) => Math.atan2(-(px - x), -(pz - z));
+      root.rotation.y = near(root.rotation.y, d < 7 ? bearing(player.x, player.z) : turn);
+      root.position.y = this.floor(x, z) + 0.03 * Math.sin(time * 1.6 + i);
+      // Bent over the work, or stretched out towards the way.
+      arm.rotation.order = 'YXZ';
+      arm.rotation.x = near(arm.rotation.x, pointing ? 0.05 : -0.85);
+      arm.rotation.y = near(arm.rotation.y, pointing ? bearing(g.to![0], g.to![1]) - root.rotation.y : 0);
+      // By day they are fainter, but they never leave.
+      material.uniforms.power.value = 0.5 + dark * 0.5 + (time < g.until ? 0.25 : 0);
+      material.uniforms.time.value = time % 1000;
+    });
+  }
+}
+
+/** One of the night shift walks ahead of the player. Small lights run along the way too, for a player who asked or got lost. */
+export class Guide {
+  private readonly walker = new THREE.Group();
+  private readonly body = ghostly();
+  private shown = 0;
+  private readonly beads: THREE.InstancedMesh;
+  private readonly material = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  private path: Spot[] = [];
+  private stale = 0;
+
+  constructor(scene: THREE.Scene, private readonly floor: (x: number, z: number) => number) {
+    this.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), this.material, 24);
+    this.beads.frustumCulled = false;
+    const figure = new THREE.Group(), arm = new THREE.Group();
+    person(figure, arm, this.body);
+    arm.position.set(0.24, 1.45, 0);
+    // The arm stays stretched out ahead.
+    figure.add(arm);
+    this.walker.add(freeze(figure));
+    scene.add(this.walker);
+    scene.add(this.beads);
+  }
+
+  /** `leads` keeps the figure in sight, `on` the lights. */
+  update(time: number, dt: number, leads: boolean, on: boolean, way: () => Spot[]): void {
+    const { material, beads } = this;
+    this.stale -= dt;
+    if ((leads || on || this.shown > 0.02) && this.stale <= 0) { this.stale = 0.2; this.path = way(); }
+    this.walk(time, dt, leads);
+    material.opacity += ((on ? 0.95 : 0) - material.opacity) * Math.min(1, dt * 3);
+    beads.visible = material.opacity > 0.02;
+    if (!beads.visible) return;
+    const place = new THREE.Matrix4(), { path } = this;
+    for (let i = 0; i < beads.count; i++) {
+      const at = along(path, 1.2 + i * 1.3 + ((time * 2.6) % 1.3));
+      if (!at) { beads.setMatrixAt(i, place.makeScale(0, 0, 0)); continue; }
+      const [x, z] = at;
+      beads.setMatrixAt(i, place.makeTranslation(x, this.floor(x, z) + 0.75 + Math.sin(time * 2 + i) * 0.1, z));
+    }
+    beads.instanceMatrix.needsUpdate = true;
+  }
+
+  private walk(time: number, dt: number, leads: boolean): void {
+    const { walker, path, body } = this, end = path[path.length - 1], to = along(path, 7) ?? end;
+    if (to) {
+      const { position: p, rotation: r } = walker, dx = to[0] - p.x, dz = to[1] - p.z, d = Math.hypot(dx, dz);
+      // Too far to walk there unseen: it goes out, and lights up again ahead.
+      if (d > 14) { this.shown = Math.max(0, this.shown - dt * 4); if (this.shown === 0) p.set(to[0], 0, to[1]); }
+      else {
+        const step = Math.min(d, 10 * dt), ahead = along(path, 10) ?? end;
+        if (d > 0.05) { p.x += (dx / d) * step; p.z += (dz / d) * step; }
+        const face = d > 0.4 ? Math.atan2(-dx, -dz) : Math.hypot(ahead[0] - p.x, ahead[1] - p.z) > 0.5 ? Math.atan2(-(ahead[0] - p.x), -(ahead[1] - p.z)) : r.y;
+        r.y += Math.atan2(Math.sin(face - r.y), Math.cos(face - r.y)) * Math.min(1, dt * 5);
+        this.shown = Math.max(0, Math.min(1, this.shown + (leads ? dt : -dt) * 1.6));
+      }
+      p.y = this.floor(p.x, p.z) + 0.05 + Math.abs(Math.sin(time * 6)) * Math.min(1, d) * 0.06;
+    }
+    walker.visible = this.shown > 0.02;
+    body.uniforms.power.value = this.shown * 0.9;
+    body.uniforms.time.value = time % 1000;
+  }
+}
+
+/** The place `left` metres along a path, or null if the path is shorter. */
+function along(path: Spot[], left: number): Spot | null {
+  for (let k = 1; k < path.length; k++) {
+    const [a, b] = [path[k - 1], path[k]], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (left <= long) return [a[0] + ((b[0] - a[0]) * left) / (long || 1), a[1] + ((b[1] - a[1]) * left) / (long || 1)];
+    left -= long;
+  }
+  return null;
 }
