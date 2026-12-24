@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildCity, type Level, type MapData } from '../src/level/city';
+import { LANDING, buildCity, type Level } from '../src/level/city';
 import { PRIPYAT } from '../src/level/pripyat';
-import mapData from '../src/level/pripyat-map.json';
+import { PRIPYAT_MAP as mapData } from '../src/level/pripyatMap';
+import { LONG, RISE, walk } from '../src/level/roadIn';
 import { distanceTo, inside } from '../src/level/shapes';
 import { Suit } from '../src/sim/suit';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
+import { COUNT, REST, WAKE, cloudAt, gateAt, left, onTheWay } from '../src/sim/escape';
 import { PART, eyeAt, helicopterAt } from '../src/sim/flight';
 
 const DT = 1 / 60;
-const city: Level = buildCity(mapData as MapData, PRIPYAT);
+const city: Level = buildCity(mapData, PRIPYAT);
 const makeWorld = () => new World(city, () => 0.5);
 const facing = (w: World, p: { x: number; z: number }) => Math.atan2(-(p.x - w.x), -(p.z - w.z));
 const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
@@ -24,6 +26,7 @@ const arena = () => {
   const w = makeWorld();
   w.monsters.length = 0;
   w.x = 30; w.z = 60; w.yaw = 0;
+  w.y = w.terrain.floorAt(w.x, w.z);
   return w;
 };
 
@@ -35,11 +38,21 @@ describe('city', () => {
     expect(mapData.source).toContain('OpenStreetMap');
   });
 
+  it('stands on the road at the town sign, more than two kilometres from the way out', () => {
+    const [x, z] = PRIPYAT.start.at, sign = PRIPYAT.stele!.at;
+    expect(Math.hypot(x - sign[0], z - sign[1])).toBeLessThan(80);
+    expect(LONG).toBeGreaterThan(1600);
+    const w = makeWorld(), dist = w.terrain.distancesTo(city.gate!.x + city.gate!.nx * -3, city.gate!.z + city.gate!.nz * -3, [], 60000);
+    // The whole way can be walked, the fence never closes it.
+    expect(w.terrain.nextStep(w.x, w.z, dist, w.y)).not.toBeNull();
+    for (const s of [200, 500, RISE + 168, LONG - 2]) { const at = walk(s); expect(w.terrain.nextStep(at[0], at[1], dist), `${s} m along the road`).not.toBeNull(); }
+  });
+
   it('puts nothing inside a wall or out of reach', () => {
     const w = makeWorld();
     w.terrain.doorShut = false;
-    const dist = w.terrain.distancesTo(w.x, w.z);
-    const things = [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, ...w.beacons, w.artefact, w.exit,
+    const dist = w.terrain.distancesTo(w.x, w.z, [], 60000);
+    const things = [...w.pickups, ...w.notes, ...w.monsters.filter((m) => m.mood !== 'shy'), ...w.anomalies, ...w.beacons, w.artefact, w.exit,
       ...[...PRIPYAT.ambush, ...PRIPYAT.khortAmbush!].map(([x, z]) => ({ x, z }))];
     for (const p of things as { x: number; z: number; y?: number }[]) {
       expect(w.terrain.isBlocked(p.x, p.z, p.y), `${JSON.stringify(p)} is in a wall`).toBe(false);
@@ -48,7 +61,7 @@ describe('city', () => {
     }
   });
 
-  it('keeps the drain under the Ferris wheel shut until its lid is open', () => {
+  it('hides only concrete under the lid of the drain', () => {
     const w = makeWorld();
     w.monsters.length = 0;
     w.artefact.taken = true;
@@ -60,8 +73,124 @@ describe('city', () => {
     expect(seen).toContain('doorOpen');
     run(w, RULES.lid - 1);
     expect(w.status).toBe('playing');
-    run(w, 1.2);
+    expect(run(w, 1.2)).toContain('sealed');
+    expect(w.status).toBe('playing');
+    expect(w.sealed).toBe(true);
+    // The compass leads to the switch box now.
+    expect(w.goal).toMatchObject({ x: PRIPYAT.escape!.box.at[0], z: PRIPYAT.escape!.box.at[1] });
+  });
+});
+
+describe('visit', () => {
+  it('has a compass that sleeps on the road and wakes in the town', () => {
+    const w = makeWorld();
+    w.monsters.length = 0;
+    run(w, DT * 2);
+    expect(w.awake).toBe(false);
+    [w.x, w.z] = [300, 300];
+    run(w, DT * 2);
+    expect(w.awake).toBe(true);
+  });
+
+  it('speaks once about a place that the player looks at', () => {
+    const w = makeWorld(), place = city.sights.find((s) => s.y !== undefined && s.id === 'square')!;
+    w.monsters.length = 0;
+    [w.x, w.z] = [place.at[0] + 12, place.at[1]];
+    const base = w.terrain.floorAt(w.x, w.z);
+    w.y = base;
+    w.yaw = facing(w, { x: place.at[0], z: place.at[1] });
+    expect(run(w, 5).filter((e) => e === 'sight')).toHaveLength(1);
+    expect(w.seen).toContain('square');
+    expect(run(w, 3)).not.toContain('sight');
+  });
+
+  it('is watched by shy creatures that run away and never bite', () => {
+    const w = makeWorld(), shy = w.monsters.filter((m) => m.mood === 'shy');
+    expect(shy).toHaveLength(PRIPYAT.watchers!.length);
+    const m = shy[0];
+    w.monsters = [m];
+    [w.x, w.z] = [m.x + 8, m.z];
+    const seen = run(w, 5);
+    expect(w.distance(m)).toBeGreaterThan(20);
+    expect(w.suit.health).toBe(100);
+    expect(seen).not.toContain('strike');
+  });
+});
+
+describe('siren', () => {
+  const [bx, bz] = PRIPYAT.escape!.box.at, gate = city.gate!;
+  const sealed = () => {
+    const w = makeWorld();
+    w.artefact.taken = true;
+    for (const b of w.beacons) b.on = true;
+    [w.x, w.z] = [w.exit.x, w.exit.z];
+    w.y = w.terrain.floorAt(w.x, w.z);
+    run(w, DT, { use: true });
+    run(w, RULES.lid + 0.3);
+    expect(w.sealed).toBe(true);
+    return w;
+  };
+  const atBox = () => {
+    const w = sealed();
+    [w.x, w.z] = [bx + 1, bz - 1];
+    w.y = w.terrain.floorAt(w.x, w.z);
+    run(w, 0.5);
+    expect(run(w, DT, { use: true })).toContain('box');
+    return w;
+  };
+  const inHall = { x: gate.x + gate.nx * 5, z: gate.z + gate.nz * 5 };
+  const flee = (w: World, sprint: boolean) => {
+    const dist = w.terrain.distancesTo(inHall.x, inHall.z, [], 30000), seen: string[] = [];
+    while (w.status === 'playing' && w.escape!.home < 0 && w.escape!.clock < WAKE + COUNT + 5) {
+      const to = w.terrain.nextStep(w.x, w.z, dist, w.y) ?? inHall;
+      w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1, sprint });
+      seen.push(...w.events.map((e) => e.type));
+    }
+    return seen;
+  };
+
+  it('makes every creature turn away from the player once the way down is blocked', () => {
+    const w = sealed(), m = w.monsters.find((o) => o.state !== 'dead')!;
+    expect(w.monsters.every((o) => o.mood || o.state === 'dead')).toBe(true);
+    [w.x, w.z] = [m.x + 2, m.z];
+    w.y = w.terrain.floorAt(w.x, w.z);
+    expect(run(w, 4)).not.toContain('strike');
+  });
+
+  it('lets whoever runs reach the hall with time to spare, and ends behind the gate', () => {
+    const w = atBox();
+    run(w, WAKE - 6);
+    const seen = flee(w, true);
+    expect(w.status).toBe('playing');
+    expect(w.escape!.home).toBeGreaterThanOrEqual(0);
+    expect(left({ ...w.escape!, home: -1 })!).toBeGreaterThan(4);
+    expect(seen).toContain('count');
+    expect(run(w, 3)).toContain('slam');
+    expect(w.terrain.gateShut).toBe(true);
+    run(w, REST);
     expect(w.status).toBe('won');
+    console.log('to the hall', w.escape!.clock - w.escape!.home, 's after the box, health', Math.round(w.suit.health));
+  }, 20_000);
+
+  it('takes whoever stays outside', () => {
+    const w = atBox();
+    run(w, WAKE + COUNT + 1);
+    expect(w.status).toBe('dead');
+    expect(w.lateBy).toBe('cloud');
+    const again = makeWorld();
+    again.load(w.saved!);
+    expect(again.status).toBe('playing');
+    expect(again.sealed).toBe(true);
+    expect(again.escape).toBeNull();
+  });
+
+  it('reaches the gate with its cloud just when the count is over', () => {
+    const reach = onTheWay(city, gate.x, gate.z);
+    expect(gateAt(0)).toBe(0);
+    expect(gateAt(WAKE + 15)).toBe(1);
+    expect(gateAt(WAKE + COUNT + 2)).toBe(0);
+    expect(cloudAt(WAKE + COUNT)).toBeGreaterThan(reach - 40);
+    expect(cloudAt(WAKE)).toBeLessThan(-60);
   });
 });
 
@@ -95,14 +224,14 @@ describe('ground', () => {
   it('rises and falls like the real land, without steps too high to walk', () => {
     let low = Infinity, high = -Infinity, steepest = 0;
     for (let x = city.bounds.x0; x < city.bounds.x1; x += 1.7) for (let z = city.bounds.z0; z < city.bounds.z1; z += 1.7) {
-      if (!inside(PRIPYAT.perimeter, x, z) || ground.distance('wall', x, z) < 1 || ground.basins.some((b) => distanceTo(b.outline, x, z) < 2)) continue;
+      if (!inside(PRIPYAT.perimeter, x, z) || ground.distance('wall', x, z) < 1 || ground.basins.some((b) => distanceTo(b.outline, x, z) < 2) || distanceTo(PRIPYAT.bank!.line, x, z) < 14) continue;
       const y = ground.at(x, z);
       low = Math.min(low, y); high = Math.max(high, y);
       steepest = Math.max(steepest, Math.abs(ground.at(x + 0.5, z) - y), Math.abs(ground.at(x, z + 0.5) - y));
     }
     expect(high - low).toBeGreaterThan(4);
     expect(steepest).toBeLessThan(0.5);
-  });
+  }, 20_000);
 
   it('carries everything that lies on it', () => {
     const w = makeWorld();
@@ -306,8 +435,8 @@ describe('story', () => {
       w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1 });
     };
     const walkTo = (goal: { x: number; z: number; y?: number }, near: number) => {
-      const dist = w.terrain.distancesTo(goal.x, goal.z, w.anomalies, 30000, goal.y);
-      for (let i = 0; i < 60 * 240 && w.status === 'playing' && (w.distance(goal) > near || Math.abs((goal.y ?? w.y) - w.y) > 1); i++) {
+      const dist = w.terrain.distancesTo(goal.x, goal.z, w.anomalies, 60000, goal.y);
+      for (let i = 0; i < 60 * 900 && w.status === 'playing' && (w.distance(goal) > near || Math.abs((goal.y ?? w.y) - w.y) > 1); i++) {
         steer(w.distance(goal) < 3 && goal.y === undefined ? goal : w.terrain.nextStep(w.x, w.z, dist, w.y) ?? goal);
       }
       if (w.status === 'playing') expect(w.distance(goal)).toBeLessThan(near + 0.1);
@@ -348,7 +477,14 @@ describe('story', () => {
     expect(w.door.opening).toBe(true);
     w.monsters.length = 0;
     for (let t = 0; t < RULES.lid + 0.5 && w.status === 'playing'; t += DT) { w.monsters.length = 0; w.update(DT, { ...IDLE, yaw: w.yaw }); }
-    walkTo(w.exit, 0.5);
+    expect(w.sealed).toBe(true);
+    const [bx, bz] = PRIPYAT.escape!.box.at, { gate: home } = city;
+    // One of the packs of iodine on the way there.
+    w.suit.decontaminate(45);
+    walkTo({ x: bx, z: bz }, 1.8);
+    expect(run(w, DT, { use: true })).toContain('box');
+    walkTo({ x: home!.x + home!.nx * 5, z: home!.z + home!.nz * 5 }, 1);
+    run(w, REST + 0.5);
     expect(w.status).toBe('won');
     // The radiation has to be felt, but not decide the run on its own.
     expect(w.suit.rads).toBeGreaterThan(12);
@@ -358,16 +494,27 @@ describe('story', () => {
 });
 
 describe('opening', () => {
-  const { start } = city;
+  const { start, ground } = city;
+
+  it('touches the ground of the square and gives up, and leaves the player far outside', () => {
+    const down = helicopterAt(PART.touch + 0.5, start), last = helicopterAt(PART.fall, start);
+    expect(Math.hypot(down.x - LANDING.x, down.z - LANDING.z)).toBeLessThan(1);
+    expect(down.y - ground.at(down.x, down.z)).toBeLessThan(3);
+    expect(Math.hypot(last.x - down.x, last.z - down.z)).toBeGreaterThan(2000);
+  });
 
   it('keeps the helicopter and the camera clear of buildings and trees', () => {
     const w = makeWorld();
+    const boxes = city.prisms.filter((b) => !b.unseen).map((b) => ({ b, x0: Math.min(...b.outline.map((p) => p[0])), x1: Math.max(...b.outline.map((p) => p[0])), z0: Math.min(...b.outline.map((p) => p[1])), z1: Math.max(...b.outline.map((p) => p[1])) }));
     for (let t = 0; t < PART.land; t += 0.05) {
       const h = helicopterAt(t, start), eye = eyeAt(t, start);
-      expect(eye.y).toBeGreaterThan(0.5);
-      // Everything under the rotor stays at least three metres below the wheels.
-      for (const b of city.prisms) {
-        if (b.y1 < h.y - 5.5) continue;
+      expect(eye.y).toBeGreaterThan(ground.at(eye.x, eye.z) + 0.3);
+      // Everything under the rotor stays at least three metres below the wheels, except where it lands.
+      const under = Math.max(h.y - 5.5, ground.at(h.x, h.z) + 1.2);
+      for (const { b, x0, x1, z0, z1 } of boxes) {
+        const by = (p: { x: number; z: number }) => p.x > x0 - 11 && p.x < x1 + 11 && p.z > z0 - 11 && p.z < z1 + 11;
+        if (b.y1 < Math.min(under, eye.y) || !(by(h) || by(eye))) continue;
+        if (b.y1 >= under)
         for (const [dx, dz] of [[0, 0], [11, 0], [-11, 0], [0, 11], [0, -11]]) {
           expect(inside(b.outline, h.x + dx, h.z + dz), `at ${t.toFixed(1)} s`).toBe(false);
         }

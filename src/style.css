@@ -16,6 +16,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #strip span { position: absolute; left: 50%; top: 2px; }
 .compass b { position: absolute; left: 50%; bottom: 0; width: 1px; height: 6px; background: var(--amber); }
 #goal { position: absolute; bottom: 1px; left: 50%; width: 9px; height: 9px; margin-left: -4px; background: #fff3cf; transform: rotate(45deg); }
+#goal { transition: opacity .4s; }
+#goal.asleep { opacity: 0; }
 #objective { margin-top: 6px; font-size: 13px; color: #ffd9a0; }
 #depth { color: #ffe2b4; }
 #height[hidden] { display: none; }
@@ -89,7 +91,7 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #passage.on { opacity: 1; }
 #passage > div { width: min(560px, 100%); }
 #passage h2 { color: var(--amber); }
-#passageText { font: 20px/1.5 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-wrap: pretty; }
+#passageText { white-space: pre-line; font: 20px/1.5 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-wrap: pretty; }
 #passageCount { margin-top: 14px; font-size: 14px; color: #c9a878; }
 #passageNext { margin-top: 30px; font-size: 14px; color: #a98c62; }
 

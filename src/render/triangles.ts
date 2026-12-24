@@ -4,10 +4,10 @@ type P3 = [number, number, number];
 
 /** Collects triangles that share one material and never move. */
 export class Triangles {
-  readonly position: number[] = [];
-  readonly normal: number[] = [];
-  readonly uv: number[] = [];
-  readonly color: number[] = [];
+  position: number[] = [];
+  normal: number[] = [];
+  uv: number[] = [];
+  color: number[] = [];
 
   vertex(p: number[], n: number[], u: number, v: number, c: number[], shade: number): void {
     this.position.push(p[0], p[1], p[2]);
@@ -44,12 +44,14 @@ export class Triangles {
 
   get empty(): boolean { return this.position.length === 0; }
 
+  /** Can be called once: the lists are given up, because in a large city they take more memory than the picture. */
   mesh(material: THREE.Material): THREE.Mesh {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(this.normal.map((n) => Math.round(n * 127))), 3, true));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.color, 3));
+    this.position = []; this.normal = []; this.uv = []; this.color = [];
     const m = new THREE.Mesh(g, material);
     m.receiveShadow = true;
     return m;

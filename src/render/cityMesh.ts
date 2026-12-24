@@ -16,6 +16,8 @@ const DETAILED = 70;
 const LOST = 480;
 
 const WHITE = [1, 1, 1];
+/** Moss has spread over the flat roofs. */
+const MOSS = [0.82, 1, 0.66];
 /** Walls are cut into whole windows of this width. */
 const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3, slots: 3.2, dark: 4, sash: 6 };
 /** End walls of flats up to this width have no windows. */
@@ -82,7 +84,7 @@ function railing(b: Prism, out: Triangles): void {
 }
 
 /** Balconies, entrances, a parapet and vents: what turns a box into a block of flats. */
-function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles): void {
+function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: number): void {
   const ring = turning(b.outline) > 0 ? [...b.outline].reverse() : b.outline;
   const odd = (n: number) => Math.abs(Math.sin(n * 91.7 + b.outline[0][0]) * 43758.5) % 1;
   const wall = pick('concrete'), metal = pick('metal'), dark = pick('dark');
@@ -108,7 +110,11 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles): void {
       } else if (k % 6 === 1 || k % 6 === 4) {
         for (let f = 1; f < floors; f++) {
           const pickOne = odd(seed++), y = b.base + f * 3 - 0.12;
-          if (pickOne < 0.05) continue;
+          if (pickOne < fallen) {
+            // A balcony that has come down lies at the foot of the wall.
+            if (pickOne < fallen * 0.4) wall.box(x + nx * (1.2 + pickOne * 9), b.base - 0.2, z + nz * (1.2 + pickOne * 9), nx + pickOne * 4, nz - pickOne * 3, bay * 0.8, 0.45, 0.9, 3, pale, true);
+            continue;
+          }
           const paint = pickOne < 0.3 ? [0.62, 0.86, 0.84] : pickOne < 0.45 ? [1.05, 0.82, 0.5] : pickOne < 0.55 ? [0.9, 0.5, 0.42] : pale;
           wall.box(x, y, z, nx, nz, bay * 0.94, 0.16, 0.95, 3, pale, true);
           (pickOne < 0.55 ? metal : wall).box(x + nx * 0.88, y + 0.16, z + nz * 0.88, nx, nz, bay * 0.94, 0.95, 0.07, 3, paint);
@@ -154,7 +160,7 @@ export function buildCityMesh(level: Level): CityView {
     if (!t) chunks.set(key, (t = new Triangles()));
     return t;
   };
-  const { bounds: box } = level;
+  const { bounds: box, source } = level;
   for (const b of level.prisms) {
     const at = middle(b.outline), pick = (surface: Surface) => chunk(b.shelter ? `${surface}+` : surface, at);
     if (b.unseen) continue;
@@ -163,10 +169,10 @@ export function buildCityMesh(level: Level): CityView {
     sides(pick, b);
     flat(pick(b.side === 'metal' ? 'metal' : 'roof'), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof',
       // Tar stays dark, however white the walls are.
-      b.side === 'metal' ? b.tint : b.tint.map((c) => Math.min(c, 0.9)), 1);
+      b.side === 'metal' ? b.tint : b.tint.map((c, i) => Math.min(c, 0.9) * (source.growth ? MOSS[i] : 1)), 1);
     if (b.y0 > b.base + 1) flat(pick('concrete'), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
-    const near = at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
-    if (b.floors && near) flatsDetails(b, pick);
+    const near = source.regions ? distanceTo(source.perimeter, ...at) < DETAILED : at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
+    if (b.floors && near) flatsDetails(b, pick, source.growth ? 0.15 : 0.05);
   }
   for (const { p, side, tint, shelter } of level.slopes) {
     const [a, b, c, d] = p, [tw, th] = TILE[side], far = (m: number[], n: number[]) => Math.hypot(m[0] - n[0], m[1] - n[1], m[2] - n[2]);
@@ -214,7 +220,7 @@ export function buildCityMesh(level: Level): CityView {
     update(x, z, time, y = 0) {
       for (const s of squares) s.m.visible = Math.hypot(s.x - x, s.z - z) < s.far;
       houses?.update(x, y, z);
-      ground.update(x, z);
+      ground.update(x, z, y);
       woods.update(x, z);
       water.update(time % 1000);
     },

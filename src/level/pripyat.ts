@@ -1,34 +1,81 @@
 import type { LevelSource } from './city';
 import { HOUSES } from './pripyatHouses';
-import type { Spot } from './shapes';
+import { BANK, LONG, RAILINGS, RISE, walk } from './roadIn';
+import { along, strip, type Spot } from './shapes';
 
 /** The central square and the park, which the map does not outline. */
 const SQUARE: Spot[] = [[4, -22], [40, -28], [70, -8], [88, 20], [82, 98], [50, 118], [-14, 142], [-36, 92], [-52, 56], [-70, 26]];
 const PARK: Spot[] = [[-126, -214], [-62, -226], [-44, -168], [-57, -113], [-116, -88], [-146, -130]];
 
+/** Where the plant stands: the middle of reactor four. */
+const REACTOR: Spot = [2930, 1890];
+/** The strip without trees in which the plant is seen from `at`, so many metres wide here and at its far end. */
+const view = ([x, z]: Spot, near: number, end: number): Spot[] => {
+  const l = Math.hypot(REACTOR[0] - x, REACTOR[1] - z), ux = (REACTOR[0] - x) / l, uz = (REACTOR[1] - z) / l;
+  return ([[0, near], [420, end], [420, -end], [0, -near]] as Spot[]).map(([s, w]): Spot => [x + ux * s - uz * w / 2, z + uz * s + ux * w / 2]);
+};
+
+/** The turn of a vehicle that has left the town, and more. */
+const out = (more = 0) => 0.6 + more;
+
+/** The switch box of the factory gate stands at the foot of the last tall house. From there a footpath leads to the gate. */
+const BOX: Spot = [-808, 196];
+const FOOTPATH: Spot[] = [[-790.4, 196.5], [-826.5, 247.8], [-886, 332.3], [-918, 371]];
+/** Places beside that path, in turns on its left and its right. */
+const lampsAlong = (from: number, to: number, step: number, side: number): Spot[] =>
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => along(FOOTPATH, from + i * step, i % 2 ? side : -side));
+
 /**
- * Chapter one, on the real centre of Pripyat. Buildings and streets come from
- * OpenStreetMap (pripyat-map.json, made by tools/import-map.mjs). Everything the
- * game adds to them is placed here.
+ * Chapter one, on the real map of Pripyat. Buildings and streets come from
+ * OpenStreetMap: the centre from pripyat-map.json (made by tools/import-map.mjs), the
+ * road into the town and the west with the factory from outskirts-map.json (made by
+ * tools/import-outskirts.py). Everything the game adds to them is placed here.
  *
  * A place is [x, z]: metres east and metres south of the central square, so
  * north is negative z.
  */
 export const PRIPYAT: LevelSource = {
   name: 'The Dead City',
-  start: { at: [176, 288], yaw: 0.6 },
+  start: { at: walk(4, -1), yaw: 0.52 },
   /** Going round this fence is the edge of the playable area. */
   perimeter: [
-    [125, 335], [225, 340], [236, 308], [262, 312], [290, 335], [330, 347], [405, 374], [520, 326], [612, 300], [645, 200], [665, 130], [672, -75],
+    // Down Lenin Avenue, and out through the checkpoint.
+    [120, 320], [190, 425], [255, 520], [320, 615], [385, 700], [430, 722], [452, 738], [478, 768],
+    walk(1480, -16), walk(1300, -24), walk(1150, -34), walk(RAILINGS[1] + 20, -16), walk(RAILINGS[1], -5.9), walk(RAILINGS[0], -5.9), walk(RAILINGS[0] - 20, -16),
+    walk(700, -30), walk(560, -40), walk(430, -26), walk(330, -30), walk(200, -36), walk(90, -26),
+    // Round the junction with the sign.
+    [1362, 2090], [1385, 2110], [1420, 2108], [1440, 2085], [1440, 2050], [1422, 2004], [1398, 1990],
+    walk(130, 26), walk(260, 34), walk(430, 28), walk(560, 36), walk(720, 26), walk(RAILINGS[0] - 20, 16), walk(RAILINGS[0], 5.9), walk(RAILINGS[1], 5.9), walk(RAILINGS[1] + 20, 16),
+    walk(1180, 38), walk(1320, 24), walk(1480, 16),
+    [505, 738], [512, 700], [480, 610], [420, 520], [362, 430], [338, 385], [405, 374], [520, 326], [612, 300], [645, 200], [665, 130], [672, -75],
     // The river is behind this corner.
     [670, -215], [540, -225], [480, -190], [390, -190], [280, -200], [225, -170], [180, -110], [60, -130],
     // Round the park and the stadium.
     [40, -310], [5, -340], [5, -430], [5, -515], [-215, -515], [-260, -430], [-345, -345], [-365, -278], [-408, -245], [-412, -150],
     // The pool and the school.
-    [-470, -130], [-590, -80], [-590, 20], [-500, 50], [-440, 65], [-364, 45], [-364, -70], [-325, -72], [-262, -50],
+    [-470, -130], [-590, -80],
+    // West along the last street, to the factory and back.
+    [-640, -50], [-700, -10], [-800, 52], [-870, 100], [-905, 130], [-960, 160], [-1030, 215], [-1040, 262], [-1010, 300], [-1007, 339], [-926, 402], [-884, 371], [-862, 384],
+    [-800, 345], [-765, 280], [-748, 225], [-745, 205], [-700, 130], [-655, 90], [-605, 50],
+    [-590, 20], [-500, 50], [-440, 65], [-364, 45], [-364, -70], [-325, -72], [-262, -50],
     [-235, 30], [-190, 55], [-150, 128], [-125, 165], [-95, 215], [-70, 245], [-5, 245], [70, 252],
   ],
-  reactor: [2930, 1890],
+  /** Outside the town the fence is only wire, and the forest can be seen through it. */
+  wire: [[420, 726], [440, 712], [540, 712], [1500, 1700], [1500, 2200], [1300, 2200]],
+  regions: [
+    { x0: -600, z0: -520, x1: 680, z1: 400 }, { x0: -1045, z0: -130, x1: -580, z1: 405 },
+    { x0: 100, z0: 380, x1: 560, z1: 800 }, { x0: 460, z0: 760, x1: 940, z1: 1400 }, { x0: 880, z0: 1300, x1: 1450, z1: 2115 },
+  ],
+  town: [[-1100, -600], [720, -600], [720, 656], [-1100, 656]],
+  growth: 1.3,
+  bank: BANK,
+  bridge: { bank: BANK, railings: RAILINGS },
+  stele: { at: [1389, 2017], turn: -0.26 },
+  barriers: [[[471.6, 723.6], [485.6, 714.8]]],
+  // The way to the factory, and the view of the plant from the sign and from the bridge.
+  cleared: [strip([-812, 212], [-920, 374], 26), view(walk(8), 16, 40), view(walk(RISE + 168), 110, 150)],
+  reactor: REACTOR,
+  dome: true,
   stage: (_, z) => (z < 115 ? 1 : 0),
   /** Fences inside the area. The gap between the two is the way into the park. */
   fences: [
@@ -62,7 +109,8 @@ export const PRIPYAT: LevelSource = {
   ],
   houses: HOUSES,
   beacons: [{ at: [-146, -485], name: 'Stadium' }],
-  camps: [[30, 60], [446, 212], [400, -24], [240, -102], [-236, 22], [-216, -162], [-147, -360]],
+  camps: [walk(330), walk(RISE - 20), walk(1210), walk(1600), [330, 500],
+    [30, 60], [446, 212], [400, -24], [240, -102], [-236, 22], [-216, -162], [-147, -360]],
   /** The river port, below the café. */
   pools: [[[600, -208], [652, -212], [668, -150], [664, -118], [615, -122], [592, -150], [590, -190]]],
   stands: [{ front: [[-209, -470], [-84, -477]], back: [[-210, -487], [-84, -493]], rise: 4.5 }],
@@ -70,6 +118,45 @@ export const PRIPYAT: LevelSource = {
   artefact: [-78, -184],
   /** Between the legs of the wheel, on the side of the artefact. */
   drain: [-83.9, -196.3],
+  escape: {
+    box: { at: BOX, turn: 2.29 },
+    gate: { house: 'Jupiter factory', u: 8, wide: 6, high: 4.6 },
+    lamps: lampsAlong(6, 214, 15, 4.4),
+    camps: [[-500, -100], [-700, 22], BOX],
+    onlookers: [
+      ...([[-588, -36], [-596, -14], [-622, -22], [-640, 10], [-668, 4], [-682, 34], [-710, 26]] as Spot[]).map((at) => ({ kind: 'likho' as const, at })),
+      { kind: 'khort', at: [-768, 92] }, { kind: 'khort', at: [-764, 98] }, { kind: 'khort', at: [-774, 100] }, { kind: 'kikimora', at: [-862, 128] }, { kind: 'volot', at: [-838, 116] },
+      { kind: 'khort', at: [-858, 262] }, { kind: 'khort', at: [-866, 270] }, { kind: 'likho', at: [-846, 316] },
+    ],
+    medkits: [[-520, -74], [-742, 74]], iodine: [[-560, -66], [-790, 104], [-812, 201]],
+  },
+  sights: [
+    // On the way in. These need nobody to stop.
+    { id: 'sign', at: walk(20), reach: 16 },
+    { id: 'plan', at: walk(100), reach: 45 },
+    { id: 'bridge', at: walk(RISE + 150), reach: 12 },
+    { id: 'checkpoint', at: walk(LONG - 34), reach: 16 },
+    { id: 'avenue', at: [400, 640], reach: 50 },
+    { id: 'silence', at: [318, 500], reach: 45 },
+    { id: 'houses', at: [262, 420], reach: 34 },
+    // Worth stopping for.
+    { id: 'hospital', at: [616, -8], y: 9, wide: 26, reach: 75 },
+    { id: 'cafe', at: [590, -150], y: 4, wide: 14, reach: 46 },
+    { id: 'music', at: [268, -119], y: 4, wide: 14, reach: 34 },
+    { id: 'square', at: [14, 46], y: 2, wide: 60, reach: 24 },
+    { id: 'supermarket', at: [-59, 72], y: 6, wide: 14, reach: 42 },
+    { id: 'slogan', at: [-174, 158], y: 30, wide: 26, reach: 150 },
+    { id: 'horn', at: [240, 390], y: 6, wide: 2.4, reach: 17 },
+    { id: 'cars', at: [-127, -116], y: 1.4, wide: 8, reach: 26 },
+    { id: 'wheel', at: [-85.7, -199.2], y: 7, wide: 9, reach: 34 },
+    // On the way out, once the shaft has turned out to be blocked.
+    { id: 'school', at: [-585, -50], reach: 24, late: true },
+    { id: 'seven', at: [-690, 26], reach: 26, late: true },
+    { id: 'gate', at: [-775, 100], reach: 26, late: true },
+    { id: 'box', at: BOX, reach: 14, late: true },
+  ],
+  /** Khorts in the trees beside the road. They come no nearer than this. */
+  watchers: [walk(190, 46), walk(196, 50), walk(480, -44), walk(620, 52), walk(626, 56), walk(633, 51), walk(1180, 52), walk(1330, -44), walk(1337, -48)],
   /** Loose anomalies. A ring of eight always surrounds the artefact. */
   anomalies: [[-58, -111.3], [-86, -135], [-66, -158], [24, -28], [47, -23]],
   station: { corner: [46.5, 189.8], along: [55.3, 202.6] },
@@ -103,14 +190,18 @@ export const PRIPYAT: LevelSource = {
     [30, 120], [36, -44], [-50, -136], [-112, -205], [-60, -150], [50, 178], [-136, 8], [-272, -66], [-410, 4], [-340, -86], [-214, -166], [-154, -300], [-106, -462], [18, 58],
   ],
   iodine: [[84, 172], [-52, -170], [30, 186], [-90, -330]],
-  power: [[-20, 40], [-98, -122], [446, 218], [-500, 8], [-148, -350]],
+  power: [walk(300, 4), walk(RISE + 226, -4), walk(LONG - 14, 5), [300, 452], [-20, 40], [-98, -122], [446, 218], [-500, 8], [-148, -350]],
   cars: [
+    walk(96, 5.5), walk(410, -6), walk(690, 5), walk(1262, -5), walk(1452, 5.6), [452, 690], [424, 636], [372, 575], [335, 505], [300, 470], [262, 398], [246, 372], [214, 338],
     [182, 268], [140, 232], [128, 226], [82, 128], [58, 98], [34, 140], [-14, 172], [84, 44], [104, 4], [124, -22], [92, 78], [66, 146],
     [270, 262], [330, 238], [420, 224], [470, 214], [557, 172], [604, 60], [568, -30], [446, -16], [356, -84], [230, -96], [300, -108],
     [-160, 22], [-262, -30], [-348, -80], [-332, -112], [-420, 14], [-500, 18], [-288, -168], [-190, -226],
   ],
   /** Buses that never drove the last people out, and what came to the hospital on the first night. */
   vehicles: [
+    // Left beside the road when their own dust had become too hot.
+    { kind: 'bus', at: walk(236, 8), turn: out(0.1) }, { kind: 'truck', at: walk(520, -9), turn: out(-0.2) }, { kind: 'bus', at: walk(1356, 7.5), turn: out(-0.15) }, { kind: 'truck', at: [386, 610], turn: out(0.3) },
+    { kind: 'bus', at: [352, 540], turn: out(0.05) },
     { kind: 'bus', at: [128, 60], turn: 2.18 }, { kind: 'bus', at: [139, 52.4], turn: 2.2 }, { kind: 'bus', at: [150.4, 44.6], turn: 2.12 },
     { kind: 'engine', at: [594, 0], turn: 0.3 }, { kind: 'truck', at: [600, -36], turn: 2.9 }, { kind: 'truck', at: [-300, -150], turn: 1.0 },
   ],
@@ -129,8 +220,8 @@ export const PRIPYAT: LevelSource = {
   barrels: [[44, 86], [-44, -122], [76, 160]],
   notes: [
     {
-      at: [172, 280],
-      title: 'Expedition tag, wired to a post',
+      at: walk(LONG - 8, -4.4),
+      title: 'Expedition tag, wired to the barrier',
       text: 'The pump station by the square has fallen in. The other way down is the storm drain under the big wheel, and its lid is locked by a motor. No grid, no generator. We need a source that does not run out. '
         + 'If you read this, do not stand in the green water, and do not trust a clear radio.',
     },
@@ -139,6 +230,17 @@ export const PRIPYAT: LevelSource = {
       title: 'Second page of the tag',
       text: 'We put seven listening posts around the town, one in each big house, and one at the stadium. While they sleep, the ring at the wheel stays folded. '
         + 'Wake all seven and it opens. Take the order you like. There is a scatter gun beside this page.',
+    },
+    {
+      at: [1387.8, 2021.5],
+      title: 'Card under the flowers at the sign',
+      text: 'We come back every year on the last Sunday of April. Flat 38 still has our wallpaper. If you go in, please wipe your boots.',
+    },
+    {
+      at: [-805, 184],
+      title: 'Third page of the tag',
+      text: 'We tried the switch box with a small battery. The lamps in the street came on for one second, and somewhere a loudspeaker breathed in. '
+        + 'We stopped. Do not give this town current.',
     },
     {
       at: [-50, -104],
@@ -157,7 +259,9 @@ export const PRIPYAT: LevelSource = {
   ],
   flagpoles: [[-14, 32], [-11.5, 30.3], [-9, 28.6], [-6.5, 26.9], [-4, 25.2]],
   signs: [
-    { lines: ['ПРИПЯТЬ', '1970'], at: [158, 266], y: 2, width: 5, height: 1.9, turn: 0.72, board: true },
+    { lines: ['КПП «ПРИП’ЯТЬ»', 'ПРЕД’ЯВІТЬ ПЕРЕПУСТКУ'], at: walk(LONG - 22, 7), y: 2, width: 3.4, height: 1.4, turn: 0.6, board: true },
+    { lines: ['ВИХІД', 'EXIT'], at: [-822, 206], y: 1.9, width: 2.2, height: 1.2, turn: 2.29, board: true },
+    { lines: ['ЗАВОД «ЮПІТЕР»'], at: [-951, 347], y: 9.6, width: 26, height: 2.4, turn: 2.478, dark: true },
     { lines: ['ДВОРЕЦ КУЛЬТУРЫ'], at: [-28.7, 2.2], y: 12.95, width: 20, height: 1.5, turn: 0.603, dark: true, ink: '#d6d2c4' },
     // The real letters are a slanted script, in which a small T looks like an m.
     { lines: ['энергеmик'], at: [-9.2, -11.3], y: 13.8, width: 19, height: 3.4, turn: 0.603, dark: true, ink: '#a34a26', italic: true },

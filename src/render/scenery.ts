@@ -7,6 +7,7 @@ import { manhole } from '../sim/climb';
 import type { PickupKind } from '../sim/world';
 import { car } from './car';
 import { buildPlant } from './plant';
+import { barrier, dome, horn, plug, stele, switchBox, turnAlong } from './visit';
 import { YARD } from './yard';
 import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
@@ -465,7 +466,7 @@ function powerPlant(): THREE.Group {
 
 const SKY_VERTEX = `varying vec3 dir; void main() {
   dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`;
-const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor;
+const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor; uniform float aside; uniform float yellow;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -484,8 +485,10 @@ void main() {
   vec3 stars = vec3(step(0.9975, hash(floor(d.xz / (h + 0.3) * 170.0)))) * 0.5 * smoothstep(0.1, 0.4, h);
   c = mix(c, vec3(0.012, 0.02, 0.034) + stars + vec3(0.30, 0.13, 0.05) * pow(glow, 5.0), dark);
   // A pale column stands over the reactor.
-  float beam = exp(-pow((r.x / max(-r.y, 0.05) + 0.0375) * 34.0, 2.0)) * step(r.y, 0.0) * (1.0 - h);
+  float beam = exp(-pow((r.x / max(-r.y, 0.05) + aside) * 34.0, 2.0)) * step(r.y, 0.0) * (1.0 - h);
   c += mix(vec3(0.10, 0.22, 0.08), vec3(0.10, 0.18, 0.26), dark) * beam * (0.7 + 0.3 * noise(vec2(d.y * 14.0 - time * 0.6, 0.0))) * (1.0 + flash * 3.0);
+  // On the way out the light turns yellow.
+  c = mix(c, c * vec3(1.35, 1.12, 0.55) + vec3(0.06, 0.045, 0.0), yellow);
   gl_FragColor = vec4(c, 1.0); }`;
 
 /** Places of one kind of thing that the map knows about. */
@@ -495,6 +498,8 @@ export interface Scenery {
   update(time: number, camera: THREE.Vector3): void;
   /** 0 by day, 1 in the night of the accident. */
   dark: number;
+  /** How far the light has turned yellow, 0 to 1. */
+  yellow?: number;
   /** Lights the reactor's column for a moment. */
   flash(): void;
 }
@@ -616,8 +621,13 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   }
   for (const d of map(level, 'pylon')) place(pylon(), { x: d[0], z: d[1] }, 0.4);
   if (level.source.pipe) still.add(...heatingMain(level).children);
+  const { stele: stone, barriers = [], escape } = level.source;
+  if (stone) place(stele(), { x: stone.at[0], z: stone.at[1] }, stone.turn, level.ground.at(...stone.at));
+  for (const [a, b] of barriers) place(barrier(Math.hypot(b[0] - a[0], b[1] - a[1])), { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 }, turnAlong(a, b));
+  if (escape) place(switchBox(), { x: escape.box.at[0], z: escape.box.at[1] }, escape.box.turn);
   const hole = manholeOf(level.source);
   if (hole) place(hatch(), { x: hole[0], z: hole[1] });
+  if (hole && escape) place(plug(), { x: hole[0], z: hole[1] }, 0.4);
   // Block Four is entered from the same kind of shaft, which stands open.
   else if (level.source.carried) {
     const g = hatch(), lid = buildLid(false), [x, z] = manhole(level.start);
@@ -661,6 +671,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     }
   };
   repeat(lampPost(), level.entities.filter((e) => e.kind === 'lamp'));
+  repeat(horn(), level.entities.filter((e) => e.kind === 'horn'));
   repeat(boxcar(), level.entities.filter((e) => e.kind === 'boxcar'));
   repeat(tanker(), level.entities.filter((e) => e.kind === 'tanker'));
 
@@ -689,14 +700,14 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
 
   // The horizon has no plant when the player stands in front of the real one.
   const plant = new THREE.Group();
-  if (!level.source.plant) scene.add(plant.add(freeze(powerPlant())));
+  if (!level.source.plant) scene.add(plant.add(freeze(level.source.dome ? dome() : powerPlant())));
   const near = level.source.plant ? buildPlant(level, scene) : null;
 
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 24, 16),
     new THREE.ShaderMaterial({
       vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT, side: THREE.BackSide,
-      depthWrite: false, uniforms: { time: { value: 0 }, flash: { value: 0 }, dark: { value: 0 }, reactor: { value: new THREE.Vector2(1, 0) } },
+      depthWrite: false, uniforms: { time: { value: 0 }, flash: { value: 0 }, dark: { value: 0 }, reactor: { value: new THREE.Vector2(1, 0) }, aside: { value: level.source.dome ? 0 : 0.0375 }, yellow: { value: 0 } },
     }),
   );
   sky.frustumCulled = false;
@@ -722,13 +733,23 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     update(time, camera) {
       uniforms.time.value = time;
       uniforms.dark.value = this.dark;
+      uniforms.yellow.value = this.yellow ?? 0;
       near?.update(time, this.dark);
       for (const p of parts) p.o.visible = Math.hypot(p.x - camera.x, p.z - camera.z) < p.far;
-      // Always in its true direction. It is larger than life, and grows on the way there.
+      // Always in its true direction. The old ruin is larger than life, and grows on the way there.
       const [rx, rz] = level.source.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz);
-      plant.position.set(camera.x + (dx / far) * HORIZON, -6, camera.z + (dz / far) * HORIZON);
-      plant.rotation.y = Math.atan2(-dx, -dz);
-      plant.scale.setScalar(1.5 * (3490 / far) ** 0.6);
+      if (level.source.dome) {
+        // The arch has its true size: whoever looks for it sees what a visitor sees.
+        const k = HORIZON / far;
+        // From the air the haze ends the land closer by than the plant, whose foot must not hang above it.
+        const foot = k + Math.max(0, Math.min(1, (camera.y - 14) / 16)) * Math.max(0, 0.9 - k);
+        plant.position.set(camera.x + dx * k, camera.y - (camera.y + 2) * foot, camera.z + dz * k);
+        plant.scale.setScalar(k);
+      } else {
+        plant.position.set(camera.x + (dx / far) * HORIZON, -6, camera.z + (dz / far) * HORIZON);
+        plant.rotation.y = Math.atan2(-dx, -dz);
+        plant.scale.setScalar(1.5 * (3490 / far) ** 0.6);
+      }
       uniforms.reactor.value.set(dx / far, dz / far);
       uniforms.flash.value = Math.max(0, uniforms.flash.value - (time - last) * 0.5);
       last = time;

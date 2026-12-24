@@ -32,7 +32,7 @@ export const manhole = ({ at: [x, z], yaw }: { at: [number, number]; yaw: number
 export const lidAt = (t: number): number => { const k = clamp((t - UP.push) / (UP.rise - UP.push)); return 0.14 * ease(k * 4) + 0.86 * ease((k - 0.35) / 0.65); };
 
 /** `ladder` is the turn that looks at the rungs. */
-export function climbDown(t: number, start: Start, ladder: number): Eye {
+export function climbDown(t: number, start: Omit<Start, 'floor'>, ladder: number): Eye {
   const [x, z] = start.at, k = pulls((t - DOWN.climb) / (DOWN.drop - DOWN.climb), 8), high = start.y + STANDING;
   // Lets go of the last rung, lands with bent knees, and gets up.
   const fall = clamp((t - DOWN.drop) / (DOWN.land - DOWN.drop)), up = ease((t - DOWN.land) / 1.1);
@@ -42,7 +42,7 @@ export function climbDown(t: number, start: Start, ladder: number): Eye {
 }
 
 /** `start.y` is the ground at the start, `rim` the ground at the manhole. */
-export function climbUp(t: number, start: Start, rim: number): Eye {
+export function climbUp(t: number, start: Omit<Start, 'floor'>, rim: number): Eye {
   const [hx, hz] = manhole(start), { yaw } = start;
   const low = rim - 5.2, under = rim - 0.75, out = rim + RIM + 0.75;
   const first = pulls((t - UP.climb) / (UP.push - UP.climb), 5), second = pulls((t - UP.rise) / (UP.over - UP.rise), 3), over = ease((t - UP.over) / (UP.end - UP.over - 0.2));

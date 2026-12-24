@@ -1,5 +1,5 @@
 import { seeded } from '../random';
-import { distanceTo, inside, nearestOn, project, rimTo, type Spot } from './shapes';
+import { along, distanceTo, inside, nearestOn, project, rimTo, type Spot } from './shapes';
 
 /** Land heights on a square grid, in metres above the central square. */
 export interface Heights { from: number; step: number; side: number; v: number[] }
@@ -18,7 +18,7 @@ export interface Bank {
 /** Everything that shapes the ground. */
 export interface GroundPlan {
   heights: Heights;
-  bounds: { x0: number; z0: number; x1: number; z1: number };
+  bounds: Box;
   /** Streets and paths, with their width. */
   roads: { width: number; p: Spot[] }[];
   /** Paved areas, and the lawns with a stone edge that lie inside them. */
@@ -39,12 +39,15 @@ export interface GroundPlan {
   ridges?: Spot[][];
   /** Buildings with rooms inside: the shapes they stand on, and how far their floor lies above the land. */
   houses?: { outline: Spot[][]; raise: number }[];
-  /** The fence. Far outside it the ground has no small bumps. */
+  /** The fence. Far outside it the ground has no small bumps, and soon nothing but the plain land. */
   edge?: Spot[];
+  /** The parts of a level that is much longer than wide. Each gets its own share of mounds, heaps and potholes. */
+  regions?: Box[];
   /** Places that heaps and potholes must leave alone. */
   keep: Spot[];
 }
 
+export interface Box { x0: number; z0: number; x1: number; z1: number }
 export interface Water { x: number; z: number; r: number; y: number }
 export interface Pond { outline: Spot[]; y: number }
 
@@ -55,6 +58,10 @@ export const TILE_CELLS = 48;
 /** Streets wider than this have kerbs, lamps and potholes; narrower ones are footpaths. */
 export const STREET = 4.5;
 const FAR = 99;
+/** Between these two distances from the fence the detailed ground runs out into the plain land. */
+const FADE = 40, GONE = 58;
+/** Squares in a tile. */
+const EACH = TILE_CELLS * TILE_CELLS;
 /** How deep the water of a channel lies below its banks, how far down the bed is, and how wide the banks are. */
 const WATERLINE = 2.6, BED = 4, BANK = 9;
 
@@ -84,12 +91,15 @@ export class Ground {
   readonly z0: number;
   readonly cols: number;
   readonly rows: number;
-  /** Height of every grid corner, row by row. */
-  readonly heights: Float32Array;
+  /** Where the corners of each tile are kept, tile by tile, or -1 where there is only plain land. A long level would not fit otherwise. */
+  private readonly pages: Int32Array;
+  private readonly across: number;
+  /** Height of every grid corner. */
+  private readonly heights: Float32Array;
   /** Metres to the nearest street, paved place and wall at every grid corner; below zero inside them. */
-  readonly street: Float32Array;
-  readonly hard: Float32Array;
-  readonly wall: Float32Array;
+  private readonly street: Float32Array;
+  private readonly hard: Float32Array;
+  private readonly wall: Float32Array;
   readonly puddles: Water[] = [];
   readonly basins: Pond[] = [];
   readonly ponds: Pond[] = [];
@@ -120,7 +130,14 @@ export class Ground {
     this.z0 = Math.floor((b.z0 - margin) / size) * size;
     this.cols = (Math.ceil((b.x1 + margin) / size) * size - this.x0) / CELL;
     this.rows = (Math.ceil((b.z1 + margin) / size) * size - this.z0) / CELL;
-    const n = (this.cols + 1) * (this.rows + 1);
+    this.across = this.cols / TILE_CELLS + 1;
+    this.pages = new Int32Array(this.across * (this.rows / TILE_CELLS + 1)).fill(-1);
+    let pages = 0;
+    for (let i = 0; i < this.pages.length; i++) {
+      const x = this.x0 + ((i % this.across) + 0.5) * size, z = this.z0 + (Math.floor(i / this.across) + 0.5) * size;
+      if (!plan.edge || distanceTo(plan.edge, x, z) < GONE + size * 0.72) this.pages[i] = pages++ * EACH;
+    }
+    const n = pages * EACH;
     if (plan.channel) {
       const xs = plan.channel.map((p) => p[0]), zs = plan.channel.map((p) => p[1]);
       const banks = plan.channel.map(([x, z]) => this.land(x, z)).sort((p, q) => p - q);
@@ -158,6 +175,8 @@ export class Ground {
       y -= 1.15 * (1 - smooth(0.4, 3.2, ditch[i])) * smooth(0, 3, hard) * open;
       this.heights[i] = y + this.raised(x, z);
     });
+    /** Everything fades into the plain land outside: towards the rim, or away from the fence. */
+    const beyond = this.beyond();
     const ridge = new Float32Array(n).fill(FAR);
     for (const [a, b] of plan.ridges ?? []) this.nearLine(ridge, a, b, 0);
     this.each((i, x, z) => { if (ridge[i] < 5) this.heights[i] += (2.1 + rolling(x, z, 5) * 0.25) * (1 - smooth(0.6, 5, ridge[i])); });
@@ -187,11 +206,10 @@ export class Ground {
         else if (d < 4) this.heights[i] = mix(y + 0.1, this.heights[i], smooth(0, 4, d));
       });
     }
-    // Towards the rim everything fades into the plain land outside.
     let top = -Infinity;
     this.each((i, x, z) => {
-      const edge = Math.min(x - this.x0, z - this.z0, this.x0 + this.cols * CELL - x, this.z0 + this.rows * CELL - z);
-      if (edge < 14) this.heights[i] = mix(this.land(x, z), this.heights[i], smooth(0, 14, edge));
+      const k = beyond(x, z);
+      if (k > 0) this.heights[i] = mix(this.heights[i], this.land(x, z), k);
       top = Math.max(top, this.heights[i]);
     });
     this.top = Math.max(top, ...plan.heights.v) + 0.3;
@@ -209,6 +227,37 @@ export class Ground {
     };
   }
 
+  /** How far a place has faded into the plain land outside, 0 to 1. */
+  private beyond(): (x: number, z: number) => number {
+    const { edge } = this.plan, SIDE = 16, known = new Map<number, number>();
+    if (!edge) return (x, z) => 1 - smooth(0, 14, Math.min(x - this.x0, z - this.z0, this.x0 + this.cols * CELL - x, this.z0 + this.rows * CELL - z));
+    return (x, z) => {
+      const i = Math.floor(x / SIDE), k = Math.floor(z / SIDE), key = i * 8192 + k;
+      let far = known.get(key);
+      if (far === undefined) known.set(key, (far = distanceTo(edge, (i + 0.5) * SIDE, (k + 0.5) * SIDE)));
+      return far < FADE - 12 ? 0 : far > GONE + 12 ? 1 : smooth(FADE, GONE, distanceTo(edge, x, z));
+    };
+  }
+
+  /** Where one grid corner is kept, or -1 where there is only plain land. */
+  private slot(c: number, r: number): number {
+    if (c < 0 || r < 0 || c > this.cols || r > this.rows) return -1;
+    const tc = Math.floor(c / TILE_CELLS), tr = Math.floor(r / TILE_CELLS), page = this.pages[tr * this.across + tc];
+    return page < 0 ? -1 : page + (r - tr * TILE_CELLS) * TILE_CELLS + c - tc * TILE_CELLS;
+  }
+  /** Height of one grid corner, counted in squares from the corner of the grid. */
+  corner(c: number, r: number): number {
+    const i = this.slot(c, r);
+    return i < 0 ? this.land(this.x0 + c * CELL, this.z0 + r * CELL) : this.heights[i];
+  }
+  /** Reads a distance map at one grid corner. */
+  near(map: 'street' | 'hard' | 'wall', c: number, r: number): number {
+    const i = this.slot(c, r);
+    return i < 0 ? FAR : this[map][i];
+  }
+  /** Whether the tile that begins at this corner has any detail. */
+  drawn(c: number, r: number): boolean { return this.pages[(r / TILE_CELLS) * this.across + c / TILE_CELLS] >= 0; }
+
   /** Evens out the land under a house, and lets it rise or fall to its door. */
   private level({ outline, raise }: { outline: Spot[][]; raise: number }): void {
     const all = outline.map((o) => this.range(o)), low = Math.min(...all.map((r) => r.low)), high = Math.max(...all.map((r) => r.high));
@@ -224,6 +273,8 @@ export class Ground {
   private raised(x: number, z: number): number {
     const { bank } = this.plan;
     if (!bank) return 0;
+    const [x0, z0, x1, z1] = (this.mound ??= this.reach(bank));
+    if (x < x0 || z < z0 || x > x1 || z > z1) return 0;
     const { s, far } = project(bank.line, x, z), { rise, gap, half } = bank;
     if (far > 40 || (s > gap[0] && s < gap[1])) return 0;
     let i = 0;
@@ -231,6 +282,14 @@ export class Ground {
     if (i === 0 || i === rise.length) return 0;
     const [a, b] = [rise[i - 1], rise[i]], high = mix(a[1], b[1], smooth(a[0], b[0], s));
     return high * (1 - smooth(half, half + high * 2.6 + 0.01, far));
+  }
+
+  /** The box in which the bank adds anything. */
+  private mound?: [number, number, number, number];
+  private reach({ line, rise }: Bank): [number, number, number, number] {
+    const from = rise[0][0], to = rise[rise.length - 1][0], points = Array.from({ length: 41 }, (_, i) => along(line, from + ((to - from) * i) / 40));
+    const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
+    return [Math.min(...xs) - 45, Math.min(...zs) - 45, Math.max(...xs) + 45, Math.max(...zs) + 45];
   }
 
   /** The bare land from the height measurements, a smooth curve through their grid. */
@@ -260,7 +319,7 @@ export class Ground {
 
   /** Whether a place is on the detailed grid. */
   covers(x: number, z: number): boolean {
-    return x >= this.x0 && z >= this.z0 && x < this.x0 + this.cols * CELL && z < this.z0 + this.rows * CELL;
+    return x < this.x0 + this.cols * CELL && z < this.z0 + this.rows * CELL && this.slot(Math.floor((x - this.x0) / CELL), Math.floor((z - this.z0) / CELL)) >= 0;
   }
 
   /** Reads one of the distance maps; far away from everything outside the grid. */
@@ -270,11 +329,17 @@ export class Ground {
 
   private sample(map: Float32Array, x: number, z: number): number | null {
     const gx = (x - this.x0) / CELL, gz = (z - this.z0) / CELL, i = Math.floor(gx), k = Math.floor(gz);
-    if (i < 0 || k < 0 || i >= this.cols || k >= this.rows) return null;
-    const a = k * (this.cols + 1) + i, fx = gx - i, fz = gz - k;
-    const right = map[a + 1], below = map[a + this.cols + 1];
+    if (i >= this.cols || k >= this.rows) return null;
+    const a = this.slot(i, k), fx = gx - i, fz = gz - k;
+    if (a < 0) return null;
+    const whole = i % TILE_CELLS < TILE_CELLS - 1 && k % TILE_CELLS < TILE_CELLS - 1;
+    const read = (c: number, r: number) => {
+      const n = this.slot(c, r);
+      return n >= 0 ? map[n] : map === this.heights ? this.land(this.x0 + c * CELL, this.z0 + r * CELL) : FAR;
+    };
+    const right = whole ? map[a + 1] : read(i + 1, k), below = whole ? map[a + TILE_CELLS] : read(i, k + 1);
     if (fx + fz < 1) return map[a] + fx * (right - map[a]) + fz * (below - map[a]);
-    const far = map[a + this.cols + 2];
+    const far = whole ? map[a + TILE_CELLS + 1] : read(i + 1, k + 1);
     return far + (1 - fx) * (below - far) + (1 - fz) * (right - far);
   }
 
@@ -300,13 +365,22 @@ export class Ground {
   private lowest(outline: Spot[]): number { return this.range(outline).low; }
 
   private each(f: (i: number, x: number, z: number) => void): void {
-    for (let k = 0, i = 0; k <= this.rows; k++) for (let c = 0; c <= this.cols; c++, i++) f(i, this.x0 + c * CELL, this.z0 + k * CELL);
+    this.pages.forEach((page, n) => {
+      if (page < 0) return;
+      const c0 = (n % this.across) * TILE_CELLS, r0 = Math.floor(n / this.across) * TILE_CELLS;
+      for (let i = 0; i < EACH; i++) f(page + i, this.x0 + (c0 + (i % TILE_CELLS)) * CELL, this.z0 + (r0 + Math.floor(i / TILE_CELLS)) * CELL);
+    });
   }
 
   private box(x0: number, z0: number, x1: number, z1: number, f: (i: number, x: number, z: number) => void): void {
     const c0 = Math.max(0, Math.ceil((x0 - this.x0) / CELL)), c1 = Math.min(this.cols, Math.floor((x1 - this.x0) / CELL));
     const r0 = Math.max(0, Math.ceil((z0 - this.z0) / CELL)), r1 = Math.min(this.rows, Math.floor((z1 - this.z0) / CELL));
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(r * (this.cols + 1) + c, this.x0 + c * CELL, this.z0 + r * CELL);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const i = this.slot(c, r);
+      // Nothing lies here for the rest of the tile.
+      if (i < 0) c += TILE_CELLS - 1 - (c % TILE_CELLS);
+      else f(i, this.x0 + c * CELL, this.z0 + r * CELL);
+    }
   }
 
   private around(x: number, z: number, r: number, f: (i: number, d: number) => void): void {
@@ -344,13 +418,18 @@ export class Ground {
 
   /** Potholes in the streets, some of them full of rain, and overgrown heaps beside them. */
   private scatter(): void {
-    const rnd = seeded(31), { bounds: b, keep, basins, sludge } = this.plan;
+    (this.plan.regions ?? [this.plan.bounds]).forEach((part, i) => this.strew(part, seeded(31 + i)));
+  }
+
+  private strew(b: Box, rnd: () => number): void {
+    const { keep, basins, sludge, edge } = this.plan, { mounds, heaps } = { mounds: this.mounds.length, heaps: this.heaps.length };
+    // On plain land outside there is nothing to press a shape into.
     const clear = (x: number, z: number, r: number) =>
-      keep.every((p) => Math.hypot(p[0] - x, p[1] - z) > r + 3)
+      (!edge || distanceTo(edge, x, z) < 28) && keep.every((p) => Math.hypot(p[0] - x, p[1] - z) > r + 3)
       && [...basins, ...sludge].every((p) => distanceTo(p, x, z) > r + 2)
       && !(this.plan.ridges ?? []).some((l) => project(l, x, z).far < r + 6)
       && this.raised(x, z) < 0.3;
-    for (let i = 0; i < 1500 && this.mounds.length < 16; i++) {
+    for (let i = 0; i < 1500 && this.mounds.length < mounds + 16; i++) {
       const x = mix(b.x0, b.x1, rnd()), z = mix(b.z0, b.z1, rnd()), r = 6.5 + rnd() * 4;
       const ways = Math.min(this.distance('street', x, z), this.distance('hard', x, z));
       // The distance maps only reach a few metres, so the rim is checked as well.
@@ -372,7 +451,7 @@ export class Ground {
         const hole = { x, z, r: r * 0.95, y: this.at(x, z) + depth * 0.62 };
         holes.push(hole);
         if (wet < 0.6) this.puddles.push(hole);
-      } else if (Math.min(street, hard) > 3.5 && wall > 5 && this.heaps.length < 110) {
+      } else if (Math.min(street, hard) > 3.5 && wall > 5 && this.heaps.length < heaps + 110) {
         const r = 2.6 + size * 3.6;
         if (!clear(x, z, r) || this.mounds.some((m) => Math.hypot(m.x - x, m.z - z) < m.r + r) || this.heaps.some((h) => Math.hypot(h.x - x, h.z - z) < 12)) continue;
         this.press(x, z, r, -(0.5 + size * 1.1));
