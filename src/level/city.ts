@@ -389,7 +389,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     for (const [a, b] of pieces(line, 4)) {
       const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
       if (!inPlay(x, z, 40) || (palaceFront && distanceTo(palaceFront, x, z) < 1) || rnd() < 0.12) continue;
-      prisms.push(block(strip(a, b, 0.35), -1, 0.95, 'concrete', [1, 1, 1], ground.at(x, z)));
+      prisms.push({ ...block(strip(a, b, 0.35), -1, 0.95, 'concrete', [1, 1, 1], ground.at(x, z)), hop: true });
     }
   }
   // Railings have lost whole lengths, always a few panels at a time.
@@ -402,13 +402,13 @@ export function buildCity(map: MapData, source: LevelSource): Level {
       const street = ground.distance('street', x, z), path = ground.distance('hard', x, z);
       if (street < 1 || path < 0.6 || !inPlay(x, z, 25) || !clearOf(x, z, 5) || Math.hypot(x + 127, z + 116) < 17) continue;
       if (prisms.some((s) => s.y0 < s.base && Math.abs(s.outline[0][0] - x) < 130 && Math.abs(s.outline[0][1] - z) < 130 && distanceTo(s.outline, x, z) < 1)) continue;
-      prisms.push({ ...block(strip(a, b, 0.08), 0, 1.15, 'metal', [0.5, 0.62, 0.6], ground.at(x, z)), open: true });
+      prisms.push({ ...block(strip(a, b, 0.08), 0, 1.15, 'metal', [0.5, 0.62, 0.6], ground.at(x, z)), open: true, hop: true });
     }
   }
   // Display stands and plinths along the avenue to the river.
   for (const p of details('stand')) {
     const [x, z] = middle(p);
-    if (ground.distance('street', x, z) > 0.5) prisms.push(block(square(x, z, 1.6), -1, 1.1, 'concrete', [1.1, 1.1, 1.05], ground.at(x, z)));
+    if (ground.distance('street', x, z) > 0.5) prisms.push({ ...block(square(x, z, 1.6), -1, 1.1, 'concrete', [1.1, 1.1, 1.05], ground.at(x, z)), hop: true });
   }
 
   // The pump station: solid, except for a stairwell behind the door.
@@ -599,7 +599,7 @@ function park(level: Level, kind: Vehicle | 'car', [x, z]: Spot, turn: number): 
   add(level, kind, [x, z], 1, turn);
   const { long, wide, high } = SIZE[kind], sin = Math.sin(turn) * long / 2, cos = Math.cos(turn) * long / 2;
   const base = Math.max(level.ground.at(x, z), ...level.decks.filter((d) => inside(d.outline, x, z)).map((d) => d.y));
-  level.prisms.push({ ...block(strip([x - sin, z - cos], [x + sin, z + cos], wide), -0.5, high, 'metal', [1, 1, 1], base), unseen: true });
+  level.prisms.push({ ...block(strip([x - sin, z - cos], [x + sin, z + cos], wide), -0.5, high, 'metal', [1, 1, 1], base), unseen: true, hop: kind === 'car' });
 }
 
 /** Length, width and height of what stands on the road, in metres. They are the sizes of the real ones. */

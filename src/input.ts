@@ -75,6 +75,7 @@ export class Input {
       forward: axis(down('KeyS', 'ArrowDown'), down('KeyW', 'ArrowUp')) + this.stick.y,
       strafe: axis(down('KeyA'), down('KeyD')) + this.stick.x,
       sprint: down('ShiftLeft', 'ShiftRight') || this.stick.sprint,
+      jump: hit('KeyV'),
       yaw: this.yaw,
       pitch: this.pitch,
       fire: this.firing || this.trigger || down('Space'),

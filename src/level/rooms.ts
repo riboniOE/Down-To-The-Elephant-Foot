@@ -151,8 +151,8 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   };
 
   const prisms: Prism[] = [], faces: Face[] = [];
-  const solid = (outline: Spot[], y0: number, y1: number, base: number, open = false) =>
-    prisms.push({ ...block(outline, y0 - base, y1 - base, 'concrete', [1, 1, 1], base), open, unseen: !open });
+  const solid = (outline: Spot[], y0: number, y1: number, base: number, open = false, hop = false) =>
+    prisms.push({ ...block(outline, y0 - base, y1 - base, 'concrete', [1, 1, 1], base), open, hop, unseen: !open });
   /** Joins sides that continue each other, so that a long wall is one block. */
   const add = (f: Face) => {
     const last = faces.find((o) => o.room === f.room && o.y0 === f.y0 && o.y1 === f.y1 && o.n[0] === f.n[0] && o.n[1] === f.n[1] && o.b[0] === f.a[0] && o.b[1] === f.a[1]);
@@ -199,7 +199,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
     const [long, wide, high] = box, dx = Math.cos(turn) * long * 0.5, dz = -Math.sin(turn) * long * 0.5;
     // The lid of the reactor stands in the shaft, half above the floor.
     if (kind === 'lid') solid(strip([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], wide), 25, 43, 35.5);
-    else solid(strip([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], wide), floor, floor + (kind === 'slab' ? high * size : high), floor);
+    else solid(strip([at[0] - dx, at[1] - dz], [at[0] + dx, at[1] + dz], wide), floor, floor + (kind === 'slab' ? high * size : high), floor, false, high < 1.4);
   }
   const { shaft } = plan, STEPS = 28;
   if (shaft) for (let i = 0; i < STEPS; i++) {
