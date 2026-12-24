@@ -4,6 +4,7 @@ import { buildBridge, buildSpan, type Bridge } from './bridge';
 import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
 import type { Beast } from '../sim/beasts';
+import type { Device, Lift } from '../sim/devices';
 import type { WeaponId } from '../sim/weapons';
 import type { Refill } from '../sim/world';
 import { footprint, floorOn, placeHouse, solidsOf, within, type House, type HousePlan } from './houses';
@@ -98,7 +99,27 @@ export interface MapData {
 /** What the game adds to the map; see pripyat.ts. */
 export interface LevelSource {
   name: string;
-  start: { at: Spot; yaw: number };
+  /** `y` is for a start on a roof: metres above the ground. */
+  start: { at: Spot; yaw: number; y?: number };
+  /** A stretch of the way with nothing to find: every door on it is open. */
+  passage?: boolean;
+  /** Outdoors: the chapter ends at this place, and there is no pump station. */
+  arrive?: Spot;
+  /** Things to use, and platforms that go up and down. */
+  devices?: Device[];
+  lifts?: Lift[];
+  /** Floors high above the ground, with a railing along the sides that are listed (0 is the one between the first two corners). Heights count from the ground at the first lift. */
+  platforms?: { outline: Spot[]; y: number; rails: number[]; /** Stands on a building that is drawn already. */ roof?: boolean }[];
+  /** Places on a long way, in the order they are passed. The compass leads from one to the next, and each is a checkpoint. */
+  tour?: Spot[];
+  /** Who comes, and from where, once so many posts have been switched. `up` is how high above the floor. */
+  flocks?: { after: number; kind: Beast; at: Spot[]; up: number }[];
+  /** Buildings that are higher than the map says, by their number. */
+  tall?: Record<number, number>;
+  /** Likhos that stand still and let the player pass. */
+  still?: Spot[];
+  /** What render/south.ts puts there. */
+  south?: 'pipe' | 'duga' | 'five' | 'walk';
   perimeter: Spot[];
   /** Barbed wire in place of concrete panels, everywhere or only in this area. */
   wire?: boolean | Spot[];
@@ -143,7 +164,7 @@ export interface LevelSource {
   /** Buildings that can be walked into. */
   houses?: HousePlan[];
   /** Listening posts outdoors, after those in the buildings. */
-  beacons?: { at: Spot; name: string }[];
+  beacons?: { at: Spot; name: string; /** Metres above the ground, for one on a platform. */ up?: number }[];
   /** Places on the way that count as a checkpoint, when there are listening posts. */
   camps?: Spot[];
   /** Water that the map does not outline, deep enough to wade in. */
@@ -319,7 +340,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     pads: [{ at: front, r: 9 }, ...source.drain ? [{ at: source.drain, r: 4 }] : [], ...source.wheel ? [{ at: source.wheel.at, r: 8 }, { at: [CAROUSEL.x, CAROUSEL.z] as Spot, r: 8 }] : [], { at: source.start.at, r: 3 }, ...source.stele ? [{ at: source.stele.at, r: 6 }] : []],
     bank: source.bank, ridges: source.ridges, houses: source.houses?.map((h) => ({ outline: footprint(placeHouse(h, 0)), raise: h.raise ?? 0.2 })),
     // Far from the fence nobody sees the small bumps.
-    edge: source.houses && source.perimeter, regions: source.regions,
+    edge: (source.houses || source.south) && source.perimeter, regions: source.regions,
     keep: busy,
   });
   /** The ground a building stands on: a little above the middle, so that slopes show some foundation. */
@@ -373,7 +394,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     }
     if (name === 'Polissya') { buildHotel(p, ends ?? [], base, prisms); continue; }
     const flats = b.levels >= 4 && !OFFICES.test(name) && b.kind !== 'school' && b.kind !== 'college';
-    const height = b.levels >= 4 ? b.levels * 3 : b.levels * 4 + 0.6;
+    const height = source.tall?.[b.id] ?? (b.levels >= 4 ? b.levels * 3 : b.levels * 4 + 0.6);
     const side = PUBLIC.test(name) ? 'glass' : flats ? 'panel' : b.levels >= 3 || source.barriers?.some(([a]) => distanceTo(p, ...a) < 5) ? 'office' : 'brick';
     prisms.push({ ...block(p, DEEP, height, side, tint, base), floors: flats ? b.levels : undefined });
     if (name === 'White House') prisms.push(block(p, height - 2.9, height + 0.7, 'brick', [1.15, 0.62, 0.5], base + 0.01));
@@ -475,22 +496,31 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   const at = (du: number, dv: number): Spot => [corner[0] + u[0] * du - u[1] * dv, corner[1] + u[1] * du + u[0] * dv];
   const room = (u0: number, u1: number, v0: number, v1: number): Spot[] => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
   const c = long / 2, deep = 10.7, high = 5.2, level0 = ground.at(...front);
-  prisms.push(
+  if (!source.arrive) prisms.push(
     block(room(0, c - 2.1, 0, deep), -5, high, 'brick', [1, 1, 1], level0),
     block(room(c + 2.1, long, 0, deep), -5, high, 'brick', [1, 1, 1], level0),
     block(room(c - 2.1, c + 2.1, 7.4, deep), -5, high, 'concrete', [0.6, 0.6, 0.6], level0),
     block(room(c - 2.1, c + 2.1, 0, 7.4), 3.4, high, 'brick', [1, 1, 1], level0),
   );
   const hollows: Hollow[] = [];
-  if (source.drain) prisms.push(block(room(c - 2.1, c + 2.1, 0.3, 7.4), -1, 3.4, 'metal', [0.6, 0.6, 0.6], level0));
+  if (source.arrive) { /* The way simply ends. */ } else if (source.drain) prisms.push(block(room(c - 2.1, c + 2.1, 0.3, 7.4), -1, 3.4, 'metal', [0.6, 0.6, 0.6], level0));
   else for (let i = 0; i < 6; i++) hollows.push({ outline: room(c - 2.1, c + 2.1, 1.4 + i, i === 5 ? 7.4 : 2.4 + i), y: level0 - 0.5 * (i + 1) });
   const [dx, dz] = at(c, 0.5);
-  const [ex, ez] = source.drain ?? at(c, 6.4);
+  const [ex, ez] = source.arrive ?? source.drain ?? at(c, 6.4);
   // The lid of a manhole is low enough to step on, so it is in nobody's way.
   const door = source.drain ? { ...block(circle(ex, ez, 1, 10), 0, 0.45, 'metal' as const, [1, 1, 1], ground.at(ex, ez)), x: ex, z: ez, turn: 0 } : {
-    ...block(room(c - 2.1, c + 2.1, 0.3, 0.7), 0, 3.4, 'concrete' as const, [1, 1, 1], level0),
+    ...block(room(c - 2.1, c + 2.1, 0.3, 0.7), source.arrive ? -90 : 0, source.arrive ? -89 : 3.4, 'concrete' as const, [1, 1, 1], level0),
     x: dx, z: dz, turn: Math.atan2(-u[1], u[0]) + Math.PI,
   };
+
+  // Platforms that a lift goes to.
+  const [lift] = source.lifts ?? [];
+  if (lift) for (const { outline, y, rails, roof } of source.platforms ?? []) {
+    const base = ground.at(...lift.at), top = base + y;
+    decks.push({ outline, y: top, side: roof ? 'roof' : 'plate', upper: true });
+    // Counted from the ground, so that nobody down there walks round them.
+    for (const i of rails) for (const [a, b] of pieces([outline[i], outline[(i + 1) % outline.length]], 2.4)) prisms.push({ ...block(strip(a, b, 0.08), y, y + 1.15, 'metal', [0.8, 0.75, 0.5], base), open: true });
+  }
 
   // The platform of the swing ride.
   const deckY = ground.at(CAROUSEL.x, CAROUSEL.z);
@@ -528,7 +558,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   };
   placeEntities(level, rnd, ring);
   for (const h of houses) furnish(level, h);
-  beacons.push(...(source.beacons ?? []).map(({ at: [x, z], name }) => ({ x, z, y: Math.max(ground.at(x, z), ...decks.filter((d) => inside(d.outline, x, z)).map((d) => d.y)), name })));
+  beacons.push(...(source.beacons ?? []).map(({ at: [x, z], name, up }) => ({ x, z, name, y: up !== undefined && lift ? ground.at(...lift.at) + up : Math.max(ground.at(x, z), ...decks.filter((d) => !d.upper && inside(d.outline, x, z)).map((d) => d.y)) })));
   placeWagons(level, rnd);
   if (houses.length) placeYards(level, buildings, clearOf);
   placeStreet(level, rnd, details);

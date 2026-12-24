@@ -1,5 +1,6 @@
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
+import { handy } from './sim/devices';
 import type { World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
 
@@ -96,7 +97,7 @@ export class Hud {
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;
     $('objective').textContent = this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
-    const prompt = w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable ? PROMPTS[w.usable] : '';
+    const prompt = w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable ? PROMPTS[w.usable] : '';
     $('prompt').textContent = prompt && `E  ${prompt}`;
     $('use').textContent = prompt;
     $('use').hidden = !prompt;

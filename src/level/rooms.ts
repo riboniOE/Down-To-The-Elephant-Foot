@@ -21,6 +21,8 @@ export interface Room {
   water?: number; flood?: number;
   /** The ceiling has a hole in it and is drawn by hand. */
   open?: boolean;
+  /** Kilometres of the same. Only the piece around the player is drawn, by render/longWay.ts. A `hatch` is a hole in the ground to look out of. */
+  long?: 'pipe' | 'duct' | 'tunnel' | 'hatch';
 }
 
 /**
@@ -30,7 +32,7 @@ export interface Room {
 export interface Storey { shift: Spot; rooms: Room[] }
 
 /** A way from one floor to another: a ladder to climb, or a hole to fall through. */
-export interface Link { kind: 'climb' | 'drop'; at: Spot; r: number; to: Spot; from: number; down: number }
+export interface Link { kind: 'climb' | 'drop' | 'lift'; at: Spot; r: number; to: Spot; from: number; down: number }
 
 export interface Lamp {
   at: Spot; y: number; color: [number, number, number]; power: number; range: number;
@@ -40,10 +42,12 @@ export interface Lamp {
   tube?: boolean;
 }
 
+/** What the builders of Reactor Five left; see render/five.ts. */
+export type BuilderKind = 'bricked' | 'birch' | 'basins' | 'holes' | 'spare' | 'bed' | 'lever' | 'board' | 'scaffold' | 'trolley';
 export type PropKind =
   | 'turbine' | 'rubble' | 'slab' | 'pillar' | 'cabinet' | 'desk' | 'panel' | 'console' | 'lid' | 'crane' | 'plate' | 'pipes' | 'valve'
   | 'lava' | 'foot' | 'ladder' | 'truss' | 'cables' | 'button' | 'fire' | 'stream'
-  | 'column' | 'pump' | 'spout' | 'roots' | 'rungs' | 'sluice' | 'raft' | 'bunk' | 'crates' | 'bedroll' | 'lantern';
+  | 'column' | 'pump' | 'spout' | 'roots' | 'rungs' | 'sluice' | 'raft' | 'bunk' | 'crates' | 'bedroll' | 'lantern' | BuilderKind;
 export interface Prop { kind: PropKind; at: Spot; turn?: number; size?: number; /** Height above the floor. */ up?: number }
 
 /** One of the night shift, a figure of light. Speaks to whoever comes near, and shows the way to whoever asks. */
@@ -83,10 +87,11 @@ export interface InsidePlan {
 const SOLID: Partial<Record<PropKind, [long: number, wide: number, high: number]>> = {
   turbine: [34, 7, 6.4], slab: [3.4, 1.5, 3.1], pillar: [1.1, 1.1, 30], cabinet: [2.2, 0.9, 2.2], desk: [2, 1, 0.9], panel: [2.25, 0.5, 3.8],
   console: [2.05, 1.1, 1.15], lid: [16.4, 3, 0], crane: [5, 4, 9], pipes: [6, 1.4, 2.3],
+  bed: [9, 5, 1.6], basins: [12, 0.7, 1.3], spare: [2.05, 1.1, 1.15], lever: [1.4, 0.8, 1.3], scaffold: [4, 1.6, 6], trolley: [2.4, 1.5, 1.1],
   column: [1.2, 1.2, 8], bunk: [2, 0.9, 1.8], crates: [1.5, 0.8, 1.1], sluice: [2.6, 0.7, 2.4], raft: [2.6, 1.5, 0.8],
 };
 /** The same for round things: only how wide they are. */
-const ROUND: Partial<Record<PropKind, number>> = { rubble: 1.5, valve: 0.5, plate: 5.4, lava: 0.8, foot: 2.1, pump: 1.35 };
+const ROUND: Partial<Record<PropKind, number>> = { rubble: 1.5, valve: 0.5, plate: 5.4, lava: 0.8, foot: 2.1, pump: 1.35, birch: 0.2 };
 
 export interface PlacedRoom extends Room { storey: number }
 /** One side of a room, seen from inside it. */

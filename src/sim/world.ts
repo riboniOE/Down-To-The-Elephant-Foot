@@ -2,6 +2,7 @@ import type { Level } from '../level/city';
 import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
+import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLift } from './devices';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
@@ -51,6 +52,9 @@ export type GameEvent =
   | { type: 'splash' | 'gurgle'; at: Point }
   /** The player has come past, or looked at, a place that somebody has something to say about. */
   | { type: 'sight'; id: string }
+  /** Something of `LevelSource.devices` has been used, or a lift has been given current. */
+  | { type: 'device'; id: string }
+  | { type: 'lift' }
   /** The shaft is blocked; the switch box has current; the count to the cloud begins. */
   | { type: 'sealed' | 'box' | 'count' }
   /** One of the night shift speaks, for the first time or because the player asked. */
@@ -160,7 +164,7 @@ export const RULES = {
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed'>
+type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed' | 'marks'>
   & { health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
@@ -196,6 +200,8 @@ export class World {
 
   /** Places that somebody has spoken about already. */
   seen: string[] = [];
+  /** When something was used or happened for the first time, by name; see devices.ts. */
+  marks: Record<string, number> = {};
   /** For how long the player has been looking at the next one. */
   private gazing = 0;
   /** Nobody comments on the next view before this moment. */
@@ -265,14 +271,17 @@ export class World {
     if (night) this.night = night.stays ? { phase: 'dark', timer: Infinity, count: 0 } : { phase: 'day', timer: night.first, count: 0 };
     [this.x, this.z] = start.at;
     this.yaw = start.yaw;
-    this.y = this.terrain.floorAt(this.x, this.z);
+    this.y = this.terrain.floorAt(this.x, this.z, start.y === undefined ? undefined : level.ground.at(this.x, this.z) + start.y);
     this.artefact = { x: artefact[0], z: artefact[1], taken: false };
     this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
     this.exit = level.exit;
+    // Nothing has to be found on this stretch, and the way is open.
+    if (level.source.passage) { this.artefact.taken = true; this.openLid(); this.reached = this.last; }
     this.ghosts = (level.inside?.plan.ghosts ?? []).map(({ at: [x, z] }) => ({ x, z, met: false, spoke: -99 }));
     this.awake = !level.source.town;
     this.beacons = level.beacons.map(({ x, z, y }) => ({ x, z, y, on: false }));
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
+    for (const [x, z] of level.source.still ?? []) this.spawn(x, z).mood = 'calm';
     for (const { kind, x, z, y: at } of level.entities) {
       const y = at ?? this.terrain.floorAt(x, z);
       if (kind === 'monster') this.spawn(x, z, 'likho', y);
@@ -311,9 +320,9 @@ export class World {
 
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, suit } = this;
+    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, marks, suit } = this;
     this.saved = structuredClone({
-      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed,
+      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, marks,
       // A checkpoint in hopeless shape would be a trap.
       arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
@@ -386,7 +395,7 @@ export class World {
 
   private checkpoints(): void {
     if (this.beacons.length) this.explore();
-    const { last } = this, here = this.beacons.length && !(this.level.inside && this.artefact.taken) ? this.tuned + this.visited.length : this.level.source.stage(this.x, this.z);
+    const { last } = this, here = this.beacons.length && !(this.level.inside && this.artefact.taken) ? this.tuned + this.visited.length + toured(this) : this.level.source.stage(this.x, this.z) + toured(this);
     const done = this.artefact.taken ? Math.max(last, here) + (this.sealed ? 1 + this.visited.filter((n) => n >= 200).length : 0) : here;
     // There is no going back to the middle of the run.
     if (this.escape) return;
@@ -398,8 +407,12 @@ export class World {
   }
 
   /** Where the story wants the player to go next. */
-  get goal(): { x: number; z: number; y?: number } {
+  get goal(): { x: number; z: number; y?: number } { return viaLift(this, this.target); }
+
+  private get target(): { x: number; z: number; y?: number } {
     if (this.sealed) return this.refuge;
+    const stretch = nextStop(this);
+    if (stretch) return stretch;
     if (!this.artefact.taken) {
       const post = this.beacons.find((b) => !b.on);
       if (post) return post;
@@ -426,7 +439,7 @@ export class World {
    */
   get guide(): { x: number; z: number } {
     const { goal } = this;
-    if (!this.level.inside && !this.level.houses?.length) return goal;
+    if ((!this.level.inside && !this.level.houses?.length) || aloft(this)) return goal;
     const key = `${goal.x},${goal.z},${this.terrain.doorShut},${this.terrain.gateShut}`;
     if (key !== this.routeKey) { this.routeKey = key; const { door } = this.level;
       // The door of the station is shut, so the way ends in front of it.
@@ -513,7 +526,7 @@ export class World {
 
   /** Notices a player who does not get any nearer to the goal. */
   private wander(dt: number): void {
-    if ((!this.level.inside && !this.level.houses?.length) || !this.guide) return;
+    if ((!this.level.inside && !this.level.houses?.length) || aloft(this) || !this.guide) return;
     const here = this.route[this.terrain.cellAt(this.x, this.z, this.y)] ?? -1;
     if (here >= 0 && here < this.closest - 1) { this.closest = here; this.lost = 0; return; }
     const before = this.lost;
@@ -522,7 +535,7 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | 'out' | 'box' | null {
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | 'out' | 'box' | 'device' | null {
     if (this.ride) return null;
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (this.sealed && !this.escape) { const [x, z] = this.level.source.escape!.box.at; if (this.distance({ x, z }) < 2.6) return 'box'; }
@@ -537,6 +550,7 @@ export class World {
       if (plan.finale && at(plan.finale.keep, 2.8)) return 'keep';
       if (plan.out && this.door.opening && at(plan.out, 1.9)) return 'out';
     }
+    if (handy(this)) return 'device';
     if (this.notes.some((n) => !n.read && near(n))) return 'note';
     if (this.asked >= 0) return 'talk';
     return null;
@@ -629,6 +643,7 @@ export class World {
     this.wander(dt);
     const cloud = this.escape ? runForIt(this, dt) : 0;
     this.updateSuit(dt, cloud);
+    updateDevices(this);
     this.checkpoints();
 
     if (this.door.opening && this.door.open < 1) {
@@ -639,7 +654,7 @@ export class World {
     if (this.suit.dead) {
       this.status = 'dead';
       this.events.push({ type: 'dead' });
-    } else if (this.ending || this.left || (this.escape && this.escape.home > REST) || (!this.level.inside && !this.level.source.escape && this.distance(this.exit) < 1.6 && (!this.level.source.drain || this.door.open >= 1))) {
+    } else if (this.ending || this.left || (this.escape && this.escape.home > REST) || (!this.level.inside && !this.level.source.escape && this.distance(this.exit) < (this.level.source.arrive ? 9 : 1.6) && (!this.level.source.drain || this.door.open >= 1))) {
       this.status = 'won';
       this.events.push({ type: 'won' });
     }
@@ -750,15 +765,30 @@ export class World {
     if (link) this.leave(link);
   }
 
+  /** Rides a lift to another height. */
+  board([x, z]: [number, number], to: number): void { this.leave({ kind: 'lift', at: [x, z], r: 0, to: [x, z], from: this.y, down: to }); }
+
   private leave(link: Link): void {
     this.ride = { link, time: 0, from: { x: this.x, y: this.y, z: this.z } };
     this.speed = this.drop = this.wish = 0;
     this.sprinting = this.airborne = this.perched = false;
-    this.events.push({ type: link.kind === 'climb' ? 'climb' : 'fall' });
+    this.events.push({ type: link.kind === 'climb' ? 'climb' : link.kind === 'lift' ? 'lift' : 'fall' });
+  }
+
+  /** Stands on a lift that moves, slowly at first and at the end. */
+  private rise(dt: number): void {
+    const { link: { at, down }, from } = this.ride!, all = Math.abs(down - from.y) / LIFT_SPEED + 1, k = Math.min(1, (this.ride!.time += dt) / all), near = Math.min(1, this.ride!.time * 2);
+    this.y = from.y + (down - from.y) * k * k * (3 - 2 * k);
+    this.x = from.x + (at[0] - from.x) * near;
+    this.z = from.z + (at[1] - from.z) * near;
+    if (k < 1) return;
+    this.y = down;
+    this.ride = null;
   }
 
   /** Climbs or falls to another floor. */
   private travel(dt: number): void {
+    if (this.ride!.link.kind === 'lift') { this.rise(dt); return; }
     const { link, from } = this.ride!, { kind, at, to, down } = link, high = Math.abs(down - from.y);
     const all = kind === 'climb' ? high / RULES.climbSpeed : Math.sqrt((2 * high) / RULES.gravity);
     const before = this.ride!.time, time = Math.min(all, before + dt), k = time / all;
@@ -839,7 +869,8 @@ export class World {
       const plan = this.level.source.night;
       if (plan) this.fallDark(plan.stays ? plan.dark : Infinity);
     } else if (target === 'climb') {
-      this.leave(this.level.inside!.plan.links.find((l) => l.kind === 'climb')!);
+      const far = (l: Link) => this.distance({ x: l.at[0], z: l.at[1] });
+      this.leave(this.level.inside!.plan.links.filter((l) => l.kind === 'climb').reduce((a, b) => (far(b) < far(a) ? b : a)));
     } else if (target === 'give' || target === 'keep') {
       this.ending = target;
     } else if (target === 'out') {
@@ -857,6 +888,8 @@ export class World {
       const index = this.beacons.findIndex((b) => !b.on && this.distance(b) < RULES.useRange && this.sameFloor(b));
       this.beacons[index].on = true;
       this.events.push({ type: 'beacon', index });
+    } else if (target === 'device') {
+      handy(this)!.run();
     } else if (target === 'note') {
       const index = this.notes.findIndex((n) => !n.read && this.distance(n) < RULES.useRange && this.sameFloor(n));
       this.notes[index].read = true;
