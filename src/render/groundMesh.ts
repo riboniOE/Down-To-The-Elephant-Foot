@@ -108,7 +108,8 @@ uniform vec2 holeAt, holeU, holeV;`)
   vec3 zone = texture2D(plan, place / ${PLAN}.0 + 0.5).rgb;
   // Speckle eats into the edges, so that grass and paving do not meet in a clean line.
   zone += (texture2D(mudMap, place / 9.0).rgb - 0.055) * vec3(2.4);
-  float bare = step(0.5, zone.b), stone = step(0.5, zone.g), tar = step(0.5, zone.r);
+  vec3 rim = smoothstep(0.44, 0.56, zone);
+  float bare = rim.b, stone = rim.g, tar = rim.r;
   vec3 soil = texture2D(grassMap, place / 6.0).rgb;
   soil = mix(soil, texture2D(mudMap, place / 6.0).rgb, bare);
   soil = mix(soil, texture2D(pavingMap, place / 6.0).rgb, stone * (1.0 - bare));

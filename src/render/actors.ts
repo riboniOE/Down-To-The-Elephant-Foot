@@ -8,13 +8,13 @@ import { grimeTexture } from './textures';
 type Glow = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
 /** A glowing ball. Each has its own colour, so that eyes can go out one by one. */
-function ball(r: number, color: number, strength: number): Glow {
+export function ball(r: number, color: number, strength: number): Glow {
   return new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), glow(color, strength));
 }
 
 let haloMap: THREE.Texture | null = null;
 /** The soft shine around an eye, which carries through haze. */
-function halo(color: number, size: number): THREE.Sprite {
+export function halo(color: number, size: number): THREE.Sprite {
   if (!haloMap) {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -31,8 +31,8 @@ function halo(color: number, size: number): THREE.Sprite {
   return s;
 }
 
-const SIDES = [[-1, 'L'], [1, 'R']] as const;
-const ease = (from: number, to: number, rate: number) => from + (to - from) * Math.min(1, rate);
+export const SIDES = [[-1, 'L'], [1, 'R']] as const;
+export const ease = (from: number, to: number, rate: number) => from + (to - from) * Math.min(1, rate);
 
 /** Coats of the pack: grey, nearly black, and rusty. */
 const COATS = [0xa2aab0, 0x64666c, 0xa8845f];

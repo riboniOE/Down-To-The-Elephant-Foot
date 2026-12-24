@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { groza, jarModel, kuvalda, samovar } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, SWINGS, type Entity, type Level } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
 import { buildPlant } from './plant';
-import { crestTexture, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
+import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
 /** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
 const HORIZON = 640;
@@ -661,7 +662,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const ashGeometry = new THREE.BufferGeometry();
   const ashAttribute = new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3);
   ashGeometry.setAttribute('position', ashAttribute);
-  const points = new THREE.Points(ashGeometry, new THREE.PointsMaterial({ color: 0xb8ac90, size: 0.05, transparent: true, opacity: 0.7 }));
+  const points = new THREE.Points(ashGeometry, new THREE.PointsMaterial({ color: 0xb8ac90, map: grain(), size: 0.065, transparent: true, depthWrite: false, opacity: 0.7 }));
   points.frustumCulled = false;
   scene.add(points);
 
@@ -725,6 +726,40 @@ export function buildPickup(kind: PickupKind): THREE.Group {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 8), glow(0x7a4bd0, 1.1));
     g.add(b);
     box(g, MAT.white, [0.26, 0.12, 0.26], [0, 0.27, 0]);
+  } else if (kind === 'kuvalda' || kind === 'groza' || kind === 'samovar') {
+    const gun = { kuvalda, groza, samovar }[kind]().root;
+    gun.position.z = 0.35;
+    gun.scale.setScalar(1.15);
+    gun.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = false; });
+    g.add(gun);
+    // A lamp of its own would cost too much, so a ring on the ground shows the place.
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.018, 6, 48).rotateX(Math.PI / 2), glow(0xffb84a, 1.2));
+    ring.position.y = -0.85;
+    g.add(ring);
+  } else if (kind === 'scrap') {
+    const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 24), MAT.rust);
+    g.add(tin);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * Math.PI * 2, r = i < 6 ? 0.15 : 0;
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.2, 12), glow(0xd8402a, 0.8)), cap = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.06, 12), glow(0xffb84a, 0.8));
+      shell.position.set(Math.cos(a) * r, 0.18, Math.sin(a) * r);
+      cap.position.set(Math.cos(a) * r, 0.29, Math.sin(a) * r);
+      g.add(shell, cap);
+    }
+  } else if (kind === 'charge') {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 20), MAT.white);
+    g.add(body);
+    for (const y of [-0.13, 0, 0.13]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.028, 8, 28).rotateX(Math.PI / 2), glow(0x5aa8ff, 1.5)); ring.position.y = y; g.add(ring); }
+    const pole = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), MAT.steel);
+    pole.position.y = 0.28;
+    g.add(pole);
+  } else if (kind === 'jars') {
+    for (const [x, z] of [[-0.13, 0.05], [0.13, 0.08], [0, -0.13]]) {
+      const { root } = jarModel();
+      root.position.set(x, 0, z);
+      root.scale.setScalar(1.5);
+      g.add(root);
+    }
   } else {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 8), MAT.steel);
     g.add(b);

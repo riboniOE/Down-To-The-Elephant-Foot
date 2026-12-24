@@ -39,12 +39,13 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Left click, or space | Fire |
 | Right click, or Q | Throw a bolt |
 | Shift | Sprint (uses power) |
+| 1 2 3 4, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
 | M / Esc | Sound / pause |
 | Enter | Skip the opening flight |
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
-drags to look. Buttons fire, throw bolts, reload, and take or open things.
+drags to look. Buttons fire, throw bolts, reload, change to the next weapon, and take or open things.
 
 Android phones and iPads fill the screen by themselves. iPhones allow that only for games opened from the Home Screen:
 in Safari, tap Share, then "Add to Home Screen", keep "Open as Web App" on, and open the game from its icon.
@@ -81,11 +82,16 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Trees | `src/render/trees.ts` |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
+| Damage, magazines and reach of each weapon | `src/sim/weapons.ts` |
+| How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
+| What the suit says about them | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |
 | How creatures move, and anomalies | `src/render/actors.ts` |
 | The shape, colours, fur and teeth of each creature | `src/render/creatures.ts` |
+| The same for the bird, the spitter, the giant and the imp | `src/render/beastActors.ts` (movement), `src/render/beastShapes.ts` (shape) |
+| What the weapons look like | `src/render/weapon.ts` (rifle and gauntlets), `src/render/arsenal.ts` (the others) |
 | The clay all creatures are made of | `src/render/sculpt.ts` |
 | Sounds | `src/audio.ts` |
 | Touch controls | `src/touch.ts` and the end of `src/style.css` |

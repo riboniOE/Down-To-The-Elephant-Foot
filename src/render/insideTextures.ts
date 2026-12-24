@@ -1,6 +1,6 @@
 import type { Finish } from '../level/rooms';
 import type * as THREE from 'three';
-import { canvas, crack, grime, streaks, type Ctx } from './textures';
+import { canvas, crack, grime, speck, streaks, type Ctx } from './textures';
 
 type Paint = [w: number, h: number, metres: [number, number], (g: Ctx, r: () => number) => void];
 const N = 128;
@@ -25,7 +25,7 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
     grime(g, r, [168, 164, 146], 16, 26, 0.1);
     g.fillStyle = 'rgba(66,104,88,.86)'; g.fillRect(0, 62, N, 66);
     g.fillStyle = 'rgba(30,44,38,.9)'; g.fillRect(0, 61, N, 2);
-    for (let i = 0; i < 15; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,116,104,.85)' : 'rgba(84,72,58,.7)'; g.beginPath(); g.ellipse(r() * N, r() * N, 2 + r() * 10, 2 + r() * 7, r() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 15; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,116,104,.85)' : 'rgba(84,72,58,.7)'; speck(g, r() * N, r() * N, 4 + r() * 16, 4 + r() * 12); }
     streaks(g, r, 40, 'rgba(70,48,26,.4)');
     for (let i = 0; i < 5; i++) crack(g, r, 'rgba(30,26,22,.8)', 50);
   }],
@@ -60,24 +60,25 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
   marble: [N, N, [4, 4], (g, r) => {
     // The control room has a floor of broken marble, laid like crazy paving.
     grime(g, r, [80, 64, 50], 20, 10, 0.1);
-    const seeds = Array.from({ length: 46 }, () => [r() * N, r() * N, r()]), img = g.getImageData(0, 0, N, N);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const seeds = Array.from({ length: 46 }, () => [r() * N, r() * N, r()]), W = g.canvas.width, k = W / N, img = g.getImageData(0, 0, W, W);
+    for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) {
+      const x = px / k, y = py / k;
       let a = 1e9, b = 1e9, tone = 0;
       for (const [sx, sy, t] of seeds) {
         const dx = Math.abs(x - sx), dy = Math.abs(y - sy), d = Math.hypot(Math.min(dx, N - dx), Math.min(dy, N - dy));
         if (d < a) { b = a; a = d; tone = t; } else if (d < b) b = d;
       }
       if (b - a < 1.7) continue;
-      const i = (y * N + x) * 4, n = 128 + tone * 44 + (r() - 0.5) * 16;
+      const i = (py * W + px) * 4, n = 128 + tone * 44 + (r() - 0.5) * 16;
       img.data[i] = n; img.data[i + 1] = n * 0.95; img.data[i + 2] = n * 0.86;
     }
     g.putImageData(img, 0, 0);
-    for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(70,44,26,${r() * 0.4})`; g.beginPath(); g.arc(r() * N, r() * N, 4 + r() * 18, 0, 7); g.fill(); }
+    for (let i = 0; i < 12; i++) { g.fillStyle = `rgba(70,44,26,${r() * 0.4})`; const d = 8 + r() * 30; speck(g, r() * N, r() * N, d, d * 0.8); }
   }],
   slab: [N, N, [4, 4], (g, r) => {
     grime(g, r, [84, 82, 76], 28, 60, 0.22);
     g.fillStyle = 'rgba(16,15,14,.7)'; g.fillRect(0, 0, N, 1); g.fillRect(0, 0, 1, N);
-    for (let i = 0; i < 130; i++) { const n = 40 + r() * 90; g.fillStyle = `rgba(${n},${n * 0.95},${n * 0.88},.8)`; g.fillRect(r() * N, r() * N, 1 + r() * 3, 1 + r() * 2); }
+    for (let i = 0; i < 130; i++) { const n = 40 + r() * 90; g.fillStyle = `rgba(${n},${n * 0.95},${n * 0.88},.8)`; speck(g, r() * N, r() * N, 1 + r() * 3, 1 + r() * 2); }
     for (let i = 0; i < 8; i++) crack(g, r, 'rgba(14,12,10,.9)', 60);
   }],
   tiles: [N, N, [3.2, 3.2], (g, r) => {
@@ -92,7 +93,7 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
     grime(g, r, [86, 84, 80], 24, 30, 0.2);
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.fillStyle = (x + y) % 2 ? 'rgba(200,196,180,.2)' : 'rgba(0,0,0,.25)'; g.fillRect(x * 8 + 2, y * 8 + 3, 5, 2); }
     g.fillStyle = 'rgba(14,12,10,.8)'; g.fillRect(0, 0, N, 2); g.fillRect(0, 0, 2, N);
-    for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(116,62,30,${r() * 0.6})`; g.fillRect(r() * N, r() * N, 3 + r() * 16, 2 + r() * 8); }
+    for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(116,62,30,${r() * 0.6})`; speck(g, r() * N, r() * N, 3 + r() * 16, 2 + r() * 8); }
   }],
   ceiling: [N, N, [4, 4], (g, r) => {
     grime(g, r, [94, 92, 86], 16, 30, 0.2);
@@ -139,7 +140,7 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
     grime(g, r, [104, 110, 102], 10, 20, 0.1);
     g.fillStyle = 'rgba(20,20,18,.6)'; g.fillRect(0, 0, 1, N);
     streaks(g, r, 22, 'rgba(116,62,32,.45)');
-    for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(112,60,32,.5)'; g.fillRect(r() * N, r() * N, 2 + r() * 9, 1 + r() * 4); }
+    for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(112,60,32,.5)'; speck(g, r() * N, r() * N, 2 + r() * 9, 1 + r() * 4); }
   }],
   cabinet: [N / 2, N, [1.1, 2.2], (g, r) => {
     grime(g, r, [118, 124, 116], 14, 12, 0.14);
@@ -157,7 +158,7 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
       const y = r() * N; g.strokeStyle = `rgba(${r() < 0.5 ? '16,12,10' : '128,104,82'},${0.25 + r() * 0.4})`; g.lineWidth = 1 + r() * 3;
       g.beginPath(); for (let x = 0; x <= N; x += 8) g.lineTo(x, y + Math.sin((x / N) * 6.283 * (1 + (i % 3)) + i) * 5); g.stroke();
     }
-    for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(210,196,170,.4)'; g.fillRect(r() * N, r() * N, 1 + r() * 3, 1); }
+    for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(210,196,170,.4)'; speck(g, r() * N, r() * N, 1 + r() * 3, 1); }
   }],
   bark: [N, N, [1.5, 1.5], (g, r) => {
     // The people who found the Foot compared its skin with the bark of a tree.
@@ -168,7 +169,7 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
       while (y < N) { y += 7; x += (r() - 0.5) * 7; g.lineTo(x, y); }
       g.stroke();
     }
-    for (let i = 0; i < 20; i++) { g.fillStyle = 'rgba(10,8,7,.8)'; g.fillRect(r() * N, r() * N, 5 + r() * 12, 1.5); }
+    for (let i = 0; i < 20; i++) { g.fillStyle = 'rgba(10,8,7,.8)'; speck(g, r() * N, r() * N, 5 + r() * 12, 1.5); }
   }],
 };
 export type InsideSurface = keyof typeof paints;

@@ -49,6 +49,15 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - The Khort, named after the wolfhound of Slavic folklore, is what became of the pets that the town left behind. Its eyes shine green. It hunts in
   packs, circles, crouches and leaps.
 - The Likho, a one-eyed bringer of misfortune, comes from Slavic folklore.
+- The Nav comes from the old Slavic stories about huge birds without feathers that arrive with a storm. It flies in flocks, stops in the air,
+  screams and dives.
+- The Kikimora is a house spirit that spins thread at night. In the Zone she has six legs, keeps her distance and spits. Her throat glows first.
+- The Volot is a giant of Slavic folklore. The Zone has put it together again with the walls that fell on it. Concrete covers its front, its back
+  is sore, and it runs in straight lines into whatever stands behind you.
+- The Anchutka is a small imp of the marshes, without heels. It is full of gas, and bursts next to you or when it is shot.
+- Weapons are home-made from what the town left behind: the Gvozd (nail) coil rifle, the Kuvalda (sledgehammer) scatter gun, the Groza
+  (thunderstorm) arc thrower, and the Samovar (tea urn), which throws an anomaly in a jar. The Kuvalda and the Groza lie in chapter I, the
+  Samovar in chapter II. Later chapters begin with what was found before.
 - Names, creatures and artefacts are our own. Fallout, S.T.A.K.E.R. and Roadside Picnic are inspirations, not sources to copy.
 - The Vodyanoy, a water spirit from Slavic folklore, is blind. It lies in flooded rooms and swims to whatever is loud: a sprint, a shot or a thrown bolt.
 - Figures of light are the night shift, still at work. They harm nobody and carry no real names. They speak to whoever comes near, answer

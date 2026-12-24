@@ -16,12 +16,14 @@ interface Part {
   cut: boolean;
   /** 0 is dry fur or cloth, 1 is wet flesh. */
   wet: number;
+  /** A flat-sided block around `a` in place of a lump: half its size along each axis, and how far it leans, in radians. */
+  block?: { half: P3; lean: number };
 }
 
 /** What a hair, a rag or a weed looks like. */
 export interface Blade { long: number; wide: number; dir: P3; color: RGB }
 
-type Look = Partial<Pick<Part, 'soft' | 'scale' | 'cut' | 'wet'>>;
+type Look = Partial<Pick<Part, 'soft' | 'scale' | 'cut' | 'wet' | 'block'>>;
 
 interface Piece { parts: Part[]; cell: number; bump?: (x: number, y: number, z: number) => number; paint?: Paint }
 /** Changes the colour of a place on the skin. Works on the numbers it is given. */
@@ -42,6 +44,11 @@ export function noise3(x: number, y: number, z: number): number {
 
 /** Distance from a place to the skin of one part. Negative inside. */
 function toPart(q: Part, x: number, y: number, z: number): number {
+  if (q.block) {
+    const { half, lean } = q.block, c = Math.cos(lean), s = Math.sin(lean), px = x - q.a[0], py = y - q.a[1];
+    const dx = Math.abs(px * c + py * s) - half[0], dy = Math.abs(py * c - px * s) - half[1], dz = Math.abs(z - q.a[2]) - half[2];
+    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0)) + Math.min(0, Math.max(dx, dy, dz));
+  }
   const [sx, sy, sz] = q.scale, ax = (x - q.a[0]) / sx, ay = (y - q.a[1]) / sy, az = (z - q.a[2]) / sz;
   const bx = (q.b[0] - q.a[0]) / sx, by = (q.b[1] - q.a[1]) / sy, bz = (q.b[2] - q.a[2]) / sz, l = bx * bx + by * by + bz * bz;
   const t = l ? Math.max(0, Math.min(1, (ax * bx + ay * by + az * bz) / l)) : 0;
@@ -263,6 +270,12 @@ export class Sculpt {
 
 export interface Model { geometry: THREE.BufferGeometry; names: string[]; bones: { parent: number; at: P3 }[] }
 
+/** Smooth noise for shaders. */
+export const NOISE = `float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float soft3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+
 /** Hair, pores and bark are drawn by the graphics card, so they stay fine from close by and cost no memory. */
 function living(tint: number, grain: number, depth: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: tint, vertexColors: true, side: THREE.DoubleSide });
@@ -275,10 +288,7 @@ function living(tint: number, grain: number, depth: number): THREE.MeshStandardM
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vRest; varying vec4 vCoat; uniform float grain, depth;
-float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float soft3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
+${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 q = (vRest - vCoat.xyz * dot(vRest, vCoat.xyz) * 0.82 * (1.0 - vCoat.w)) * grain;
 // Too fine to see from far away, where it would only flicker.

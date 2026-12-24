@@ -158,6 +158,47 @@ export class Sound {
     this.tone('sine', 130, 35, 0.32, 0.7);
     this.tone('square', 2600, 5200, 0.14, 0.03, undefined, 0.17);
   }
+  /** The scatter gun. */
+  blast(): void {
+    this.burst('lowpass', 3800, 90, 0.55, 1.3);
+    this.burst('highpass', 1800, 900, 0.09, 0.5);
+    this.tone('sine', 150, 24, 0.5, 1.2);
+    // The drum turns on.
+    this.tone('square', 260, 150, 0.05, 0.12, undefined, 0.42);
+    this.burst('bandpass', 1900, 1100, 0.06, 0.3, undefined, 0.52, 4);
+  }
+  arc(): void {
+    const f = 90 + Math.random() * 60;
+    this.tone('sawtooth', f * 9, f, 0.1, 0.2);
+    this.burst('highpass', 2400 + Math.random() * 2600, 1500, 0.1, 0.4);
+    if (Math.random() < 0.3) this.burst('bandpass', 5200, 800, 0.16, 0.6, undefined, 0, 2);
+  }
+  lob(): void { this.burst('bandpass', 320, 1500, 0.22, 0.9, undefined, 0, 2); this.tone('sine', 190, 60, 0.25, 0.8); this.tone('triangle', 1900, 1500, 0.3, 0.07, undefined, 0.05); }
+  swap(): void { this.burst('bandpass', 700, 1500, 0.12, 0.3, undefined, 0, 3); this.tone('square', 210, 120, 0.05, 0.16, undefined, 0.24); this.burst('bandpass', 2200, 1200, 0.05, 0.3, undefined, 0.27, 4); }
+  /** Glass breaks, and the air begins to fold. */
+  jarOpen(at: P): void {
+    for (let i = 0; i < 5; i++) { const f = 2600 + Math.random() * 3000; this.tone('triangle', f, f * 0.8, 0.12, 0.22, at, i * 0.025); }
+    this.burst('highpass', 3500, 2500, 0.14, 0.4, at);
+    this.tone('sine', 48, 520, 1.1, 0.9, at);
+    this.burst('bandpass', 160, 2600, 1.1, 0.8, at, 0, 4);
+  }
+  spit(at: P): void { this.burst('bandpass', 420, 1300, 0.14, 0.8, at, 0, 2); this.tone('sine', 320, 130, 0.12, 0.35, at); }
+  splat(at: P): void { this.burst('lowpass', 1300, 200, 0.2, 0.7, at); this.burst('highpass', 3200, 5200, 0.7, 0.12, at, 0.06); }
+  /** Dry clicks from something with too many joints. */
+  chitter(at: P): void { for (let i = 0; i < 9; i++) this.burst('bandpass', 1700 + Math.random() * 1500, 900, 0.03, 0.8, at, i * 0.045 + Math.random() * 0.02, 8); }
+  giggle(at: P): void { const f = 520 + Math.random() * 160; for (let i = 0; i < 4; i++) this.tone('sawtooth', f * (1.25 - i * 0.09), f * (0.95 - i * 0.07), 0.08, 0.17, at, i * 0.11); }
+  fizz(at: P): void { this.tone('sawtooth', 240, 1300, 0.55, 0.26, at); this.burst('highpass', 1500, 6000, 0.55, 0.45, at); }
+  pop(at: P): void { this.burst('lowpass', 2300, 90, 0.4, 1.3, at); this.tone('sine', 210, 34, 0.35, 1, at); this.burst('bandpass', 800, 260, 0.35, 0.6, at, 0.08, 3); }
+  screech(at: P): void { const f = 1150 + Math.random() * 200; this.tone('sawtooth', f, f * 1.7, 0.2, 0.2, at); this.tone('sawtooth', f * 1.7, f * 0.7, 0.55, 0.24, at, 0.18); this.burst('bandpass', 2600, 1700, 0.6, 0.4, at, 0.1, 5); }
+  flap(at: P): void { for (let i = 0; i < 7; i++) this.burst('lowpass', 700, 180, 0.12, 0.7, at, i * 0.13 + Math.random() * 0.04); }
+  stomp(at: P): void { [0, 0.4, 0.75].forEach((late) => { this.tone('sine', 85, 26, 0.3, 1, at, late); this.burst('lowpass', 600, 90, 0.2, 0.7, at, late); }); }
+  roarAt(at: P): void {
+    this.tone('sawtooth', 88, 41, 1.5, 0.55, at);
+    this.tone('sawtooth', 93, 37, 1.4, 0.5, at, 0.04);
+    this.burst('bandpass', 520, 170, 1.5, 0.9, at, 0, 3);
+  }
+  /** Something heavy meets a wall. */
+  slam(at: P): void { this.tone('sine', 110, 18, 0.9, 1.4, at); this.burst('lowpass', 1500, 60, 0.8, 1.2, at); for (let i = 0; i < 5; i++) this.burst('bandpass', 1500, 500, 0.08, 0.5, at, 0.2 + Math.random() * 0.6, 3); }
   dry(): void { this.tone('square', 320, 200, 0.04, 0.15); }
   reload(): void {
     this.burst('bandpass', 1500, 700, 0.09, 0.4, undefined, 0.1, 3);

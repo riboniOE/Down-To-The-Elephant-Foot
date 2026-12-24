@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
-/** Lines of picture height. Low on purpose: it gives the chunky nineties look. */
-const LINES = 380;
+/** The most lines of picture height, and the fewest that still look clean. */
+const MOST = 1080, FEWEST = 330;
 
 const FRAGMENT = `
 varying vec2 at; uniform sampler2D picture; uniform vec2 size;
-uniform float time, noise, hurt, gain, dead;
+uniform float time, unit, noise, hurt, gain, dead;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float bayer(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int n = i.x + i.y * 4;
   int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[n]) + 0.5) / 16.0 - 0.5; }
@@ -23,25 +23,27 @@ void main() {
   c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
   c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   vec2 px = at * size;
-  float grain = hash(floor(px) + fract(time) * 100.0);
+  // Grain and specks keep their size on every screen.
+  float grain = hash(floor(px / unit) + fract(time) * 100.0);
   c += (grain - 0.5) * (0.035 + 0.22 * noise * noise);
   // Ionising specks on the visor sensor.
-  c += step(1.0 - 0.006 * noise * noise, hash(floor(px * 0.5) + tick)) * vec3(0.7, 0.8, 0.6);
+  c += step(1.0 - 0.006 * noise * noise, hash(floor(px * 0.4 / unit) + tick)) * smoothstep(0.5, 0.25, length(fract(px * 0.4 / unit) - 0.5)) * vec3(0.7, 0.8, 0.6);
   float edge = length((at - 0.5) * vec2(1.05, 1.0));
   c *= 1.0 - smoothstep(0.42, 0.86, edge) * 0.7;
   c = mix(c, vec3(0.55, 0.05, 0.02), hurt * smoothstep(0.15, 0.75, edge) * 0.8);
   float grey = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(c, vec3(grey * 0.8, grey * 0.35, grey * 0.25), dead);
-  c = floor(c * 30.0 + 0.5 + bayer(px)) / 30.0;
+  // Hides the steps between dark tones.
+  c += bayer(px) / 255.0;
   gl_FragColor = vec4(c, 1.0);
 }`;
 
 export class Post {
   readonly target = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.NearestFilter,
+    type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
   readonly uniforms = {
-    picture: { value: this.target.texture }, size: { value: new THREE.Vector2() }, time: { value: 0 },
+    picture: { value: this.target.texture }, size: { value: new THREE.Vector2() }, time: { value: 0 }, unit: { value: 1 },
     noise: { value: 0 }, hurt: { value: 0 }, gain: { value: 1.25 }, dead: { value: 0 },
   };
   private readonly scene = new THREE.Scene();
@@ -56,14 +58,24 @@ export class Post {
     this.scene.add(quad);
   }
 
-  /** Fewer lines are quicker to draw. Never goes below what is still readable. */
-  lines = LINES;
+  private lines = MOST;
 
-  resize(width: number, height: number): void {
-    const h = Math.min(this.lines, height), w = Math.round((h * width) / height);
+  /** Draws fewer lines from now on, which is quicker. False if there is nothing left to save. */
+  coarser(): boolean {
+    const before = this.lines;
+    this.lines = Math.max(FEWEST, Math.round(Math.min(this.lines, this.target.height) * 0.82));
+    return this.lines < before;
+  }
+
+  /** The size of the screen in its own dots. Smooths edges where the graphics card has the strength for it. */
+  resize(width: number, height: number, smooth: boolean): void {
+    const samples = smooth ? 4 : 0;
+    if (this.target.samples !== samples) { this.target.dispose(); this.target.samples = samples; }
+    const h = Math.min(this.lines, Math.round(height)), w = Math.round((h * width) / height);
     this.renderer.setSize(w, h, false);
     this.target.setSize(w, h);
     this.uniforms.size.value.set(w, h);
+    this.uniforms.unit.value = Math.max(1, h / 540);
   }
 
   show(): void {

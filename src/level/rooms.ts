@@ -1,5 +1,5 @@
 /** Turns a plan of rooms on several floors into walls, ceilings, stairs and shafts. Knows nothing about one certain building. */
-import type { Level, LevelSource } from './city';
+import { extras, type Level, type LevelSource } from './city';
 import { Ground } from './ground';
 import { block, circle, strip, type Prism, type Spot } from './shapes';
 
@@ -222,6 +222,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   put('hag', source.hags);
   put('khort', source.khorts);
   put('vodyanoy', source.vodyanoys);
+  for (const [kind, at] of extras(source)) put(kind, [at]);
   return level;
 }
 
