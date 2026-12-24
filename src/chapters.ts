@@ -12,7 +12,7 @@ import { CITY_STORY, INSIDE_STORY, PLANT_STORY, ROAD_STORY, SEWER_STORY, type St
 export interface Chapter {
   /** Never changes, because browsers remember it. */
   id: 'city' | 'sewer' | 'road' | 'plant' | 'inside';
-  /** "Chapter II: Under the Wheel". The number comes from the place in the list below. */
+  /** "Chapter II: Under the City". The number comes from the place in the list below. */
   title: string;
   source: LevelSource;
   map: MapData;

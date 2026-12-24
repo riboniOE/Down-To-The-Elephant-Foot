@@ -293,14 +293,22 @@ const SEWER_BEATS: Beat[] = [
     id: 'start',
     when: () => true,
     lines: [
-      { who: 'VERA', text: 'Sapper? I hardly hear you. This is the storm drain. It runs south, under the whole town, to the avenue. Stay with the…' },
+      { who: 'VERA', text: 'Sapper? I hardly hear you. This is the storm drain. It runs south-east, under the edge of town, to the railway. Stay with the…' },
       { who: 'SUIT', text: 'Radio: no carrier. Everember sealed in lead. Height: minus six metres.' },
     ],
   },
   {
+    id: 'quiet',
+    when: (w) => w.x > 16,
+    lines: [{ who: 'SUIT', text: 'The cloud has not followed. Nothing has followed. It is quiet.' }],
+  },
+  {
     id: 'camp',
     when: (w) => w.visited.includes(0) || w.tuned > 0,
-    lines: [{ who: 'SUIT', text: 'Camp of the expedition. No bodies. Their log stands beside the bedroll.' }],
+    lines: [
+      { who: 'SUIT', text: 'Camp of the expedition. No bodies. Their log stands beside the bedroll.' },
+      { who: 'SUIT', text: 'Six places to sleep. Five have been used until the end. One is rolled up and tied, very neatly.' },
+    ],
   },
   {
     id: 'tank',
@@ -314,6 +322,11 @@ const SEWER_BEATS: Beat[] = [
     id: 'deep',
     when: (w) => w.depth > 0.8,
     lines: [{ who: 'SUIT', text: 'Water up to the waist. Moving slowly. The joints will hold.' }],
+  },
+  {
+    id: 'touch',
+    when: (w) => w.depth > 0 && w.monsters.some((m) => m.kind === 'vodyanoy' && (m.state === 'idle' || m.state === 'chase') && w.distance(m) < 4.5),
+    lines: [{ who: 'SUIT', text: 'It touched your leg and went on. It does that with walls. And with its own kind.' }],
   },
   {
     id: 'valve',
@@ -340,38 +353,43 @@ const SEWER_BEATS: Beat[] = [
     when: (w) => w.reached >= 91,
     lines: [
       { who: 'SUIT', text: 'There is a voice in the pipes. Direction: none. Source: none.' },
-      { who: '', clear: true, text: 'Down, down. How nicely you walk.' },
+      { who: 'THE VOICE', clear: true, text: 'Down, down. How nicely you walk.' },
     ],
   },
   {
-    id: 'fold',
-    when: (w) => w.reached >= 92 && w.x > 128,
+    id: 'others',
+    when: (w) => w.reached >= 92 && w.x > 330,
+    lines: [{ who: 'THE VOICE', clear: true, text: 'The others stamped. You are already so quiet.' }],
+  },
+  {
+    id: 'steps',
+    when: (w) => w.reached >= 92 && w.x > 1086,
     lines: [
-      { who: 'SUIT', text: 'Steps counted since the shaft: about 500 metres. The name on the wall is that of the avenue, 1,200 metres from it. These do not agree.' },
-      { who: 'SUIT', text: 'The tunnel is folded. Advice: do not turn round to look.' },
+      { who: 'SUIT', text: 'Distance since the factory: 1,400 metres. The name on the wall is that of the railway station. These agree. Steps counted: twice as many as you took.' },
+      { who: 'SUIT', text: 'Somebody is walking in step with you. Advice: do not turn round to look.' },
     ],
   },
   {
     id: 'cave',
-    when: (w) => w.reached >= 93,
+    when: (w) => w.reached >= 95,
     lines: [{ who: 'SUIT', text: 'The collector has fallen in. There is no way to the plant down here. Daylight, and stairs on the far side.' }],
   },
   {
     id: 'out',
     hush: true,
-    when: (w) => w.reached >= 94,
-    lines: [{ who: 'SUIT', text: 'Fresh air ahead. A ladder, and a manhole above it. The avenue.' }],
+    when: (w) => w.reached >= 96,
+    lines: [{ who: 'SUIT', text: 'Fresh air ahead. Iron dust and old oil. A ladder, and a hatch above it. The railway.' }],
   },
 ];
 
 export const SEWER_STORY: Story = {
-  opening: 'Under the Jupiter factory a shaft leads down to the storm drain that once kept the town dry. It runs south below the streets, to the road to the plant. Forty years of rain stand in it, and something has moved in.',
+  opening: 'Under the factory begins the storm drain that once kept the town dry. It leads south below the streets, to the railway. Forty years of rain stand in it, and something has moved in.',
   beats: SEWER_BEATS,
   objective: (w) => {
-    if (!w.artefact.taken) return w.hidden ? `Open the valves: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}` : 'Turn the great sluice, on the platform in the pump hall';
-    return ['Go through the gate and down the steps', 'Follow the tunnel south', 'Follow the main collector east', 'Get past the cave-in, to the stairs', 'Climb out to the road'][Math.max(0, Math.min(4, w.reached - w.last))];
+    if (!w.artefact.taken) return !w.tuned && !w.visited.length ? 'Follow the factory drain to the camp' : w.hidden ? `Open the valves: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}` : 'Turn the great sluice, on the platform in the pump hall';
+    return ['Go through the gate and down the steps', 'Follow the tunnel south, then the main collector east', 'Follow the main collector east', 'Follow the main collector east', 'Follow the main collector east', 'Get past the cave-in, to the stairs', 'Climb out to the railway'][Math.max(0, Math.min(6, w.reached - w.last))];
   },
-  ending: 'You set your shoulder against the iron and count the rungs back. There are fewer than there should be. Above you there is wind, and dry grass, and no radio.',
+  ending: 'You set your shoulder against the iron and count the rungs back. There are fewer than there should be. Above you a station bell is ringing, for a train that left in 1986.',
   artefact: { prompt: 'Turn the sluice', toast: 'The sluice is open: the water runs off' },
   beacon: { prompt: 'Open the valve', toast: (name, on, all) => `${name.split(',')[0]} open: ${on} of ${all}` },
   doorLocked: 'The gate holds the water back. Turn the great sluice first',

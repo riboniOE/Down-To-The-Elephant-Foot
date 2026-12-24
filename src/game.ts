@@ -496,7 +496,7 @@ export class Game {
       case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
       case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
       case 'gurgle': s.gurgle(e.at); break;
-      case 'step': if (this.level.inside?.roomAt(w.x, w.z)?.water) s.wade(); else s.step(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
+      case 'step': if (this.level.inside?.roomAt(w.x, w.z)?.water) s.wade(); else s.step(); this.second(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
       case 'hurt': s.hurt(); this.hurt = 1; this.shake = 0.8; break;
       case 'clink': s.clink(e.at); fx.burst(e.at, 3, 0xffd080, 1.2, 0.03, 0.3); break;
       case 'anomalyFire': s.anomalyFire(e.at); break;
@@ -546,6 +546,12 @@ export class Game {
       case 'doorOpen': if (this.level.source.drain) s.lid(RULES.lid, w.door); else if (!this.level.inside?.plan.out) s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won'); this.onEnd(e.type === 'won'); break;
     }
+  }
+
+  /** Behind the back of whoever walks down the long tunnel, somebody keeps in step. */
+  private second(): void {
+    const w = this.world, { echo } = this.level.source;
+    if (echo && w.x > echo[0] && w.x < echo[1]) this.sound.second({ x: w.x + Math.sin(w.yaw) * 5, z: w.z + Math.cos(w.yaw) * 5 });
   }
 
   /** The creature that was hit at this place shows it. */

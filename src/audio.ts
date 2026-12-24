@@ -360,6 +360,8 @@ export class Sound {
   splash(at?: P): void { this.burst('bandpass', 1300, 320, 0.4, 0.9, at, 0, 0.8); this.burst('highpass', 2600, 1200, 0.3, 0.2, at, 0.05); }
   /** A boot in shallow water. */
   wade(): void { this.burst('bandpass', 900, 420, 0.2, 0.2); this.tone('sine', 75, 38, 0.12, 0.25); }
+  /** Somebody else's foot in the water, a moment after the hero's own. */
+  second(at: P): void { this.burst('bandpass', 700, 330, 0.22, 0.5, at, 0.17); this.tone('sine', 68, 34, 0.14, 0.6, at, 0.17); }
   /** Something breathes out under the water. */
   gurgle(at: P): void { for (let i = 0; i < 6; i++) this.tone('sine', 90 + Math.random() * 70, 190 + Math.random() * 160, 0.12, 0.6, at, i * 0.11 + Math.random() * 0.05); }
   drip(): void { const f = 1100 + Math.random() * 900; this.tone('sine', f, f * 1.6, 0.07, 0.05); }

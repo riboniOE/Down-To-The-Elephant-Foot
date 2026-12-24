@@ -19,6 +19,8 @@ export interface Room {
   vault?: number;
   /** Depth of the water, in metres, and how much more there is until the way on has been opened. */
   water?: number; flood?: number;
+  /** Metres between the places where light is stored, for rooms so long that a finer grid would be a waste. */
+  cut?: number;
   /** The ceiling has a hole in it and is drawn by hand. */
   open?: boolean;
 }
@@ -38,12 +40,14 @@ export interface Lamp {
   when: 'then' | 'now' | 'both';
   /** `tube` is a lamp under the ceiling; other lights have nothing to look at. */
   tube?: boolean;
+  /** Seen through any haze, from one end of a tunnel to the other. */
+  far?: boolean;
 }
 
 export type PropKind =
   | 'turbine' | 'rubble' | 'slab' | 'pillar' | 'cabinet' | 'desk' | 'panel' | 'console' | 'lid' | 'crane' | 'plate' | 'pipes' | 'valve'
   | 'lava' | 'foot' | 'ladder' | 'truss' | 'cables' | 'button' | 'fire' | 'stream'
-  | 'column' | 'pump' | 'spout' | 'roots' | 'rungs' | 'sluice' | 'raft' | 'bunk' | 'crates' | 'bedroll' | 'lantern';
+  | 'column' | 'pump' | 'spout' | 'roots' | 'rungs' | 'sluice' | 'raft' | 'bunk' | 'crates' | 'bedroll' | 'tied' | 'lantern';
 export interface Prop { kind: PropKind; at: Spot; turn?: number; size?: number; /** Height above the floor. */ up?: number }
 
 /** One of the night shift, a figure of light. Speaks to whoever comes near, and shows the way to whoever asks. */

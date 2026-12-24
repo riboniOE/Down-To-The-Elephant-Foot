@@ -167,6 +167,8 @@ export interface LevelSource {
   anomalies: Spot[];
   /** Two corners of the wall that holds the pump station door. */
   station: { corner: Spot; along: Spot };
+  /** Between these two metres east, a second pair of steps answers those of the hero. */
+  echo?: [from: number, to: number];
   monsters: Spot[];
   ambush: Spot[];
   /** Wild dogs. Those that stand near each other hunt as a pack. */
