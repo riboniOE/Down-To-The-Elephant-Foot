@@ -120,7 +120,8 @@ async function pass(): Promise<void> {
   const read = new Promise<void>((done) => { hurry = done; });
   await seconds(0.7);
   $('passageDone').textContent = `End of ${from.title}`;
-  $('passageText').textContent = from.story.ending;
+  const text = `${from.story.ending}\n\n${to.story.opening}`;
+  $('passageText').textContent = text;
   $('passageCount').textContent = tally();
   $('passageNext').textContent = 'Loading';
   box.hidden = false;
@@ -134,7 +135,7 @@ async function pass(): Promise<void> {
   game.open(to, arms);
   offer();
   $('passageNext').textContent = `${touch.active ? 'Tap' : 'Enter'} to go on: ${to.title}`;
-  await Promise.race([read, seconds(Math.max(5, from.story.ending.split(' ').length / 2.8))]);
+  await Promise.race([read, seconds(Math.max(5, text.split(' ').length / 2.8))]);
   hurry = null;
   next = null;
   // Whoever has looked away in the meantime finds the chapter waiting.

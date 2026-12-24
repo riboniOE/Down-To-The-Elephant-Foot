@@ -36,7 +36,7 @@ export const CHAPTERS: Chapter[] = ([
   { id: 'sewer', source: SEWER, map: NO_MAP, story: SEWER_STORY, opening: 'down', flows: true },
   { id: 'yaniv', source: YANIV, map: NO_MAP, story: YANIV_STORY, opening: 'up', flows: true },
   { id: 'road', source: ROAD, map: ROAD_MAP, story: ROAD_STORY, flows: true },
-  { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY },
+  { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY, flows: true },
   { id: 'inside', source: INSIDE, map: NO_MAP, story: INSIDE_STORY },
 ] satisfies Omit<Chapter, 'title'>[]).map((c, i) => ({ ...c, title: `Chapter ${ROMAN[i]}: ${c.source.name}` }));
 
