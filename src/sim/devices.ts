@@ -24,10 +24,20 @@ export function toured(w: World): number {
 }
 /** The next of them, until something else is to be done. */
 export function nextStop(w: World): { x: number; z: number } | null {
-  const stop = w.tuned || w.sealed ? undefined : w.level.source.tour?.[toured(w)];
-  if (!stop) return null;
-  // Always the same object, because the way there is only worked out again for a new goal.
-  return { x: stop[0], z: stop[1] };
+  const { tour = [], devices = [] } = w.level.source, counter = devices.find((d) => d.id === 'counter')?.at;
+  if (w.tuned || w.sealed) return null;
+  // The counter has to be put down, and fetched again once it has fallen silent.
+  const stop = tour[toured(w)] ?? (counter && ('counter' in w.marks ? 'silent' in w.marks && !('back' in w.marks) : true) ? counter : undefined);
+  return stop ? { x: stop[0], z: stop[1] } : null;
+}
+
+/** The foot of the ladder that leads towards a place on another storey, or the place itself. */
+export function viaLadder<T extends { x: number; z: number }>(w: World, goal: T): T | { x: number; z: number } {
+  const { inside } = w.level;
+  if (!inside || !w.level.source.south) return goal;
+  const storey = (x: number, z: number) => inside.roomAt(x, z)?.storey, here = storey(w.x, w.z), there = storey(goal.x, goal.z);
+  const up = here === there ? undefined : inside.plan.links.find((l) => l.kind === 'climb' && storey(...l.at) === here && storey(...l.to) === there);
+  return up ? { x: up.at[0], z: up.at[1] } : goal;
 }
 
 /** Metres that a lift moves in a second. */
@@ -81,12 +91,19 @@ export function viaLift<T extends { x: number; z: number; y?: number }>(w: World
 /** Where the counter was put down: how the player walks away from it and comes back. */
 export function updateDevices(w: World): void {
   if (w.artefact.taken && !w.level.source.passage) mark(w, 'artefact');
-  w.level.source.tour?.forEach(([x, z], i) => { if (i >= toured(w) && w.distance({ x, z }) < 14) mark(w, `stop${i + 1}`); });
+  w.level.source.tour?.forEach(([x, z], i) => { if (i >= toured(w) && w.distance({ x, z }) < (w.level.inside ? 5 : 14)) mark(w, `stop${i + 1}`); });
   for (const f of w.level.source.flocks ?? []) if (w.tuned >= f.after && !(`flock${f.after}` in w.marks)) {
     mark(w, `flock${f.after}`);
     for (const [x, z] of f.at) { const m = w.spawn(x, z, f.kind); m.y += f.up; m.state = 'chase'; }
     w.events.push({ type: 'screech', at: { x: f.at[0][0], y: w.y + 12, z: f.at[0][1] } });
   }
+  const { settling } = w.level.source;
+  if (settling && !w.door.opening && after(w, 'artefact', settling)) { w.door.opening = true; w.events.push({ type: 'doorOpen' }); }
+  w.level.source.frames?.forEach(([x, z], i) => {
+    if (`frame${i}` in w.marks || w.distance({ x, z }) > 9) return;
+    mark(w, `frame${i}`);
+    mark(w, 'first' in w.marks ? 'second' : 'first');
+  });
   const at = w.level.source.devices?.find((d) => d.id === 'counter')?.at;
   if (!at || !('counter' in w.marks)) return;
   const d = w.distance({ x: at[0], z: at[1] });

@@ -115,8 +115,16 @@ export interface LevelSource {
   platforms?: { outline: Spot[]; y: number; rails: number[]; /** Stands on a building that is drawn already. */ roof?: boolean }[];
   /** Places on a long way, in the order they are passed. The compass leads from one to the next, and each is a checkpoint. */
   tour?: Spot[];
+  /** Seconds after the last thing was done before the way out opens by itself. */
+  settling?: number;
+  /** Door frames that are walled up. */
+  frames?: Spot[];
   /** Who comes, and from where, once so many posts have been switched. `up` is how high above the floor. */
   flocks?: { after: number; kind: Beast; at: Spot[]; up: number }[];
+  /** Flat bridges over water, at the height of their banks. */
+  slabs?: Spot[][];
+  /** Masts and other round things that somebody else draws, which stop a body at any height. */
+  pillars?: { at: Spot; r: number }[];
   /** Buildings that are higher than the map says, by their number. */
   tall?: Record<number, number>;
   /** Likhos that stand still and let the player pass. */
@@ -245,7 +253,7 @@ export interface LevelSource {
   power: Spot[];
   cars: Spot[];
   barrels: Spot[];
-  notes: { at: Spot; title: string; text: string }[];
+  notes: { at: Spot; title: string; text: string; /** Metres above the ground at the lift, for one on a platform. */ up?: number }[];
   signs: Sign[];
   /** Places for old poplars and flagpoles on the square. */
   poplars?: Spot[];
@@ -352,7 +360,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     // Railway lines lie on a level bed, like a path.
     heights: map.heights, bounds, roads: [...roads, ...rails.map((p) => ({ width: 4, p }))], paving, beds,
     buildings: buildings.filter((b) => b.kind !== 'roof' && b.name !== 'Colonnade').map((b) => b.p as Spot[]),
-    ditches: details('ditch'), basins: [...details('basin'), ...source.pools ?? []], channel: details('channel')[0], sludge: source.sludge,
+    ditches: details('ditch'), basins: [...details('basin'), ...source.pools ?? [], ...source.south ? details('channel').slice(1) : []], channel: details('channel')[0], sludge: source.sludge,
     bowls: [...source.anomalies, ...ring],
     pads: [{ at: front, r: 9 }, ...source.drain ? [{ at: source.drain, r: 4 }] : [], ...source.wheel ? [{ at: source.wheel.at, r: 8 }, { at: [CAROUSEL.x, CAROUSEL.z] as Spot, r: 8 }] : [], { at: source.start.at, r: 3 }, ...source.stele ? [{ at: source.stele.at, r: 6 }] : []],
     bank: source.bank, ridges: source.ridges, houses: source.houses?.map((h) => ({ outline: footprint(placeHouse(h, 0)), raise: h.raise ?? 0.2 })),
@@ -442,7 +450,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   }
   for (const line of details('pipe')) {
     // The mains to the pumps lie under the ground, and most of the far ones are out of sight.
-    if (line.some(([x, z]) => (houses.length ? distanceTo(source.perimeter, x, z) > 60 : z > 262 || Math.hypot(x, z) > 380))) continue;
+    if (line.some(([x, z]) => (houses.length || source.south ? distanceTo(source.perimeter, x, z) > 60 : z > 262 || Math.hypot(x, z) > 380))) continue;
     // Pipes that ran through a building that is hollow now are left out.
     if (houses.some((h) => pieces(line, 3).some(([a]) => within(h, ...h.local(...a), 1.5)))) continue;
     const supports = pieces(line, 11).map(([a]) => a).filter(([x, z]) => ground.distance('street', x, z) > 0.5 && !prisms.some((b) => distanceTo(b.outline, x, z) < 0.6));
@@ -466,6 +474,10 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   }
   if (source.bridge) buildBridge(source.bridge, ground, prisms, decks);
   const span = source.bridge && buildSpan(source.bridge);
+  const slabs = (source.slabs ?? []).map((outline) => ({ outline, y: Math.max(...outline.map((p) => ground.at(...p))) + 0.04 }));
+  for (const s of slabs) decks.push({ ...s, side: 'roof', road: true });
+  /** The height that a fence stands on. */
+  const standing = (x: number, z: number) => slabs.find((s) => inside(s.outline, x, z))?.y ?? ground.at(x, z);
 
   const inPlay = (x: number, z: number, more: number) => distanceTo(source.perimeter, x, z) <= more;
   const clearOf = (x: number, z: number, r: number) => busy.every((b) => Math.hypot(b[0] - x, b[1] - z) > r);
@@ -483,7 +495,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     for (const [a, b] of pieces(around, 3.2)) {
       const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
       if (wire !== true && !inside(wire, x, z)) fence([a, b], 2.9, 'gable');
-      else if (!span || !inside(span, x, z)) prisms.push({ ...block(strip(a, b, 0.08), 0, 2.2, 'metal', [0.6, 0.5, 0.42], ground.at(x, z)), open: true });
+      else if (!span || !inside(span, x, z)) prisms.push({ ...block(strip(a, b, 0.08), 0, 2.2, 'metal', [0.6, 0.5, 0.42], standing(x, z)), open: true });
     }
   } else fence(around, 2.9, 'gable');
   for (const line of source.fences) fence(line, 2.6, 'fence');
@@ -538,6 +550,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     x: dx, z: dz, turn: Math.atan2(-u[1], u[0]) + Math.PI,
   };
 
+  posts.push(...(source.pillars ?? []).map(({ at: [x, z], r }) => ({ x, z, r })));
   // Platforms that a lift goes to.
   const [lift] = source.lifts ?? [];
   if (lift) for (const { outline, y, rails, roof } of source.platforms ?? []) {
@@ -664,7 +677,7 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   put('ammo', source.ammo);
   put('iodine', source.iodine);
   put('power', source.power);
-  put('note', source.notes.map((n) => n.at));
+  for (const { at: [x, z], up } of source.notes) level.entities.push({ kind: 'note', x, z, turn: rnd() * 6.28, size: 1, ...up !== undefined && { y: level.ground.at(...source.lifts![0].at) + up } });
   put('barrel', source.barrels);
   for (const at of source.cars) park(level, 'car', at, rnd() * 6.28);
   put('flagpole', source.flagpoles ?? []);

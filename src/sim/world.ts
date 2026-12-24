@@ -2,7 +2,7 @@ import type { Level } from '../level/city';
 import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
-import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLift } from './devices';
+import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
@@ -451,7 +451,7 @@ export class World {
     }
     if (!this.door.opening) return this.door;
     const stop = this.level.inside?.plan.deeper[Math.max(0, this.reached - this.last)];
-    return stop ? { x: stop[0], z: stop[1] } : this.exit;
+    return stop ? { x: stop[0], z: stop[1] } : viaLadder(this, this.exit);
   }
 
   private get refuge(): { x: number; z: number } {
@@ -469,7 +469,7 @@ export class World {
    */
   get guide(): { x: number; z: number } {
     const { goal } = this;
-    if ((!this.level.inside && !this.level.houses?.length) || aloft(this)) return goal;
+    if ((!this.level.inside && !this.level.houses?.length && !this.level.source.south) || aloft(this)) return goal;
     const key = `${goal.x},${goal.z},${this.terrain.doors}`;
     if (key !== this.routeKey) { this.routeKey = key; const { door } = this.level;
       // The door of the station is shut, so the way ends in front of it.
@@ -556,7 +556,7 @@ export class World {
 
   /** Notices a player who does not get any nearer to the goal. */
   private wander(dt: number): void {
-    if ((!this.level.inside && !this.level.houses?.length) || aloft(this) || !this.guide) return;
+    if ((!this.level.inside && !this.level.houses?.length && !this.level.source.south) || aloft(this) || !this.guide) return;
     const here = this.route[this.terrain.cellAt(this.x, this.z, this.y)] ?? -1;
     if (here >= 0 && here < this.closest - 1) { this.closest = here; this.lost = 0; return; }
     const before = this.lost;
@@ -572,7 +572,7 @@ export class World {
     if (switchAt(this)) return 'switch';
     if (!this.artefact.taken && !this.hidden && this.distance(this.artefact) < 2.2) return 'artefact';
     if (this.beacons.some((b) => !b.on && near(b))) return 'beacon';
-    if (!this.tasks && !this.door.opening && near(this.door)) return 'door';
+    if (!this.tasks && !this.door.opening && !this.level.source.settling && near(this.door)) return 'door';
     const plan = this.level.inside?.plan;
     if (plan) {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
@@ -923,7 +923,7 @@ export class World {
     else if (target === 'artefact') {
       this.artefact.taken = true;
       this.events.push({ type: this.level.source.button ? 'button' : 'artefact' });
-      if (this.level.source.button) { this.door.opening = true; this.events.push({ type: 'doorOpen' }); }
+      if (this.level.source.button && !this.level.source.settling) { this.door.opening = true; this.events.push({ type: 'doorOpen' }); }
       for (const [x, z] of this.level.source.ambush) this.spawn(x, z).state = 'chase';
       for (const [x, z] of this.level.source.khortAmbush ?? []) this.spawn(x, z, 'khort').state = 'chase';
       for (const [x, z] of this.level.source.leshyAmbush ?? []) this.spawn(x, z, 'leshy').state = 'chase';
