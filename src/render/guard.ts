@@ -3,7 +3,7 @@ import type { Monster } from '../sim/world';
 import { halo } from './actors';
 import { MAT, box, freeze, glow, rod, v } from './scenery';
 
-const SUIT = new THREE.MeshLambertMaterial({ color: 0xc9ccc6 }), GLASS = new THREE.MeshBasicMaterial({ color: 0x141a1c }), BAND = glow(0xffb040, 0.8);
+const SUIT = new THREE.MeshLambertMaterial({ color: 0xf2f0e8, emissive: 0x2a2c2a }), GLASS = new THREE.MeshBasicMaterial({ color: 0x141a1c }), BAND = glow(0xffb040, 0.8);
 const BEAM = () => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { power: { value: 1 } },
   vertexShader: 'varying float k; varying vec3 n; varying vec3 e; void main() { k = uv.y; vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
@@ -17,7 +17,7 @@ export class Guard {
   private readonly legs: THREE.Group[] = [];
   private readonly arms = new THREE.Group();
   private readonly beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 1.7, 9, 18, 1, true).translate(0, -4.5, 0).rotateX(Math.PI / 2), BEAM());
-  private readonly lamp = halo(0xe8f4ff, 0.7);
+  private readonly lamp = halo(0xe8f4ff, 0.45);
   private readonly bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), glow(0xf4faff, 2));
   private readonly radio = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), glow(0x40ff70, 1.6));
   private phase = Math.random() * 6;

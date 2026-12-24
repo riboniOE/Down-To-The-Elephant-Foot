@@ -181,6 +181,11 @@ class Stream {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
     this.points = new THREE.Points(g, new THREE.PointsMaterial({ color, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
+    // Round grains, which never cover the view.
+    (this.points.material as THREE.PointsMaterial).onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n gl_PointSize = min(gl_PointSize, 9.0);');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5));');
+    };
     this.points.frustumCulled = false;
     this.seeds = new Float32Array(count).map(() => Math.random());
   }
@@ -215,6 +220,8 @@ export class DomeView implements ActView {
   private readonly act: DomeWork;
   private readonly inner = new THREE.Group();
   private readonly skin: THREE.MeshBasicMaterial;
+  /** The new plates are cleaner than the rest, and lit from below. */
+  private readonly metal = new THREE.MeshBasicMaterial({ map: insideTexture('steel').map });
   private readonly plates: THREE.Mesh[];
   private readonly outside: Outside;
   private readonly beams: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
@@ -253,8 +260,8 @@ export class DomeView implements ActView {
     box(ribs, new THREE.MeshLambertMaterial({ color: 0x35382f }), [170, 1, 262], [0, -0.6, 0]);
     // Undersides and posts of the walkways, which the rooms do not have.
     for (const r of ROOMS_OF_DOME) {
-      const [x0, z0, x1, z1] = r.at, n = r.stairs ? Math.round((x1 - x0) / 4) : 1;
-      for (let i = 0; i < n; i++) { const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n, y = floorOf(r, (a + b) / 2, z0); box(ribs, iron, [b - a, 0.25, z1 - z0], [(a + b) / 2, y - (r.stairs ? 0.95 : 0.3), (z0 + z1) / 2]); }
+      const [x0, z0, x1, z1] = r.at, n = r.stairs ? Math.round((x1 - x0) / 2) : 1;
+      for (let i = 0; i < n; i++) { const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n, y = floorOf(r, (a + b) / 2, z0); box(ribs, iron, [b - a, 0.25, z1 - z0], [(a + b) / 2, y - (r.stairs ? 0.62 : 0.3), (z0 + z1) / 2]); }
       if (!r.stairs) for (const [x, z] of [[x0 + 0.2, z0 + 0.2], [x1 - 0.2, z1 - 0.2]]) if (roofAt(z) > r.y + 4) rod(ribs, iron, v(x, r.y - 0.4, z), v(x, roofAt(z) - 1, z), 0.09, 0.09, 4);
     }
     // The crane box, and the frame with the plates.
@@ -264,10 +271,12 @@ export class DomeView implements ActView {
     this.inner.add(freeze(ribs));
     scene.add(this.inner);
 
-    const metal = new THREE.MeshLambertMaterial({ map: steel, color: 0xe4ecea });
+    const metal = this.metal;
     const plateShape = new THREE.BoxGeometry(4.96, 0.22, 4.55);
     this.plates = SLOTS.map(([x, z]) => {
       const m = new THREE.Mesh(plateShape, metal), slope = Math.atan2(roofAt(z + 2.25) - roofAt(z - 2.25), 4.5);
+      // Steeper than flat, so a plate is longer than its gap is deep.
+      m.scale.z = 1 / Math.cos(slope);
       m.position.set(x, roofAt(z) - 0.1, z);
       m.rotation.x = -slope;
       m.userData.home = m.position.y;
@@ -316,7 +325,7 @@ export class DomeView implements ActView {
     }
 
     // The last picture: storks, the sign of the town, and who stands there.
-    const wing = new THREE.MeshLambertMaterial({ color: 0xf4efe4, side: THREE.DoubleSide }), tip = new THREE.MeshLambertMaterial({ color: 0x24211e, side: THREE.DoubleSide }), beak = new THREE.MeshLambertMaterial({ color: 0xd04a28 });
+    const wing = new THREE.MeshLambertMaterial({ color: 0xf4efe4, emissive: 0x6a6258, side: THREE.DoubleSide }), tip = new THREE.MeshLambertMaterial({ color: 0x24211e, side: THREE.DoubleSide }), beak = new THREE.MeshLambertMaterial({ color: 0xd04a28 });
     for (let i = 0; i < 15; i++) {
       const g = new THREE.Group();
       rod(g, wing, v(0, 0, 0.5), v(0, 0, -0.4), 0.12, 0.16, 6);
@@ -330,7 +339,10 @@ export class DomeView implements ActView {
     const sign = freeze(stele());
     sign.position.set(-270, 0, -426);
     sign.rotation.y = Math.PI * 0.86;
-    this.farewell.add(sign, this.vera);
+    // In front of the flowers, and looking at them.
+    this.vera.position.set(0.5, 0, 2.05);
+    sign.add(this.vera);
+    this.farewell.add(sign);
     this.farewell.visible = false;
     scene.add(this.farewell);
   }
@@ -354,6 +366,7 @@ export class DomeView implements ActView {
     const lit = act.done < 0 ? 1 : 1 - rise(act.done, 0, 2.5), pulse = act.burst < 0.8 ? 1 + 3.4 * (1 - act.burst / 0.8) : act.breath < WORK.warn && act.stage < 5 ? 1 + 0.8 * Math.sin(time * 24) * (1 - act.breath / WORK.warn) : 1;
     const shine = (0.3 + 0.7 * open) * lit * (0.85 + 0.15 * pulse);
     this.skin.color.setRGB(0.12 + shine * 0.9, 0.14 + shine * 0.95, 0.15 + shine * 0.9);
+    this.metal.color.setRGB(0.3 + shine * 0.5, 0.34 + shine * 0.85, 0.34 + shine * 0.55).multiplyScalar(0.12 + 0.88 * lit);
     sky.intensity = 0.3 + 0.8 * lit * (0.55 + 0.45 * open);
     sun.intensity = 0;
     fog.density = 0.0032;
@@ -401,11 +414,11 @@ export class DomeView implements ActView {
     outside.root.position.y = 0;
     outside.green(rise(t, 4, 24));
     const morning = rise(t, 1, 16);
-    outside.sky.uniforms.low.value.setRGB(1.25, 0.72 + morning * 0.12, 0.42 + morning * 0.2);
+    outside.sky.uniforms.low.value.setRGB(1.2, 0.56 + morning * 0.14, 0.26 + morning * 0.2);
     outside.sky.uniforms.high.value.setRGB(0.2 + morning * 0.12, 0.34 + morning * 0.16, 0.56 + morning * 0.18);
     outside.sky.uniforms.shine.value = 1;
     fog.density = 0.00052;
-    fog.color.setRGB(0.95, 0.66, 0.46);
+    fog.color.setRGB(0.9, 0.52, 0.32);
     sky.color.set(0xb8cce0);
     sky.groundColor.set(0x6a6448);
     sky.intensity = 1.5;
@@ -431,9 +444,7 @@ export class DomeView implements ActView {
     });
     // She bends down with the flowers, and stands up again.
     const bow = rise(t, 24, 26) * (1 - rise(t, 28.5, 31));
-    this.vera.position.set(-275.4, 0, -429.8);
-    this.vera.rotation.set(0, -2.45, 0);
-    this.vera.rotateX(-bow * 0.6);
+    this.vera.rotation.x = -bow * 0.6;
   }
 }
 
@@ -486,15 +497,15 @@ export class RunView implements ActView {
     scene.add(this.rain.points);
 
     // A year in which nobody is left to cut anything down.
-    const bark = MAT.bark, leaf = new THREE.MeshLambertMaterial({ color: 0x5f9a48, emissive: 0x16280e }), fern = new THREE.MeshLambertMaterial({ color: 0x76a848, emissive: 0x16260c, side: THREE.DoubleSide }), rnd = (n: number) => Math.abs(Math.sin(n * 91.7) * 4371.3) % 1;
+    const bark = MAT.bark, leaf = new THREE.MeshLambertMaterial({ color: 0x35522a, emissive: 0x0a1206, flatShading: true }), fern = new THREE.MeshLambertMaterial({ color: 0x46662e, emissive: 0x0a1206, side: THREE.DoubleSide }), rnd = (n: number) => Math.abs(Math.sin(n * 91.7) * 4371.3) % 1;
     const still = new THREE.Group();
     const tree = (x: number, z: number, y: number, high: number, n: number) => {
       rod(still, bark, v(x, y - 0.1, z), v(x + rnd(n) * 0.5 - 0.25, y + high, z + rnd(n + 1) * 0.5 - 0.25), 0.17, 0.07, 6);
-      for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 + rnd(n + i) * 0.5, 1), leaf); c.position.set(x + (rnd(n + i * 3) - 0.5) * 1.3, y + high * (0.72 + i * 0.09), z + (rnd(n + i * 5) - 0.5) * 1.3); c.scale.y = 0.7; still.add(c); }
+      for (let i = 0; i < 11; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 + rnd(n + i) * 0.26, 0), leaf); c.position.set(x + (rnd(n + i * 3) - 0.5) * 1.7, y + high * (0.7 + (i % 5) * 0.075), z + (rnd(n + i * 5) - 0.5) * 1.7); c.rotation.set(i, i * 2, 0); c.scale.y = 0.7; still.add(c); }
     };
     const { floorAt } = { floorAt: (x: number, z: number) => w.terrain.floorAt(x, z) };
     for (let i = 0; i < 17; i++) tree(i % 2 ? -199.4 : -196.6, 27 + i * 3.7, 10, 2.5 + rnd(i) * 0.6, i);
-    for (let i = 0; i < 120; i++) { const x = -199.8 + rnd(i) * 3.6, z = 23 + rnd(i + 0.5) * 66, f = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.5 + rnd(i * 2) * 0.5).translate(0, 0.28, 0), fern); f.position.set(x, 10, z); f.rotation.set(0.35, rnd(i * 3) * 6, 0); still.add(f); }
+    for (let i = 0; i < 260; i++) { const x = -199.8 + rnd(i) * 3.6, z = 23 + rnd(i + 0.5) * 66, f = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.5 + rnd(i * 2) * 0.5).translate(0, 0.28, 0), fern); f.position.set(x, 10, z); f.rotation.set(0.35, rnd(i * 3) * 6, 0); still.add(f); }
     for (let i = 0; i < 9; i++) { const x = -190 - rnd(i * 7) * 80, z = 110 + rnd(i * 11) * 40; if (w.level.inside!.roomAt(x, z)) tree(x, z, floorAt(x, z), 5 + rnd(i) * 3, i * 13); }
     this.wild.add(freeze(still));
     scene.add(this.wild);
@@ -515,7 +526,7 @@ export class RunView implements ActView {
       vertexShader: 'varying vec3 p; varying vec3 n; varying vec3 e; void main() { p = position; vec3 q = position * (1.0 + 0.08 * sin(position.x * 9.0 + position.y * 7.0) * sin(position.z * 8.0)); vec4 m = modelViewMatrix * vec4(q, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
       fragmentShader: `varying vec3 p; varying vec3 n; varying vec3 e; uniform float time; uniform float power;
         void main() { float a = sin(p.x * 9.0 + time * 1.4 + sin(p.y * 11.0 - time * 2.2) * 1.6) * sin(p.z * 10.0 + p.y * 5.0 - time) * 0.5 + 0.5, face = max(0.0, dot(n, e));
-        vec3 c = mix(vec3(1.3, 0.32, 0.04), vec3(4.2, 3.2, 1.6), a * 0.5 + face * 0.55); gl_FragColor = vec4(c * power, smoothstep(0.0, 0.35, face)); }`,
+        vec3 c = mix(vec3(0.9, 0.16, 0.01), vec3(2.3, 1.25, 0.2), a * 0.6 + face * 0.4); gl_FragColor = vec4(c * power, smoothstep(0.0, 0.35, face)); }`,
     }));
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 90, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.5, 1.1), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     this.fire.position.copy(this.middle);
@@ -606,9 +617,9 @@ export class RunView implements ActView {
     sun.target.position.set(-250, 0, 60);
     sun.target.updateMatrixWorld();
     fog.density = 0.0009;
-    fog.color.setRGB(0.52, 0.4, 0.14);
+    fog.color.setRGB(0.42, 0.28, 0.08);
     const s = this.outside.sky.uniforms;
-    s.low.value.setRGB(0.95, 0.68, 0.18);
+    s.low.value.setRGB(0.8, 0.47, 0.1);
     s.high.value.setRGB(0.24, 0.24, 0.13);
     s.shine.value = 0;
     if (film < 0) return;
@@ -632,7 +643,7 @@ export class RunView implements ActView {
     this.fire.visible = this.ring.visible = burst > 0;
     if (burst > 0) {
       if (!this.bang) { this.bang = true; fx.flash({ x: w.x, y: w.y + 8, z: w.z - 6 }, 0xffe0a0, 900); }
-      const r = 60 + 210 * (1 - Math.exp(-burst * 0.55));
+      const r = 60 + 210 * (1 - Math.exp(-burst * 0.36));
       this.fire.scale.set(r, r * 1.12, r);
       this.fire.position.y = 20 + burst * 14;
       this.fire.material.uniforms.time.value = time % 1000;

@@ -111,12 +111,14 @@ export function buildOutside(): Outside {
   root.add(water, pond);
 
   // The forest: cones on sticks, too far away for more.
-  const COUNT = 1700, cone = new THREE.ConeGeometry(4.4, 15, 5).translate(0, 10.5, 0), leaves = new THREE.MeshLambertMaterial({ color: 0xffffff }), trees = new THREE.InstancedMesh(cone, leaves, COUNT), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), at = new THREE.Vector3();
+  const COUNT = 3600, cone = new THREE.ConeGeometry(4.4, 15, 5).translate(0, 10.5, 0), leaves = new THREE.MeshLambertMaterial({ color: 0xffffff }), trees = new THREE.InstancedMesh(cone, leaves, COUNT), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), at = new THREE.Vector3();
   let n = 0;
   while (n < COUNT) {
-    const a = rnd() * Math.PI * 2, r = 230 + Math.sqrt(rnd()) * 1250, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const a = rnd() * Math.PI * 2, r = 230 + Math.sqrt(rnd()) * 1250 + Math.sin(a * 7) * 20, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if ((z > 90 && z < 380 && x > -330) || (x > -780 && x < -180 && z > -920 && z < -460) || (x > 660 && z > 330 && z < 1000) || (x < -170 && x > -460 && z > -470 && z < 330 && rnd() < 0.93)) continue;
-    const k = 0.7 + rnd() * 0.8;
+    // Woods and clearings.
+    if (Math.sin(x * 0.012) + Math.sin(z * 0.015 + x * 0.004) < -0.2 && rnd() < 0.85) continue;
+    const k = 0.9 + rnd() * 0.9;
     trees.setMatrixAt(n, m.compose(at.set(x, 0, z), q.setFromAxisAngle(at.clone().set(0, 1, 0), rnd() * 6), s.set(k, k * (0.8 + rnd() * 0.5), k)));
     trees.setColorAt(n++, new THREE.Color(1, 1, 1));
   }
