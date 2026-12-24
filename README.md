@@ -184,3 +184,5 @@ npm test
 ```bash
 npm run build
 ```
+
+`npx vite build --mode trial` makes a test version whose menu can start chapter one farther on.

@@ -32,7 +32,7 @@ let playing = false;
 let next: 'opening' | 'start' | 'checkpoint' | 'chapter' | null = null;
 
 function showChapters(): void {
-  [...$('chapters').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)));
+  [...$('chapters').children].slice(0, CHAPTERS.length).forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)));
 }
 /** The menu as it stands before a chapter begins. */
 function offer(): void {
@@ -205,6 +205,16 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// `vite build --mode trial` makes a test version that can begin farther on.
+if (import.meta.env.MODE === 'trial') {
+  void import('./shortcuts').then(({ addShortcuts }) => addShortcuts($('chapters'), () => game, () => {
+    if (current !== 0) { current = 0; game.open(CHAPTERS[0]); offer(); }
+    game.restart(false, false);
+    next = null;
+    resume();
+  }));
+}
 
 // Lets tests and the browser console look inside a development build.
 if (import.meta.env.DEV) Object.assign(window, { game, touch, choose });
