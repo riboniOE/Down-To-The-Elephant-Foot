@@ -442,20 +442,23 @@ export class Game {
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
     this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker : 0;
 
+    // Another floor of the plant is never in sight.
+    const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
+    const away = (p: { x: number; z: number }) => !!inside && inside.roomAt(p.x, p.z)?.storey !== floor;
     for (const m of w.monsters) {
       const view = this.creature(m);
       view.update(m, dt, t, w.dark);
       // The opening brings its own creatures.
-      if (flying || w.distance(m) > SEEN || Math.abs(m.y - w.y) > 40) view.root.visible = false;
+      if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;
     }
     w.anomalies.forEach((a, i) => {
       this.anomalies[i].update(a, dt, t);
-      this.anomalies[i].root.visible = w.distance(a) < SEEN;
+      this.anomalies[i].root.visible = w.distance(a) < SEEN && !away(a);
     });
     w.pickups.forEach((p, i) => {
       const g = this.pickups[i];
-      g.visible = !p.taken;
+      g.visible = !p.taken && !away(p);
       g.position.set(p.x, p.y + 1 + Math.sin(t * 2 + i) * 0.08, p.z);
       g.rotation.y = t * 1.2;
     });

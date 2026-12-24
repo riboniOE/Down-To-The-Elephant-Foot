@@ -67,7 +67,7 @@ export class Hud {
     $('use').textContent = prompt;
     $('use').hidden = !prompt;
 
-    $('depth').hidden = !w.level.inside;
+    $('height').hidden = !w.level.inside;
     if (w.level.inside) $('depth').textContent = `${w.mark < -0.05 ? '−' : '+'}${Math.abs(w.mark).toFixed(1)} m`;
 
     const width = $('strip').parentElement!.clientWidth;

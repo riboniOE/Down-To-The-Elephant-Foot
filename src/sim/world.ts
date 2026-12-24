@@ -234,6 +234,7 @@ export class World {
 
   /** What the use key would do right now. */
   get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | null {
+    if (this.ride) return null;
     const near = (p: { x: number; z: number }) => this.distance(p) < RULES.useRange;
     if (!this.artefact.taken && this.distance(this.artefact) < 2.2) return 'artefact';
     if (!this.door.opening && near(this.door)) return 'door';

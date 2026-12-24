@@ -76,6 +76,9 @@ describe('the minute that breaks', () => {
     put(w, -80, 14);
     run(w, 0.3);
     expect(w.burning).toBe(true);
+    const before = w.suit.rads;
+    run(w, 1);
+    expect(w.suit.rads - before).toBeGreaterThan(3);
     put(w, -80, -11);
     run(w, 0.3);
     expect(w.dark && w.shaded).toBe(true);

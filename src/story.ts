@@ -388,7 +388,7 @@ export const INSIDE_STORY: Story = {
       + 'quick and calm, and there is an empty place at the desk. The voice in the radio is very clear now. It says your name as if it had always known it.',
   },
   choice: { give: 'Give the stones back', keep: 'Keep the stones' },
-  night: { safe: 'The lamps are lit, and the hags are up' },
+  night: { safe: 'The hags are up' },
   artefact: { prompt: 'Press AZ-5', toast: 'AZ-5 pressed: the Minute is cracked' },
   doorLocked: 'Locked from the control desk. Press AZ-5 first',
 };
