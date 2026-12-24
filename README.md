@@ -39,10 +39,10 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | --- | --- |
 | W A S D | Walk |
 | Mouse, or left and right arrows | Look |
-| Left click, or space | Fire |
+| Left click | Fire |
 | Right click, or Q | Throw a bolt |
 | Shift | Sprint (uses power) |
-| V | Jump, over low walls and onto cars |
+| Space | Jump, over low walls and onto cars |
 | 1 2 3 4, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
 | M / Esc | Sound / pause |
