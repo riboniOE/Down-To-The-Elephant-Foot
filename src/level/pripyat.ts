@@ -15,7 +15,7 @@ const PARK: Spot[] = [[-126, -214], [-62, -226], [-44, -168], [-57, -113], [-116
  * north is negative z.
  */
 export const PRIPYAT: LevelSource = {
-  name: 'Chapter I: The Dead City',
+  name: 'The Dead City',
   start: { at: [176, 288], yaw: 0.6 },
   /** Going round this fence is the edge of the playable area. */
   perimeter: [

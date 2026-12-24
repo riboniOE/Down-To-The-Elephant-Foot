@@ -137,7 +137,7 @@ describe('the returning night', () => {
   });
 });
 
-describe('the third chapter', () => {
+describe('the fourth chapter', () => {
   it('can be finished from start to exit, and every line is spoken', () => {
     const w = makeWorld();
     w.monsters.length = w.pickups.length = 0;

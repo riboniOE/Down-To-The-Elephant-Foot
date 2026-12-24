@@ -2,7 +2,7 @@ import type { LevelSource } from './city';
 import { along, type Spot } from './shapes';
 
 /**
- * Chapter two, on the real road from Pripyat to the power plant. Roads, railway lines
+ * Chapter three, on the real road from Pripyat to the power plant. Roads, railway lines
  * and buildings come from OpenStreetMap (road-map.json, made by tools/import-land.py).
  *
  * A place is [x, z]: metres east and south of the middle of this chapter, which lies
@@ -26,7 +26,7 @@ const bank: NonNullable<LevelSource['bank']> = {
 const railings: [number, number] = [RISE + 116, RISE + 218];
 
 export const ROAD: LevelSource = {
-  name: 'Chapter II: The Red Forest',
+  name: 'The Red Forest',
   start: { at: road(116, -1), yaw: Math.PI + 0.6 },
   reactor: [2930 - 1060, 1890 - 1360],
   haze: 0x5c3f28,

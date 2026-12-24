@@ -298,7 +298,7 @@ export const SEWER_STORY: Story = {
   ladder: [{ who: 'VERA', text: 'I still have you. Mind the last rung. There is not one.' }],
 };
 
-/** Chapter two. Vera cannot reach the player here, so a voice without any static is not hers. */
+/** Chapter three. Vera cannot reach the player here, so a voice without any static is not hers. */
 const ROAD_BEATS: Beat[] = [
   {
     id: 'start',
@@ -372,7 +372,7 @@ export const ROAD_STORY: Story = {
   ladder: [{ who: 'SUIT', text: 'Lid above. Rusted, not locked. Push.' }],
 };
 
-/** Chapter three. The voices of the night shift belong to the night of the accident, and nobody can answer them. */
+/** Chapter four. The voices of the night shift belong to the night of the accident, and nobody can answer them. */
 const PLANT_BEATS: Beat[] = [
   {
     id: 'siren',
@@ -459,7 +459,7 @@ export const PLANT_STORY: Story = {
   doorLocked: 'Welded shut in 1986. It was only open on the night itself',
 };
 
-/** On which of the four floors of chapter four the player is. */
+/** On which of the four floors of chapter five the player is. */
 const under = (w: World) => w.reached >= 6;
 
 const INSIDE_BEATS: Beat[] = [

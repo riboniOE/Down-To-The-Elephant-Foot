@@ -12,6 +12,8 @@ import { CITY_STORY, INSIDE_STORY, PLANT_STORY, ROAD_STORY, SEWER_STORY, type St
 export interface Chapter {
   /** Never changes, because browsers remember it. */
   id: 'city' | 'sewer' | 'road' | 'plant' | 'inside';
+  /** "Chapter II: Under the Wheel". The number comes from the place in the list below. */
+  title: string;
   source: LevelSource;
   map: MapData;
   story: Story;
@@ -21,13 +23,16 @@ export interface Chapter {
   flows?: boolean;
 }
 
-export const CHAPTERS: Chapter[] = [
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+/** In the order they are played. To add a chapter, put it where it belongs: numbers and saved progress follow. */
+export const CHAPTERS: Chapter[] = ([
   { id: 'city', source: PRIPYAT, map: pripyatMap as MapData, story: CITY_STORY, opening: 'flight', flows: true },
   { id: 'sewer', source: SEWER, map: NO_MAP, story: SEWER_STORY, opening: 'down', flows: true },
   { id: 'road', source: ROAD, map: roadMap as MapData, story: ROAD_STORY, opening: 'up' },
   { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY },
   { id: 'inside', source: INSIDE, map: NO_MAP, story: INSIDE_STORY },
-];
+] satisfies Omit<Chapter, 'title'>[]).map((c, i) => ({ ...c, title: `Chapter ${ROMAN[i]}: ${c.source.name}` }));
 
 /** Until the sewers were built, only the number of the chapter was remembered. */
 const NUMBERS: (Chapter['id'])[] = ['city', 'road', 'plant', 'inside'];

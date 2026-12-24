@@ -1,6 +1,6 @@
 """
-Fetches the land of the later chapters: the road to the power plant (src/level/road-map.json, chapter two)
-or the plant itself (src/level/plant-map.json, chapter three).
+Fetches the land of the later chapters: the road to the power plant (src/level/road-map.json, chapter three)
+or the plant itself (src/level/plant-map.json, chapter four).
 
     pip install pyarrow shapely numpy pillow
     python tools/import-land.py road

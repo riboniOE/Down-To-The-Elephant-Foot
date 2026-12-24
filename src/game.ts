@@ -218,7 +218,7 @@ export class Game {
       return view;
     });
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
-    this.intro = !opening || !way ? null : way === 'flight' ? new Intro(w.level.start, floor, (cue) => this.cue(cue)) : new Climb(way, w.level.start, floor, this.level.source.name, story.ladder ?? [], (cue) => this.rung(cue));
+    this.intro = !opening || !way ? null : way === 'flight' ? new Intro(w.level.start, floor, (cue) => this.cue(cue)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue));
     if (this.intro) scene.add(this.intro.root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.creature(m);

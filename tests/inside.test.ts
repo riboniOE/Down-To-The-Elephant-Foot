@@ -200,7 +200,7 @@ describe('every room', () => {
   }, 30_000);
 });
 
-describe('the fourth chapter', () => {
+describe('the fifth chapter', () => {
   const play = (ending: 'give' | 'keep') => {
     const w = makeWorld();
     w.monsters.length = w.pickups.length = w.anomalies.length = 0;

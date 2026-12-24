@@ -154,6 +154,11 @@ describe('the chapters', () => {
     expect([id('sewer', '3'), id('nonsense', '1')]).toEqual(['sewer', 'city']);
   });
 
+  it('are numbered in the order they are played', () => {
+    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Under the Wheel', 'Chapter III: The Red Forest', 'Chapter IV: Block Four', 'Chapter V: The Foot']);
+    expect(new Set(CHAPTERS.map((c) => c.id)).size).toBe(CHAPTERS.length);
+  });
+
   it('carry the weapons on, and never take any away', () => {
     const w = makeWorld(), city = new World(level, () => 0.5);
     city.arms.samovar = { owned: true, magazine: 1, reserve: 3 };

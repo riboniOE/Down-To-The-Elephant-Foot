@@ -115,7 +115,7 @@ describe('leshy', () => {
   });
 });
 
-describe('the second chapter', () => {
+describe('the third chapter', () => {
   it('halves the dose and silences every warning once the Hush is taken', () => {
     const w = makeWorld();
     w.monsters.length = 0;

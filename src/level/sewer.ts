@@ -3,7 +3,7 @@ import type { InsidePlan, Lamp, Prop, Room } from './rooms';
 import type { Spot } from './shapes';
 
 /**
- * The interlude between chapters one and two: the storm sewers, from the shaft under the Ferris wheel to a manhole on the avenue
+ * Chapter two: the storm sewers, from the shaft under the Ferris wheel to a manhole on the avenue
  * south of the city. Places are metres east and south of that first shaft, heights count from the street.
  *
  * Nothing here is known from a map. The real way would be almost 1.5 km; the Zone has folded it to about a third.
@@ -115,7 +115,7 @@ export const SEWER_PLAN: InsidePlan = {
 };
 
 export const SEWER: LevelSource = {
-  name: 'Interlude: Under the Wheel',
+  name: 'Under the Wheel',
   start: { at: [3, 1.3], yaw: EAST - 0.45 },
   reactor: [2930, 1890],
   haze: 0x07090a,
