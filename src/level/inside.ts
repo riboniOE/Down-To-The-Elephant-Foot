@@ -3,7 +3,7 @@ import type { Ghost, InsidePlan, Lamp, Prop, Room, Storey } from './rooms';
 import type { Spot } from './shapes';
 
 /**
- * Chapter five, inside Block Four. Places are metres east and south of reactor four, as in chapter four, and heights
+ * The Foot, inside Block Four. Places are metres east and south of reactor four, as in the yards around it, and heights
  * are those that the plant itself uses: the turbine hall stands at 0, the long corridor and the control room at +10,
  * the hall of the reactor at +35.5, the room under the reactor at +9 and the Elephant's Foot at +6.
  *
@@ -226,7 +226,7 @@ export const INSIDE: LevelSource = {
     if (z < 65.8) return x < 15 && z > 44 ? 3 : 2;
     return x < 62 ? 1 : 0;
   },
-  /** The red button in the control room. Pressing it breaks the minute that chapter four held still. */
+  /** The red button in the control room. Pressing it breaks the minute that the Minute held still. */
   artefact: A(-11, 50.6),
   button: true,
   carried: { power: 1.4, dose: 0.08 },
