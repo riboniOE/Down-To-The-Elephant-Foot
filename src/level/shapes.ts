@@ -20,6 +20,8 @@ export interface Prism {
   unseen?: boolean;
   /** Storeys of flats, which get balconies, entrances and things on the roof. */
   floors?: number;
+  /** Part of a building with rooms, which has its own squares for path-finding. */
+  house?: boolean;
   /** Part of the shelter over reactor four, which is not there on the night of the accident. */
   shelter?: boolean;
 }
