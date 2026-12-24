@@ -833,6 +833,11 @@ export class World {
       this.kills++;
       this.events.push({ type: 'monsterDead', at });
       if (m.kind === 'anchutka') burst(this, m);
+      // A volot has swallowed whatever lay in its way.
+      if (m.kind === 'volot') (['ammo', 'scrap', 'medkit'] as const).forEach((kind, i) => {
+        const { x, z } = this.terrain.move(m.x, m.z, Math.cos(i * 2.1) * 1.6, Math.sin(i * 2.1) * 1.6, 0.5, m.y);
+        this.pickups.push({ kind, x, z, y: this.terrain.floorAt(x, z), taken: false });
+      });
     } else {
       if (stagger && m.kind !== 'leshy' && m.kind !== 'volot' && !(m.kind === 'anchutka' && m.state === 'attack')) { m.state = 'stagger'; m.timer = 0.28; }
       if (!steady || this.random() < 0.12) this.events.push({ type: m.kind === 'khort' ? 'yelp' : 'monsterHurt', at });

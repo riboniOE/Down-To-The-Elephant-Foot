@@ -155,6 +155,8 @@ input { accent-color: var(--amber); }
 .touch .ammo b { font-size: 24px; } .touch .ammo span { font-size: 13px; }
 .touch #prompt { display: none; }
 .touch #radio { bottom: calc(var(--b) + 4px); width: min(520px, calc(100vw - var(--l) - var(--r) - 390px)); min-width: 220px; margin-left: -22px; padding: 7px 11px; font-size: 13px; line-height: 1.35; }
+/* Makes room for the weapon button. */
+.touch:has(#swap:not([hidden])) #radio { width: min(520px, calc(100vw - var(--l) - var(--r) - 470px)); margin-left: -62px; }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }
 .touch #introLine { font-size: 14px; }

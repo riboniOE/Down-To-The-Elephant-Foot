@@ -1,0 +1,15 @@
+import type { Beast } from './sim/beasts';
+import type { WeaponId } from './sim/weapons';
+
+/** What the suit writes in its log the first time each of these turns up. It speaks in every chapter, with or without radio. */
+export const BEAST_NOTES: Record<Beast, string> = {
+  nav: 'Navs overhead. Birds without feathers. When one stops in the air and screams, it is about to dive. Shoot, or move aside.',
+  kikimora: 'Kikimora. It keeps its distance and spits something radioactive. The throat glows before it does. Do not stand still.',
+  volot: 'Volot. Concrete in front, open sores behind. It runs in straight lines, so let it hit a wall. Then get behind it.',
+  anchutka: 'Anchutkas. Small, quick and full of gas. They burst next to you. Shoot one early and it takes its friends along.',
+};
+export const WEAPON_NOTES: Record<Exclude<WeaponId, 'gvozd'>, string> = {
+  kuvalda: 'Kuvalda, a scatter gun made of water pipe. Terrible within ten steps, a waste of scrap beyond that.',
+  groza: 'Groza, an arc thrower. Hold the trigger. The lightning finds its own way and jumps to whatever stands near.',
+  samovar: 'Samovar. It throws an anomaly in a jar. Everything nearby is pulled in and crushed, so throw it far.',
+};

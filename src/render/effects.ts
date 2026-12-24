@@ -5,7 +5,7 @@ import { glow } from './scenery';
 type P = { x: number; y: number; z: number };
 const COUNT = 260;
 /** Pieces in each jump of the lightning, and jumps that can be drawn at once. */
-const BENDS = 9, JUMPS = 5;
+const BENDS = 12, JUMPS = 5;
 
 /** Sparks, dust and tracers. Everything is a small grain from one shared pool. */
 export class Effects {
@@ -55,18 +55,19 @@ export class Effects {
 
   /** One nail, or a whole load of scrap. */
   shot(muzzle: P, to: P[]): void {
-    const a = new THREE.Vector3(muzzle.x, muzzle.y, muzzle.z), first = to.length > 1 ? 1 : 0;
+    // They begin a little ahead of the barrel, which is about to jump.
+    const from = new THREE.Vector3(muzzle.x, muzzle.y, muzzle.z), first = to.length > 1 ? 1 : 0;
     this.tracers.forEach((t, i) => {
       const end = to[i - first];
       t.visible = !!end && (first === 1 || i === 0);
       if (!t.visible) return;
-      const b = new THREE.Vector3(end.x, end.y, end.z);
+      const b = new THREE.Vector3(end.x, end.y, end.z), a = from.clone().addScaledVector(b.clone().sub(from).normalize(), Math.min(1.4, from.distanceTo(b) / 2));
       t.position.copy(a).lerp(b, 0.5);
       t.lookAt(b);
       t.scale.z = a.distanceTo(b);
     });
     this.tracerLife = 0.05;
-    this.flash(a, first ? 0xffc080 : 0xbfdcff, 45);
+    this.flash(from, first ? 0xffc080 : 0xbfdcff, 45);
   }
 
   flash(at: P, color: number, strength: number): void {
@@ -81,13 +82,13 @@ export class Effects {
     p.array.fill(0);
     let v = 0;
     for (let i = 1; i < path.length && i <= JUMPS; i++) {
-      const a = new THREE.Vector3(path[i - 1].x, path[i - 1].y, path[i - 1].z), b = new THREE.Vector3(path[i].x, path[i].y, path[i].z), stray = Math.min(0.5, a.distanceTo(b) * 0.09);
+      const a = new THREE.Vector3(path[i - 1].x, path[i - 1].y, path[i - 1].z), b = new THREE.Vector3(path[i].x, path[i].y, path[i].z), stray = Math.min(0.5, a.distanceTo(b) * 0.07);
       let last = a;
       for (let k = 1; k <= BENDS; k++) {
         const at = a.clone().lerp(b, k / BENDS);
         if (k < BENDS) at.add(new THREE.Vector3().randomDirection().multiplyScalar(stray * Math.random()));
         // About as wide on the screen near and far.
-        const side = at.clone().sub(last).cross(at.clone().sub(eye)).normalize().multiplyScalar(0.006 + 0.0022 * at.distanceTo(eye));
+        const side = at.clone().sub(last).cross(at.clone().sub(eye)).normalize().multiplyScalar(0.002 + 0.0016 * at.distanceTo(eye));
         for (const [q, s] of [[last, 1], [last, -1], [at, 1], [at, 1], [last, -1], [at, -1]] as const) p.setXYZ(v++, q.x + side.x * s, q.y + side.y * s, q.z + side.z * s);
         last = at;
       }

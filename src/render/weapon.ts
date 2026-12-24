@@ -208,10 +208,12 @@ export class WeaponView {
   }
 
   shot(): void { this.recoil = 1; }
-  /** The end of the barrel in the world, seen from `camera`. */
+  /** A place in the world that `camera` sees exactly where the end of the barrel is drawn. */
   muzzle(camera: THREE.Camera): THREE.Vector3 {
     const [x, y, z] = this.shown === 'gvozd' ? [0, 0.03, -1.2] : this.others[this.shown].muzzle;
-    return new THREE.Vector3(0.3 + x * 0.62, -0.25 + y * 0.62, -0.82 + z * 0.62).applyQuaternion(camera.quaternion).add(camera.position);
+    this.gun.updateWorldMatrix(true, false);
+    const seen = this.gun.localToWorld(new THREE.Vector3(x, y, z)).project(this.camera).setZ(0.5).unproject(camera);
+    return seen.sub(camera.position).setLength(1.3).add(camera.position);
   }
   thrown(): void { this.throwing = 1; }
 

@@ -14,6 +14,7 @@ import { Post } from './render/post';
 import { RELIC, buildArtefact, buildDoor, buildPickup, buildScenery, glow, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
 import { WeaponView } from './render/weapon';
+import { BEAST_NOTES, WEAPON_NOTES } from './bestiary';
 import { isBeast } from './sim/beasts';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
@@ -180,11 +181,8 @@ export class Game {
     this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
     this.artefact.add(this.artefactLight);
     scene.add(this.door, this.artefact);
-    this.pickups = w.pickups.map((p) => {
-      const g = buildPickup(p.kind);
-      scene.add(g);
-      return g;
-    });
+    this.pickups = [];
+    w.pickups.forEach((_, i) => this.pickup(i));
     this.anomalies = w.anomalies.map((a) => {
       const view = new AnomalyView(a, w.terrain.floorAt(a.x, a.z));
       scene.add(view.root);
@@ -198,6 +196,12 @@ export class Game {
     this.renderer.compile(scene, this.camera);
     this.renderer.compile(this.weapon.scene, this.weapon.camera);
     this.renderer.setRenderTarget(null);
+  }
+
+  /** Things to pick up can also turn up later, where something big has died. */
+  private pickup(i: number): THREE.Group {
+    if (!this.pickups[i]) this.scene.add((this.pickups[i] = buildPickup(this.world.pickups[i].kind)));
+    return this.pickups[i];
   }
 
   private creature({ id, kind }: World['monsters'][number]): Creature {
@@ -254,6 +258,7 @@ export class Game {
         if (beat.hush) this.hud.hush();
         this.hud.say(beat.lines, beat.id !== 'start');
       }
+      for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
       this.sound.update(w, w.dose, w.interference);
@@ -262,6 +267,13 @@ export class Game {
       if (this.level.inside) this.indoors(dt);
     }
     this.draw(dt);
+  }
+
+  /** The suit explains something new, once. */
+  private log(id: string, text: string): void {
+    if (this.played.has(id)) return;
+    this.played.add(id);
+    this.hud.say([{ who: 'SUIT', clear: true, text }], true);
   }
 
   /** Rushing air on the way down, and water that drips in the lower rooms. */
@@ -428,7 +440,7 @@ export class Game {
       case 'creak': s.creak(e.at); break;
       case 'monsterHurt': s.monsterHurt(e.at); break;
       case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
-      case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); break;
+      case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); if (e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
       case 'note': {
         const note = this.level.source.notes[e.index];
         s.pickup();
@@ -482,7 +494,7 @@ export class Game {
       seen.add(p.id);
       let view = this.thrown.get(p.id);
       if (!view) {
-        view = { root: new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 2), glow(0x9adf20, 1.3)) };
+        view = { root: new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 2), glow(0x7ab818, 0.9)) };
         this.thrown.set(p.id, view);
         this.scene.add(view.root);
       }
@@ -581,7 +593,7 @@ export class Game {
       this.anomalies[i].root.visible = w.distance(a) < SEEN && !away(a);
     });
     w.pickups.forEach((p, i) => {
-      const g = this.pickups[i];
+      const g = this.pickup(i);
       g.visible = !p.taken && !away(p);
       g.position.set(p.x, p.y + 1 + Math.sin(t * 2 + i) * 0.08, p.z);
       g.rotation.y = t * 1.2;

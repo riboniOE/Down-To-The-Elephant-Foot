@@ -9,13 +9,13 @@ export const isBeast = (kind: Monster['kind']): kind is Beast => (BEASTS as stri
 export const BODY: Record<Beast, { hp: number; height: number; radius: number; head: number }> = {
   nav: { hp: 40, height: 1.1, radius: 0.75, head: 0 },
   kikimora: { hp: 84, height: 1.75, radius: 0.6, head: 0.5 },
-  volot: { hp: 620, height: 3.3, radius: 1.05, head: 0 },
+  volot: { hp: 480, height: 3.3, radius: 1.05, head: 0 },
   anchutka: { hp: 26, height: 0.95, radius: 0.42, head: 0 },
 };
 
 export const NAV = { speed: 9, dive: 15, ring: 10, high: 6.5, windup: 0.55, dash: 1.5, damage: 13 };
 export const KIKIMORA = { speed: 5.4, near: 7, far: 15, windup: 0.65, spit: 15, damage: 13, rads: 5 };
-export const VOLOT = { speed: 3.1, charge: 13, windup: 1, run: 1.7, stun: 2.6, damage: 40, plate: 0.4, sore: 1.7 };
+export const VOLOT = { speed: 3.1, charge: 13, windup: 1, run: 1.7, stun: 2.6, damage: 40, plate: 0.5, sore: 1.7 };
 export const ANCHUTKA = { speed: 7.8, fuse: 0.55, blast: 3, damage: 24 };
 
 /** Something a kikimora has spat. */

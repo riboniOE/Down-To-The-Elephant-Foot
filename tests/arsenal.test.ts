@@ -184,6 +184,12 @@ describe('volot', () => {
     expect(back).toBeCloseTo(ARMS.gvozd.damage * VOLOT.sore);
   });
 
+  it('leaves ammunition and a medkit behind', () => {
+    const w = arena(), m = ahead(w, 'volot', 10);
+    w.damageMonster(m, 999, false);
+    expect(w.pickups.map((p) => p.kind).sort()).toEqual(['ammo', 'medkit', 'scrap']);
+  });
+
   it('runs down someone who stands still, and past someone who steps aside', () => {
     const still = arena();
     ahead(still, 'volot', 12);

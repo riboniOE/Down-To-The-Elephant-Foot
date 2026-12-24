@@ -22,8 +22,8 @@ const paints = () => ({
   steel: worn(0x34383b), dark: worn(0x17181a, { rough: 0.5, rust: 0.12 }), rusty: worn(0x3a3230, { rough: 0.6, rust: 0.9 }),
   brass: worn(0x5e4822, { metal: 1, rough: 0.42, under: 0x8a7040, rust: 0.25 }), copper: worn(0xa85a2c, { metal: 1, rough: 0.34, under: 0xe0965c, rust: 0.1 }),
   wood: worn(0x6e3a1c, { metal: 0, rough: 0.5, under: 0x9c6a3e, wear: 0.6, rust: 0, grain: 1 }), rubber: worn(0x131313, { metal: 0, rough: 0.75, under: 0x2c2a28, wear: 0.4, rust: 0 }),
-  yellow: worn(0x6e4a08, { metal: 0.1, rough: 0.6, rust: 0.55 }), red: worn(0x7a1d14, { metal: 0, rough: 0.55, under: 0x3a1a14, wear: 0.4, rust: 0 }),
-  china: worn(0x6b665a, { metal: 0, rough: 0.28, under: 0x9a958a, wear: 0.25, rust: 0.15 }),
+  yellow: worn(0x54420c, { metal: 0.1, rough: 0.6, rust: 0.7 }), red: worn(0x7a1d14, { metal: 0, rough: 0.55, under: 0x3a1a14, wear: 0.4, rust: 0 }),
+  china: worn(0x6b665a, { metal: 0, rough: 0.28, under: 0x9a958a, wear: 0, rust: 0.15 }),
 });
 type Paints = ReturnType<typeof paints>;
 
@@ -44,8 +44,9 @@ function flash(color: number, size: number): THREE.Mesh<THREE.BufferGeometry, TH
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.4), side: THREE.DoubleSide, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.1), side: THREE.DoubleSide, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
   const m = new THREE.Mesh(g, material);
+  m.add(new THREE.Mesh(new THREE.SphereGeometry(size * 0.26, 20, 14).scale(1, 1, 1.9), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0c8).multiplyScalar(1.8), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
   m.visible = false;
   return m;
 }
@@ -59,6 +60,11 @@ export function kuvalda(): Gun {
   b.lathe(m.dark, [0, 0.03, -0.215], [0, 0.03, -0.265], [[0, 0], [0, 0.1], [0.2, 0.11], [0.8, 0.11], [1, 0.1], [1, 0]], 36);
   for (const [x, y] of [[0.075, 0.1], [-0.075, 0.1], [0.075, -0.04], [-0.075, -0.04]]) b.tube(m.brass, [x, y, -0.26], [x, y, -0.275], 0.013, 6);
   handle(b, m);
+  for (const k of [-1, 1]) {
+    for (const [y, z] of [[0.125, 0.16], [0.125, -0.02], [0.125, -0.2], [0.07, 0.285], [-0.05, 0.25], [-0.06, 0.09]]) b.tube(m.brass, [k * 0.04, y, z], [k * 0.05, y, z], 0.0095, 14);
+    b.plate(m.rusty, [[0.1, 0.085], [0.1, 0.108], [0.215, 0.108], [0.265, 0.07], [0.262, 0.055], [0.205, 0.088]], 0.01, k * 0.045, 0.003);
+  }
+  for (let i = 0; i < 9; i++) b.block(m.dark, [0.05, 0.01, 0.01], [0, 0.152, 0.15 - i * 0.034], undefined, 0.003);
   // The pipe, with weld seams, a flange, and a mouth that somebody has beaten open.
   b.lathe(m.rusty, [0, 0.055, -0.26], [0, 0.055, -0.95], [[0, 0.05], [0, 0.078], [0.03, 0.08], [0.035, 0.068], [0.5, 0.066], [0.505, 0.072], [0.53, 0.072], [0.535, 0.066], [0.86, 0.066], [0.9, 0.07], [1, 0.098], [1.0, 0.09], [0.94, 0.056], [0.7, 0.054]], 40);
   for (const z of [-0.62, -0.84]) {
@@ -95,8 +101,8 @@ export function kuvalda(): Gun {
   }
   drum.add(d.done());
   drum.position.set(0, 0.025, -0.075);
-  const star = flash(0xffb050, 0.34);
-  star.position.set(0, 0.055, -0.98);
+  const star = flash(0xff8a30, 0.3);
+  star.position.set(0, 0.055, -1.03);
   root.add(drum, star);
   let turn = 0;
   return {
@@ -118,13 +124,19 @@ export function groza(): Gun {
   const root = new THREE.Group(), m = paints(), b = new Bench();
   b.plate(m.yellow, [[-0.16, -0.075], [-0.16, 0.05], [-0.1, 0.075], [0.24, 0.075], [0.32, 0.03], [0.32, -0.05], [0.26, -0.08]], 0.115, 0, 0.012);
   handle(b, m);
+  // Iron corners, seams and rivets hold the box together.
+  b.plate(m.steel, [[0.2, -0.084], [0.2, 0.081], [0.247, 0.081], [0.328, 0.034], [0.328, -0.054], [0.264, -0.088]], 0.122, 0, 0.006);
+  b.plate(m.steel, [[-0.166, -0.08], [-0.166, 0.054], [-0.128, 0.071], [-0.128, -0.08]], 0.122, 0, 0.006);
+  b.block(m.dark, [0.119, 0.006, 0.33], [0, -0.03, 0.035], undefined, 0.002);
+  for (const [y, z] of [[0.055, 0.225], [0, 0.225], [-0.06, 0.225], [0.03, 0.29], [-0.03, 0.29], [0.035, -0.147], [-0.01, -0.147], [-0.06, -0.147]]) for (const k of [-1, 1]) b.tube(m.brass, [k * 0.06, y, z], [k * 0.0665, y, z], 0.0075, 12);
+  for (let i = 0; i < 6; i++) b.block(m.dark, [0.075, 0.012, 0.012], [0, 0.078, 0.17 - i * 0.03], undefined, 0.003);
   // Vents, a gauge and the cable from the pack.
-  for (let i = 0; i < 5; i++) b.block(m.dark, [0.004, 0.05, 0.012], [-0.058, 0.02, 0.24 - i * 0.026], [0.25, 0, 0], 0.002);
+  for (let i = 0; i < 5; i++) b.block(m.dark, [0.004, 0.05, 0.012], [-0.058, 0.025, 0.17 - i * 0.022], [0.25, 0, 0], 0.002);
   b.lathe(m.brass, [-0.05, 0.022, 0.02], [-0.078, 0.022, 0.02], [[0, 0.042], [0.8, 0.042], [1, 0.038], [1, 0.032], [0.85, 0.031]], 30);
   b.cable(m.rubber, [[-0.03, -0.03, 0.31], [-0.05, -0.05, 0.4], [-0.09, -0.16, 0.46], [-0.12, -0.36, 0.52]], 0.017);
   b.cable(m.red, [[-0.055, 0.05, 0.1], [-0.1, 0.1, 0.02], [-0.095, 0.105, -0.12], [-0.055, 0.1, -0.2]], 0.009);
   b.cable(m.rubber, [[0.055, 0.05, 0.1], [0.1, 0.1, 0.0], [0.095, 0.105, -0.12], [0.055, 0.1, -0.2]], 0.009);
-  b.block(m.steel, [0.05, 0.03, 0.12], [0, 0.09, 0.14], undefined, 0.008);
+  b.cable(m.steel, [[0, 0.075, 0.2], [0, 0.125, 0.17], [0, 0.13, 0.08], [0, 0.125, -0.01], [0, 0.075, -0.04]], 0.011);
   // The sleeve for the hand, below the glass.
   b.lathe(m.rubber, [0, -0.045, -0.29], [0, -0.045, -0.6], [[0, 0], [0, 0.045], [0.04, 0.056], [0.95, 0.056], [1, 0.045], [1, 0]], 30);
   // Porcelain insulators, stacked as on a pylon.
@@ -146,7 +158,7 @@ export function groza(): Gun {
   }
   root.add(b.done());
 
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.31, 32, 1, true).rotateX(Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x9ac8e8, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0, side: THREE.DoubleSide, depthWrite: false }));
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.31, 32, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x20405c, transparent: true, opacity: 0.3, roughness: 0.2, metalness: 0, envMapIntensity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
   glass.position.set(0, 0.055, -0.45);
   glass.renderOrder = 1;
   const core = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.31, 12).rotateX(Math.PI / 2), glow(0x6ab8ff));
@@ -247,7 +259,7 @@ export function jarModel(): { root: THREE.Group; update(time: number): void } {
   b.lathe(rubber, [0, 0.102, 0], [0, 0.112, 0], [[0, 0.03], [0, 0.056], [1, 0.056], [1, 0.03]], 28);
   root.add(b.done());
   const glass = new THREE.Mesh(new THREE.LatheGeometry([[0, -0.13], [0.06, -0.13], [0.076, -0.118], [0.078, 0.06], [0.07, 0.085], [0.052, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 32),
-    new THREE.MeshPhysicalMaterial({ color: 0xbfe0d8, transparent: true, opacity: 0.25, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }));
+    new THREE.MeshStandardMaterial({ color: 0x24463c, transparent: true, opacity: 0.3, roughness: 0.22, metalness: 0, envMapIntensity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
   glass.renderOrder = 2;
   const heart = new THREE.Mesh(new THREE.IcosahedronGeometry(0.022, 2), glow(0xe8d8ff, 1.8));
   const rings = [0, 1, 2].map((i) => {
