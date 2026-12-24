@@ -67,6 +67,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The same for chapter two | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
 | The same for chapter three, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
 | Rooms, stairs, lamps, wreckage, creatures and items of chapter four | `src/level/inside.ts` |
+| What the night shift says, and the exit signs | `GHOSTS` and `EXITS` in `src/level/inside.ts` |
 | How that plan becomes walls and floors | `src/level/rooms.ts` |
 | What the inside of the plant looks like | `src/render/inside.ts`, `src/render/insideTextures.ts` |
 | Which chapters there are, and their order | `src/chapters.ts` |

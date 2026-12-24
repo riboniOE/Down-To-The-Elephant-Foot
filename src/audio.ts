@@ -266,6 +266,14 @@ export class Sound {
     this.tone('sine', 90, 30, 0.5, 1, at, 2.1);
   }
   artefact(): void { [262, 311, 392, 523, 622].forEach((f, i) => this.tone('sine', f, f * 1.003, 2.4, 0.16, undefined, i * 0.13)); }
+  /** Someone far away in time, talking: a few soft syllables. */
+  murmur(at: P): void {
+    for (let i = 0; i < 7; i++) {
+      const f = 150 + Math.random() * 60, t = i * 0.16 + Math.random() * 0.05;
+      this.tone('triangle', f, f * 0.9, 0.14, 0.13, at, t);
+      this.burst('bandpass', 700 + Math.random() * 900, 600, 0.13, 0.16, at, t, 5);
+    }
+  }
   radio(): void { this.burst('bandpass', 1900, 2600, 0.12, 0.16, undefined, 0, 2); this.tone('square', 1250, 1250, 0.05, 0.04, undefined, 0.1); }
   detector(closeness: number): void { this.tone('sine', 640 + closeness * 700, 640 + closeness * 700, 0.07, 0.09); }
   end(won: boolean): void { (won ? [196, 233, 294, 349] : [110, 104, 98, 55]).forEach((f, i) => this.tone('triangle', f, f, 2.6, 0.25, undefined, i * 0.4)); }

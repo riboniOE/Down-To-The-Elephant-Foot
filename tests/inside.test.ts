@@ -31,7 +31,7 @@ describe('the inside of the plant', () => {
     // Each floor is reached from where the ladder or the hole ends.
     const ways = [at(source.start.at), ...PLAN.links.map((l) => at(l.to))].map((p) => w.terrain.distancesTo(p.x, p.z));
     const spots = [...INSIDE.hagAmbush!, ...INSIDE.way!, ...PLAN.links.map((l) => l.to), PLAN.finale.give, PLAN.finale.keep, PLAN.deeper[1]].map(at);
-    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
+    for (const p of [...w.pickups, ...w.notes, ...w.ghosts, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
       const name = `${(p as { kind?: string }).kind ?? ''} ${p.x}, ${p.z}`;
       if (!level.inside!.roomAt(p.x, p.z)) bad.push(`${name} is in no room`);
       if (w.terrain.isBlocked(p.x, p.z) || level.posts.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.2)) bad.push(`${name} is in a wall`);
@@ -135,6 +135,71 @@ describe('the vodyanoy', () => {
   });
 });
 
+describe('the night shift', () => {
+  const beside = () => { const w = quiet(), g = w.ghosts[0]; put(w, g.x + 2, g.z + 1); return w; };
+  it('speaks once by itself, and again whenever it is asked', () => {
+    const w = beside();
+    expect(run(w, 20).filter((e) => e === 'talk')).toHaveLength(1);
+    expect(w.usable).toBe('talk');
+    expect(run(w, DT, { use: true })).toContain('talk');
+    run(w, 3);
+    expect(run(w, DT, { use: true })).toContain('talk');
+  });
+  it('remembers whom it has met after a checkpoint', () => {
+    const w = beside();
+    run(w, 1);
+    const [x, z] = INSIDE.way![0];
+    put(w, x, z + 3);
+    run(w, 1);
+    put(w, 50, 63);
+    run(w, 1);
+    const again = makeWorld();
+    again.load(w.saved!);
+    expect(again.ghosts[0].met).toBe(true);
+  });
+  it('shows lights to someone who does not find the way', () => {
+    const w = quiet();
+    expect(run(w, 14)).not.toContain('lost');
+    expect(run(w, 3)).toContain('lost');
+    expect(w.way().length).toBeGreaterThan(3);
+  });
+});
+
+describe('every room', () => {
+  it('can be left by walking where the compass points, with the use button alone', () => {
+    // As a thumb on a phone would play it: forward, look, and one button.
+    const w = makeWorld();
+    w.monsters.length = w.anomalies.length = 0;
+    const been = new Set<string>();
+    let t = 0;
+    for (; t < 600 && w.reached < 8; t += DT) {
+      w.monsters.length = 0;
+      w.suit.rads = 0;
+      const { guide } = w, pit = PLAN.links.find((l) => l.kind === 'drop' && w.distance(at(l.at)) < l.r + 2.2 && w.distance(w.goal) < 2.6), to = pit ? at(pit.at) : guide;
+      w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1, use: w.usable === 'artefact' || w.usable === 'climb' });
+      const r = level.inside!.roomAt(w.x, w.z);
+      if (r) been.add(r.at.join());
+    }
+    expect(w.reached, `stuck at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).toBe(8);
+    expect(been.size).toBeGreaterThan(28);
+  }, 30_000);
+  it('has a way on from wherever the player wanders', () => {
+    const bad: string[] = [], ways = [...INSIDE.way!, INSIDE.artefact, ...PLAN.deeper, PLAN.finale.give].map(([x, z]) => makeWorld().terrain.distancesTo(x, z));
+    level.inside!.rooms.forEach((r, n) => {
+      const [x, z] = [(r.at[0] + r.at[2]) / 2, (r.at[1] + r.at[3]) / 2], w = broken();
+      run(w, 3);
+      if (w.terrain.isBlocked(x, z) || level.inside!.isPit(x, z)) return;
+      put(w, x, z);
+      for (let i = 0; i < 12 && !w.ride; i++) {
+        w.suit.health = w.suit.power = 100; w.suit.rads = 0;
+        run(w, 1.5, { forward: 1, yaw: (i * 2.4 + n) % 6.28 });
+        if (!w.ride && !ways.some((d) => w.terrain.nextStep(w.x, w.z, d))) bad.push(`${w.x.toFixed(1)}, ${w.z.toFixed(1)}`);
+      }
+    });
+    expect(bad).toEqual([]);
+  }, 30_000);
+});
+
 describe('the fourth chapter', () => {
   const play = (ending: 'give' | 'keep') => {
     const w = makeWorld();
@@ -156,8 +221,6 @@ describe('the fourth chapter', () => {
     const ride = () => { expect(w.ride).not.toBeNull(); for (let i = 0; i < 600 && w.ride; i++) tick({}); expect(w.ride).toBeNull(); };
     for (const stop of INSIDE.way!) walkTo(at(stop), 1);
     walkTo(w.artefact, 0.8);
-    tick({ use: true });
-    walkTo({ x: w.door.x + 1.8, z: w.door.z }, 0.5);
     tick({ use: true });
     expect(w.door.opening).toBe(true);
     for (let i = 0; i < 150; i++) tick({});

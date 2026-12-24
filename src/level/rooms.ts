@@ -38,10 +38,24 @@ export interface Lamp {
 
 export type PropKind =
   | 'turbine' | 'rubble' | 'slab' | 'pillar' | 'cabinet' | 'desk' | 'panel' | 'console' | 'lid' | 'crane' | 'plate' | 'pipes' | 'valve'
-  | 'lava' | 'foot' | 'ladder' | 'person' | 'truss' | 'cables' | 'button' | 'fire' | 'stream';
+  | 'lava' | 'foot' | 'ladder' | 'truss' | 'cables' | 'button' | 'fire' | 'stream';
 export interface Prop { kind: PropKind; at: Spot; turn?: number; size?: number; /** Height above the floor. */ up?: number }
 
+/** One of the night shift, a figure of light. Speaks to whoever comes near, and shows the way to whoever asks. */
+export interface Ghost {
+  at: Spot;
+  turn: number;
+  /** Said once, when the player first comes near. */
+  hail: string;
+  /** Said every time the player asks, while the ghost points at `to`. */
+  hint: string;
+  to: Spot;
+  /** The same once the button has been pressed, for those who stand near it. */
+  after?: { hint: string; to: Spot };
+}
+
 export interface InsidePlan {
+  ghosts: Ghost[];
   storeys: Storey[];
   links: Link[];
   lamps: Lamp[];
@@ -50,6 +64,8 @@ export interface InsidePlan {
   shaft: { at: Spot; r: number; gap: number; open: number };
   /** Where to go once the button is pressed and the door is open, one place for each checkpoint. */
   deeper: Spot[];
+  /** Lit signs over the ways out. `post` stands on the floor and is read from both sides, `dark` has a black doorway under it. */
+  exits: { at: Spot; y: number; turn: number; arrow: string; post?: boolean; dark?: boolean }[];
   /** The two ways the story can end. */
   finale: { give: Spot; keep: Spot };
 }

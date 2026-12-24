@@ -314,12 +314,12 @@ const INSIDE_BEATS: Beat[] = [
     when: (w) => w.artefact.taken,
     lines: [
       { who: 'VERA', text: 'They pressed it too. It was the right thing to do. The reactor was built so that it could not help them.' },
-      { who: 'SUIT', text: 'The Minute has a crack. Night and day will change places. The lock of the west door is open.' },
+      { who: 'SUIT', text: 'The Minute has a crack. Night and day will change places. The west door is open, on your left.' },
     ],
   },
   {
     id: 'ladder',
-    when: (w) => w.door.opening && w.reached < 5,
+    when: (w) => w.artefact.taken && w.reached < 5 && w.x < -25,
     lines: [{ who: 'THE VOICE', clear: true, text: 'Climb. You have to look into it once, before you go under it. Everyone does.' }],
   },
   {
@@ -375,9 +375,8 @@ export const INSIDE_STORY: Story = {
   beats: INSIDE_BEATS,
   objective: (w) => {
     if (!w.artefact.taken) return ['Cross the turbine hall to the steel stairs', 'Climb the stairs to the golden corridor', 'Go west along the corridor, to Control Room 4', 'Press AZ-5, the red button'][Math.min(3, w.reached)];
-    if (!w.door.opening) return 'Leave through the west door of the control room';
-    return ['Follow the passage to the ladder', 'Go round the shaft to the gap in the railing, and drop', 'Follow the hardened melt to the hole in the floor',
-      'Find room 217/2. Walk quietly', 'Give the stones to the Foot, or keep them and take the stairs'][Math.max(0, Math.min(4, w.reached - 4))];
+    return [w.x > -25 ? 'Leave through the open west door, under the green sign' : 'Follow the passage to the ladder', 'Go round the shaft to the gap in the railing, and jump in', 'Follow the hardened melt to the hole in the floor',
+      'Find room 217/2. Walk quietly', 'The way ends here. Give the stones to the Foot, or keep them and take the stairs'][Math.max(0, Math.min(4, w.reached - 4))];
   },
   ending: '',
   endings: {
