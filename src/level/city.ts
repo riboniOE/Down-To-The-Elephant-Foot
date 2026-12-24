@@ -3,6 +3,7 @@ import { Ground, STREET, rolling, type Bank, type Box, type Heights } from './gr
 import { buildBridge, buildSpan, type Bridge } from './bridge';
 import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
+import type { ActKind } from '../sim/act';
 import type { Beast } from '../sim/beasts';
 import type { Device, Lift } from '../sim/devices';
 import type { WeaponId } from '../sim/weapons';
@@ -159,6 +160,8 @@ export interface LevelSource {
   night?: NightPlan;
   /** The chapter takes place indoors, on this plan. */
   inside?: InsidePlan;
+  /** Rules of its own, from sim/act.ts. */
+  act?: ActKind;
   /** Things to do one after another, in place of an artefact and a door. */
   tasks?: TaskPlan;
   /** How far the plan is turned against the real north, in radians, so that the compass still tells the truth. */

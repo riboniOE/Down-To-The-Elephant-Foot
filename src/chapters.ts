@@ -3,6 +3,9 @@ import { PRIPYAT } from './level/pripyat';
 import { PRIPYAT_MAP } from './level/pripyatMap';
 import { PLANT } from './level/plant';
 import plantMap from './level/plant-map.json';
+import { DEFENCE } from './level/defence';
+import { DOME } from './level/dome';
+import { END } from './level/end';
 import { INSIDE, NO_MAP } from './level/inside';
 import { ROAD } from './level/road';
 import { ROAD_MAP } from './level/roadMap';
@@ -20,10 +23,13 @@ import walkMap from './level/walk-map.json';
 import { DUGA_STORY, PIPE_STORY } from './story/duga';
 import { FIVE_STORY, WALK_STORY } from './story/five';
 import { CITY_STORY, INSIDE_STORY, PLANT_STORY, ROAD_STORY, SEWER_STORY, type Story } from './story';
+import { DEFENCE_STORY } from './story/defence';
+import { DOME_STORY } from './story/dome';
+import { END_STORY } from './story/end';
 
 export interface Chapter {
   /** Never changes, because browsers remember it. */
-  id: 'city' | 'jupiter' | 'sewer' | 'yaniv' | 'road' | 'pipe' | 'duga' | 'five' | 'walk' | 'plant' | 'inside';
+  id: 'city' | 'jupiter' | 'sewer' | 'yaniv' | 'road' | 'pipe' | 'duga' | 'five' | 'walk' | 'plant' | 'inside' | 'defence' | 'dome' | 'end';
   /** "Chapter II: Under the City". The number comes from the place in the list below. */
   title: string;
   source: LevelSource;
@@ -35,6 +41,10 @@ export interface Chapter {
   flows?: boolean;
   /** The second half of the chapter before it, and shares its number. */
   goesOn?: boolean;
+  /** Where the story goes on after a choice, if not in the next chapter of the list. */
+  leads?: { give: Chapter['id']; keep: Chapter['id'] };
+  /** The story ends here. */
+  last?: boolean;
 }
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -51,9 +61,23 @@ export const CHAPTERS: Chapter[] = ([
   { id: 'five', source: FIVE, map: NO_MAP, story: FIVE_STORY, flows: true },
   { id: 'walk', source: WALK, map: walkMap as MapData, story: WALK_STORY, flows: true, goesOn: true },
   { id: 'plant', source: PLANT, map: plantMap as MapData, story: PLANT_STORY, flows: true },
-  { id: 'inside', source: INSIDE, map: NO_MAP, story: INSIDE_STORY },
-] satisfies Omit<Chapter, 'title'>[]).map((c: Omit<Chapter, 'title'>, i, all: Omit<Chapter, 'title'>[]) =>
-  ({ ...c, title: `Chapter ${ROMAN[i - all.slice(0, i + 1).filter((o) => o.goesOn).length]}: ${c.source.name}` }));
+  { id: 'inside', source: INSIDE, map: NO_MAP, story: INSIDE_STORY, flows: true, leads: { give: 'defence', keep: 'end' } },
+  { id: 'defence', source: DEFENCE, map: NO_MAP, story: DEFENCE_STORY, flows: true },
+  { id: 'dome', source: DOME, map: NO_MAP, story: DOME_STORY, last: true },
+  { id: 'end', source: END, map: NO_MAP, story: END_STORY, last: true },
+] satisfies Omit<Chapter, 'title'>[]).map((c: Omit<Chapter, 'title'>, i, all: Omit<Chapter, 'title'>[]) => {
+  // Two chapters have the same number, because only one of them is ever played.
+  const n = c.id === 'end' ? all.findIndex((o) => o.id === 'defence') : i;
+  return { ...c, title: `Chapter ${ROMAN[n - all.slice(0, n + 1).filter((o) => o.goesOn).length]}: ${c.source.name}` };
+});
+
+/** The chapter that comes after this one, or -1 at the end of the story. */
+export function after(index: number, ending: 'give' | 'keep' | null): number {
+  const { leads, last } = CHAPTERS[index];
+  if (last) return -1;
+  if (leads) return CHAPTERS.findIndex((c) => c.id === leads[ending ?? 'give']);
+  return index + 1 < CHAPTERS.length ? index + 1 : -1;
+}
 
 /** Until the sewers were built, only the number of the chapter was remembered. */
 const NUMBERS: (Chapter['id'])[] = ['city', 'road', 'plant', 'inside'];

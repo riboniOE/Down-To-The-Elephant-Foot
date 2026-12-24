@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAPTERS, remembered } from '../src/chapters';
+import { CHAPTERS, after, remembered } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { SEWER, SEWER_PLAN as PLAN } from '../src/level/sewer';
 import { CLIMB_CUES, DOWN, RIM, UP, climbDown, climbUp, lidAt, manhole } from '../src/sim/climb';
@@ -167,8 +167,17 @@ describe('the chapters', () => {
   });
 
   it('are numbered in the order they are played', () => {
-    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Jupiter Factory', 'Chapter III: Under the City', 'Chapter IV: Yaniv Station', 'Chapter V: The Red Forest', 'Chapter VI: Block Four', 'Chapter VII: The Foot']);
+    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Jupiter Factory', 'Chapter III: Under the City', 'Chapter IV: Yaniv Station', 'Chapter V: The Red Forest', 'Chapter VI: Ten Kilometres of Pipe', 'Chapter VI: The Duga Radar', 'Chapter VII: Reactor Five', 'Chapter VII: The Walk to Block Four', 'Chapter VIII: Block Four', 'Chapter IX: The Foot', 'Chapter X: The Last Defence', 'Chapter XI: Closing the Sarcophagus', 'Chapter X: The End of the World']);
     expect(new Set(CHAPTERS.map((c) => c.id)).size).toBe(CHAPTERS.length);
+  });
+
+  it('go on after the Foot with what the player chose, and end there', () => {
+    const at = (id: string) => CHAPTERS.findIndex((c) => c.id === id);
+    expect(after(at('plant'), null)).toBe(at('inside'));
+    expect(after(at('inside'), 'give')).toBe(at('defence'));
+    expect(after(at('inside'), 'keep')).toBe(at('end'));
+    expect(after(at('defence'), null)).toBe(at('dome'));
+    expect([after(at('dome'), null), after(at('end'), null)]).toEqual([-1, -1]);
   });
 
   it('carry the weapons on, and never take any away', () => {

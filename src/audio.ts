@@ -448,6 +448,42 @@ export class Sound {
   /** One knock of the great antenna. */
   tap(loud: number): void { this.burst('bandpass', 1500, 380, 0.035, loud, undefined, 0, 1.4); this.tone('square', 190, 80, 0.03, loud * 0.35); }
   radio(): void { this.burst('bandpass', 1900, 2600, 0.12, 0.16, undefined, 0, 2); this.tone('square', 1250, 1250, 0.05, 0.04, undefined, 0.1); }
+  /** Sounds of the last chapters, by the name of what happened. */
+  act(name: string, at?: P): void {
+    const steel = (f: number, level: number, delay = 0) => { this.tone('triangle', f, f * 0.98, 1.1, level, at, delay); this.tone('sine', f * 2.76, f * 2.7, 0.7, level * 0.5, at, delay); this.burst('bandpass', f * 4, f * 2, 0.09, level * 1.6, at, delay, 3); };
+    switch (name) {
+      case 'bang': [0, 0.9, 1.7].forEach((d) => steel(74, 0.8, d)); break;
+      case 'answer': case 'static': this.burst('highpass', 1600, 3400, 1.3, 0.6); for (let i = 0; i < 9; i++) this.burst('bandpass', 900 + Math.random() * 3000, 800, 0.07, 0.5, undefined, i * 0.13, 6); break;
+      case 'scream': this.tone('sawtooth', 420, 1500, 0.35, 0.3); this.tone('sawtooth', 1500, 240, 1, 0.32, undefined, 0.3); this.tone('square', 1540, 260, 0.9, 0.1, undefined, 0.32); this.burst('bandpass', 2600, 900, 1.2, 0.6, undefined, 0.1, 4); break;
+      case 'leap': this.burst('bandpass', 380, 1700, 0.3, 0.5); break;
+      case 'land': [0, 0.25, 0.4].forEach((d) => this.burst('lowpass', 900, 90, 0.3, 0.9, at, d)); this.radio(); break;
+      case 'robbed': this.burst('highpass', 3800, 1500, 0.16, 0.8, at); this.tone('triangle', 2600, 1100, 0.14, 0.3, at); break;
+      case 'panic': this.tone('sawtooth', 300, 520, 0.18, 0.4, at); this.tone('sawtooth', 520, 260, 0.4, 0.4, at, 0.16); break;
+      case 'tear': this.burst('bandpass', 1400, 2600, 0.7, 0.5, undefined, 0, 6); break;
+      case 'torn': steel(190, 0.5); this.burst('lowpass', 1500, 100, 0.4, 0.9); break;
+      case 'blast': case 'outside': this.explosion(); break;
+      case 'rocket': this.burst('bandpass', 600, 2600, 0.7, 0.8); this.explosion(); [0.6, 1.1, 1.8, 2.7].forEach((d) => { this.tone('sawtooth', 210 + d * 40, 60, 1.3, 0.22, undefined, d); this.burst('bandpass', 1100, 300, 1.2, 0.5, undefined, d, 7); }); break;
+      case 'crane': this.mains(at ?? { x: 0, z: 0 }); break;
+      case 'hook': steel(260, 0.35); break;
+      case 'rivet': for (let i = 0; i < 9; i++) { this.burst('bandpass', 1900, 900, 0.05, 0.6, undefined, i * 0.11, 3); this.tone('square', 150, 90, 0.05, 0.22, undefined, i * 0.11); } break;
+      case 'plate': steel(88, 0.9); this.burst('lowpass', 1300, 60, 0.6, 1); break;
+      case 'bolt': [0, 0.14, 0.28, 0.42].forEach((d) => this.burst('bandpass', 1500, 1100, 0.06, 0.6, undefined, d, 5)); steel(170, 0.4, 0.5); break;
+      case 'inhale': this.tone('sine', 60, 260, 1.4, 0.35); break;
+      case 'breath': this.tone('sine', 320, 50, 0.9, 0.6); this.burst('bandpass', 700, 200, 0.8, 0.7); break;
+      case 'knock': [0, 0.55, 1.1].forEach((d) => steel(132, 0.9, d)); break;
+      case 'hand': [196, 247, 294].forEach((f, i) => this.tone('sine', f, f, 1.8, 0.12, undefined, i * 0.18)); break;
+      case 'closed': steel(66, 1); this.dawn(); break;
+      case 'film': [131, 196, 247, 294, 392].forEach((f, i) => this.tone('sine', f, f * 1.002, 7, 0.1, undefined, 1 + i * 0.9)); break;
+      case 'split': this.explosion(); this.lid(2.4); break;
+      case 'crack': this.burst('highpass', 2400, 1200, 0.14, 0.5, at); break;
+      case 'fall': this.tone('sine', 90, 24, 0.4, 0.9, at); this.burst('lowpass', 1500, 80, 0.4, 1, at); break;
+      case 'ember': this.tone('sawtooth', 90, 420, 0.7, 0.18); this.burst('bandpass', 500, 2400, 0.6, 0.4); break;
+      case 'hush': this.tone('sine', 700, 90, 0.8, 0.25); break;
+      case 'minute': [880, 440, 220].forEach((f, i) => this.tone('sine', f, f * 0.5, 0.9, 0.16, undefined, i * 0.12)); break;
+      case 'jump': [0, 0.09, 0.18, 0.27].forEach((d) => this.tone('square', 1900, 1700, 0.03, 0.2, undefined, d)); this.tone('sine', 70, 24, 0.9, 0.9); break;
+      case 'herd': if (at) { this.howl(at); this.growl(at); } break;
+    }
+  }
   detector(closeness: number): void { this.tone('sine', 640 + closeness * 700, 640 + closeness * 700, 0.07, 0.09); }
   end(won: boolean): void { (won ? [196, 233, 294, 349] : [110, 104, 98, 55]).forEach((f, i) => this.tone('triangle', f, f, 2.6, 0.25, undefined, i * 0.4)); }
 }
