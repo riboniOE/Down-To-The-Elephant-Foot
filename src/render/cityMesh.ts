@@ -139,6 +139,8 @@ export interface CityView {
   uncover(open: boolean): void;
   /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. */
   night?(dark: number): void;
+  /** Lets the water run off: 0 is flooded, 1 is as low as it goes. Only in the sewers. */
+  drain?(k: number): void;
 }
 
 /** Turns outlines on the map into walls, roofs, streets and ground. */

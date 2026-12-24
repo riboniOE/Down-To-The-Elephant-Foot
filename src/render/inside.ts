@@ -109,6 +109,12 @@ class Sheet {
       for (const p of front ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) { this.position.push(...p); this.normal.push(...n); this.uv.push(...uv(p)); }
     }
   }
+  /** Any four corners in one plane, not cut. */
+  quad(a: P3, b: P3, c: P3, d: P3, n: P3, uv: (p: P3) => [number, number]): void {
+    const u = [0, 1, 2].map((i) => b[i] - a[i]), w = [0, 1, 2].map((i) => d[i] - a[i]);
+    const front = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2] > 0;
+    for (const p of front ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) { this.position.push(...p); this.normal.push(...n); this.uv.push(...uv(p)); }
+  }
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3));
@@ -123,14 +129,19 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
   const cutOf = (r: PlacedRoom) => (r.top - r.y > 12 ? 2.5 : 1);
   const wall = (f: Face) => {
     const { a, b, n, room } = f, [tw, th] = insideTexture(room.wall).metres, floor = Math.min(room.y, room.stairs?.to ?? room.y);
-    sheet(room.storey, room.wall).add([a[0], f.y0, a[1]], [b[0] - a[0], 0, b[1] - a[1]], [0, f.y1 - f.y0, 0], [n[0], 0, n[1]], cutOf(room),
+    // Slime grows only as high as the water stood. Above that the same brick is clean.
+    const line = room.wall === 'sewer' ? Math.min(f.y1, floor + th) : f.y1;
+    for (const [wall, y0, y1] of [[room.wall, f.y0, line], ['brick', Math.max(f.y0, line), f.y1]] as const) {
+      if (y1 - y0 > 0.001) sheet(room.storey, wall).add([a[0], y0, a[1]], [b[0] - a[0], 0, b[1] - a[1]], [0, y1 - y0, 0], [n[0], 0, n[1]], cutOf(room),
       ([x, y, z]) => [(n[0] ? -z * n[0] : x * n[1]) / tw, (y - floor) / th]);
+    }
   };
   faces.forEach(wall);
   const holes = plan.lamps.filter((l) => l.when === 'now' && l.y > 22 && !l.tube);
   for (const r of rooms) {
-    const [x0, z0, x1, z1] = r.at, [fw, fh] = insideTexture(r.floor).metres, [cw, ch] = insideTexture('ceiling').metres;
+    const [x0, z0, x1, z1] = r.at, [fw, fh] = insideTexture(r.floor).metres, [cw, ch] = insideTexture(r.ceiling ?? 'ceiling').metres;
     const flat = ([x, , z]: P3): [number, number] => [x / fw, z / fh], over = ([x, , z]: P3): [number, number] => [x / cw, z / ch];
+    if (r.vault) buildVault(r, roomAt, sheet(r.storey, r.ceiling ?? 'brick'));
     if (r.stairs) {
       const { to, along } = r.stairs, n = Math.round(Math.abs(to - r.y) / STAIR), out = sheet(r.storey, r.floor), up = to > r.y;
       for (let i = 0; i < n; i++) {
@@ -152,8 +163,36 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
         if (pit && inside.isPit(x + dx + cut / 2, z + dz + cut / 2) && plan.links.some((l) => Math.hypot(x + dx + cut / 2 - l.at[0], z + dz + cut / 2 - l.at[1]) < l.r)) continue;
         sheet(r.storey, r.floor).add([x + dx, r.y, z + dz], [cut, 0, 0], [0, 0, cut], [0, 1, 0], cut, flat);
       }
-      const torn = r.open ? Math.hypot(x + 1 - 10, z + 1) < shaft.r + 0.4 : big && holes.some((l) => Math.hypot(x + 1 - l.at[0], (z + 1 - l.at[1]) * 0.8) < 6 + ((x * 7 + z * 13) % 5));
-      if (!torn) sheet(r.storey, 'ceiling').add([x, r.top, z], [2, 0, 0], [0, 0, 2], [0, -1, 0], big ? 2 : 1, over);
+      const torn = r.open && shaft ? Math.hypot(x + 1 - 10, z + 1) < shaft.r + 0.4 : big && holes.some((l) => Math.hypot(x + 1 - l.at[0], (z + 1 - l.at[1]) * 0.8) < 6 + ((x * 7 + z * 13) % 5));
+      if (torn || r.vault) continue;
+      const roof = sheet(r.storey, r.ceiling ?? 'ceiling'), well = plan.wells?.find((w) => Math.hypot(Math.max(x - w.at[0], 0, w.at[0] - x - 2), Math.max(z - w.at[1], 0, w.at[1] - z - 2)) < w.r);
+      if (well) { for (let dz = 0; dz < 2; dz += 0.25) for (let dx = 0; dx < 2; dx += 0.25) if (Math.hypot(x + dx + 0.125 - well.at[0], z + dz + 0.125 - well.at[1]) > well.r) roof.add([x + dx, r.top, z + dz], [0.25, 0, 0], [0, 0, 0.25], [0, -1, 0], 1, over); }
+      else roof.add([x, r.top, z], [2, 0, 0], [0, 0, 2], [0, -1, 0], big ? 2 : 1, over);
+    }
+  }
+}
+
+/** The round roof of a tunnel, and the pieces of wall above it where the tunnel ends in a larger room. */
+function buildVault(r: PlacedRoom, roomAt: Inside['roomAt'], out: Sheet): void {
+  const [x0, z0, x1, z1] = r.at, alongX = x1 - x0 > z1 - z0, long = alongX ? x1 - x0 : z1 - z0, half = (alongX ? z1 - z0 : x1 - x0) / 2, rise = r.vault!, spring = r.top - rise, N = 12;
+  const [tw, th] = insideTexture(r.ceiling === 'ceiling' || !r.ceiling ? 'brick' : r.ceiling).metres, mid = alongX ? (z0 + z1) / 2 : (x0 + x1) / 2, from = alongX ? x0 : z0;
+  /** `s` metres along the tunnel, `a` metres across it. */
+  const at = (s: number, a: number, y: number): P3 => (alongX ? [from + s, y, mid + a] : [mid + a, y, from + s]);
+  let arc = 0;
+  for (let i = 0; i < N; i++) {
+    const [a, b] = [i, i + 1].map((k) => { const t = (k / N) * Math.PI; return [-Math.cos(t) * half, spring + Math.sin(t) * rise]; }), l = Math.hypot(b[0] - a[0], b[1] - a[1]), before = arc;
+    const across = (b[1] - a[1]) / l, down = -(b[0] - a[0]) / l, n: P3 = alongX ? [0, down, across] : [across, down, 0];
+    arc += l;
+    const step = at(0, b[0], b[1]).map((c, k) => c - at(0, a[0], a[1])[k]) as P3;
+    out.add(at(0, a[0], a[1]), alongX ? [long, 0, 0] : [0, 0, long], step, n, 1, (p) => {
+      const s = alongX ? p[0] : p[2], c = (alongX ? p[2] : p[0]) - mid;
+      return [s / tw, (before + ((c - a[0]) / (b[0] - a[0] || 1)) * l) / th];
+    });
+    for (const [s, side] of [[0, -1], [long, 1]]) {
+      const [px, , pz] = at(s + side, 0, 0);
+      if (!roomAt(px, pz) || roomAt(px, pz)!.stairs) continue;
+      const e = s + side * 0.012, face: P3 = alongX ? [side, 0, 0] : [0, 0, side];
+      out.quad(at(e, a[0], a[1]), at(e, b[0], b[1]), at(e, b[0], r.top), at(e, a[0], r.top), face, ([x, y, z]) => [(alongX ? z : x) / tw, y / th]);
     }
   }
 }
@@ -368,6 +407,99 @@ function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
       break;
     }
     case 'fire': break;
+    case 'column': {
+      const high = kit.ceiling;
+      box(g, kit.surface('brick'), [1, high, 1], [0, high / 2, 0]);
+      box(g, kit.surface('bare'), [1.36, 0.5, 1.36], [0, 0.25, 0]);
+      box(g, kit.surface('bare'), [1.5, 0.35, 1.5], [0, high - 0.18, 0]);
+      box(g, kit.surface('bare'), [1.24, 0.3, 1.24], [0, high - 0.48, 0]);
+      break;
+    }
+    case 'pump': {
+      // An upright motor on its housing, with the pipe it pushed the water into.
+      rod(g, kit.surface('bare'), v(0, 0, 0), v(0, 1.1, 0), 1.3, 1.25, 20);
+      const lidOf = (y: number, r: number, m: THREE.Material) => { const c = mesh(new THREE.CircleGeometry(r, 20), m, y); c.rotation.x = -Math.PI / 2; };
+      lidOf(1.1, 1.25, kit.surface('bare'));
+      rod(g, MAT.steel, v(0, 1.1, 0), v(0, 1.5, 0), 0.95, 0.7, 20);
+      rod(g, MAT.blue, v(0, 1.5, 0), v(0, 3.1, 0), 0.62, 0.62, 20);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; box(g, MAT.blue, [0.12, 1.4, 0.05], [Math.cos(a) * 0.66, 2.3, -Math.sin(a) * 0.66], [0, a, 0]); }
+      rod(g, MAT.dark, v(0, 3.1, 0), v(0, 3.35, 0), 0.66, 0.4, 20);
+      lidOf(3.35, 0.4, MAT.dark);
+      rod(g, MAT.rust, v(0, 1.25, 0), v(0, 1.25, -1.7), 0.34, 0.34, 14);
+      rod(g, MAT.rust, v(0, 1.25, -1.7), v(0, kit.ceiling, -1.7), 0.34, 0.34, 14);
+      for (const y of [1.9, 4.2]) rod(g, MAT.dark, v(0, y, -1.7), v(0, y + 0.14, -1.7), 0.46, 0.46, 14);
+      break;
+    }
+    case 'spout': {
+      // A smaller drain ends here. What still comes out of it is drawn with the water.
+      const r = 0.3 * size, ring = mesh(new THREE.TorusGeometry(r, 0.07 * size, 7, 20), kit.surface('bare')), dark = mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x020302 }));
+      ring.position.z = 0.02; dark.position.z = 0.015;
+      const stain = mesh(new THREE.PlaneGeometry(r * 2, prop.up ?? 1), kit.surface('silt'), -(prop.up ?? 1) / 2);
+      stain.position.z = 0.01;
+      break;
+    }
+    case 'roots':
+      // The poplars of the park have found the water.
+      for (let i = 0; i < 15; i++) {
+        const x = (rnd() - 0.5) * 2.2, z = (rnd() - 0.5) * 1.6, long = 0.5 + rnd() * 1.5, thick = 0.012 + rnd() * 0.03;
+        let a = v(x, kit.ceiling + 0.05, z);
+        for (let k = 1; k <= 4; k++) { const b = v(x + (rnd() - 0.5) * 0.28 * k, kit.ceiling - (long * k) / 4, z + (rnd() - 0.5) * 0.28 * k); rod(g, MAT.bark, a, b, thick * (1.2 - k * 0.24), thick * (1 - k * 0.22), 4); a = b; }
+      }
+      break;
+    case 'rungs': {
+      // `size` is how far the ladder goes on above the ceiling. The last rung at the bottom is missing.
+      const high = kit.ceiling + size;
+      for (const x of [-0.28, 0.28]) box(g, MAT.steel, [0.05, high - 0.7, 0.05], [x, 0.7 + (high - 0.7) / 2, 0]);
+      for (let y = 0.8; y < high; y += 0.38) rod(g, MAT.rust, v(-0.28, y, 0), v(0.28, y, 0), 0.02, 0.02, 6);
+      break;
+    }
+    case 'sluice': {
+      // A stand with two hand wheels, dials, and the spindle that goes down to the gate.
+      box(g, MAT.steel, [2.6, 0.16, 0.7], [0, 0.08, 0]);
+      for (const x of [-0.72, 0.72]) {
+        rod(g, MAT.olive, v(x, 0.1, 0), v(x, 1.2, 0), 0.26, 0.17, 14);
+        const wheel = mesh(new THREE.TorusGeometry(0.56, 0.05, 9, 30), MAT.red, 1.3);
+        wheel.position.set(x, 1.36, 0.3); wheel.rotation.x = 0.16;
+        for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI, c = Math.cos(a) * 0.54, q = Math.sin(a) * 0.54; rod(g, MAT.red, v(x - c, 1.36 - q, 0.3 + q * 0.16), v(x + c, 1.36 + q, 0.3 - q * 0.16), 0.028, 0.028, 6); }
+        rod(g, MAT.steel, v(x, 1.36, -0.1), v(x, 1.36, 0.36), 0.09, 0.09, 10);
+      }
+      box(g, MAT.steel, [0.72, 1.7, 0.4], [0, 0.95, -0.1]);
+      for (const [x, y] of [[-0.17, 1.55], [0.17, 1.55], [-0.17, 1.2], [0.17, 1.2]]) { const dial = mesh(new THREE.CircleGeometry(0.13, 18), MAT.white, y); dial.position.x = x; dial.position.z = 0.11; box(g, MAT.dark, [0.015, 0.11, 0.01], [x, y + 0.03, 0.12], [0, 0, x * 5 + y]); }
+      const lamp = mesh(new THREE.SphereGeometry(0.06, 10, 8), glow(0xff3a20, 1.6), 1.88); lamp.position.z = 0.06;
+      rod(g, MAT.steel, v(0, 1.8, -0.15), v(0, kit.ceiling, -0.15), 0.1, 0.1, 10);
+      break;
+    }
+    case 'raft': {
+      const ring = new THREE.Group();
+      for (const z of [-0.62, 0.62]) rod(ring, MAT.olive, v(-1.1, 0.35, z), v(1.1, 0.35, z), 0.24, 0.24, 14);
+      for (const x of [-1.12, 1.12]) { rod(ring, MAT.olive, v(x, 0.35, -0.62), v(x, 0.35, 0.62), 0.24, 0.24, 14); for (const z of [-0.62, 0.62]) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), MAT.olive); c.position.set(x, 0.35, z); ring.add(c); } }
+      box(ring, MAT.dark, [2.2, 0.06, 1.2], [0, 0.22, 0]);
+      rod(ring, MAT.yellow, v(-0.8, 0.62, 0.7), v(0.9, 0.62, 0.5), 0.02, 0.02, 6);
+      box(ring, MAT.yellow, [0.4, 0.03, 0.16], [1, 0.62, 0.48], [0, 0.1, 0]);
+      g.add(ring);
+      break;
+    }
+    case 'bunk':
+      for (const x of [-0.95, 0.95]) for (const z of [-0.4, 0.4]) box(g, MAT.steel, [0.05, 1.8, 0.05], [x, 0.9, z]);
+      for (const y of [0.45, 1.3]) { box(g, MAT.steel, [1.95, 0.05, 0.85], [0, y, 0]); if (rnd() < 0.75) box(g, rnd() < 0.5 ? MAT.olive : MAT.white, [1.85, 0.12, 0.8], [0, y + 0.08, 0], [0, 0, (rnd() - 0.5) * 0.04]); if (rnd() < 0.6) box(g, MAT.white, [0.35, 0.1, 0.55], [0.7, y + 0.18, 0], [0, rnd() * 0.5, 0]); }
+      break;
+    case 'crates':
+      box(g, MAT.olive, [0.85, 0.5, 0.6], [-0.3, 0.25, 0]);
+      box(g, MAT.olive, [0.7, 0.42, 0.55], [-0.24, 0.71, 0.02], [0, 0.2, 0]);
+      box(g, MAT.yellow, [0.5, 0.36, 0.4], [0.5, 0.18, 0.06], [0, -0.3, 0]);
+      for (const [x, y] of [[-0.3, 0.5], [-0.24, 0.92]]) box(g, MAT.steel, [0.09, 0.03, 0.62], [x, y, 0]);
+      break;
+    case 'bedroll':
+      box(g, MAT.blue, [1.9, 0.1, 0.7], [0, 0.05, 0]);
+      rod(g, MAT.olive, v(-0.85, 0.16, -0.32), v(-0.85, 0.16, 0.32), 0.13, 0.13, 12);
+      box(g, MAT.olive, [1.1, 0.05, 0.74], [0.35, 0.12, 0.02], [0, 0.12, 0]);
+      break;
+    case 'lantern': {
+      rod(g, MAT.dark, v(0, 0, 0), v(0, 0.08, 0), 0.09, 0.09, 12);
+      rod(g, glow(0xffc070, 1.5), v(0, 0.08, 0), v(0, 0.24, 0), 0.06, 0.06, 12);
+      rod(g, MAT.dark, v(0, 0.24, 0), v(0, 0.32, 0), 0.09, 0.04, 12);
+      break;
+    }
   }
 }
 
@@ -418,7 +550,9 @@ export function buildInsideView(level: Level): CityView {
 
   const still = plan.storeys.map(() => new THREE.Group());
   for (const prop of plan.props) {
-    const room = inside.roomAt(...prop.at)!, floor = floorOf(room, ...prop.at), g = new THREE.Group();
+    // What hangs on a wall belongs to the room in front of it.
+    const [px, pz] = prop.kind === 'spout' ? [prop.at[0] + Math.sin(prop.turn ?? 0) * 0.3, prop.at[1] + Math.cos(prop.turn ?? 0) * 0.3] : prop.at;
+    const room = inside.roomAt(px, pz)!, floor = floorOf(room, px, pz), g = new THREE.Group();
     // The lid hangs in the shaft, where there is no floor.
     const y = prop.kind === 'lid' ? 35.5 : floor;
     g.position.set(prop.at[0], y + (prop.up ?? 0), prop.at[1]);
@@ -428,30 +562,34 @@ export function buildInsideView(level: Level): CityView {
   }
 
   // The shaft of the reactor, from the hall down to the room below, seen from both ends.
-  const { shaft } = plan;
-  const under = plan.storeys.findIndex((s) => s.rooms.some((r) => r.open)), above = inside.roomAt(shaft.at[0], shaft.at[1])!.storey;
-  const tube = (storey: number, x: number, z: number, y0: number, y1: number) => {
-    const g = new THREE.CylinderGeometry(shaft.r + 0.1, shaft.r + 0.1, y1 - y0, 40, 10, true).toNonIndexed(), uv = g.getAttribute('uv'), n = g.getAttribute('normal'), p = g.getAttribute('position');
-    for (let i = 0; i < uv.count; i++) { uv.setXY(i, uv.getX(i) * 13, (uv.getY(i) * (y1 - y0)) / 4); n.setXYZ(i, -n.getX(i), 0, -n.getZ(i)); }
-    // Seen from within, so the triangles are turned round.
-    for (let i = 0; i < p.count; i += 3) for (const a of [p, uv, n]) for (let c = 0; c < a.itemSize; c++) { const t = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, t); }
-    g.translate(x, (y0 + y1) / 2, z);
-    put(storey, g, surface('burnt'));
-  };
-  tube(above, shaft.at[0], shaft.at[1], 9, 35.5);
-  tube(under, shaft.at[0] - plan.storeys[above].shift[0], shaft.at[1], 15, 35.5);
-  // Embers at the bottom, and the light that burns there on the night itself.
-  const bed = new THREE.Mesh(new THREE.CircleGeometry(shaft.r, 30), glow(0xff6a24, 0.25)), fire = new THREE.Mesh(new THREE.CylinderGeometry(shaft.r * 0.94, shaft.r * 0.7, 44, 30, 1, true), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { power: { value: 0 }, time: { value: 0 } },
-    vertexShader: 'varying vec2 at; varying vec3 n; varying vec3 e; void main() { at = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
-    fragmentShader: `varying vec2 at; varying vec3 n; varying vec3 e; uniform float power; uniform float time;
-      void main() { float wave = 0.75 + 0.25 * sin(at.y * 46.0 - time * 7.0 + sin(at.x * 31.0) * 2.0);
-      gl_FragColor = vec4(mix(vec3(1.0, 0.45, 0.12), vec3(0.55, 0.8, 1.0), at.y) * wave * power * pow(abs(dot(n, e)), 1.5) * (1.0 - at.y) * 0.8, 1.0); }`,
-  }));
-  bed.rotation.x = -Math.PI / 2;
-  bed.position.set(shaft.at[0], 11, shaft.at[1]);
-  fire.position.set(shaft.at[0], 34, shaft.at[1]);
-  floors[above].add(bed, fire);
+  let blaze: { bed: THREE.Mesh; fire: THREE.Mesh } | null = null;
+  const { shaft } = plan, above = shaft ? inside.roomAt(shaft.at[0], shaft.at[1])!.storey : 0;
+  if (shaft) {
+    const under = plan.storeys.findIndex((s) => s.rooms.some((r) => r.open));
+    const tube = (storey: number, x: number, z: number, y0: number, y1: number) => {
+      const g = new THREE.CylinderGeometry(shaft.r + 0.1, shaft.r + 0.1, y1 - y0, 40, 10, true).toNonIndexed(), uv = g.getAttribute('uv'), n = g.getAttribute('normal'), p = g.getAttribute('position');
+      for (let i = 0; i < uv.count; i++) { uv.setXY(i, uv.getX(i) * 13, (uv.getY(i) * (y1 - y0)) / 4); n.setXYZ(i, -n.getX(i), 0, -n.getZ(i)); }
+      // Seen from within, so the triangles are turned round.
+      for (let i = 0; i < p.count; i += 3) for (const a of [p, uv, n]) for (let c = 0; c < a.itemSize; c++) { const t = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, t); }
+      g.translate(x, (y0 + y1) / 2, z);
+      put(storey, g, surface('burnt'));
+    };
+    tube(above, shaft.at[0], shaft.at[1], 9, 35.5);
+    tube(under, shaft.at[0] - plan.storeys[above].shift[0], shaft.at[1], 15, 35.5);
+    // Embers at the bottom, and the light that burns there on the night itself.
+    const bed = new THREE.Mesh(new THREE.CircleGeometry(shaft.r, 30), glow(0xff6a24, 0.25)), fire = new THREE.Mesh(new THREE.CylinderGeometry(shaft.r * 0.94, shaft.r * 0.7, 44, 30, 1, true), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { power: { value: 0 }, time: { value: 0 } },
+      vertexShader: 'varying vec2 at; varying vec3 n; varying vec3 e; void main() { at = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
+      fragmentShader: `varying vec2 at; varying vec3 n; varying vec3 e; uniform float power; uniform float time;
+        void main() { float wave = 0.75 + 0.25 * sin(at.y * 46.0 - time * 7.0 + sin(at.x * 31.0) * 2.0);
+        gl_FragColor = vec4(mix(vec3(1.0, 0.45, 0.12), vec3(0.55, 0.8, 1.0), at.y) * wave * power * pow(abs(dot(n, e)), 1.5) * (1.0 - at.y) * 0.8, 1.0); }`,
+    }));
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.set(shaft.at[0], 11, shaft.at[1]);
+    fire.position.set(shaft.at[0], 34, shaft.at[1]);
+    floors[above].add(bed, fire);
+    blaze = { bed, fire };
+  }
   // The walls of the hole that the melt made, and what glows at its rim.
   for (const l of plan.links) if (l.kind === 'drop' && l.r < 3) {
     const s = inside.roomAt(...l.at)!.storey, g = new THREE.Mesh(new THREE.CylinderGeometry(l.r + 0.35, l.r, 2.4, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0x1c0d06, side: THREE.BackSide }));
@@ -507,13 +645,61 @@ export function buildInsideView(level: Level): CityView {
       vec3 c = vec3(0.0012, 0.0024, 0.0017) + vec3(0.012, 0.02, 0.013) * skim + vec3(0.05, 0.07, 0.04) * glint * exp(-far * 0.12);
       gl_FragColor = vec4(c, 0.6 + 0.3 * skim); }`,
   });
-  for (const r of inside.rooms) if (r.water) {
+  // Daylight that falls down the shafts, and water that falls out of the drains.
+  for (const w of plan.wells ?? []) {
+    const s = inside.roomAt(...w.at)!.storey, { top, y: base } = inside.roomAt(...w.at)!, day = w.shut ? 0 : 1, [x, z] = w.at;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(w.r, w.r, w.up, 22, 4, true), new THREE.MeshBasicMaterial({ map: insideTexture('brick').map, vertexColors: true, side: THREE.BackSide })), p = tube.geometry.getAttribute('position'), shade = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) shade.fill(0.05 + day * 0.75 * Math.max(0, p.getY(i) / w.up + 0.5) ** 1.6, i * 3, i * 3 + 3);
+    tube.geometry.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+    tube.position.set(x, top + w.up / 2, z);
+    const sky = new THREE.Mesh(new THREE.CircleGeometry(w.r, 22), day ? glow(0xd8b888, 1.1) : MAT.rust);
+    sky.rotation.x = Math.PI / 2;
+    sky.position.set(x, top + w.up - 0.02, z);
+    const collar = new THREE.Mesh(new THREE.RingGeometry(w.r - 0.01, w.r + 0.34, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: insideTexture('bare').map, color: day ? 0x9a8a70 : 0x4a4238 }));
+    collar.position.set(x, top - 0.015, z);
+    floors[s].add(tube, sky, collar);
+    if (w.bars) for (let i = -3; i <= 3; i++) { const l = w.r * Math.sqrt(1 - (i / 4) ** 2); rod(floors[s], MAT.dark, v(x + (i / 4) * w.r, top + w.up - 0.3, z - l), v(x + (i / 4) * w.r, top + w.up - 0.3, z + l), 0.035); }
+    if (!day) continue;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(w.r * 0.92, w.r * 1.5, top - base, 26, 1, true), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      vertexShader: 'varying vec2 at; varying vec3 n; varying vec3 e; void main() { at = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
+      fragmentShader: 'varying vec2 at; varying vec3 n; varying vec3 e; void main() { gl_FragColor = vec4(vec3(0.5, 0.42, 0.3) * pow(abs(dot(n, e)), 3.0) * (0.02 + 0.2 * at.y) * smoothstep(0.0, 0.3, at.y), 1.0); }',
+    }));
+    beam.position.set(x, (top + base) / 2, z);
+    beam.renderOrder = 2;
+    floors[s].add(beam);
+  }
+  const falls = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 } },
+    vertexShader: 'varying vec2 at; varying float far; void main() { at = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); far = -m.z; gl_Position = projectionMatrix * m; }',
+    fragmentShader: `varying vec2 at; varying float far; uniform float time;
+      void main() { float s = sin(at.x * 34.0 + sin(at.y * 5.0 + time * 9.0)) * sin(at.x * 57.0 + at.y * 7.0 + time * 13.0) * 0.5 + 0.5;
+      float edge = smoothstep(0.0, 0.25, at.x) * smoothstep(1.0, 0.75, at.x);
+      gl_FragColor = vec4(vec3(0.05, 0.065, 0.055) * (0.6 + s) * exp(-far * 0.05), edge * (0.22 + 0.4 * s)); }`,
+  });
+  for (const o of plan.props) if (o.kind === 'spout') {
+    const up = o.up ?? 1, r = 0.26 * (o.size ?? 1), out = 0.32 * (o.size ?? 1), n = 8, sheet = new THREE.PlaneGeometry(r * 1.5, 1, 1, n), p = sheet.getAttribute('position');
+    // Thrown out a little, and then it only falls.
+    for (let i = 0; i < p.count; i++) { const k = 0.5 - p.getY(i); p.setY(i, -r * 0.6 - k * k * (up - r * 0.6)); p.setZ(i, 0.04 + k * out); p.setX(i, p.getX(i) * (1 - k * 0.3)); }
+    const room = inside.roomAt(o.at[0] + Math.sin(o.turn ?? 0) * 0.3, o.at[1] + Math.cos(o.turn ?? 0) * 0.3)!, m = new THREE.Mesh(sheet, falls);
+    m.position.set(o.at[0], room.y + up, o.at[1]);
+    m.rotation.y = o.turn ?? 0;
+    m.renderOrder = 2;
+    floors[room.storey].add(m);
+  }
+
+  const levels: { mesh: THREE.Mesh; room: PlacedRoom }[] = [];
+  const drain = (k: number) => { for (const { mesh, room } of levels) { const deep = (room.water ?? 0) + (room.flood ?? 0) * (1 - k); mesh.position.y = room.y + deep; mesh.visible = deep > 0.03; } };
+  for (const r of inside.rooms) if (r.water || r.flood) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(r.at[2] - r.at[0], r.at[3] - r.at[1]), water);
     m.rotation.x = -Math.PI / 2;
-    m.position.set((r.at[0] + r.at[2]) / 2, r.y + r.water, (r.at[1] + r.at[3]) / 2);
+    m.position.set((r.at[0] + r.at[2]) / 2, 0, (r.at[1] + r.at[3]) / 2);
+    levels.push({ mesh: m, room: r });
     m.renderOrder = 1;
     floors[r.storey].add(m);
   }
+
+  drain(0);
 
   const timed = floors.flatMap((g) => g.children.filter((m) => m.userData.when));
   let dark = 1;
@@ -529,12 +715,15 @@ export function buildInsideView(level: Level): CityView {
       for (const m of timed) if (m.userData.when === 'now') m.visible = dark < 0.5;
       for (const s of skies) s.color.setRGB(0.1 + dark * 0.05, 0.105 - dark * 0.072, 0.105 - dark * 0.098);
       water.uniforms.time.value = time % 1000;
-      const flame = fire.material as THREE.ShaderMaterial;
+      falls.uniforms.time.value = time % 1000;
+      if (!blaze) return;
+      const flame = blaze.fire.material as THREE.ShaderMaterial;
       flame.uniforms.power.value = dark;
       flame.uniforms.time.value = time % 1000;
-      fire.visible = dark > 0.03;
-      (bed.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.38, 0.12).multiplyScalar(0.25 + dark * 2.4);
+      blaze.fire.visible = dark > 0.03;
+      (blaze.bed.material as THREE.MeshBasicMaterial).color.setRGB(1, 0.38, 0.12).multiplyScalar(0.25 + dark * 2.4);
     },
+    drain,
     uncover() { /* Nothing stands over the reactor in here. */ },
     night(k) { dark = k; mood.dark.value = k; },
   };
@@ -586,9 +775,12 @@ export function buildInsideScenery(level: Level, scene: THREE.Scene, floor: (x: 
     scene.add(f);
     flames.push(f);
   }
-  const [fx, fz] = plan.finale.give, heart = new THREE.PointLight(0xff7a30, 0, 15);
-  heart.position.set(fx, floor(fx, fz) + 2.2, fz);
-  scene.add(heart);
+  const heart = new THREE.PointLight(0xff7a30, 0, 15);
+  if (plan.finale) {
+    const [fx, fz] = plan.finale.give;
+    heart.position.set(fx, floor(fx, fz) + 2.2, fz);
+    scene.add(heart);
+  }
 
   const COUNT = 300, SPAN = 16, seeds = new Float32Array(COUNT * 3).map(() => rnd() * SPAN);
   const geometry = new THREE.BufferGeometry(), dust = new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3);

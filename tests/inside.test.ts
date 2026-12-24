@@ -5,7 +5,7 @@ import { INSIDE, PLAN } from '../src/level/inside';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
 
 const DT = 1 / 60;
-const { map, source, story } = CHAPTERS[3];
+const { map, source, story } = CHAPTERS.find((c) => c.id === 'inside')!;
 const level = buildCity(map, source);
 const makeWorld = () => new World(level, () => 0.5);
 type Place = { x: number; z: number };
@@ -30,7 +30,7 @@ describe('the inside of the plant', () => {
     w.terrain.doorShut = false;
     // Each floor is reached from where the ladder or the hole ends.
     const ways = [at(source.start.at), ...PLAN.links.map((l) => at(l.to))].map((p) => w.terrain.distancesTo(p.x, p.z));
-    const spots = [...INSIDE.hagAmbush!, ...INSIDE.way!, ...PLAN.links.map((l) => l.to), PLAN.finale.give, PLAN.finale.keep, PLAN.deeper[1]].map(at);
+    const spots = [...INSIDE.hagAmbush!, ...INSIDE.way!, ...PLAN.links.map((l) => l.to), PLAN.finale!.give, PLAN.finale!.keep, PLAN.deeper[1]].map(at);
     for (const p of [...w.pickups, ...w.notes, ...w.ghosts, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
       const name = `${(p as { kind?: string }).kind ?? ''} ${p.x}, ${p.z}`;
       if (!level.inside!.roomAt(p.x, p.z)) bad.push(`${name} is in no room`);
@@ -43,7 +43,7 @@ describe('the inside of the plant', () => {
   it('keeps every floor of the plan at its real height', () => {
     const g = level.ground;
     expect([g.at(...source.start.at), g.at(...INSIDE.artefact), g.at(...PLAN.links[0].to), g.at(...PLAN.links[1].to)]).toEqual([0, 10, 35.5, 9]);
-    expect(g.at(...PLAN.finale.give)).toBeCloseTo(6.4);
+    expect(g.at(...PLAN.finale!.give)).toBeCloseTo(6.4);
   });
 
   it('never lets the player out of the rooms', () => {
@@ -184,7 +184,7 @@ describe('every room', () => {
     expect(been.size).toBeGreaterThan(28);
   }, 30_000);
   it('has a way on from wherever the player wanders', () => {
-    const bad: string[] = [], ways = [...INSIDE.way!, INSIDE.artefact, ...PLAN.deeper, PLAN.finale.give].map(([x, z]) => makeWorld().terrain.distancesTo(x, z));
+    const bad: string[] = [], ways = [...INSIDE.way!, INSIDE.artefact, ...PLAN.deeper, PLAN.finale!.give].map(([x, z]) => makeWorld().terrain.distancesTo(x, z));
     level.inside!.rooms.forEach((r, n) => {
       const [x, z] = [(r.at[0] + r.at[2]) / 2, (r.at[1] + r.at[3]) / 2], w = broken();
       run(w, 3);
@@ -200,7 +200,7 @@ describe('every room', () => {
   }, 30_000);
 });
 
-describe('the fourth chapter', () => {
+describe('the fifth chapter', () => {
   const play = (ending: 'give' | 'keep') => {
     const w = makeWorld();
     w.monsters.length = w.pickups.length = w.anomalies.length = 0;
@@ -236,7 +236,7 @@ describe('the fourth chapter', () => {
     walkTo(at(PLAN.links[2].at), 0.1);
     ride();
     expect(w.y).toBe(6);
-    walkTo(at(PLAN.finale[ending]), 0.8);
+    walkTo(at(PLAN.finale![ending]), 0.8);
     expect(w.usable).toBe(ending);
     const again = makeWorld();
     again.load(w.saved!);

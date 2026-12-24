@@ -1,18 +1,21 @@
 # Down To The Elephant's Foot
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl ten years after the explosion.
-The first chapter leads through the real city and into nine of its buildings, the second on the real road to the power plant, the third around
-reactor four itself, all at true scale. The fourth goes inside the plant, down to the Elephant's Foot.
+The first chapter leads through the real city and into nine of its buildings, and ends at a manhole under the Ferris wheel. The second
+goes through the sewers below. The third begins as you climb out of them on the real road to the power plant, and the fourth leads around
+reactor four itself. The city, the road and the plant are at true scale. The fifth goes inside the plant, down to the Elephant's Foot.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
 down to the Elephant's Foot under reactor four.
 
 ![Pripyat](docs/screenshot.jpg)
 
-![The Red Forest](docs/chapter-two.jpg)
+![The settling tank, under the wheel](docs/sewers.jpg)
 
-![Block Four, on the night that comes back](docs/chapter-three.jpg)
+![The Red Forest](docs/red-forest.jpg)
 
-![Room 217/2, the Elephant's Foot](docs/chapter-four.jpg)
+![Block Four, on the night that comes back](docs/block-four.jpg)
+
+![Room 217/2, the Elephant's Foot](docs/foot.jpg)
 
 ## Play
 
@@ -42,7 +45,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | 1 2 3 4, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
 | M / Esc | Sound / pause |
-| Enter | Skip the opening flight |
+| Enter | Skip the opening of a chapter, or go on to the next |
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
 drags to look. Buttons fire, throw bolts, reload, change to the next weapon, and take or open things.
@@ -70,12 +73,13 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What the rooms look like: daylight, broken glass, wall paint | `src/render/houses.ts`, `src/render/linings.ts` |
 | Furniture | `src/render/furniture.ts` |
 | Playgrounds, kiosks, boats, floodlights and what lies about in the yards | `src/render/yard.ts` |
-| The same for chapter two | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
-| The same for chapter three, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
-| Rooms, stairs, lamps, wreckage, creatures and items of chapter four | `src/level/inside.ts` |
+| Tunnels, valves, water, lamps, creatures and notes of the sewers, chapter two | `src/level/sewer.ts` (places are metres from the shaft under the wheel) |
+| Creatures, items, anomalies, radiation, fences and signs of chapter three | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
+| The same for chapter four, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
+| Rooms, stairs, lamps, wreckage, creatures and items of chapter five | `src/level/inside.ts` |
 | What the night shift says, and the exit signs | `GHOSTS` and `EXITS` in `src/level/inside.ts` |
-| How that plan becomes walls and floors | `src/level/rooms.ts` |
-| What the inside of the plant looks like | `src/render/inside.ts`, `src/render/insideTextures.ts` |
+| How that plan, and that of the sewers, becomes walls and floors | `src/level/rooms.ts` |
+| What the inside of the plant and the sewers look like | `src/render/inside.ts`, `src/render/insideTextures.ts` |
 | Which chapters there are, and their order | `src/chapters.ts` |
 | How map data becomes a city | `src/level/city.ts` |
 | Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
@@ -92,6 +96,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
 | What the suit says about them | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
+| The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |
 | How creatures move, and anomalies | `src/render/actors.ts` |
@@ -116,8 +121,8 @@ The buildings and streets come from [OpenStreetMap](https://www.openstreetmap.or
 npm run import-map
 ```
 
-`src/level/road-map.json` holds the road to the power plant, for chapter two, and `src/level/plant-map.json` the plant itself,
-for chapter three. They are OpenStreetMap data too, read from the
+`src/level/road-map.json` holds the road to the power plant, for chapter three, and `src/level/plant-map.json` the plant itself,
+for chapter four. They are OpenStreetMap data too, read from the
 [Overture Maps](https://docs.overturemaps.org/) releases. To fetch it again you need [Python](https://www.python.org):
 
 ```bash
@@ -140,16 +145,19 @@ of Culture, the Azure pool, School No. 3 and the supermarket. Where they stand a
 plans after published descriptions: which halls there are is mostly real, but their size, order, stairs and furniture are guessed. The seven listening posts,
 the goals and floodlights at the stadium, the wrecks and everything else that lies about are invented.
 
-In chapter two the avenue, the bridge, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
+Chapter two, the sewers, is invented from the first shaft to the last, because no open map shows them. The two ends are about 1.5 km
+apart on the map, and the walk is about a third of that. The story says why.
+
+In chapter three the avenue, the bridge, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
 bridge and its bank, the vehicles, the wagons, the trenches and the last stretch of the heating main are invented. The valve house stands on
 a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The plant on the horizon
 is in its true direction, but drawn larger than life.
 
-In chapter three the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
+In chapter four the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
 The steel arch that has covered reactor four since 2016 is left out, and the older shelter stands in its place. Its map outline is real;
 its height and shape, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
 
-Chapter four uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
+Chapter five uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
 and the place of the Foot follow published descriptions. The size and shape of most rooms, the stairs, the ladder and the flooded corridors
 are our own guess. [docs/STORY.md](docs/STORY.md) lists which is which.
 

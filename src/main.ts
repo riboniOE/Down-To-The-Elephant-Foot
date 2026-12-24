@@ -1,5 +1,5 @@
 import { fillScreen, watchScreen } from './fullscreen';
-import { CHAPTERS } from './chapters';
+import { CHAPTERS, remembered } from './chapters';
 import { Game } from './game';
 import { Touch } from './touch';
 
@@ -13,7 +13,7 @@ const store = {
   set(key: string, value: string): void { try { localStorage.setItem(key, value); } catch { /* Not remembered. */ } },
 };
 /** Number of the chapter that is being played. */
-let current = CHAPTERS[Number(store.get('chapter'))] ? Number(store.get('chapter')) : 0;
+let current = remembered(store.get('place'), store.get('chapter'));
 
 let game: Game;
 try {
@@ -36,8 +36,8 @@ function showChapters(): void {
 }
 /** The menu as it stands before a chapter begins. */
 function offer(): void {
-  const { source, story } = CHAPTERS[current];
-  $('subtitle').textContent = source.name;
+  const { title, story } = CHAPTERS[current];
+  $('subtitle').textContent = title;
   $('message').textContent = story.opening;
   play.textContent = 'Enter the Zone';
   showChapters();
@@ -47,7 +47,7 @@ function choose(index: number): void {
   if (index === current || play.disabled) return;
   current = index;
   next = null;
-  store.set('chapter', String(index));
+  store.set('place', CHAPTERS[index].id);
   offer();
   play.disabled = true;
   play.textContent = 'Loading';
@@ -58,9 +58,9 @@ function choose(index: number): void {
     if (!touch.active) play.focus();
   }, 60);
 }
-CHAPTERS.forEach(({ source }, i) => {
+CHAPTERS.forEach(({ title }, i) => {
   const b = document.createElement('button');
-  b.textContent = source.name;
+  b.textContent = title;
   b.addEventListener('click', () => choose(i));
   $('chapters').append(b);
 });
@@ -100,23 +100,65 @@ function land(): void {
 }
 game.onLanded = land;
 
+const seconds = (n: number) => new Promise<void>((done) => { setTimeout(done, n * 1000); });
+/** Set while one chapter leads into the next. Calling it ends the reading time. */
+let hurry: (() => void) | null = null;
+
+/** From one chapter straight into the next: black, a few lines to read, and on with the same weapons. */
+async function pass(): Promise<void> {
+  const from = CHAPTERS[current], to = CHAPTERS[current + 1], box = $('passage'), { arms } = game.world, locked = Boolean(document.pointerLockElement);
+  const read = new Promise<void>((done) => { hurry = done; });
+  await seconds(0.7);
+  $('passageDone').textContent = `End of ${from.title}`;
+  $('passageText').textContent = from.story.ending;
+  $('passageCount').textContent = tally();
+  $('passageNext').textContent = 'Loading';
+  box.hidden = false;
+  void box.offsetWidth;
+  box.classList.add('on');
+  // The land is built once the screen is black, because the picture stands still meanwhile.
+  await seconds(1);
+  game.hud.show(false);
+  current++;
+  store.set('place', to.id);
+  game.open(to, arms);
+  offer();
+  $('passageNext').textContent = `${touch.active ? 'Tap' : 'Enter'} to go on: ${to.title}`;
+  await Promise.race([read, seconds(Math.max(5, from.story.ending.split(' ').length / 2.8))]);
+  hurry = null;
+  next = null;
+  // Whoever has looked away in the meantime finds the chapter waiting.
+  if (document.hidden || (locked && !document.pointerLockElement)) { openMenu(to.title, 'The Zone waits.', 'Continue'); game.sound.pause(); }
+  else { playing = true; document.body.classList.add('playing'); if (!game.intro) land(); }
+  box.classList.remove('on');
+  await seconds(0.9);
+  if (!hurry) box.hidden = true;
+}
+$('passage').addEventListener('click', () => hurry?.());
+
 function pause(): void {
   if (!playing) return;
   openMenu('Paused', 'The Zone waits.', 'Continue');
   game.sound.pause();
 }
 
+/** What the run has cost. */
+function tally(): string {
+  const { time, kills, suit } = game.world;
+  return `Time ${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}, ${kills} creatures put down, dose ${Math.round(suit.rads)}.`;
+}
+
 game.onEnd = (won) => {
-  const more = current + 1 < CHAPTERS.length, { source, story, flight } = CHAPTERS[current];
-  next = won ? (more ? 'chapter' : flight ? 'opening' : 'start') : game.world.saved ? 'checkpoint' : 'start';
+  const more = current + 1 < CHAPTERS.length, { title, story, opening, flows } = CHAPTERS[current];
+  next = won ? (more ? 'chapter' : opening ? 'opening' : 'start') : game.world.saved ? 'checkpoint' : 'start';
   playing = false;
   touch.release();
   game.input.enabled = false;
+  if (won && flows) { void pass(); return; }
   const w = game.world;
-  const minutes = Math.floor(w.time / 60), seconds = String(Math.floor(w.time % 60)).padStart(2, '0');
   setTimeout(() => {
     game.hud.show(false);
-    if (won) openMenu(`End of ${source.name}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} Time ${minutes}:${seconds}, ${w.kills} creatures put down, dose ${Math.round(w.suit.rads)}.`, more ? 'Go on to the next chapter' : 'Play again');
+    if (won) openMenu(`End of ${title}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} ${tally()}`, more ? 'Go on to the next chapter' : 'Play again');
     else openMenu('You stay in the Zone', w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
   }, won ? 900 : 2200);
 };
@@ -136,6 +178,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     game.skipIntro();
   }
+  if (hurry && !e.repeat && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); hurry(); }
   if (e.code === 'KeyM') game.sound.setMuted(!game.sound.muted);
 });
 

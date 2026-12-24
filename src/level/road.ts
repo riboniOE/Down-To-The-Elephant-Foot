@@ -2,7 +2,7 @@ import type { LevelSource } from './city';
 import { along, type Spot } from './shapes';
 
 /**
- * Chapter two, on the real road from Pripyat to the power plant. Roads, railway lines
+ * Chapter three, on the real road from Pripyat to the power plant. Roads, railway lines
  * and buildings come from OpenStreetMap (road-map.json, made by tools/import-land.py).
  *
  * A place is [x, z]: metres east and south of the middle of this chapter, which lies
@@ -26,7 +26,7 @@ const bank: NonNullable<LevelSource['bank']> = {
 const railings: [number, number] = [RISE + 116, RISE + 218];
 
 export const ROAD: LevelSource = {
-  name: 'Chapter II: The Red Forest',
+  name: 'The Red Forest',
   start: { at: road(116, -1), yaw: Math.PI + 0.6 },
   reactor: [2930 - 1060, 1890 - 1360],
   haze: 0x5c3f28,
@@ -57,6 +57,7 @@ export const ROAD: LevelSource = {
   ],
   artefact: [165, 70],
   hush: true,
+  climbs: true,
   carried: { power: 1.4, dose: 0.12 },
   anomalies: [
     road(RISE + 167, 3.8), road(RISE + 167, 0), road(RISE + 167, -3.8), [62, 146], [-30, 108], [214, 148], [132, 38], [100, 88],
@@ -104,7 +105,7 @@ export const ROAD: LevelSource = {
     {
       at: road(122, 5.5),
       title: 'Chalk on the hatch',
-      text: 'Tunnel flooded from here to the plant. Go over ground: the avenue, the railway bridge, then the forest. '
+      text: 'Sewer fallen in from here to the plant. Go over ground: the avenue, the railway bridge, then the forest. '
         + 'The heating main is dry. Its valve house stands inside the wire, on the far side of the trees.',
     },
     {

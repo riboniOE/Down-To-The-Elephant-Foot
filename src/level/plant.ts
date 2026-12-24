@@ -2,7 +2,7 @@ import type { LevelSource } from './city';
 import { inside, type Spot } from './shapes';
 
 /**
- * Chapter three, in the yards around Block Four of the power plant. Buildings, railway lines, pipes, tanks and the
+ * Chapter four, in the yards around Block Four of the power plant. Buildings, railway lines, pipes, tanks and the
  * cooling channel come from OpenStreetMap (plant-map.json, made by tools/import-land.py). The steel arch
  * of 2016 is left out, because the story takes place ten years after the explosion.
  *
@@ -12,7 +12,7 @@ import { inside, type Spot } from './shapes';
 const WEST: Spot[] = [[-150, -108], [-64, -108], [-36, -70], [-36, 150], [-150, 150]];
 
 export const PLANT: LevelSource = {
-  name: 'Chapter III: Block Four',
+  name: 'Block Four',
   start: { at: [128, -204], yaw: 2.4 },
   reactor: [10, 0],
   plant: true,

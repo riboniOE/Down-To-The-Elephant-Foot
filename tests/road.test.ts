@@ -7,7 +7,7 @@ import { inside } from '../src/level/shapes';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
 
 const DT = 1 / 60;
-const { map, source, story } = CHAPTERS[1];
+const { map, source, story } = CHAPTERS.find((c) => c.id === 'road')!;
 const level = buildCity(map, source);
 const makeWorld = () => new World(level, () => 0.5);
 type Place = { x: number; z: number };
@@ -115,7 +115,7 @@ describe('leshy', () => {
   });
 });
 
-describe('the second chapter', () => {
+describe('the third chapter', () => {
   it('halves the dose and silences every warning once the Hush is taken', () => {
     const w = makeWorld();
     w.monsters.length = 0;

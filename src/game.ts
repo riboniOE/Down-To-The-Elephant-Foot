@@ -8,17 +8,20 @@ import { within } from './level/houses';
 import { beastActor, type BeastActor } from './render/beastActors';
 import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
-import { Intro } from './render/intro';
+import { Climb } from './render/climb';
+import { Intro, type Opening } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { Post } from './render/post';
-import { RELIC, buildArtefact, buildDoor, buildPickup, buildScenery, glow, PostView, type Relic, type Scenery } from './render/scenery';
+import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
 import { WeaponView } from './render/weapon';
 import { BEAST_NOTES, WEAPON_NOTES } from './bestiary';
 import { isBeast } from './sim/beasts';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
+import type { Belt } from './sim/weapons';
+import type { ClimbCue } from './sim/climb';
 import { SQUARE, type Cue } from './sim/flight';
 
 const PICKED = {
@@ -45,7 +48,7 @@ export class Game {
   readonly input: Input;
   calm = false;
   /** The opening flight, while it has not been played out. */
-  intro: Intro | null = null;
+  intro: Opening | null = null;
   onLanded: () => void = () => {};
   onEnd: (won: boolean) => void = () => {};
 
@@ -77,7 +80,14 @@ export class Game {
   private door!: THREE.Group;
   private artefact!: THREE.Group;
   private artefactLight!: THREE.PointLight;
-  private posts: PostView[] = [];
+  private lid: THREE.Group | null = null;
+  private posts: (PostView | ValveView)[] = [];
+  /** Weapons that came along from the chapter before. */
+  private brought: Belt | null = null;
+  /** How far the water has run off, 0 to 1. */
+  private drained = 0;
+  /** Seconds since the player went down a manhole or up a ladder, out of the chapter. */
+  private leaving = 0;
   private pickups: THREE.Group[] = [];
   private anomalies: AnomalyView[] = [];
   private creatures = new Map<number, Creature>();
@@ -111,8 +121,9 @@ export class Game {
     this.resize();
   }
 
-  /** Builds the land of a chapter and goes to its beginning. */
-  open(chapter: Chapter): void {
+  /** Builds the land of a chapter and goes to its beginning. `arms` is what the player carries there. */
+  open(chapter: Chapter, arms: Belt | null = null): void {
+    this.brought = arms && structuredClone(arms);
     if (this.scene) {
       this.dispose();
       for (const root of [this.city.root, ...this.grass ? [this.grass.mesh] : []]) root.traverse((o) => {
@@ -128,7 +139,7 @@ export class Game {
     this.level = buildCity(chapter.map, chapter.source);
     this.city = this.level.inside ? buildInsideView(this.level) : buildCityMesh(this.level);
     this.grass = this.level.inside ? null : new Grass(this.level);
-    this.restart(false, chapter.flight);
+    this.restart(false, true);
   }
 
   /** Starts over, with or without the opening flight, or from the last checkpoint. */
@@ -138,6 +149,9 @@ export class Game {
     this.world = new World(this.level);
     const w = this.world;
     if (saved) w.load(saved);
+    else if (this.brought) w.outfit(this.brought);
+    this.drained = w.door.open;
+    this.leaving = 0;
     this.input.yaw = w.yaw;
     this.input.pitch = 0;
     this.input.clear();
@@ -178,13 +192,24 @@ export class Game {
     this.door = buildDoor();
     this.door.position.set(w.door.x, w.level.door.base, w.door.z);
     this.door.rotation.y = w.level.door.turn;
-    if (this.level.inside) this.door.scale.set(0.48, 0.83, 1);
+    if (this.level.inside) this.door.scale.set(this.level.inside.plan.out ? 0.94 : 0.48, 0.83, 1);
     const relic: Relic = this.level.source.night ? 'minute' : this.level.source.hush ? 'hush' : 'everember';
     const { button } = this.level.source;
     this.artefact = button ? new THREE.Group() : buildArtefact(relic);
+    const hole = manholeOf(this.level.source);
+    this.lid = null;
+    if (hole) {
+      this.lid = buildLid(!!this.level.source.drain);
+      this.lid.position.set(hole[0], w.terrain.floorAt(...hole), hole[1]);
+      // On the road it is pushed to the left of whoever climbs out, and not in the way.
+      if (this.level.source.climbs) this.lid.rotation.y = w.level.start.yaw + Math.PI;
+      scene.add(this.lid);
+    }
+    // The lid is what opens there, and there is no door.
+    this.door.visible = !this.level.source.drain;
     this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
     scene.add(this.door, this.artefact, this.artefactLight);
-    this.posts = w.beacons.map((b) => { const p = new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
+    this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
     this.pickups = [];
     w.pickups.forEach((_, i) => this.pickup(i));
     this.anomalies = w.anomalies.map((a) => {
@@ -192,7 +217,8 @@ export class Game {
       scene.add(view.root);
       return view;
     });
-    this.intro = opening ? new Intro(w.level.start, (x, z) => w.terrain.floorAt(x, z), (cue) => this.cue(cue)) : null;
+    const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
+    this.intro = !opening || !way ? null : way === 'flight' ? new Intro(w.level.start, floor, (cue) => this.cue(cue)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue));
     if (this.intro) scene.add(this.intro.root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.creature(m);
@@ -287,7 +313,7 @@ export class Game {
     this.drip -= dt;
     if (this.drip > 0) return;
     this.drip = 0.6 + Math.random() * 3.4;
-    if (y < 9.5 && y > 1) this.sound.drip();
+    if ((y < 9.5 && y > 1) || y < -1) this.sound.drip();
   }
 
   /** Draws the picture with fewer lines when the graphics card cannot keep up. */
@@ -303,7 +329,7 @@ export class Game {
   }
 
   /** One frame of the opening, in place of the game. */
-  private fly(intro: Intro, dt: number): void {
+  private fly(intro: Opening, dt: number): void {
     const w = this.world;
     intro.update(dt, this.camera, this.calm);
     const { rotor, wind } = intro.loudness;
@@ -311,6 +337,16 @@ export class Game {
     this.sound.update({ x: intro.focus.x, z: intro.focus.z, yaw: this.camera.rotation.y }, 0, intro.noise);
     if (intro.suitOn) this.hud.update(w, dt);
     if (intro.done) this.skipIntro();
+  }
+
+  /** Sounds of the ladder. */
+  private rung(cue: ClimbCue): void {
+    const s = this.sound, { x, y, z } = this.world;
+    if (cue === 'rung') s.rung();
+    if (cue === 'lid') s.lid();
+    if (cue === 'title') s.title();
+    if (cue === 'splash') { s.splash(); this.effects.burst({ x, y: y + 0.3, z }, 40, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); }
+    if (cue === 'suit') { s.suitOn(); this.hud.show(true); }
   }
 
   private cue(cue: Cue): void {
@@ -420,7 +456,7 @@ export class Game {
         this.shake = 1;
         fx.burst({ x: w.x, y: w.y + 0.3, z: w.z }, 60, 0x9a8f78, 6, 0.12, 1.2, 6, { x: 0, y: 2, z: 0 });
         break;
-      case 'button': s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
+      case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
       case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
       case 'gurgle': s.gurgle(e.at); break;
       case 'step': if (this.level.inside?.roomAt(w.x, w.z)?.water) s.wade(); else s.step(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
@@ -452,11 +488,10 @@ export class Game {
         break;
       }
       case 'beacon': {
-        s.artefact();
-        this.scenery.flash();
-        const { x, z, y } = w.beacons[e.index];
-        fx.burst({ x, y: y + 1.6, z }, 30, 0xffd890, 4, 0.06, 0.9);
-        this.hud.toast(`${this.level.beacons[e.index].name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
+        const { x, z, y } = w.beacons[e.index], { name } = this.level.beacons[e.index], { beacon } = this.chapter.story;
+        if (beacon) s.valve({ x, z }); else { s.artefact(); this.scenery.flash(); }
+        fx.burst({ x, y: y + 1.6, z }, 30, beacon ? 0x9ab0a0 : 0xffd890, 4, 0.06, 0.9);
+        this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
         break;
       }
       case 'talk': {
@@ -471,7 +506,7 @@ export class Game {
       case 'artefact': s.artefact(); this.hud.toast(this.chapter.story.artefact.toast); this.scenery.flash(); break;
       case 'checkpoint': this.hud.toast('Checkpoint reached'); break;
       case 'doorLocked': s.denied(); this.hud.toast(this.chapter.story.doorLocked); break;
-      case 'doorOpen': s.door(w.door); break;
+      case 'doorOpen': if (this.level.source.drain) s.lid(RULES.lid, w.door); else if (!this.level.inside?.plan.out) s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won'); this.onEnd(e.type === 'won'); break;
     }
   }
@@ -573,9 +608,12 @@ export class Game {
     deadMix.value += (dead - deadMix.value) * Math.min(1, dt * 2);
     // Until the player lands, the opening holds the camera.
     const flying = this.intro && this.intro.time > 0 ? this.intro : null;
-    if (!flying) cam.position.set(w.x, w.y + RULES.eye - deadMix.value * 1.4, w.z);
+    // Down through the manhole, or up the ladder, while the picture turns black.
+    if (w.status === 'won' && this.chapter.flows) this.leaving = Math.min(1.4, this.leaving + dt);
+    const gone = this.leaving ** 2 * (this.level.source.drain ? -0.6 : 0.8), over = this.leaving / 1.4;
+    if (!flying) cam.position.set(w.x + (w.exit.x - w.x) * over, w.y + RULES.eye - deadMix.value * 1.4 + gone, w.z + (w.exit.z - w.z) * over);
     if (!flying) cam.rotation.set(
-      w.pitch + (Math.random() - 0.5) * shake,
+      w.pitch + Math.sign(gone) * Math.min(0.7, this.leaving * 0.7) + (Math.random() - 0.5) * shake,
       w.yaw + (Math.random() - 0.5) * shake,
       this.stepSide * Math.min(1, w.speed / 5) * 0.004 + deadMix.value * 0.6, 'YXZ',
     );
@@ -585,7 +623,9 @@ export class Game {
     this.headlamp.position.copy(cam.position);
     this.headlamp.target.position.copy(cam.getWorldDirection(new THREE.Vector3())).add(cam.position);
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
-    this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker : 0;
+    // So close to the lid of a manhole the full beam would only show a white disc.
+    const near = flying && this.lid ? 0.16 + 0.84 * (flying.lid ?? 1) : 1;
+    this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker * near : 0;
 
     // Another floor of the plant is never in sight.
     const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
@@ -601,7 +641,7 @@ export class Game {
       else if (m.state !== 'dead') view.root.visible = true;
       view.far(w.distance(m) > FINE);
     }
-    this.guide?.update(t, dt, w.led && !!inside, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
+    this.guide?.update(t, dt, w.led && !!inside?.plan.ghosts.length, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
     this.shift?.update(t, dt, w, this.dark, away);
     w.anomalies.forEach((a, i) => {
       this.anomalies[i].update(a, dt, t);
@@ -645,6 +685,9 @@ export class Game {
       this.artefactLight.intensity = 3 + 3 * Math.max(0, Math.sin(t * 3.4));
     } else this.artefactLight.position.copy(this.artefact.position);
     this.door.position.y = w.level.door.base + w.door.open * 3.3;
+    if (this.lid) poseLid(this.lid, this.level.source.drain ? w.door.open : flying?.lid ?? 1);
+    this.drained += Math.max(-dt, Math.min(dt * 0.14, w.door.open - this.drained));
+    this.city.drain?.(this.drained * this.drained * (3 - 2 * this.drained));
 
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
@@ -663,7 +706,7 @@ export class Game {
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.clear();
     this.renderer.render(this.scene, cam);
-    if (!dead && (!flying || flying.suitOn)) {
+    if (!dead && !this.leaving && (!flying || flying.suitOn)) {
       this.renderer.clearDepth();
       this.renderer.render(this.weapon.scene, this.weapon.camera);
     }

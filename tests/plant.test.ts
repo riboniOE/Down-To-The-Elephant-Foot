@@ -7,7 +7,7 @@ import { inside } from '../src/level/shapes';
 import { IDLE, World, type Controls } from '../src/sim/world';
 
 const DT = 1 / 60;
-const { map, source, story } = CHAPTERS[2];
+const { map, source, story } = CHAPTERS.find((c) => c.id === 'plant')!;
 const plan = PLANT.night!;
 const level = buildCity(map, source);
 const makeWorld = () => new World(level, () => 0.5);
@@ -137,7 +137,7 @@ describe('the returning night', () => {
   });
 });
 
-describe('the third chapter', () => {
+describe('the fourth chapter', () => {
   it('can be finished from start to exit, and every line is spoken', () => {
     const w = makeWorld();
     w.monsters.length = w.pickups.length = 0;

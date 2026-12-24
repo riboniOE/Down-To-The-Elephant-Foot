@@ -15,7 +15,7 @@ const PARK: Spot[] = [[-126, -214], [-62, -226], [-44, -168], [-57, -113], [-116
  * north is negative z.
  */
 export const PRIPYAT: LevelSource = {
-  name: 'Chapter I: The Dead City',
+  name: 'The Dead City',
   start: { at: [176, 288], yaw: 0.6 },
   /** Going round this fence is the edge of the playable area. */
   perimeter: [
@@ -68,6 +68,8 @@ export const PRIPYAT: LevelSource = {
   stands: [{ front: [[-209, -470], [-84, -477]], back: [[-210, -487], [-84, -493]], rise: 4.5 }],
   wheel: { at: [-85.7, -199.2], turn: 0.55 },
   artefact: [-78, -184],
+  /** Between the legs of the wheel, on the side of the artefact. */
+  drain: [-83.9, -196.3],
   /** Loose anomalies. A ring of eight always surrounds the artefact. */
   anomalies: [[-58, -111.3], [-86, -135], [-66, -158], [24, -28], [47, -23]],
   station: { corner: [46.5, 189.8], along: [55.3, 202.6] },
@@ -81,15 +83,15 @@ export const PRIPYAT: LevelSource = {
     [404, 236], [410, 230], [400, 228], [22, 62], [12, 78], [16, 70], [-104, -142], [-98, -150], [-108, -152],
     [-228, 6], [-236, 2], [-232, 12], [-160, -380], [-152, -388], [-146, -378], [-156, -372],
   ],
-  khortAmbush: [[30, 96], [36, 100]],
+  khortAmbush: [[-112, -132], [-106, -128]],
   /** Where more creatures arrive once the artefact is taken. */
-  ambush: [[-44, -128], [-116, -160], [18, -56]],
+  ambush: [[-60, -130], [-118, -160], [-58, -198]],
   beasts: {
     anchutka: [[98, 121], [96, 124], [94, 120], [-29, -132.5], [-26, -136], [-34, -138], [566, 60], [570, 64], [564, 66]],
     nav: [[470, -20], [476, -26], [466, -30], [-8, 60], [-3, 66], [-12, 67], [-130, -400], [-140, -410], [-124, -412], [-136, -396]],
     kikimora: [[-64, 40], [104, -68]],
   },
-  beastAmbush: { volot: [[-2, 96]] },
+  beastAmbush: { volot: [[-92, -122]] },
   arms: {
     kuvalda: [[206, 286]], scrap: [[256, 266], [392, 232], [585, 60], [478, -14], [322, -92], [104, 160], [44, 40], [12, 30], [-34, -118], [-72, -140], [10, -44], [-250, -36], [-372, -40], [-262, -166], [-146, -330]],
     charge: [[28, 74], [40, -52], [24, 20], [-52, -122], [-318, -78], [-200, -200], [-100, -360]],
@@ -129,7 +131,7 @@ export const PRIPYAT: LevelSource = {
     {
       at: [172, 280],
       title: 'Expedition tag, wired to a post',
-      text: 'Pump station by the square is locked and dead. No grid, no generator. We need a source that does not run out. '
+      text: 'The pump station by the square has fallen in. The other way down is the storm drain under the big wheel, and its lid is locked by a motor. No grid, no generator. We need a source that does not run out. '
         + 'If you read this, do not stand in the green water, and do not trust a clear radio.',
     },
     {

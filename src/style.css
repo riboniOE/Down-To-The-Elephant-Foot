@@ -74,10 +74,24 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
   font: 700 clamp(44px, 11vw, 190px)/.92 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-shadow: 0 0 42px rgba(255, 130, 30, .65), 0 4px 0 #3a1a08; }
 #introTitle small { display: block; margin-bottom: .25em; font-size: .36em; color: var(--amber); }
 #introTitle.on { opacity: 1; transform: translateY(-50%) scale(1); transition: opacity .35s, transform 4.6s cubic-bezier(.1, .7, .3, 1); }
+#introPlace { position: absolute; left: 0; right: 0; top: 42%; padding: 0 4vw; text-align: center; opacity: 0; transition: opacity .9s;
+  font: 700 clamp(34px, 6.4vw, 96px)/1 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-shadow: 0 0 34px rgba(255, 130, 30, .5), 0 2px 12px #000; }
+#introPlace small { display: block; margin-bottom: .35em; font-size: .36em; color: var(--amber); }
+#introPlace.on { opacity: 1; }
 #introLine { position: absolute; left: 50%; bottom: calc(9vh + 26px); transform: translateX(-50%); width: min(760px, 86vw); text-align: center; font-size: 17px; color: #ffe9c8; text-shadow: 0 1px 3px #000, 0 0 10px #000; }
 #introLine b { display: block; font-size: 12px; color: var(--amber); }
 #introSkip { position: absolute; right: 26px; bottom: calc(4.5vh - 9px); z-index: 1; margin: 0; padding: 0; font: 12px Menlo, Consolas, monospace; color: #b08c58; background: none; white-space: pre; }
 @media (prefers-reduced-motion: reduce) { #introTitle, #introTitle.on { transform: translateY(-50%); transition: opacity .35s; } }
+
+/* Black, between two chapters that follow each other without the menu. */
+#passage { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 24px; background: #000; opacity: 0; transition: opacity .9s; }
+#passage[hidden] { display: none; }
+#passage.on { opacity: 1; }
+#passage > div { width: min(560px, 100%); }
+#passage h2 { color: var(--amber); }
+#passageText { font: 20px/1.5 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-wrap: pretty; }
+#passageCount { margin-top: 14px; font-size: 14px; color: #c9a878; }
+#passageNext { margin-top: 30px; font-size: 14px; color: #a98c62; }
 
 #menu { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 24px;
   background: linear-gradient(90deg, rgba(10, 8, 5, .9), rgba(10, 8, 5, .55)); }
@@ -160,6 +174,7 @@ input { accent-color: var(--amber); }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }
 .touch #introLine { font-size: 14px; }
+.touch #passageText { font-size: 17px; }
 
 .touch #menu { padding: 20px max(20px, env(safe-area-inset-right)) 20px max(20px, env(safe-area-inset-left)); }
 .touch button#play { min-height: 48px; }

@@ -287,6 +287,24 @@ export class Sound {
     }
     this.fire.gain.gain.setTargetAtTime(level * 0.8, ctx.currentTime, 0.3);
   }
+  /** Rusted iron is dragged over stone, for so many seconds. */
+  lid(seconds = 1.6, at?: P): void {
+    for (let t = 0; t < seconds - 0.2; t += 0.22 + Math.random() * 0.12) { this.burst('bandpass', 420 + Math.random() * 300, 260, 0.3, 0.7, at, t, 6); this.tone('sawtooth', 96 + Math.random() * 30, 70, 0.26, 0.12, at, t); }
+    this.tone('sine', 120, 34, 0.4, 0.9, at, seconds - 0.1);
+    this.tone('triangle', 540, 300, 0.7, 0.25, at, seconds - 0.1);
+  }
+  /** A big hand wheel turns, and water starts to run in the pipes. */
+  valve(at: P): void {
+    for (let i = 0; i < 5; i++) this.tone('triangle', 700 + i * 60, 420, 0.2, 0.3, at, i * 0.2);
+    this.burst('bandpass', 300, 900, 2.4, 0.9, at, 0.7, 2);
+  }
+  /** The great sluice: a gate as heavy as a lorry, and a lake that runs off. */
+  sluice(): void {
+    this.lid(2.2);
+    this.burst('lowpass', 900, 120, 6, 1.1, undefined, 0.4);
+    this.burst('bandpass', 1500, 380, 5, 0.4, undefined, 0.8, 0.7);
+    this.tone('sine', 52, 30, 4, 0.7, undefined, 0.3);
+  }
   /** A boot on a rung of the ladder. */
   rung(): void { this.tone('triangle', 620 + Math.random() * 120, 380, 0.16, 0.22); this.burst('bandpass', 1500, 700, 0.08, 0.25, undefined, 0, 4); }
   /** The emergency stop: a heavy switch, and all the bells of the control room. */

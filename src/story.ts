@@ -23,6 +23,12 @@ export interface Story {
   choice?: { give: string; keep: string };
   artefact: { prompt: string; toast: string };
   doorLocked: string;
+  /** What the use button says at the door, if it is not a door. */
+  door?: string;
+  /** Things that have to be switched on or opened first, if they are not listening posts. */
+  beacon?: { prompt: string; toast: (name: string, on: number, all: number) => string };
+  /** Spoken while the hero is on the ladder at the beginning. */
+  ladder?: Line[];
 }
 
 /** Spoken during the opening flight: when, and for how many seconds. */
@@ -41,8 +47,8 @@ const CITY_BEATS: Beat[] = [
     lines: [
       { who: 'VERA', text: 'Sapper, this is Vera. The street has a new hole in it and your suit still answers, so I will call that a landing.' },
       { who: 'VERA', text: 'Ten years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
-      { who: 'VERA', text: 'Nobody has reached it on the surface. You go down, through the pump station by the square. Its door is dead, so first we need current.' },
-      { who: 'VERA', text: 'An Everember would do. One sleeps at the big wheel, folded out of sight. The expedition before you left seven listening posts around town. Switch them all on and it will open.' },
+      { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need current.' },
+      { who: 'VERA', text: 'An Everember would do. One sleeps beside that same wheel, folded out of sight. The expedition before you left seven listening posts around town. Switch them all on and it will open.' },
       { who: 'VERA', text: 'Your compass points to the nearest on the way. The first is on the top floor of the hospital. Any order will do.' },
     ],
   },
@@ -142,7 +148,7 @@ const CITY_BEATS: Beat[] = [
   {
     id: 'volot',
     when: (w) => w.monsters.some((m) => m.kind === 'volot' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 50),
-    lines: [{ who: 'VERA', text: 'That is a Volot. Do not stand in front of it. Let it run into a wall, then shoot it in the back. There are supplies on the square.' }],
+    lines: [{ who: 'VERA', text: 'That is a Volot. Do not stand in front of it. Let it run into something hard, then shoot it in the back.' }],
   },
   {
     id: 'anomaly',
@@ -155,7 +161,7 @@ const CITY_BEATS: Beat[] = [
   {
     id: 'ring',
     when: (w) => !w.artefact.taken && !w.hidden && w.distance(w.artefact) < 14,
-    lines: [{ who: 'VERA', text: 'There, inside the ring. An Everember. It gives current and never runs down. We need it for the station door.' }],
+    lines: [{ who: 'VERA', text: 'There, inside the ring. An Everember. It gives current and never runs down. We need it for the lid under the wheel.' }],
   },
   {
     id: 'taken',
@@ -163,28 +169,33 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.artefact.taken,
     lines: [
       { who: 'VERA', text: 'It is feeding your suit. It is also poisoning you, slowly. Nothing here is a gift.' },
-      { who: 'VERA', text: 'And they heard it. Get out of the ring and back to the pump station by the square. Move.' },
+      { who: 'VERA', text: 'And they heard it. The drain is right there, under the wheel. Put the stone to the motor. Move.' },
     ],
   },
   {
     id: 'door',
     when: (w) => w.door.opening,
     lines: [
-      { who: 'VERA', text: 'The door is taking the current. Those stairs lead into the old service tunnels, towards the plant.' },
-      { who: 'VERA', text: 'I lose you once you are under the concrete. Follow the hum, Sapper. Down.' },
+      { who: 'VERA', text: 'The motor turns! It is ten years of rust, so it takes its time. Stay alive until that lid is open.' },
     ],
+  },
+  {
+    id: 'open',
+    hush: true,
+    when: (w) => w.door.open >= 1,
+    lines: [{ who: 'VERA', text: 'It is open. Go down, now! Under the concrete I will lose you. Follow the water south, Sapper.' }],
   },
 ];
 
 function cityObjective(w: World): string {
   if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
   if (!w.artefact.taken) return 'Take the Everember, by the big wheel in the park';
-  if (!w.door.opening) return 'Take the Everember back to the pump station, by the square';
-  return 'Go down the stairs';
+  if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Everember';
+  return w.door.open < 1 ? `Hold out until the lid is open: ${Math.floor(w.door.open * 100)}%` : 'Climb down into the drain';
 }
 
-const CITY_ENDING = 'The stairs go on for longer than the plans allow. Far below, something hums the note your '
-  + 'artefact hums. Three kilometres of tunnel lie between you and the Elephant’s Foot.';
+const CITY_ENDING = 'The lid falls shut above you, and the scratching stops. The rungs are wet. Somewhere below, water runs south, '
+  + 'and under the water something hums the note your artefact hums.';
 
 export const CITY_STORY: Story = {
   opening: 'Pripyat, ten years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.',
@@ -192,16 +203,108 @@ export const CITY_STORY: Story = {
   objective: cityObjective,
   ending: CITY_ENDING,
   artefact: { prompt: 'Take the Everember', toast: 'Everember: power restored over time, radiation too' },
-  doorLocked: 'No current. The door needs a power source',
+  doorLocked: 'No current. The motor of the lid needs a power source',
+  door: 'Give current to the lid',
 };
 
-/** Chapter two. Vera cannot reach the player here, so a voice without any static is not hers. */
+/** The sewers. Vera is lost after the first minute, and something else begins to listen. */
+const SEWER_BEATS: Beat[] = [
+  {
+    id: 'start',
+    when: () => true,
+    lines: [
+      { who: 'VERA', text: 'Sapper? I hardly hear you. This is the storm drain. It runs south, under the whole town, to the avenue. Stay with the…' },
+      { who: 'SUIT', text: 'Radio: no carrier. Everember sealed in lead. Height: minus six metres.' },
+    ],
+  },
+  {
+    id: 'camp',
+    when: (w) => w.visited.includes(0) || w.tuned > 0,
+    lines: [{ who: 'SUIT', text: 'Camp of the expedition. No bodies. Their log stands beside the bedroll.' }],
+  },
+  {
+    id: 'tank',
+    when: (w) => w.visited.includes(1) && !w.artefact.taken,
+    lines: [
+      { who: 'SUIT', text: 'Settling tank ahead. Vodyanoy in the water. It is blind, and hunts by ear. Do not sprint and do not shoot.' },
+      { who: 'SUIT', text: 'It goes to the loudest thing. Throw a bolt far away, let it pass, and walk.' },
+    ],
+  },
+  {
+    id: 'deep',
+    when: (w) => w.depth > 0.8,
+    lines: [{ who: 'SUIT', text: 'Water up to the waist. Moving slowly. The joints will hold.' }],
+  },
+  {
+    id: 'valve',
+    when: (w) => w.tuned === 1,
+    lines: [{ who: 'SUIT', text: 'One valve open. Pressure in the main is rising. The sluice needs both.' }],
+  },
+  {
+    id: 'valves',
+    hush: true,
+    when: (w) => w.tuned === 2 && !w.artefact.taken,
+    lines: [{ who: 'SUIT', text: 'Both valves open. Full pressure at the great sluice. It is in the pump hall, east of the tank.' }],
+  },
+  {
+    id: 'opened',
+    hush: true,
+    when: (w) => w.artefact.taken,
+    lines: [
+      { who: 'SUIT', text: 'Sluice open. The water is running off, and that was loud. Movement behind you.' },
+      { who: 'SUIT', text: 'The way south is free: through the gate, and down.' },
+    ],
+  },
+  {
+    id: 'hum',
+    when: (w) => w.reached >= 91,
+    lines: [
+      { who: 'SUIT', text: 'There is a voice in the pipes. Direction: none. Source: none.' },
+      { who: '', clear: true, text: 'Down, down. How nicely you walk.' },
+    ],
+  },
+  {
+    id: 'fold',
+    when: (w) => w.reached >= 92 && w.x > 128,
+    lines: [
+      { who: 'SUIT', text: 'Steps counted since the wheel: about 500 metres. The name on the wall is that of the avenue, 1,200 metres from it. These do not agree.' },
+      { who: 'SUIT', text: 'The tunnel is folded. Advice: do not turn round to look.' },
+    ],
+  },
+  {
+    id: 'cave',
+    when: (w) => w.reached >= 93,
+    lines: [{ who: 'SUIT', text: 'The collector has fallen in. There is no way to the plant down here. Daylight, and stairs on the far side.' }],
+  },
+  {
+    id: 'out',
+    hush: true,
+    when: (w) => w.reached >= 94,
+    lines: [{ who: 'SUIT', text: 'Fresh air ahead. A ladder, and a manhole above it. The avenue.' }],
+  },
+];
+
+export const SEWER_STORY: Story = {
+  opening: 'Under the Ferris wheel begins the storm drain that once kept the town dry. It leads south below the streets, to the road to the plant. Ten years of rain stand in it, and something has moved in.',
+  beats: SEWER_BEATS,
+  objective: (w) => {
+    if (!w.artefact.taken) return w.hidden ? `Open the valves: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}` : 'Turn the great sluice, on the platform in the pump hall';
+    return ['Go through the gate and down the steps', 'Follow the tunnel south', 'Follow the main collector east', 'Get past the cave-in, to the stairs', 'Climb out to the road'][Math.max(0, Math.min(4, w.reached - w.last))];
+  },
+  ending: 'You set your shoulder against the iron and count the rungs back. There are fewer than there should be. Above you there is wind, and dry grass, and no radio.',
+  artefact: { prompt: 'Turn the sluice', toast: 'The sluice is open: the water runs off' },
+  beacon: { prompt: 'Open the valve', toast: (name, on, all) => `${name.split(',')[0]} open: ${on} of ${all}` },
+  doorLocked: 'The gate holds the water back. Turn the great sluice first',
+  ladder: [{ who: 'VERA', text: 'I still have you. Mind the last rung. There is not one.' }],
+};
+
+/** Chapter three. Vera cannot reach the player here, so a voice without any static is not hers. */
 const ROAD_BEATS: Beat[] = [
   {
     id: 'start',
     when: () => true,
     lines: [
-      { who: 'SUIT', text: 'Tunnel flooded. Surfaced on Tsentralnyi Avenue, south of the city. Radio: no carrier.' },
+      { who: 'SUIT', text: 'Surfaced on Tsentralnyi Avenue, south of the city. Behind you the sewer has fallen in. Radio: no carrier.' },
       { who: 'SUIT', text: 'Everember sealed in lead. It still charges you. The dose is lower now, but not gone.' },
     ],
   },
@@ -232,7 +335,7 @@ const ROAD_BEATS: Beat[] = [
   {
     id: 'vera',
     when: (w) => w.reached >= 1 && !w.artefact.taken && w.distance(w.artefact) < 95,
-    lines: [{ who: 'VERA', text: 'Sapper, can you hear this? I have not spoken since the pump station. Whoever is talking to you, it is not me.' }],
+    lines: [{ who: 'VERA', text: 'Sapper, can you hear this? I have not spoken since you went under the wheel. Whoever is talking to you, it is not me.' }],
   },
   {
     id: 'ring',
@@ -256,7 +359,7 @@ const ROAD_BEATS: Beat[] = [
 ];
 
 export const ROAD_STORY: Story = {
-  opening: 'The tunnel from the pump station is under water, so you have climbed out on the road to the power plant. Over the railway bridge, past the Red Forest, and no radio.',
+  opening: 'The sewers have brought you to a manhole on the road to the power plant. From here on you go over ground: across the railway bridge, past the Red Forest, and no radio.',
   beats: ROAD_BEATS,
   objective: (w) => {
     if (!w.artefact.taken) return w.reached < 1 ? 'Follow the avenue over the railway bridge' : 'Find the Hush among the dead trees of the Red Forest';
@@ -266,9 +369,10 @@ export const ROAD_STORY: Story = {
     + 'You cannot hear your own steps. You can hear the voice.',
   artefact: { prompt: 'Take the Hush', toast: 'Hush: half the radiation, and no more warnings' },
   doorLocked: 'Two sockets. You carry one stone',
+  ladder: [{ who: 'SUIT', text: 'Lid above. Rusted, not locked. Push.' }],
 };
 
-/** Chapter three. The voices of the night shift belong to the night of the accident, and nobody can answer them. */
+/** Chapter four. The voices of the night shift belong to the night of the accident, and nobody can answer them. */
 const PLANT_BEATS: Beat[] = [
   {
     id: 'siren',
@@ -355,7 +459,7 @@ export const PLANT_STORY: Story = {
   doorLocked: 'Welded shut in 1986. It was only open on the night itself',
 };
 
-/** On which of the four floors of chapter four the player is. */
+/** On which of the four floors of chapter five the player is. */
 const under = (w: World) => w.reached >= 6;
 
 const INSIDE_BEATS: Beat[] = [

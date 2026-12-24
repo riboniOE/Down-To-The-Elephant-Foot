@@ -3,6 +3,7 @@ import { groza, jarModel, kuvalda, samovar } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
+import { manhole } from '../sim/climb';
 import type { PickupKind } from '../sim/world';
 import { car } from './car';
 import { buildPlant } from './plant';
@@ -377,20 +378,53 @@ function heatingMain(level: Level): THREE.Group {
   return g;
 }
 
-/** The manhole through which chapter two begins. */
+/** A manhole: the ring around it, and the dark in it. */
 function hatch(): THREE.Group {
   const g = new THREE.Group();
-  rod(g, MAT.concrete, v(0, -0.4, 0), v(0, 0.45, 0), 1.05, 1, 12);
-  const dark = new THREE.Mesh(new THREE.CircleGeometry(0.95, 12), MAT.dark);
-  dark.rotation.x = -Math.PI / 2;
-  dark.position.y = 0.4;
-  g.add(dark);
-  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.1, 12), MAT.rust);
-  lid.position.set(1.5, 0.35, 0.3);
-  lid.rotation.z = -0.5;
-  g.add(lid);
+  rod(g, MAT.concrete, v(0, -0.4, 0), v(0, 0.45, 0), 1.12, 1.12, 24);
+  const top = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.12, 24).rotateX(-Math.PI / 2).translate(0, 0.452, 0), MAT.concrete);
+  // The ground is not cut open. The wall inside goes from grey to black within a hand's breadth, and below that is only black.
+  const wall = new THREE.CylinderGeometry(0.97, 0.97, 0.42, 24, 3, true).translate(0, 0.24, 0), y = wall.getAttribute('position'), shade = new Float32Array(y.count * 3);
+  for (let i = 0; i < y.count; i++) shade.fill(0.16 * Math.max(0, (y.getY(i) - 0.1) / 0.35) ** 2, i * 3, i * 3 + 3);
+  wall.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+  const dark = new THREE.Mesh(new THREE.CircleGeometry(0.97, 24).rotateX(-Math.PI / 2).translate(0, 0.05, 0), new THREE.MeshBasicMaterial({ color: 0, fog: false }));
+  g.add(top, dark, new THREE.Mesh(wall, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
   return g;
 }
+
+/** The iron lid of a manhole. With a `motor` there is an arm that can drag it aside. */
+export function buildLid(motor: boolean): THREE.Group {
+  const g = new THREE.Group(), lid = new THREE.Group();
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.1, 28), MAT.rust);
+  plate.castShadow = plate.receiveShadow = true;
+  lid.add(plate);
+  for (let i = -3; i <= 3; i++) { const l = 1.8 * Math.sqrt(1 - (i / 4) ** 2); box(lid, MAT.steel, [0.06, 0.03, l], [i * 0.24, 0.06, 0]); box(lid, MAT.steel, [l, 0.03, 0.06], [0, 0.06, i * 0.24]); }
+  for (const z of [-0.5, 0.5]) box(lid, MAT.dark, [0.3, 0.1, 0.07], [0, 0.1, z]);
+  g.add(lid);
+  g.userData.lid = lid;
+  if (motor) {
+    box(g, MAT.concrete, [1.1, 0.5, 0.8], [2.6, 0.2, -1.25]);
+    box(g, MAT.olive, [0.8, 0.7, 0.6], [2.6, 0.8, -1.25]);
+    rod(g, MAT.steel, v(2.2, 0.8, -1.25), v(1.7, 0.8, -1.25), 0.16, 0.12, 10);
+    for (const x of [2.35, 2.5, 2.65, 2.8]) box(g, MAT.dark, [0.05, 0.72, 0.64], [x, 0.8, -1.25]);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), glow(0xff3a20, 1.6));
+    lamp.position.set(2.6, 1.24, -1.25);
+    g.add(lamp);
+    g.userData.lamp = lamp.material;
+  }
+  return g;
+}
+
+/** Moves the lid: 0 is shut, 1 lies beside the hole. It is lifted a little before it slides. */
+export function poseLid(g: THREE.Group, open: number): void {
+  const lid = g.userData.lid as THREE.Group, slide = Math.max(0, (open - 0.14) / 0.86), tip = Math.min(1, slide * 1.2);
+  lid.position.set(slide * 1.72, 0.5 + Math.min(1, open * 7) * 0.1 - Math.max(0, slide - 0.6) * 0.55, slide * 0.25);
+  lid.rotation.z = -Math.min(1, open * 7) * 0.07 * (1 - tip) - Math.max(0, slide - 0.6) * 1.1;
+  (g.userData.lamp as THREE.MeshBasicMaterial | undefined)?.color.setHex(open >= 1 ? 0x50ff80 : open > 0 ? 0xffa030 : 0xff3a20).multiplyScalar(1.6);
+}
+
+/** Where this chapter has a manhole, if it has one. */
+export function manholeOf({ drain, climbs, start }: Level['source']): [number, number] | null { return drain ?? (climbs ? manhole(start) : null); }
 
 /** Reactor four on the horizon: where the story leads. */
 function powerPlant(): THREE.Group {
@@ -582,7 +616,15 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   }
   for (const d of map(level, 'pylon')) place(pylon(), { x: d[0], z: d[1] }, 0.4);
   if (level.source.pipe) still.add(...heatingMain(level).children);
-  if (level.source.carried) place(hatch(), { x: level.start.at[0] + Math.sin(level.start.yaw) * 3.4, z: level.start.at[1] + Math.cos(level.start.yaw) * 3.4 });
+  const hole = manholeOf(level.source);
+  if (hole) place(hatch(), { x: hole[0], z: hole[1] });
+  // Block Four is entered from the same kind of shaft, which stands open.
+  else if (level.source.carried) {
+    const g = hatch(), lid = buildLid(false), [x, z] = manhole(level.start);
+    poseLid(lid, 1);
+    g.add(lid);
+    place(g, { x, z });
+  }
   const squares = new Map<string, THREE.Group>();
   for (const o of [...still.children]) {
     const at = [o.position.x, o.position.z].map((n) => Math.floor(n / SQUARE)), key = at.join('/');
@@ -623,7 +665,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   repeat(tanker(), level.entities.filter((e) => e.kind === 'tanker'));
 
   // The sick light above the sludge and at the bottom of the stairs.
-  lamp(level.exit.x, level.door.base - 0.8, level.exit.z, 0x9dff5a, 14, 9);
+  lamp(level.exit.x, level.door.base + (level.source.drain ? 0.9 : -0.8), level.exit.z, 0x9dff5a, 14, 9);
   const [pool] = level.source.radiation;
   if (level.source.sludge.length) lamp(pool.at[0], floor(...pool.at) + 1.8, pool.at[1], 0x9dff3a, 60, 28);
 
@@ -815,6 +857,41 @@ export class PostView {
     this.halo.material.color.setHex(on ? 0x50ff80 : 0xffa040).multiplyScalar(beat * Math.min(1, 0.35 + away / 30));
     this.halo.scale.setScalar((on ? 0.4 : 0.6) + Math.min(3.2, away * 0.035));
     if (on) this.dish.rotation.y = time * 0.7;
+  }
+}
+
+/** A hand wheel on a standing pipe, in the sewers. Its lamp blinks until the valve is open. */
+export class ValveView {
+  readonly root = new THREE.Group();
+  private readonly lamp = glow(0xff3a20, 1.6);
+  private readonly halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: grain(), color: 0xff4020, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  private readonly wheel = new THREE.Group();
+  private turned = 0;
+
+  constructor() {
+    const g = new THREE.Group();
+    rod(g, MAT.rust, v(0, 0, 0), v(0, 0.95, 0), 0.2, 0.2, 14);
+    for (const y of [0.05, 0.72, 0.95]) rod(g, MAT.dark, v(0, y, 0), v(0, y + 0.07, 0), 0.31, 0.31, 14);
+    rod(g, MAT.rust, v(-0.8, 0.45, 0), v(0.8, 0.45, 0), 0.17, 0.17, 12);
+    for (const x of [-0.8, 0.8]) rod(g, MAT.rust, v(x, 0.6, 0), v(x, -0.1, 0), 0.17, 0.17, 12);
+    rod(g, MAT.steel, v(0, 1.02, 0), v(0, 1.36, 0), 0.05, 0.05, 8);
+    rod(g, MAT.steel, v(-0.4, 0.5, 0), v(-0.4, 2, 0), 0.02);
+    this.root.add(freeze(g));
+    this.wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 28).rotateX(Math.PI / 2), MAT.red));
+    for (let i = 0; i < 2; i++) { const a = (i * Math.PI) / 2; rod(this.wheel, MAT.red, v(Math.cos(a) * -0.4, 0, Math.sin(a) * -0.4), v(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4), 0.025, 0.025, 6); }
+    this.wheel.position.y = 1.32;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), this.lamp);
+    bulb.position.set(-0.4, 2.03, 0);
+    this.halo.position.copy(bulb.position);
+    this.root.add(this.wheel, bulb, this.halo);
+  }
+
+  update(on: boolean, next: boolean, time: number, away: number): void {
+    const beat = on ? 0.8 : next ? 0.35 + 0.65 * Math.max(0, Math.sin(time * 3.4)) : 0.12;
+    this.lamp.color.setHex(on ? 0x6aff8a : 0xff3a20).multiplyScalar(0.3 + beat * 1.6);
+    this.halo.material.color.setHex(on ? 0x50ff80 : 0xff4020).multiplyScalar(beat * Math.min(1, 0.35 + away / 30));
+    this.halo.scale.setScalar(0.5 + Math.min(1.6, away * 0.03));
+    if (on) this.wheel.rotation.y = this.turned += (9 - this.turned) * 0.04;
   }
 }
 
