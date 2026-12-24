@@ -15,6 +15,12 @@ export interface Story {
   beats: Beat[];
   objective: (w: World) => string;
   ending: string;
+  /** In place of it, if the player had a choice at the end. */
+  endings?: { give: string; keep: string };
+  /** What the clock says while the night is here, if hiding is not all there is to do. */
+  night?: { safe: string };
+  /** Texts of the use button for the two ways to end. */
+  choice?: { give: string; keep: string };
   artefact: { prompt: string; toast: string };
   doorLocked: string;
 }
@@ -266,4 +272,123 @@ export const PLANT_STORY: Story = {
     + 'quick and calm. Under the voices something hums, and now it is close.',
   artefact: { prompt: 'Take the Minute', toast: 'The Minute: the night stays' },
   doorLocked: 'Welded shut in 1986. It was only open on the night itself',
+};
+
+/** On which of the four floors of chapter four the player is. */
+const under = (w: World) => w.reached >= 6;
+
+const INSIDE_BEATS: Beat[] = [
+  {
+    id: 'start',
+    when: () => true,
+    lines: [
+      { who: 'NIGHT SHIFT', clear: true, text: 'Turbine eight, ready for the test. Pumps on the rundown. Everybody at their places?' },
+      { who: 'SUIT', text: '26 April 1986, 01:23:39. The Minute holds. Height above the hall floor: zero.' },
+      { who: 'THE VOICE', clear: true, text: 'First up, then down. Take the stairs to the long corridor, Sapper. They are waiting to be let go.' },
+    ],
+  },
+  {
+    id: 'corridor',
+    when: (w) => w.reached >= 2 && !w.artefact.taken,
+    lines: [
+      { who: 'VERA', text: 'I hear you, barely. That is the golden corridor. It runs past every reactor of the plant. The control room is at the west end.' },
+      { who: 'VERA', text: 'The people of light you see are the night shift. They cannot hurt you. Do not shoot at them. They stayed.' },
+    ],
+  },
+  {
+    id: 'collapse',
+    when: (w) => w.reached >= 2 && !w.artefact.taken && w.z < 65 && w.x < 35,
+    lines: [{ who: 'SUIT', text: 'Ceiling down ahead. Way round: the computer room, on the right.' }],
+  },
+  {
+    id: 'control',
+    when: (w) => !w.artefact.taken && w.x < 3 && w.z < 58.5 && w.z > 43,
+    lines: [
+      { who: 'VERA', text: 'Control Room 4. The red button under its cover is AZ-5, the emergency stop.' },
+      { who: 'NIGHT SHIFT', clear: true, text: 'Shut it down. Press it. Press it now.' },
+    ],
+  },
+  {
+    id: 'pressed',
+    hush: true,
+    when: (w) => w.artefact.taken,
+    lines: [
+      { who: 'VERA', text: 'They pressed it too. It was the right thing to do. The reactor was built so that it could not help them.' },
+      { who: 'SUIT', text: 'The Minute has a crack. Night and day will change places. The lock of the west door is open.' },
+    ],
+  },
+  {
+    id: 'ladder',
+    when: (w) => w.door.opening && w.reached < 5,
+    lines: [{ who: 'THE VOICE', clear: true, text: 'Climb. You have to look into it once, before you go under it. Everyone does.' }],
+  },
+  {
+    id: 'hall',
+    when: (w) => w.reached === 5 && !w.ride,
+    lines: [
+      { who: 'VERA', text: 'The hall of the reactor. That wall in the shaft is its lid, a thousand tons, standing on its edge.' },
+      { who: 'SUIT', text: 'Height: plus thirty-five. When the night comes, the shaft burns. Stand behind the lid or a slab. The railing is broken on the north side.' },
+    ],
+  },
+  {
+    id: 'edge',
+    when: (w) => w.reached === 5 && !w.ride && w.z < -8.5 && w.x < -70,
+    lines: [{ who: 'THE VOICE', clear: true, text: 'Now down the rabbit hole. Let go, Sapper. The suit will take the fall.' }],
+  },
+  {
+    id: 'under',
+    hush: true,
+    when: under,
+    lines: [
+      { who: 'SUIT', text: 'Height: plus nine. Room 305/2, under the reactor. No signal from outside.' },
+      { who: 'SUIT', text: 'What you see on the floor was sand, steel and fuel. It ran like honey. Follow it: it went where you are going.' },
+    ],
+  },
+  {
+    id: 'hole',
+    when: (w) => w.reached === 6 && w.x > 36 && w.z > 14,
+    lines: [{ who: 'THE VOICE', clear: true, text: 'It dripped through the floor here. So must you. I was hot once, and I went down, and down.' }],
+  },
+  {
+    id: 'water',
+    when: (w) => w.reached >= 7 && !w.ride,
+    lines: [
+      { who: 'SUIT', text: 'Height: plus six. Vodyanoy in the water. It is blind and hunts by ear. Do not sprint and do not shoot.' },
+      { who: 'SUIT', text: 'It goes to the loudest thing. Throw a bolt far away, let it pass, and walk.' },
+    ],
+  },
+  {
+    id: 'foot',
+    hush: true,
+    when: (w) => w.reached >= 8,
+    lines: [
+      { who: 'THE VOICE', clear: true, text: 'Here I am. That night they wished for three things. Current that does not run down. An alarm that falls silent. One more minute.' },
+      { who: 'THE VOICE', clear: true, text: 'I made them all. An Everember, a Hush, a Minute. Nobody came to fetch them. Only you.' },
+      { who: 'VERA', text: 'Sapper, it is the Minute that holds them there. Give the stones back, and that night can end.' },
+      { who: 'THE VOICE', clear: true, text: 'Or keep them, and go down the stairs. Then nobody has died yet. It is always one minute before.' },
+    ],
+  },
+];
+
+export const INSIDE_STORY: Story = {
+  opening: 'The door of the turbine hall has closed behind you. It is the night of 26 April 1986, and one minute of it does not pass. The hum comes from below. The way down begins with the way up.',
+  beats: INSIDE_BEATS,
+  objective: (w) => {
+    if (!w.artefact.taken) return ['Cross the turbine hall to the steel stairs', 'Climb the stairs to the golden corridor', 'Go west along the corridor, to Control Room 4', 'Press AZ-5, the red button'][Math.min(3, w.reached)];
+    if (!w.door.opening) return 'Leave through the west door of the control room';
+    return ['Follow the passage to the ladder', 'Go round the shaft to the gap in the railing, and drop', 'Follow the hardened melt to the hole in the floor',
+      'Find room 217/2. Walk quietly', 'Give the stones to the Foot, or keep them and take the stairs'][Math.max(0, Math.min(4, w.reached - 4))];
+  },
+  ending: '',
+  endings: {
+    give: 'You put the stones where they came from: the Everember, the Hush and the Minute. The clock on the wall moves. 01:24. Above you, one after another, '
+      + 'the people of the night shift put down what they are holding, and go home. The hum stops. For the first time in ten years there is only static on the radio, and then Vera, crying or laughing. '
+      + 'Your suit is dark and very heavy. There are many stairs. You start to climb.',
+    keep: 'You close your hand around the Minute and go down the stairs. It is 01:23:58, and it stays 01:23:58. Nobody has died yet. Above you the night shift reads out its numbers, '
+      + 'quick and calm, and there is an empty place at the desk. The voice in the radio is very clear now. It says your name as if it had always known it.',
+  },
+  choice: { give: 'Give the stones back', keep: 'Keep the stones' },
+  night: { safe: 'The lamps are lit, and the hags are up' },
+  artefact: { prompt: 'Press AZ-5', toast: 'AZ-5 pressed: the Minute is cracked' },
+  doorLocked: 'Locked from the control desk. Press AZ-5 first',
 };

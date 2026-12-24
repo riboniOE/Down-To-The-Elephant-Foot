@@ -116,7 +116,7 @@ game.onEnd = (won) => {
   const minutes = Math.floor(w.time / 60), seconds = String(Math.floor(w.time % 60)).padStart(2, '0');
   setTimeout(() => {
     game.hud.show(false);
-    if (won) openMenu(`End of ${source.name}`, `${story.ending} Time ${minutes}:${seconds}, ${w.kills} creatures put down, dose ${Math.round(w.suit.rads)}.`, more ? 'Go on to the next chapter' : 'Play again');
+    if (won) openMenu(`End of ${source.name}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} Time ${minutes}:${seconds}, ${w.kills} creatures put down, dose ${Math.round(w.suit.rads)}.`, more ? 'Go on to the next chapter' : 'Play again');
     else openMenu('You stay in the Zone', w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
   }, won ? 900 : 2200);
 };

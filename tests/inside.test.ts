@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { CHAPTERS } from '../src/chapters';
+import { buildCity } from '../src/level/city';
+import { INSIDE, PLAN } from '../src/level/inside';
+import { IDLE, RULES, World, type Controls } from '../src/sim/world';
+
+const DT = 1 / 60;
+const { map, source, story } = CHAPTERS[3];
+const level = buildCity(map, source);
+const makeWorld = () => new World(level, () => 0.5);
+type Place = { x: number; z: number };
+const at = ([x, z]: [number, number]): Place => ({ x, z });
+const facing = (w: World, p: Place) => Math.atan2(-(p.x - w.x), -(p.z - w.z));
+const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
+  const seen: string[] = [];
+  for (let t = 0; t < seconds; t += DT) {
+    w.update(DT, { ...IDLE, yaw: w.yaw, pitch: w.pitch, ...c });
+    seen.push(...w.events.map((e) => e.type));
+  }
+  return seen;
+};
+const put = (w: World, x: number, z: number) => { w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z); };
+const quiet = () => { const w = makeWorld(); w.monsters.length = w.anomalies.length = 0; return w; };
+/** Presses the button and walks through the open door, without the walk. */
+const broken = () => { const w = quiet(); put(w, w.artefact.x, w.artefact.z); run(w, DT, { use: true }); w.monsters.length = 0; return w; };
+
+describe('the inside of the plant', () => {
+  it('puts nothing inside a wall or out of reach', () => {
+    const w = makeWorld(), bad: string[] = [];
+    w.terrain.doorShut = false;
+    // Each floor is reached from where the ladder or the hole ends.
+    const ways = [at(source.start.at), ...PLAN.links.map((l) => at(l.to))].map((p) => w.terrain.distancesTo(p.x, p.z));
+    const spots = [...INSIDE.hagAmbush!, ...INSIDE.way!, ...PLAN.links.map((l) => l.to), PLAN.finale.give, PLAN.finale.keep, PLAN.deeper[1]].map(at);
+    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
+      const name = `${(p as { kind?: string }).kind ?? ''} ${p.x}, ${p.z}`;
+      if (!level.inside!.roomAt(p.x, p.z)) bad.push(`${name} is in no room`);
+      if (w.terrain.isBlocked(p.x, p.z) || level.posts.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.2)) bad.push(`${name} is in a wall`);
+      if (!ways.some((d) => w.terrain.nextStep(p.x, p.z, d))) bad.push(`${name} is out of reach`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('keeps every floor of the plan at its real height', () => {
+    const g = level.ground;
+    expect([g.at(...source.start.at), g.at(...INSIDE.artefact), g.at(...PLAN.links[0].to), g.at(...PLAN.links[1].to)]).toEqual([0, 10, 35.5, 9]);
+    expect(g.at(...PLAN.finale.give)).toBeCloseTo(6.4);
+  });
+
+  it('never lets the player out of the rooms', () => {
+    for (const p of [source.start.at, [40, 62], [-10, 55], [-86, 20], [10, -7], [32, 13], [100, 25], [80, 22], [63, 4], [86, 9]] as [number, number][]) {
+      const w = quiet();
+      put(w, ...p);
+      for (let i = 0; i < 7; i++) {
+        w.suit.health = w.suit.power = 100; w.suit.rads = 0;
+        run(w, 1.6, { forward: 1, strafe: 0.4, sprint: true, yaw: i * 2.1 });
+        expect(level.inside!.roomAt(w.x, w.z), `outside at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).not.toBeNull();
+      }
+    }
+  });
+});
+
+describe('the minute that breaks', () => {
+  it('holds the night until the button is pressed, and then lets night and day take turns', () => {
+    const w = quiet();
+    run(w, 60);
+    expect(w.dark).toBe(true);
+    expect(w.saved).toBeNull();
+    const b = broken(), seen = run(b, 40);
+    expect(seen).toContain('day');
+    expect(seen).toContain('siren');
+    expect(b.suit.dead).toBe(false);
+  });
+
+  it('burns in the hall of the reactor, but not behind its lid', () => {
+    const w = broken(), north = quiet();
+    put(w, -80, 14);
+    run(w, 0.3);
+    expect(w.burning).toBe(true);
+    put(w, -80, -11);
+    run(w, 0.3);
+    expect(w.dark && w.shaded).toBe(true);
+    expect(north.status).toBe('playing');
+  });
+
+  it('has a shadow close to every place on the way round the shaft', () => {
+    const w = broken(), n = INSIDE.night!, top = level.ground.at(...n.at) + n.y;
+    const safe = (x: number, z: number) => level.inside!.roomAt(x, z)?.y === 35.5 && !w.terrain.isBlocked(x, z) && !w.terrain.canSee(x, 36.7, z, n.at[0], top, n.at[1]);
+    const [gx, gz] = PLAN.deeper[1], dist = w.terrain.distancesTo(gx, gz);
+    put(w, ...PLAN.links[0].to);
+    for (let i = 0; i < 200 && w.distance({ x: gx, z: gz }) > 2; i++) {
+      const next = w.terrain.nextStep(w.x, w.z, dist)!;
+      put(w, next.x, next.z);
+      let near = 99;
+      for (let r = 0; r < 20 && near > r; r += 1) for (let a = 0; a < 6.28; a += r ? 1 / r : 7) if (safe(w.x + Math.cos(a) * r, w.z + Math.sin(a) * r)) near = r;
+      expect(near, `no shadow near ${w.x.toFixed(0)}, ${w.z.toFixed(0)}`).toBeLessThan(12);
+    }
+    expect(w.distance({ x: gx, z: gz })).toBeLessThan(2.1);
+  });
+});
+
+describe('the vodyanoy', () => {
+  const pool = () => { const w = quiet(); put(w, 90, 25); return { w, m: w.spawn(98, 25, 'vodyanoy') }; };
+  it('does not notice someone who walks', () => {
+    const { w, m } = pool();
+    run(w, 0.8, { forward: 1, yaw: -Math.PI / 2 });
+    expect(m.state).toBe('idle');
+  });
+  it('comes for someone who sprints or shoots', () => {
+    const { w, m } = pool();
+    const seen = run(w, 3, { forward: 1, sprint: true, yaw: Math.PI / 2 });
+    expect(seen).toContain('gurgle');
+    expect(m.x).toBeLessThan(92);
+    const b = pool();
+    run(b.w, DT, { fire: true, yaw: Math.PI / 2 });
+    expect(run(b.w, 4)).toContain('strike');
+  });
+  it('goes to a thrown bolt instead', () => {
+    const { w, m } = pool();
+    put(w, 102, 25);
+    run(w, DT, { bolt: true, yaw: Math.PI / 2, pitch: 0.1 });
+    const seen = run(w, 5);
+    expect(seen).toContain('gurgle');
+    expect(seen).not.toContain('strike');
+    expect(m.x).toBeLessThan(96);
+  });
+  it('goes back to sleep when nothing is there', () => {
+    const { w, m } = pool();
+    run(w, DT, { fire: true, yaw: Math.PI / 2 });
+    put(w, -10, 50);
+    run(w, 12);
+    expect(m.state).toBe('idle');
+  });
+});
+
+describe('the fourth chapter', () => {
+  const play = (ending: 'give' | 'keep') => {
+    const w = makeWorld();
+    w.monsters.length = w.pickups.length = w.anomalies.length = 0;
+    const spoken = new Set<string>(), happened = new Set<string>();
+    const tick = (c: Partial<Controls>) => {
+      w.monsters.length = 0;
+      w.update(DT, { ...IDLE, yaw: w.yaw, ...c });
+      for (const e of w.events) happened.add(e.type);
+      for (const b of story.beats) if (b.when(w)) spoken.add(b.id);
+    };
+    const walkTo = (goal: Place, near: number) => {
+      const dist = w.terrain.distancesTo(goal.x, goal.z);
+      for (let i = 0; i < 60 * 120 && w.status === 'playing' && !w.ride && w.distance(goal) > near; i++) tick({ yaw: facing(w, w.distance(goal) < 2.5 ? goal : w.terrain.nextStep(w.x, w.z, dist) ?? goal), forward: 1 });
+      if (!w.ride) expect(w.distance(goal), `stuck at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}`).toBeLessThan(near + 0.1);
+      expect(w.suit.rads).toBeLessThan(95);
+      w.suit.rads = 0;
+    };
+    const ride = () => { expect(w.ride).not.toBeNull(); for (let i = 0; i < 600 && w.ride; i++) tick({}); expect(w.ride).toBeNull(); };
+    for (const stop of INSIDE.way!) walkTo(at(stop), 1);
+    walkTo(w.artefact, 0.8);
+    tick({ use: true });
+    walkTo({ x: w.door.x + 1.8, z: w.door.z }, 0.5);
+    tick({ use: true });
+    expect(w.door.opening).toBe(true);
+    for (let i = 0; i < 150; i++) tick({});
+    walkTo(at(PLAN.deeper[0]), 0.8);
+    expect(w.usable).toBe('climb');
+    tick({ use: true });
+    ride();
+    expect(w.y).toBe(35.5);
+    walkTo(at(PLAN.deeper[1]), 0.6);
+    walkTo(at(PLAN.links[1].at), 0.1);
+    ride();
+    expect(w.y).toBe(9);
+    walkTo(at(PLAN.links[2].at), 0.1);
+    ride();
+    expect(w.y).toBe(6);
+    walkTo(at(PLAN.finale[ending]), 0.8);
+    expect(w.usable).toBe(ending);
+    const again = makeWorld();
+    again.load(w.saved!);
+    expect(again.dark).toBe(false);
+    expect(again.door.opening).toBe(true);
+    tick({ use: true });
+    expect(w.status).toBe('won');
+    expect(w.ending).toBe(ending);
+    expect(story.endings![ending].length).toBeGreaterThan(100);
+    return { spoken, happened, time: w.time };
+  };
+  it('can be finished in both ways, and every line is spoken', () => {
+    const { spoken, happened, time } = play('give');
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).sort());
+    for (const e of ['button', 'climb', 'fall', 'landed', 'checkpoint']) expect(happened).toContain(e);
+    play('keep');
+    console.log('walk', Math.round(time), 's');
+  }, 30_000);
+
+  it('gives the player room to walk past a listening vodyanoy', () => {
+    expect(RULES.loud.walk).toBeLessThan(RULES.loud.bolt);
+  });
+});
