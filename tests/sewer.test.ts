@@ -126,7 +126,7 @@ describe('the sewers', () => {
 });
 
 describe('the ladder', () => {
-  const road = CHAPTERS.find((c) => c.id === 'road')!, land = buildCity(road.map, road.source), up = new World(land, () => 0.5), down = makeWorld();
+  const yaniv = CHAPTERS.find((c) => c.id === 'yaniv')!, land = buildCity(yaniv.map, yaniv.source), up = new World(land, () => 0.5), down = makeWorld();
   const start = (w: World) => ({ at: w.level.start.at, yaw: w.level.start.yaw, y: w.terrain.floorAt(...w.level.start.at) });
   const [hx, hz] = manhole(up.level.start), rim = up.terrain.floorAt(hx, hz);
 
@@ -167,7 +167,7 @@ describe('the chapters', () => {
   });
 
   it('are numbered in the order they are played', () => {
-    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Under the City', 'Chapter III: The Red Forest', 'Chapter IV: Block Four', 'Chapter V: The Foot']);
+    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Jupiter Factory', 'Chapter III: Under the City', 'Chapter IV: Yaniv Station', 'Chapter V: The Red Forest', 'Chapter VI: Block Four', 'Chapter VII: The Foot']);
     expect(new Set(CHAPTERS.map((c) => c.id)).size).toBe(CHAPTERS.length);
   });
 

@@ -13,6 +13,7 @@ import {
   type Deck, type Hollow, type Prism, type Slope, type Spot,
 } from './shapes';
 
+import type { TaskPlan } from '../sim/tasks';
 export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
   | Tree | StreetThing | YardThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'horn' | Beast | ArmKind;
@@ -129,6 +130,10 @@ export interface LevelSource {
   night?: NightPlan;
   /** The chapter takes place indoors, on this plan. */
   inside?: InsidePlan;
+  /** Things to do one after another, in place of an artefact and a door. */
+  tasks?: TaskPlan;
+  /** How far the plan is turned against the real north, in radians, so that the compass still tells the truth. */
+  turned?: number;
   /** In place of an artefact there is a button to press. */
   button?: boolean;
   /** Places on the way to the artefact, one for each checkpoint before it. Without them the compass points straight there. */
@@ -260,6 +265,8 @@ export interface Level {
   marks: { kind: string; at: Spot }[];
   door: Prism & { x: number; z: number; turn: number };
   exit: { x: number; z: number };
+  /** Doors of a list of tasks, in its order. */
+  bars?: Prism[];
   /** The gate at the end of an escape, shut. (nx, nz) points into the building. */
   gate?: Prism & { x: number; z: number; nx: number; nz: number; turn: number; wide: number; high: number; sill: number };
   /** Round objects that block the way. */

@@ -29,6 +29,8 @@ export interface Story {
   doorLocked: string;
   /** What the use button says at the door, if it is not a door. */
   door?: string;
+  /** What it says at the way out, if that is not a ladder to climb. */
+  out?: string;
   /** Things that have to be switched on or opened first, if they are not listening posts. */
   beacon?: { prompt: string; toast: (name: string, on: number, all: number) => string };
   /** What is said at the places of the level that have something to them. */
