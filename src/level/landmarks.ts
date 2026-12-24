@@ -27,12 +27,14 @@ function rail(line: Spot[], y0: number, y1: number, tint: Prism['tint'], base: n
  * hangs over it, and above that a deep open hall behind thin concrete fins, under a tall blank strip of wall.
  * The stage tower behind comes from the map. At the back is the sports hall, with one long wall of glass.
  */
-export function buildPalace(ends: { left: Spot; right: Spot; gym: Spot[] }, ground: Ground, prisms: Prism[], decks: Deck[]): void {
+export function buildPalace(ends: { left: Spot; right: Spot; gym: Spot[] }, ground: Ground, prisms: Prism[], decks: Deck[], floor?: number): void {
   const { long, slab, at } = front(ends.left, ends.right);
   const same = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5;
   const bodies = prisms.filter((p) => p.outline.some((o) => same(o, ends.left)) && p.outline.some((o) => same(o, ends.right)));
-  const base = bodies[0]?.base ?? ground.at(...at(long / 2, 4));
-  const HALL = 5, ENTRY = 3, FLOOR = 0.75, BALCONY = 4.2, HEAD = 10.2, TOP = 13;
+  /** With rooms inside, only what stands and hangs in front of them is built here. */
+  const open = floor !== undefined;
+  const base = open ? floor - 0.75 : bodies[0]?.base ?? ground.at(...at(long / 2, 4));
+  const HALL = open ? 3.8 : 5, ENTRY = open ? 3.8 : 3, FLOOR = 0.75, BALCONY = 4.2, HEAD = 10.2, TOP = 13;
   // The stage tower is a blank white block that stands well above the roof.
   for (const p of prisms) {
     if (p.side !== 'glass' || p.y1 < base + 13.5 || !bodies.some((b) => inside(b.outline, ...middle(p.outline)))) continue;
@@ -58,14 +60,14 @@ export function buildPalace(ends: { left: Spot; right: Spot; gym: Spot[] }, grou
       block(slab(0, long, -2.75, -2.6), 7.7, 8.5, 'concrete', WHITE, base),
     );
   }
-  prisms.push(block(slab(0.5, long - 0.5, -ENTRY, -ENTRY + 0.12), 0.4, BALCONY, 'dark', [0.9, 0.9, 0.9], base));
+  if (!open) prisms.push(block(slab(0.5, long - 0.5, -ENTRY, -ENTRY + 0.12), 0.4, BALCONY, 'dark', [0.9, 0.9, 0.9], base));
 
   const hall = front(ends.gym[0], ends.gym[1]);
-  prisms.push(
+  if (!open) prisms.push(
     block(ends.gym, DEEP, 9.4, 'ribs', WHITE, base),
     block(hall.slab(1.5, hall.long - 1.5, -0.1, 0.12), 3.6, 8, 'glass', [0.9, 0.9, 0.88], base),
   );
-  for (let a = 1.5; a < hall.long - 1; a += 2.75) prisms.push(block(hall.slab(a - 0.12, a + 0.12, 0, 0.7), 3.4, 8.2, 'concrete', PALE, base));
+  if (!open) for (let a = 1.5; a < hall.long - 1; a += 2.75) prisms.push(block(hall.slab(a - 0.12, a + 0.12, 0, 0.7), 3.4, 8.2, 'concrete', PALE, base));
 
   // The fins run from the balcony up over the edge of the roof strip.
   const FINS = 17;
@@ -76,11 +78,11 @@ export function buildPalace(ends: { left: Spot; right: Spot; gym: Spot[] }, grou
   // Round the corner towards the hotel there are a few more, and narrow windows.
   const side = front(ends.right, [ends.right[0] - at(0, 9)[0] + at(0, 0)[0], ends.right[1] - at(0, 9)[1] + at(0, 0)[1]]);
   for (const a of [4.8, 14, 17, 20, 23, 26]) prisms.push(block(side.slab(a - 0.12, a + 0.12, 0, 0.8), BALCONY, 11.3, 'concrete', PALE, base));
-  prisms.push(
+  if (!open) prisms.push(
     block(side.slab(14, 26, -0.1, 0.08), 5.6, 7.2, 'dark', [1, 1, 1], base),
     block(side.slab(14, 26, -0.1, 0.08), 8, 9.8, 'dark', [1, 1, 1], base),
   );
-  for (const y of [5.8, 7.2, 8.6]) prisms.push(block(side.slab(10.6, 11.5, -0.1, 0.06), y, y + 0.9, 'dark', [1, 1, 1], base));
+  if (!open) for (const y of [5.8, 7.2, 8.6]) prisms.push(block(side.slab(10.6, 11.5, -0.1, 0.06), y, y + 0.9, 'dark', [1, 1, 1], base));
 
   // The balcony goes round the corner. Its edge hangs lower than its floor.
   prisms.push(
@@ -98,6 +100,8 @@ export function buildPalace(ends: { left: Spot; right: Spot; gym: Spot[] }, grou
   // Bars along the edge of the roof.
   const steel: Prism['tint'] = [0.42, 0.36, 0.32];
   rail([at(0.2, -0.5), at(long - 0.3, -0.5), at(long - 0.3, -22)], TOP, TOP + 0.8, steel, base, prisms);
+
+  if (open) decks.push({ outline: slab(0, long, -HALL, 3.6), y: base + BALCONY + 0.75, side: 'concrete', upper: true });
 
   // The terrace: stone walls with a rail on top, a flight of steps in the middle, and steps at both ends.
   const STAIRS: [number, number] = [21, 36], EDGE = 7;
@@ -152,8 +156,8 @@ export function buildHotel(p: Spot[], ends: [Spot, Spot][], base: number, prisms
 }
 
 /** The shopping centre: a white upper floor with a row of square windows hangs out over dark shop fronts. */
-export function buildShops(p: Spot[], stairs: [Spot, Spot], base: number, prisms: Prism[]): void {
-  prisms.push(
+export function buildShops(p: Spot[], stairs: [Spot, Spot], base: number, prisms: Prism[], open = false): void {
+  if (!open) prisms.push(
     block(p, DEEP, 4.2, 'dark', [1, 1, 1], base),
     block(grow(p, 1.7), 4.2, 8.4, 'slots', [1.3, 1.3, 1.24], base),
     block(grow(p, 1.75), 8.4, 9.3, 'concrete', WHITE, base),

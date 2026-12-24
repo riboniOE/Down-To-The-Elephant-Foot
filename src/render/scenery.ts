@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { groza, jarModel, kuvalda, samovar } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAROUSEL, SWINGS, type Entity, type Level } from '../level/city';
+import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
 import { buildPlant } from './plant';
+import { YARD } from './yard';
 import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
 /** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
@@ -484,8 +486,8 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const flames: THREE.Mesh[] = [];
 
   const still = new THREE.Group();
-  const place = (o: THREE.Object3D, e: { x: number; z: number }, turn = 0) => {
-    o.position.set(e.x, floor(e.x, e.z), e.z);
+  const place = (o: THREE.Object3D, e: { x: number; z: number }, turn = 0, y = floor(e.x, e.z)) => {
+    o.position.set(e.x, y, e.z);
     o.rotation.y = turn;
     still.add(o);
   };
@@ -554,8 +556,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       paper.position.y = 1.15;
       paper.rotation.set(0.35, 0.5, 0);
       g.add(paper);
-      place(g, e);
+      place(g, e, 0, e.y);
     }
+    if (e.kind in YARD) place(YARD[e.kind as YardThing](rnd), e, e.turn);
   }
   const { wheel } = level.source;
   if (wheel) place(ferrisWheel(), { x: wheel.at[0], z: wheel.at[1] }, wheel.turn);
@@ -582,9 +585,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     m.receiveShadow = true;
     scene.add(m);
   }
-  for (const s of level.source.signs) {
+  for (const s of level.signs) {
     if (!s.dark || s.lines.length > 1) continue;
-    const y = floor(...s.at) + s.y, dx = Math.cos(s.turn), dz = -Math.sin(s.turn), n = Math.round(s.width / 2.5);
+    const y = (s.base ?? floor(...s.at)) + s.y, dx = Math.cos(s.turn), dz = -Math.sin(s.turn), n = Math.round(s.width / 2.5);
     const at = (along: number, up: number) => v(s.at[0] + dx * along - Math.sin(s.turn) * 0.25, y + up, s.at[1] + dz * along - Math.cos(s.turn) * 0.25);
     for (const up of [-s.height * 0.36, s.height * 0.3]) rod(still, MAT.rust, at(-s.width / 2, up), at(s.width / 2, up), 0.05, 0.05, 4);
     for (let i = 0; i <= n; i++) rod(still, MAT.rust, at((i / n - 0.5) * s.width, -s.height / 2 - 1), at((i / n - 0.5) * s.width, s.height * 0.4), 0.05, 0.05, 4);
@@ -622,7 +625,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const [pool] = level.source.radiation;
   if (level.source.sludge.length) lamp(pool.at[0], floor(...pool.at) + 1.8, pool.at[1], 0x9dff3a, 60, 28);
 
-  for (const s of level.source.signs) {
+  for (const s of level.signs) {
     const paper = s.board ? '#2f4a52' : null;
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(s.width, s.height),
@@ -631,7 +634,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
         color: paper ? 0x808080 : 0xb0a890, transparent: !paper, side: paper ? THREE.DoubleSide : THREE.FrontSide,
       }),
     );
-    m.position.set(s.at[0], floor(...s.at) + s.y, s.at[1]);
+    m.position.set(s.at[0], (s.base ?? floor(...s.at)) + s.y, s.at[1]);
     m.rotation.set(0, s.turn, s.lean ? s.lean * 0.12 : 0, 'YXZ');
     scene.add(m);
     if (s.board) for (const x of [-s.width / 2 + 0.3, s.width / 2 - 0.3]) {
@@ -725,6 +728,40 @@ export function buildPickup(kind: PickupKind): THREE.Group {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 8), glow(0x7a4bd0, 1.1));
     g.add(b);
     box(g, MAT.white, [0.26, 0.12, 0.26], [0, 0.27, 0]);
+  } else if (kind === 'kuvalda' || kind === 'groza' || kind === 'samovar') {
+    const gun = { kuvalda, groza, samovar }[kind]().root;
+    gun.position.z = 0.35;
+    gun.scale.setScalar(1.15);
+    gun.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = false; });
+    g.add(gun);
+    // A lamp of its own would cost too much, so a ring on the ground shows the place.
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.018, 6, 48).rotateX(Math.PI / 2), glow(0xffb84a, 1.2));
+    ring.position.y = -0.85;
+    g.add(ring);
+  } else if (kind === 'scrap') {
+    const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 24), MAT.rust);
+    g.add(tin);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 6) * Math.PI * 2, r = i < 6 ? 0.15 : 0;
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.2, 12), glow(0xd8402a, 0.8)), cap = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.06, 12), glow(0xffb84a, 0.8));
+      shell.position.set(Math.cos(a) * r, 0.18, Math.sin(a) * r);
+      cap.position.set(Math.cos(a) * r, 0.29, Math.sin(a) * r);
+      g.add(shell, cap);
+    }
+  } else if (kind === 'charge') {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 20), MAT.white);
+    g.add(body);
+    for (const y of [-0.13, 0, 0.13]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.028, 8, 28).rotateX(Math.PI / 2), glow(0x5aa8ff, 1.5)); ring.position.y = y; g.add(ring); }
+    const pole = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), MAT.steel);
+    pole.position.y = 0.28;
+    g.add(pole);
+  } else if (kind === 'jars') {
+    for (const [x, z] of [[-0.13, 0.05], [0.13, 0.08], [0, -0.13]]) {
+      const { root } = jarModel();
+      root.position.set(x, 0, z);
+      root.scale.setScalar(1.5);
+      g.add(root);
+    }
   } else {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 8), MAT.steel);
     g.add(b);

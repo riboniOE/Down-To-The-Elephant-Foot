@@ -19,6 +19,8 @@ const BLOCK = 16;
 export const RISE = 0.7;
 /** How far the squares of a building reach out into the street. */
 const PORCH = 3;
+/** So close to a building its own squares count, and not those of the street. */
+const DOORSTEP = 2.02;
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 function boxed<T extends { outline: Spot[] }>(p: T): T & Box {
@@ -98,6 +100,11 @@ export class Terrain {
     for (const h of this.houses) {
       const r = h.reach;
       mark(h.middle[0] - r, h.middle[1] - r, h.middle[0] + r, h.middle[1] + r, 1, (x, z) => within(h, ...h.local(x, z), 0.88));
+      // The squares at the foot of the walls belong to the building.
+      for (let x = h.middle[0] - r - 2; x < h.middle[0] + r + 2 + STEP; x += STEP) for (let z = h.middle[1] - r - 2; z < h.middle[1] + r + 2 + STEP; z += STEP) {
+        const cell = this.outside(x, z);
+        if (cell >= 0 && !this.walls[cell] && within(h, ...h.local(...this.centre(cell)), DOORSTEP)) this.walls[cell] = 1;
+      }
     }
     for (const p of level.posts) mark(p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r, 1, (x, z) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6);
     wall(this.door, 2);
@@ -136,9 +143,14 @@ export class Terrain {
       }
       if (this.walls[first + i]) continue;
       // Out of the front door.
-      if (ground && !within(h, u, v, 0.9)) {
-        const [x, z] = h.place(u, v), cell = this.outside(x, z);
-        if (cell >= 0 && !this.walls[cell]) this.join(first + i, cell);
+      if (ground && !within(h, u, v, 0.9) && within(h, u, v, DOORSTEP)) {
+        const [x, z] = h.place(u, v);
+        for (const dx of [-STEP, 0, STEP]) for (const dz of [-STEP, 0, STEP]) {
+          const cell = this.outside(x + dx, z + dz);
+          if (cell < 0 || this.walls[cell]) continue;
+          const [p, q] = h.local(...this.centre(cell)), l = Math.hypot(p - u, q - v);
+          if (l < 2.7 && [0.33, 0.67].every((k) => !tight(u + (p - u) * k, v + (q - v) * k, y))) this.join(first + i, cell);
+        }
       }
       // Up the last step of the stairs.
       const above = this.floors[this.floors.indexOf(f) + 1];
@@ -172,7 +184,7 @@ export class Terrain {
     return this.posts.get(Math.floor(x / GROUP) * 4096 + Math.floor(z / GROUP)) ?? [];
   }
 
-  private floorOf(cell: number): Floor { return this.floors.findLast((f) => cell >= f.first)!; }
+  private floorOf(cell: number): Floor { let n = this.floors.length - 1; while (cell < this.floors[n].first) n--; return this.floors[n]; }
 
   private centre(cell: number): Spot {
     if (cell >= this.outdoors) {
@@ -201,7 +213,7 @@ export class Terrain {
 
   /** The building at a place, if it can be walked into. */
   houseAt(x: number, z: number, more = 0): House | null {
-    for (const h of this.houses) if (Math.abs(h.middle[0] - x) < h.reach + 1 && Math.abs(h.middle[1] - z) < h.reach + 1 && within(h, ...h.local(x, z), more)) return h;
+    for (const h of this.houses) if (Math.abs(h.middle[0] - x) < h.reach + 1 + more && Math.abs(h.middle[1] - z) < h.reach + 1 + more && within(h, ...h.local(x, z), more)) return h;
     return null;
   }
 
@@ -210,7 +222,7 @@ export class Terrain {
     if (!this.houses.length) return null;
     const h = this.houseAt(x, z, 0.5);
     if (!h) return null;
-    const storey = y === undefined ? -(h.plan.lowest ?? 0) : storeyOf(h, y);
+    const storey = y === undefined ? -(h.plan.lowest ?? 0) : storeyOf(h, y, ...h.local(x, z));
     return this.floors.find((f) => f.house === h && f.storey === storey) ?? null;
   }
 
@@ -220,7 +232,11 @@ export class Terrain {
    */
   cellAt(x: number, z: number, y?: number): number {
     const f = this.floorNear(x, z, y);
-    if (!f) return this.outside(x, z);
+    if (!f) {
+      const h = this.houses.length ? this.houseAt(x, z, DOORSTEP) : null, porch = h && this.floors.find((o) => o.house === h && o.storey === -(h.plan.lowest ?? 0));
+      const near = porch ? this.on(porch, ...h.local(x, z)) : -1;
+      return near >= 0 && this.free(near) ? near : this.outside(x, z);
+    }
     const [u, v] = f.house.local(x, z), cell = this.on(f, u, v);
     // Half way up the stairs the squares still belong to the floor below.
     if (y !== undefined && f.storey > 0 && (cell < 0 || Number.isNaN(f.y[cell - f.first]))) {
@@ -285,7 +301,7 @@ export class Terrain {
       if (lowest < Infinity) return lowest;
     }
     let y = this.level.ground.at(x, z);
-    for (const d of this.decks) if (d.y > y && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && inside(d.outline, x, z)) y = d.y;
+    for (const d of this.decks) if (d.y > y && !(d.upper && (from === undefined || d.y > from + RISE)) && x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && inside(d.outline, x, z)) y = d.y;
     return y;
   }
 

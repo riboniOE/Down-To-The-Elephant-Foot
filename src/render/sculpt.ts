@@ -16,12 +16,14 @@ interface Part {
   cut: boolean;
   /** 0 is dry fur or cloth, 1 is wet flesh. */
   wet: number;
+  /** A flat-sided block around `a` in place of a lump: half its size along each axis, and how far it leans, in radians. */
+  block?: { half: P3; lean: number };
 }
 
 /** What a hair, a rag or a weed looks like. */
 export interface Blade { long: number; wide: number; dir: P3; color: RGB }
 
-type Look = Partial<Pick<Part, 'soft' | 'scale' | 'cut' | 'wet'>>;
+type Look = Partial<Pick<Part, 'soft' | 'scale' | 'cut' | 'wet' | 'block'>>;
 
 interface Piece { parts: Part[]; cell: number; bump?: (x: number, y: number, z: number) => number; paint?: Paint }
 /** Changes the colour of a place on the skin. Works on the numbers it is given. */
@@ -42,6 +44,11 @@ export function noise3(x: number, y: number, z: number): number {
 
 /** Distance from a place to the skin of one part. Negative inside. */
 function toPart(q: Part, x: number, y: number, z: number): number {
+  if (q.block) {
+    const { half, lean } = q.block, c = Math.cos(lean), s = Math.sin(lean), px = x - q.a[0], py = y - q.a[1];
+    const dx = Math.abs(px * c + py * s) - half[0], dy = Math.abs(py * c - px * s) - half[1], dz = Math.abs(z - q.a[2]) - half[2];
+    return Math.hypot(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0)) + Math.min(0, Math.max(dx, dy, dz));
+  }
   const [sx, sy, sz] = q.scale, ax = (x - q.a[0]) / sx, ay = (y - q.a[1]) / sy, az = (z - q.a[2]) / sz;
   const bx = (q.b[0] - q.a[0]) / sx, by = (q.b[1] - q.a[1]) / sy, bz = (q.b[2] - q.a[2]) / sz, l = bx * bx + by * by + bz * bz;
   const t = l ? Math.max(0, Math.min(1, (ax * bx + ay * by + az * bz) / l)) : 0;

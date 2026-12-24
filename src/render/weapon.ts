@@ -1,81 +1,12 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { World } from '../sim/world';
-import { freeze, glow } from './scenery';
-import { NOISE, Sculpt, skinOf, type P3 } from './sculpt';
+import { ARMS, type WeaponId } from '../sim/weapons';
+import { groza, kuvalda, samovar, type Gun } from './arsenal';
+import { Bench, V, worn } from './bench';
+import { glow } from './scenery';
+import { Sculpt, skinOf, type P3 } from './sculpt';
 import type { RGB } from './textures';
-
-/** Metal, paint or wood that has been used for ten years: bare on the edges, dirty in the corners. */
-function worn(color: number, { metal = 0.85, rough = 0.42, under = 0x8f9296, wear = 1, rust = 0.35, grain = 0 } = {}): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough });
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { under: { value: new THREE.Color(under) }, wear: { value: wear }, rust: { value: rust }, grain: { value: grain } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vFace;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vFace = normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vRest; varying vec3 vFace; uniform vec3 under; uniform float wear, rust, grain;
-${NOISE}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-float big = soft3(vRest * 17.0), small = soft3(vRest * 85.0 + 3.0), dust = soft3(vRest * 260.0);
-// The tighter a surface bends, the more hands and straps have rubbed it.
-float bend = length(fwidth(vFace)) / max(length(fwidth(vRest)), 1e-5);
-float bare = clamp(smoothstep(70.0, 170.0, bend) * (0.35 + small) + smoothstep(0.79, 0.86, small * 0.6 + big * 0.4) * 0.7, 0.0, 1.0) * wear;
-float red = smoothstep(0.62, 0.85, big * 0.65 + small * 0.35) * rust;
-// Grain of wood, along the gun.
-float vein = soft3(vRest * vec3(150.0, 150.0, 9.0)) * grain;
-diffuseColor.rgb *= 0.72 + 0.38 * big + 0.22 * dust - vein * 0.55;
-diffuseColor.rgb = mix(diffuseColor.rgb, under * (0.7 + 0.4 * dust), bare);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.055, 0.02) * (0.6 + dust), red);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (dust - 0.5) * 0.25 + red * 0.4 - bare * 0.12, 0.12, 1.0);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(max(metalness, bare * 0.9), 0.05, red);');
-  };
-  m.customProgramCacheKey = () => 'worn';
-  return m;
-}
-
-const V = (p: P3) => new THREE.Vector3(...p);
-
-/** Puts parts together. Everything of one material ends up in one mesh. */
-class Bench {
-  readonly group = new THREE.Group();
-
-  add(material: THREE.Material, geometry: THREE.BufferGeometry, at: P3 = [0, 0, 0], turn: P3 = [0, 0, 0]): THREE.Mesh {
-    const m = new THREE.Mesh(geometry, material);
-    m.position.set(...at);
-    m.rotation.set(...turn);
-    this.group.add(m);
-    return m;
-  }
-
-  block(material: THREE.Material, size: P3, at: P3, turn?: P3, round = 0.012): THREE.Mesh {
-    return this.add(material, new RoundedBoxGeometry(...size, 3, Math.min(round, Math.min(...size) * 0.49)), at, turn);
-  }
-
-  /** Something turned on a lathe: pairs of place along the axis and radius, from `a` towards `b`. */
-  lathe(material: THREE.Material, a: P3, b: P3, profile: [number, number][], sides = 28): THREE.Mesh {
-    const from = V(a), dir = V(b).sub(from), long = dir.length();
-    const m = this.add(material, new THREE.LatheGeometry(profile.map(([t, r]) => new THREE.Vector2(r, t * long)), sides), a);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    return m;
-  }
-
-  tube(material: THREE.Material, a: P3, b: P3, r: number, sides = 18): THREE.Mesh {
-    return this.lathe(material, a, b, [[0, 0], [0, r * 0.86], [0.004, r], [0.996, r], [1, r * 0.86], [1, 0]], sides);
-  }
-
-  cable(material: THREE.Material, points: P3[], r: number): THREE.Mesh {
-    return this.add(material, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(V)), points.length * 7, r, 9));
-  }
-
-  /** A flat shape seen from the side, `wide` thick and with rounded edges. Points are [z, y]. */
-  plate(material: THREE.Material, outline: [number, number][], wide: number, x = 0, bevel = 0.008): THREE.Mesh {
-    const shape = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(-z, y)));
-    const g = new THREE.ExtrudeGeometry(shape, { depth: wide - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 8 });
-    return this.add(material, g.translate(0, 0, bevel - wide / 2).rotateY(Math.PI / 2), [x, 0, 0]);
-  }
-
-  done(): THREE.Group { return freeze(this.group); }
-}
 
 const RUBBER: RGB = [50, 48, 45], SEAM: RGB = [30, 29, 28];
 
@@ -92,7 +23,12 @@ function finger(s: Sculpt, joints: P3[], r: number): void {
 export class WeaponView {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(52, 1, 0.01, 10);
+  /** Moves with every step and shot: the gauntlets and whichever weapon is out. */
   private readonly gun = new THREE.Group();
+  private readonly rifle = new THREE.Group();
+  private readonly others: Record<Exclude<WeaponId, 'gvozd'>, Gun>;
+  private shown: WeaponId = 'gvozd';
+  private lowered = 0;
   private readonly magazine = new THREE.Group();
   private readonly hand = new THREE.Group();
   private readonly coils: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -108,7 +44,8 @@ export class WeaponView {
     const brass = worn(0x5e4822, { metal: 1, rough: 0.42, under: 0x8a7040, rust: 0.25 }), wood = worn(0x6e3a1c, { metal: 0, rough: 0.5, under: 0x9c6a3e, wear: 0.6, rust: 0, grain: 1 });
     const olive = worn(0x2c301d, { metal: 0.1, rough: 0.62, rust: 0.3 }), rubber = worn(0x131313, { metal: 0, rough: 0.75, under: 0x2c2a28, wear: 0.4, rust: 0 });
     const red = worn(0x7a1d14, { metal: 0, rough: 0.55, under: 0x3a1a14, wear: 0.4, rust: 0 }), cream = worn(0x4a412b, { metal: 0.05, rough: 0.7, rust: 0.4 });
-    const g = this.gun, b = new Bench();
+    const g = this.rifle, b = new Bench();
+    this.gun.add(g);
 
     // The receiver, milled from one piece, with a stamped cover on top.
     b.plate(steel, [[-0.27, -0.05], [-0.27, 0.045], [-0.2, 0.06], [0.27, 0.06], [0.31, 0.03], [0.31, -0.045], [0.24, -0.075], [0.02, -0.075], [-0.03, -0.085], [-0.2, -0.085]], 0.105);
@@ -189,14 +126,14 @@ export class WeaponView {
     finger(right, [[-0.018, -0.095, 0.265], [-0.052, -0.098, 0.215], [-0.054, -0.108, 0.155]], 0.021);
     finger(right, [[0.062, -0.1, 0.2], [0.05, -0.092, 0.12], [0.022, -0.098, 0.066]], 0.02);
     for (let i = 0; i < 3; i++) finger(right, [[0.066, -0.14 - i * 0.04, 0.215 + i * 0.014], [0.055, -0.142 - i * 0.04, 0.135 + i * 0.016], [-0.005, -0.144 - i * 0.04, 0.118 + i * 0.016], [-0.046, -0.146 - i * 0.038, 0.15 + i * 0.016]], 0.0205);
-    g.add(new THREE.Mesh(right.skin().done().geometry, cloth));
+    this.gun.add(new THREE.Mesh(right.skin().done().geometry, cloth));
 
     const left = new Sculpt(62).bone('hand', null, [0, 0, 0]).piece(0.0095);
     left.limb('hand', [-0.035, -0.105, -0.37], [-0.03, -0.108, -0.5], 0.042, 0.038, RUBBER, { wet: 0.2, soft: 0.03 })
       .limb('hand', [-0.06, -0.11, -0.4], [-0.115, -0.165, -0.3], 0.047, 0.05, RUBBER, { wet: 0.2, soft: 0.03 });
     finger(left, [[-0.08, -0.09, -0.375], [-0.092, -0.035, -0.425], [-0.082, 0.004, -0.475]], 0.022);
     for (let i = 0; i < 4; i++) finger(left, [[-0.03, -0.112, -0.375 - i * 0.043], [0.04, -0.105, -0.385 - i * 0.043], [0.086, -0.05, -0.39 - i * 0.043], [0.076, 0.004, -0.392 - i * 0.043]], 0.0205);
-    g.add(new THREE.Mesh(left.skin().done().geometry, cloth));
+    this.gun.add(new THREE.Mesh(left.skin().done().geometry, cloth));
 
     const armour = new Bench();
     this.sleeve(armour, { olive, steel, rubber, brass }, [0.055, -0.2, 0.36], [0.2, -0.46, 0.98]);
@@ -206,7 +143,9 @@ export class WeaponView {
     armour.block(olive, [0.022, 0.05, 0.1], [-0.108, -0.115, -0.37], [0.2, -0.45, 0.5], 0.01);
     armour.block(olive, [0.018, 0.034, 0.04], [-0.112, -0.055, -0.41], [0.55, 0, 0.25], 0.008);
     for (let i = 0; i < 3; i++) armour.block(olive, [0.016, 0.03, 0.05], [0.084, -0.14 - i * 0.04, 0.175 + i * 0.015], undefined, 0.008);
-    g.add(armour.done());
+    this.gun.add(armour.done());
+    this.others = { kuvalda: kuvalda(), groza: groza(), samovar: samovar() };
+    for (const other of Object.values(this.others)) { other.root.visible = false; this.gun.add(other.root); }
     this.flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 2), glow(0xbfe4ff, 3));
     this.flash.position.set(0, 0.03, -1.22);
     this.flash.scale.set(1, 1, 2.6);
@@ -224,9 +163,9 @@ export class WeaponView {
     const key = new THREE.DirectionalLight(0xffc890, 2);
     key.position.set(-1, 2, 0.5);
     this.flashLight.position.set(0.25, 0, -1.3);
-    g.scale.setScalar(0.62);
+    this.gun.scale.setScalar(0.62);
     this.hand.scale.setScalar(0.7);
-    this.scene.add(g, this.hand, this.ambient, key, this.flashLight);
+    this.scene.add(this.gun, this.hand, this.ambient, key, this.flashLight);
     this.scene.traverse((o) => { o.castShadow = o.receiveShadow = false; });
   }
 
@@ -269,31 +208,50 @@ export class WeaponView {
   }
 
   shot(): void { this.recoil = 1; }
+  /** A place in the world that `camera` sees exactly where the end of the barrel is drawn. */
+  muzzle(camera: THREE.Camera): THREE.Vector3 {
+    const [x, y, z] = this.shown === 'gvozd' ? [0, 0.03, -1.2] : this.others[this.shown].muzzle;
+    this.gun.updateWorldMatrix(true, false);
+    const seen = this.gun.localToWorld(new THREE.Vector3(x, y, z)).project(this.camera).setZ(0.5).unproject(camera);
+    return seen.sub(camera.position).setLength(1.3).add(camera.position);
+  }
   thrown(): void { this.throwing = 1; }
 
   update(w: World, dt: number, indoors: boolean): void {
-    this.recoil = Math.max(0, this.recoil - dt * 5);
+    // The old weapon goes down, and the new one comes up.
+    const away = w.weapon !== this.shown;
+    this.lowered = Math.max(0, Math.min(1, this.lowered + (away ? 1 : -1) * dt * 5.5));
+    if (away && this.lowered >= 1) {
+      this.shown = w.weapon;
+      this.rifle.visible = this.shown === 'gvozd';
+      for (const [id, { root }] of Object.entries(this.others)) root.visible = id === this.shown;
+      this.recoil = 0;
+    }
+    const other = this.shown === 'gvozd' ? null : this.others[this.shown], heavy = other?.kick ?? 1;
+    this.recoil = Math.max(0, this.recoil - (dt * 5) / Math.max(1, heavy * 0.7));
     this.throwing = Math.max(0, this.throwing - dt * 2.6);
     this.bob += w.speed * dt * 1.25;
     const move = Math.min(1, w.speed / 5);
     const kick = this.recoil * this.recoil;
-    const reload = w.reloading > 0 ? Math.sin((1 - w.reloading / 1.5) * Math.PI) : 0;
+    const reload = w.reloading > 0 ? Math.sin((1 - w.reloading / ARMS[w.weapon].reload) * Math.PI) : 0;
     this.gun.position.set(
       0.3 + Math.sin(this.bob) * 0.022 * move,
-      -0.25 - Math.abs(Math.cos(this.bob)) * 0.025 * move - reload * 0.16 + (w.sprinting ? -0.07 : 0),
-      -0.82 + kick * 0.13,
+      -0.25 - Math.abs(Math.cos(this.bob)) * 0.025 * move - reload * 0.16 - this.lowered * 0.62 + (w.sprinting ? -0.07 : 0),
+      -0.82 + kick * 0.13 * heavy,
     );
-    this.gun.rotation.set(kick * 0.13 + reload * 0.5 - (w.sprinting ? 0.18 : 0), 0.09 + (w.sprinting ? 0.35 : 0), -reload * 0.45);
-    this.magazine.position.y = -0.15 - (w.reloading > 0 ? Math.max(0, Math.sin((1 - w.reloading / 1.5) * Math.PI) - 0.4) * 0.9 : 0);
+    this.gun.rotation.set(kick * 0.13 * heavy + reload * 0.5 - this.lowered * 0.7 - (w.sprinting ? 0.18 : 0), 0.09 + (w.sprinting ? 0.35 : 0), -reload * 0.45);
+    this.magazine.position.y = -0.15 - (w.reloading > 0 ? Math.max(0, reload - 0.4) * 0.9 : 0);
     const t = 1 - this.throwing;
     this.hand.visible = this.throwing > 0;
     this.hand.position.set(-0.34 + t * 0.12, -0.5 + Math.sin(t * Math.PI) * 0.36, -0.6 - Math.sin(t * Math.PI) * 0.35);
     this.hand.rotation.x = 0.9 - t * 1.6;
-    this.flash.visible = this.recoil > 0.72;
+    if (other) other.update(w, dt, kick, reload);
+    this.flash.visible = !other && this.recoil > 0.72;
     this.flash.rotation.z = this.recoil * 40;
+    this.flashLight.color.set(other?.light ?? 0xffc080);
     this.flashLight.intensity = this.recoil > 0.6 ? 5 : 0;
     this.coils.forEach((c, i) => {
-      const lit = i < Math.ceil((w.magazine / 10) * this.coils.length);
+      const lit = i < Math.ceil((w.arms.gvozd.magazine / ARMS.gvozd.magazine) * this.coils.length);
       c.material.color.set(0x3aa8ff).multiplyScalar(lit ? 1.6 + kick * 4 : 0.08);
     });
     const light = indoors ? 0.7 : 2.2;

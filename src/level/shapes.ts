@@ -32,7 +32,7 @@ export interface Slope { p: [number, number, number][]; side: Surface; tint: [nu
 /** Ground that is not at street level. */
 export interface Hollow { outline: Spot[]; y: number }
 /** A low platform to step onto. */
-export interface Deck { outline: Spot[]; y: number; side: Surface; /** Part of a street, with kerbs and road paint. */ road?: boolean }
+export interface Deck { outline: Spot[]; y: number; side: Surface; /** Part of a street, with kerbs and road paint. */ road?: boolean; /** A balcony: it only carries those who come from the same height. */ upper?: boolean }
 
 /** y0 and y1 are metres above `base` here. */
 export const block = (

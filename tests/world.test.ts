@@ -39,11 +39,11 @@ describe('city', () => {
     const w = makeWorld();
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(w.x, w.z);
-    const things = [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit,
+    const things = [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, ...w.beacons, w.artefact, w.exit,
       ...[...PRIPYAT.ambush, ...PRIPYAT.khortAmbush!].map(([x, z]) => ({ x, z }))];
-    for (const p of things) {
-      expect(w.terrain.isBlocked(p.x, p.z), `${JSON.stringify(p)} is in a wall`).toBe(false);
-      const next = w.terrain.nextStep(p.x, p.z, dist);
+    for (const p of things as { x: number; z: number; y?: number }[]) {
+      expect(w.terrain.isBlocked(p.x, p.z, p.y), `${JSON.stringify(p)} is in a wall`).toBe(false);
+      const next = w.terrain.nextStep(p.x, p.z, dist, p.y);
       expect(next, `${JSON.stringify(p)} is out of reach`).not.toBeNull();
     }
   });
@@ -96,8 +96,8 @@ describe('ground', () => {
   it('carries everything that lies on it', () => {
     const w = makeWorld();
     for (const p of [...w.pickups, ...w.monsters]) {
-      expect(p.y).toBeCloseTo(w.terrain.floorAt(p.x, p.z));
-      const hit = w.terrain.raycast(p.x, p.y + 2, p.z, 0, -1, 0, 5);
+      expect(p.y).toBeCloseTo(w.terrain.floorAt(p.x, p.z, p.y));
+      const hit = w.terrain.raycast(p.x, p.y + 1.8, p.z, 0, -1, 0, 5);
       expect(hit!.y).toBeCloseTo(p.y, 1);
     }
   });
@@ -294,10 +294,10 @@ describe('story', () => {
       w.monsters.length = 0;
       w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1 });
     };
-    const walkTo = (goal: { x: number; z: number }, near: number) => {
-      const dist = w.terrain.distancesTo(goal.x, goal.z, w.anomalies);
-      for (let i = 0; i < 60 * 240 && w.status === 'playing' && w.distance(goal) > near; i++) {
-        steer(w.distance(goal) < 3 ? goal : w.terrain.nextStep(w.x, w.z, dist) ?? goal);
+    const walkTo = (goal: { x: number; z: number; y?: number }, near: number) => {
+      const dist = w.terrain.distancesTo(goal.x, goal.z, w.anomalies, 30000, goal.y);
+      for (let i = 0; i < 60 * 240 && w.status === 'playing' && (w.distance(goal) > near || Math.abs((goal.y ?? w.y) - w.y) > 1); i++) {
+        steer(w.distance(goal) < 3 && goal.y === undefined ? goal : w.terrain.nextStep(w.x, w.z, dist, w.y) ?? goal);
       }
       if (w.status === 'playing') expect(w.distance(goal)).toBeLessThan(near + 0.1);
     };
@@ -311,6 +311,16 @@ describe('story', () => {
       while (w.distance(to) > 0.4) steer(to);
       expect(w.suit.health).toBeGreaterThan(60);
     };
+    // All the listening posts, each on its own floor.
+    w.beacons.forEach((b, i) => {
+      expect(w.goal).toBe(b);
+      expect(w.hidden).toBe(true);
+      walkTo(b, 1.6);
+      expect(run(w, DT, { use: true })).toContain('beacon');
+      expect(w.tuned).toBe(i + 1);
+      expect(w.suit.health, `after post ${i + 1}`).toBeGreaterThan(60);
+    });
+    expect(w.hidden).toBe(false);
     const gate = w.anomalies[0];
     const outside = { x: gate.x + 4, z: gate.z + 6 }, within = { x: gate.x - 3, z: gate.z - 5 };
     const south = w.anomalies.reduce((a, b) => (b.z > a.z && Math.hypot(b.x - w.artefact.x, b.z - w.artefact.z) < 4 ? b : a), { ...gate, z: -999 });
@@ -332,7 +342,7 @@ describe('story', () => {
     expect(w.suit.rads).toBeGreaterThan(12);
     expect(w.suit.rads).toBeLessThan(90);
     console.log('walk', Math.round(w.time), 's, dose', Math.round(w.suit.rads), 'health', Math.round(w.suit.health));
-  }, 30_000);
+  }, 90_000);
 });
 
 describe('opening', () => {

@@ -54,6 +54,10 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .ammo b { font-size: 34px; line-height: 1; font-weight: 700; }
 .ammo span { font-size: 16px; color: #c99750; }
 .gun { font-size: 12px; color: #c99750; margin: 2px 0 6px; }
+#belt { display: flex; justify-content: flex-end; gap: 4px; margin: 0 0 7px; }
+#belt i { width: 20px; padding: 1px 0; font-style: normal; font-size: 12px; text-align: center; color: #c99750; border: 1px solid #4d3a1f; }
+#belt i.on { color: var(--ink); background: var(--amber); }
+#belt i.empty { opacity: .4; }
 .detector { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 #echo { display: flex; gap: 3px; }
 #echo i { width: 7px; height: 12px; background: #3a2b14; }
@@ -119,6 +123,8 @@ input { accent-color: var(--amber); }
 #touch #fire { right: calc(var(--r) + 18px); bottom: calc(var(--b) + 22px); width: 92px; height: 92px; font-size: 17px; background: rgba(120, 44, 18, .55); }
 #touch #bolt { right: calc(var(--r) + 124px); bottom: calc(var(--b) + 8px); width: 66px; height: 66px; }
 #touch #reload { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 88px); width: 62px; height: 62px; }
+#touch #swap { right: calc(var(--r) + 188px); bottom: calc(var(--b) + 56px); width: 70px; height: 70px; line-height: 1.25; }
+#touch #swap small { display: block; font-size: 10px; color: #d9b07a; }
 #touch #use { right: calc(var(--r) + 14px); bottom: calc(var(--b) + 162px); min-width: 100px; height: 48px; padding: 0 16px; border-radius: 24px; color: var(--ink); background: var(--amber); font-size: 14px; }
 #stick { position: absolute; left: calc(var(--l) + 86px); top: calc(100% - var(--b) - 86px); width: 116px; height: 116px; margin: -58px; border: 2px solid rgba(255, 179, 71, .35); border-radius: 50%; pointer-events: none; opacity: .6; }
 #stick.held { opacity: 1; }
@@ -143,10 +149,14 @@ input { accent-color: var(--amber); }
 .touch .left { left: var(--l); width: min(190px, 25vw); }
 .touch .row { height: 18px; gap: 6px; }
 .touch .right { right: calc(var(--r) + 58px); width: auto; }
-.touch .gun { display: none; }
+#touch #swap span { font-size: 12px; }
+.touch #belt { display: none; }
+.touch .gun { display: block; font-size: 11px; margin: 0 0 3px; }
 .touch .ammo b { font-size: 24px; } .touch .ammo span { font-size: 13px; }
 .touch #prompt { display: none; }
 .touch #radio { bottom: calc(var(--b) + 4px); width: min(520px, calc(100vw - var(--l) - var(--r) - 390px)); min-width: 220px; margin-left: -22px; padding: 7px 11px; font-size: 13px; line-height: 1.35; }
+/* Makes room for the weapon button. */
+.touch:has(#swap:not([hidden])) #radio { width: min(520px, calc(100vw - var(--l) - var(--r) - 470px)); margin-left: -62px; }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }
 .touch #introLine { font-size: 14px; }

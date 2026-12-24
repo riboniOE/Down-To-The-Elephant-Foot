@@ -5,6 +5,7 @@
  * A plan is drawn in metres. u runs along the front from left to right, seen from the street, and v runs from the
  * front into the building. Walls lie on whole metres, because path-finding looks at whole metres.
  */
+import type { Sign } from './city';
 import { block, type Prism, type Spot, type Surface } from './shapes';
 
 type Box = [u0: number, v0: number, u1: number, v1: number];
@@ -44,7 +45,7 @@ export interface HouseFloor {
   stairs?: Stairs[];
   furniture?: Furniture[];
 }
-/** What lies in a building: like the lists in pripyat.ts, but with a floor. */
+/** What lies in a building: like the lists in pripyat.ts, but with a floor, counted from the lowest one as 0. */
 export interface Thing<K extends string = string> { kind: K; floor: number; at: Spot; /** For notes and listening posts. */ title?: string; text?: string }
 
 export interface HousePlan {
@@ -66,6 +67,10 @@ export interface HousePlan {
   /** Height of the wall that runs around the roof. */
   parapet?: number;
   things?: Thing[];
+  /** Letters on the walls and roofs: `at` as everywhere here, `y` above the ground floor, `turn` 0 faces the street. */
+  signs?: Omit<Sign, 'base'>[];
+  /** Radiation that is only felt on one floor. */
+  rays?: { floor: number; at: Spot; radius: number; rate: number }[];
 }
 
 export interface Ramp { at: Box; y0: number; y1: number; along: 'u' | 'v'; /** Runs towards smaller numbers. */ back: boolean }
@@ -140,11 +145,16 @@ export function floorOn(h: House, n: number, u: number, v: number): number | nul
   return y;
 }
 export const roomOn = (h: House, n: number, u: number, v: number): HouseRoom | null => h.floors[n].rooms.find((r) => has(r.at, u, v, 1e-3)) ?? null;
-/** The number of the floor that somebody at this height stands on. */
-export function storeyOf(h: House, y: number): number {
-  let n = 0;
-  h.floors.forEach((f, i) => { if (f.y <= y + 1.2) n = i; });
-  return n;
+/** The number of the floor that somebody at this height stands on. At a known place it also knows sunken floors and stairs. */
+export function storeyOf(h: House, y: number, u?: number, v?: number): number {
+  let n = 0, best = -1;
+  h.floors.forEach((f, i) => {
+    if (f.y <= y + 1.2) n = i;
+    if (u === undefined || v === undefined) return;
+    const at = floorOn(h, i, u, v);
+    if (at !== null && at <= y + 1.2) best = i;
+  });
+  return best < 0 ? n : best;
 }
 export const within = (h: House, u: number, v: number, more = 0): boolean => h.outline.some((b) => has(b, u, v, more));
 

@@ -1,5 +1,5 @@
 /** Turns a plan of rooms on several floors into walls, ceilings, stairs and shafts. Knows nothing about one certain building. */
-import type { Level, LevelSource } from './city';
+import { extras, type Level, type LevelSource } from './city';
 import { Ground } from './ground';
 import { block, circle, strip, type Prism, type Spot } from './shapes';
 
@@ -201,7 +201,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   const ground = new Floors(bounds, roomAt, plan.links, Math.max(...rooms.map((r) => Math.max(r.y, r.stairs?.to ?? 0))));
   const { corner, along } = source.station, x = (corner[0] + along[0]) / 2, z = (corner[1] + along[1]) / 2, base = ground.at(x, z);
   const level: Level = {
-    source, ground, prisms, posts, bounds,
+    source, ground, signs: source.signs, beacons: [], radiation: source.radiation, notes: source.notes.map(({ title, text }) => ({ title, text })), prisms, posts, bounds,
     slopes: [], trestles: [], hollows: [], decks: [], roads: [], rails: [], paving: [], beds: [], crossings: [], crests: [], mosaics: [], entities: [], marks: [],
     door: { ...block(strip(corner, along, 0.4), 0, 2.8, 'concrete', [1, 1, 1], base), x, z, turn: Math.atan2(-(along[1] - corner[1]), along[0] - corner[0]) },
     exit: { x: plan.finale.keep[0], z: plan.finale.keep[1] },
@@ -222,6 +222,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   put('hag', source.hags);
   put('khort', source.khorts);
   put('vodyanoy', source.vodyanoys);
+  for (const [kind, at] of extras(source)) put(kind, [at]);
   return level;
 }
 
