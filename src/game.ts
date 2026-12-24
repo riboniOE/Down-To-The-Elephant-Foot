@@ -448,6 +448,8 @@ export class Game {
       case 'dry': s.dry(); break;
       case 'reload': s.reload(); break;
       case 'throw': s.throwBolt(); this.weapon.thrown(); break;
+      case 'jump': s.jump(); break;
+      case 'touchdown': s.step(); s.touchdown(); this.shake = Math.max(this.shake, 0.3); fx.burst({ x: w.x, y: w.y + 0.1, z: w.z }, 8, 0x9a8f78, 2, 0.08, 0.6, 5); if (this.level.inside?.roomAt(w.x, w.z)?.water) s.splash(); break;
       case 'climb': s.rung(); this.shake = Math.max(this.shake, 0.15); break;
       case 'fall': s.throwBolt(); break;
       case 'landed':

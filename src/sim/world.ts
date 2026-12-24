@@ -1,7 +1,7 @@
 import type { Level } from '../level/city';
 import type { Link } from '../level/rooms';
 import { Suit } from './suit';
-import { Terrain } from './terrain';
+import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
 import { ARC, ARMS, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
 
@@ -9,6 +9,7 @@ export interface Controls {
   forward: number;
   strafe: number;
   sprint: boolean;
+  jump: boolean;
   yaw: number;
   pitch: number;
   fire: boolean;
@@ -21,7 +22,7 @@ export interface Controls {
 }
 
 export const IDLE: Controls = {
-  forward: 0, strafe: 0, sprint: false, yaw: 0, pitch: 0, fire: false, bolt: false, reload: false, use: false, swap: false, pick: 0,
+  forward: 0, strafe: 0, sprint: false, jump: false, yaw: 0, pitch: 0, fire: false, bolt: false, reload: false, use: false, swap: false, pick: 0,
 };
 
 type Point = { x: number; y: number; z: number };
@@ -40,6 +41,8 @@ export type GameEvent =
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
   | { type: 'siren' | 'night' | 'day' }
+  /** Off the ground, and back on it after a jump. A long fall ends with `landed` instead. */
+  | { type: 'jump' | 'touchdown' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
   /** A listening post has been switched on. */
   | { type: 'beacon'; index: number }
@@ -114,6 +117,12 @@ export const RULES = {
   /** Seconds that the lid of a manhole takes to grind open, with everything in the park on its way. */
   lid: 11,
   gravity: 15,
+  /** How high a jump lifts the feet. */
+  jump: 1.2,
+  /** A jump counts even if it is asked for this many seconds before the feet are down. */
+  eager: 0.15,
+  /** How fast the player slips off the edge of something low. */
+  slip: 2.5,
   /** Anything deeper than this is a fall and not a step. */
   step: 0.8,
   /** Height of a hag while she is a heap of ash. */
@@ -171,8 +180,15 @@ export class World {
   x = 0; z = 0; y = 0;
   yaw = 0; pitch = 0;
   speed = 0;
-  /** How fast the player falls. */
+  /** How fast the player falls. Below zero on the way up. */
   private drop = 0;
+  /** In a jump or a fall. */
+  airborne = false;
+  /** On top of a car, a table or something else that is not part of the floor. */
+  private perched = false;
+  /** Height of the last real floor under the feet, and seconds for which a wish to jump still counts. */
+  private floor = 0;
+  private wish = 0;
   sprinting = false;
   /** Everything the player carries to shoot with, and what is in hand. */
   arms: Belt;
@@ -544,13 +560,15 @@ export class World {
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
     const from = { x: this.x, z: this.z };
-    const to = this.terrain.move(this.x, this.z, dx, dz, RULES.radius, this.y);
+    this.leap(dt, c.jump);
+    const to = this.glide(dx, dz);
     this.x = to.x;
     this.z = to.z;
     const moved = Math.hypot(to.x - from.x, to.z - from.z);
     this.speed = moved / dt;
     this.stand(dt);
     if (this.sprinting && moved > 0) this.suit.drain(2.5 * dt);
+    if (this.airborne) return;
     this.stride += moved;
     if (this.stride > 2.6) {
       this.stride = 0;
@@ -574,17 +592,59 @@ export class World {
     }
   }
 
-  /** Follows the floor up and down, and falls where it ends. */
+  private leap(dt: number, wanted: boolean): void {
+    this.wish = wanted ? RULES.eager : Math.max(0, this.wish - dt);
+    if (!this.wish || this.airborne) return;
+    this.wish = 0;
+    if (!this.perched) this.floor = this.terrain.floorAt(this.x, this.z, this.y);
+    this.airborne = true;
+    this.drop = -Math.sqrt(2 * RULES.gravity * RULES.jump);
+    this.events.push({ type: 'jump' });
+  }
+
+  /** The floor that walls are measured from. A jump does not raise it, so what cannot be walked over cannot be jumped over. */
+  private get footing(): number { return Math.min(this.y, Math.max(this.floor, this.terrain.floorAt(this.x, this.z, this.y))); }
+  private get aloft(): Aloft { return { y: this.y, last: this.floor, below: this.terrain.floorAt(this.x, this.z, this.y), most: this.terrain.ceilingAt(this.x, this.z, RULES.radius, this.footing) - HEAD }; }
+
+  /** Where a step takes the player, on foot or in the air. */
+  private glide(dx: number, dz: number): { x: number; z: number } {
+    const up = this.airborne || this.perched;
+    return this.terrain.move(this.x, this.z, dx, dz, RULES.radius, up ? this.footing : this.y, up ? this.aloft : undefined);
+  }
+
+  /** Follows the floor up and down, falls where it ends, and lands on it or on something low. */
   private stand(dt: number): void {
-    const floor = this.terrain.floorAt(this.x, this.z, this.y);
-    if (this.drop === 0 && floor > this.y - RULES.step) { this.y += (floor - this.y) * Math.min(1, dt * 12); return; }
+    const ground = this.terrain.floorAt(this.x, this.z, this.y), aloft = this.airborne || this.perched ? this.aloft : null;
+    const perch = aloft && this.terrain.perchAt(this.x, this.z, RULES.radius, aloft), on = perch && perch.y > ground ? perch : null;
+    const floor = on?.y ?? ground;
+    if (!this.airborne && floor > this.y - RULES.step) {
+      this.y += (floor - this.y) * Math.min(1, dt * 12);
+      this.perched = !!on;
+      if (!on) this.floor = ground;
+      if (on?.off) ({ x: this.x, z: this.z } = this.glide(on.off[0] * RULES.slip * dt, on.off[1] * RULES.slip * dt));
+      return;
+    }
+    this.airborne = true;
+    this.perched = false;
+    const before = this.y;
     this.drop += RULES.gravity * dt;
     this.y -= this.drop * dt;
+    if (this.drop < 0) {
+      if (aloft && this.y > aloft.most) { this.y = Math.max(ground, Math.min(before, aloft.most)); this.drop = 0; }
+      this.y = Math.max(this.y, ground);
+      return;
+    }
     if (this.y > floor) return;
-    this.y = floor;
+    // The last bit up onto a ledge is a step, not a jolt.
+    if (!on || before >= floor) this.y = floor;
     const hard = this.drop;
     this.drop = 0;
-    if (hard > 4) this.events.push({ type: 'landed' });
+    this.airborne = false;
+    this.perched = !!on;
+    if (!on) this.floor = ground;
+    if (hard > 6.5) this.events.push({ type: 'landed' });
+    else if (hard > 2) this.events.push({ type: 'touchdown' });
+    if (hard > 2) this.noise(this, RULES.loud.sprint);
     // The suit takes a fall of one storey. More than that hurts.
     if (hard > 10.5) { this.suit.hurt((hard - 10.5) * 9); this.events.push({ type: 'hurt' }); }
   }
@@ -597,8 +657,8 @@ export class World {
 
   private leave(link: Link): void {
     this.ride = { link, time: 0, from: { x: this.x, y: this.y, z: this.z } };
-    this.speed = 0;
-    this.sprinting = false;
+    this.speed = this.drop = this.wish = 0;
+    this.sprinting = this.airborne = this.perched = false;
     this.events.push({ type: link.kind === 'climb' ? 'climb' : 'fall' });
   }
 
@@ -963,7 +1023,7 @@ export class World {
   private slide(dt: number): void {
     const { push } = this;
     if (Math.hypot(push.x, push.z) < 0.3) return;
-    const to = this.terrain.move(this.x, this.z, push.x * dt, push.z * dt, RULES.radius, this.y);
+    const to = this.glide(push.x * dt, push.z * dt);
     if (!this.level.inside?.isPit(to.x, to.z)) { this.x = to.x; this.z = to.z; }
     const k = Math.exp(-5 * dt);
     this.push = { x: push.x * k, z: push.z * k };
@@ -1011,7 +1071,7 @@ export class World {
           const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
           if (d > RULES.anomalyPull || d < 0.1 || Math.abs(a.y - p.y) > 3) return;
           const step = Math.min(d, strength * dt);
-          const to = this.terrain.move(p.x, p.z, (dx / d) * step, (dz / d) * step, r, p.y);
+          const to = p === this ? this.glide((dx / d) * step, (dz / d) * step) : this.terrain.move(p.x, p.z, (dx / d) * step, (dz / d) * step, r, p.y);
           p.x = to.x; p.z = to.z;
         };
         pull(this, RULES.radius, 3.4);

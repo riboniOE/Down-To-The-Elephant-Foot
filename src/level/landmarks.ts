@@ -210,7 +210,7 @@ export function buildBumperCars(p: Spot[], base: number, prisms: Prism[], decks:
   }
   // Rails to three sides. The fourth is the way in.
   loop.forEach(([a, b], i) => {
-    if (i % 4 !== 1) prisms.push({ ...block(strip(a, b, 0.08), 0.35, 1.45, 'metal', [0.95, 0.75, 0.3], base), open: true });
+    if (i % 4 !== 1) prisms.push({ ...block(strip(a, b, 0.08), 0.35, 1.45, 'metal', [0.95, 0.75, 0.3], base), open: true, hop: true });
   });
   // Beams across, from one long side to the other.
   const xs = ring.map((o) => o[0]), n = ring.length;

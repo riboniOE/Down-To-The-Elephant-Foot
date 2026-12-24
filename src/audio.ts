@@ -150,6 +150,9 @@ export class Sound {
     this.burst('lowpass', 2600, 60, 0.9, 1.2);
     this.burst('bandpass', 1600, 300, 0.5, 0.5, undefined, 0.12, 3);
   }
+  /** The legs of the suit push off, and take the weight again. */
+  jump(): void { this.tone('sawtooth', 110, 300, 0.16, 0.05); this.burst('bandpass', 420, 1100, 0.18, 0.16); }
+  touchdown(): void { this.tone('sine', 105, 34, 0.2, 0.55); this.burst('lowpass', 900, 130, 0.16, 0.25); }
   suitOn(): void { [220, 330, 440].forEach((f, i) => this.tone('square', f, f, 0.09, 0.07, undefined, i * 0.12)); this.tone('sawtooth', 60, 240, 0.9, 0.08); }
 
   shot(): void {

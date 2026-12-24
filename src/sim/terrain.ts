@@ -17,6 +17,16 @@ const GROUP = 8;
 const BLOCK = 16;
 /** Feet climb onto anything up to this height. */
 export const RISE = 0.7;
+/** Somebody in the air gets a foot onto anything that is at most this much higher. */
+const LEDGE = 0.4;
+/** Room that the hero needs above the feet in the middle of a jump. */
+export const HEAD = 1.95;
+/** Outdoors nothing that stands this high above the ground is ever passed over, not even in a jump down a slope. */
+const FENCE = 1.5;
+/** Off the ground: how high the feet are, the most that the ceiling allows, the last floor stood on, and the floor below. */
+export interface Aloft { y: number; most: number; last: number; below: number }
+/** Something low that somebody stands on, and the way down from it if there is no firm footing. */
+export interface Perch { y: number; off: Spot | null }
 /** How far the squares of a building reach out into the street. */
 const PORCH = 3;
 /** So close to a building its own squares count, and not those of the street. */
@@ -328,13 +338,45 @@ export class Terrain {
     return this.doorShut && hits(this.door);
   }
 
-  /** Moves a round body and slides it along anything it touches. */
-  move(x: number, z: number, dx: number, dz: number, r: number, feet: number): { x: number; z: number } {
+  /** The lowest thing overhead of somebody whose floor is at height `feet`. */
+  ceilingAt(x: number, z: number, r: number, feet: number): number {
+    let y = Infinity;
+    for (const s of this.around(x - r, z - r, x + r, z + r)) if (s.y0 >= feet + 2.2 && s.y0 < y && distanceTo(s.outline, x, z) < r - 0.05) y = s.y0;
+    return y;
+  }
+
+  /** The highest low thing under a round body in the air, or under one that stands on such a thing already. */
+  perchAt(x: number, z: number, r: number, { y, most }: Aloft): Perch | null {
+    let best: Solid | null = null;
+    for (const s of this.around(x - r, z - r, x + r, z + r)) {
+      if (s.hop && s.y1 <= y + LEDGE && s.y1 <= most && (!best || s.y1 > best.y1) && distanceTo(s.outline, x, z) < r - 0.02) best = s;
+    }
+    if (!best) return null;
+    const within = inside(best.outline, x, z);
+    if (within && !best.open) return { y: best.y1, off: null };
+    // Nobody balances on an edge or on a rail.
+    let far = Infinity, off: Spot = [1, 0];
+    best.outline.forEach((a, i) => {
+      const [px, pz] = nearestOn(a, best!.outline[(i + 1) % best!.outline.length], x, z), d = Math.hypot(x - px, z - pz);
+      if (d < far && d > 1e-6) { far = d; off = within ? [(px - x) / d, (pz - z) / d] : [(x - px) / d, (z - pz) / d]; }
+    });
+    return { y: best.y1, off };
+  }
+
+  /**
+   * Moves a round body and slides it along anything it touches. `feet` is the height of its floor. In a jump `aloft` lets it
+   * pass over what is marked as low; everything else stops it as if it still walked, so that no jump leads over a fence.
+   */
+  move(x: number, z: number, dx: number, dz: number, r: number, feet: number, aloft?: Aloft): { x: number; z: number } {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.4)));
     const reach = r + 3;
     const near: Solid[] = [];
     const take = (s: Solid) => {
-      if (s.y0 < feet + 2.2 && s.y1 > feet + 0.62 && x > s.x0 - reach && x < s.x1 + reach && z > s.z0 - reach && z < s.z1 + reach && !near.includes(s)) near.push(s);
+      if (aloft && s.hop && s.y1 <= aloft.y + LEDGE && s.y1 <= aloft.most) return;
+      // Seen from below it is a barrier, even if the jump began higher up. The edge of the floor that was left is none.
+      const barrier = !!aloft && s.y0 < feet + 2.2 && (s.house || this.level.inside ? s.y1 > aloft.below + 0.62 && s.y1 > aloft.last + 0.1 : s.y1 > aloft.below + FENCE);
+      const lintel = !!aloft && s.y0 >= feet + 2.2 && s.y0 < aloft.y + HEAD - 0.01 && s.y1 > aloft.y;
+      if ((barrier || lintel || (s.y0 < feet + 2.2 && s.y1 > feet + 0.62)) && x > s.x0 - reach && x < s.x1 + reach && z > s.z0 - reach && z < s.z1 + reach && !near.includes(s)) near.push(s);
     };
     for (const s of this.around(x - reach, z - reach, x + reach, z + reach)) take(s);
     if (this.doorShut) take(this.door);

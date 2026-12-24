@@ -300,7 +300,7 @@ export const SOLID: Partial<Record<FurnitureKind, [long: number, wide: number, h
 export function solidsOf(h: House): Prism[] {
   const { plan, place } = h, out: Prism[] = [];
   const box = ([u0, v0, u1, v1]: Box): Spot[] => [place(u0, v0), place(u1, v0), place(u1, v1), place(u0, v1)];
-  const solid = (outline: Spot[], y0: number, y1: number, open = false) => out.push({ ...block(outline, 0, 0, 'concrete'), y0, y1, base: h.base, open, unseen: true, house: true });
+  const solid = (outline: Spot[], y0: number, y1: number, open = false, hop = false) => out.push({ ...block(outline, 0, 0, 'concrete'), y0, y1, base: h.base, open, hop, unseen: true, house: true });
   for (const { a, b, thick: t, y0, y1 } of h.walls) solid(box(a[0] === b[0] ? [a[0] - t / 2, a[1], a[0] + t / 2, b[1]] : [a[0], a[1] - t / 2, b[0], a[1] + t / 2]), y0, y1);
   // Glass that is gone still leaves a frame that nobody climbs through.
   for (const { a, b, y0, y1, floor } of h.panes) if (y0 < h.floors[floor].y + 0.75) solid(box(a[0] === b[0] ? [a[0] - 0.06, a[1], a[0] + 0.06, b[1]] : [a[0], a[1] - 0.06, b[0], a[1] + 0.06]), y0, y1, true);
@@ -323,10 +323,10 @@ export function solidsOf(h: House): Prism[] {
   plan.floors.forEach((f, n) => {
     for (const { kind, at, turn = 0, size = 1, up = 0 } of f.furniture ?? []) {
       const y = (floorOn(h, n, ...at) ?? h.floors[n].y) + up, dims = SOLID[kind];
-      if (kind === 'rubble') { const r = 0.95 * size; solid(Array.from({ length: 7 }, (_, i) => place(at[0] + Math.cos(i * 0.9) * r, at[1] + Math.sin(i * 0.9) * r)), y - 0.2, y + 0.95 * size); continue; }
+      if (kind === 'rubble') { const r = 0.95 * size; solid(Array.from({ length: 7 }, (_, i) => place(at[0] + Math.cos(i * 0.9) * r, at[1] + Math.sin(i * 0.9) * r)), y - 0.2, y + 0.95 * size, false, size < 1.4); continue; }
       if (!dims) continue;
       const [long, wide, high] = dims, c = Math.cos(turn), s = Math.sin(turn), hl = (long * (kind === 'counter' || kind === 'shelf' || kind === 'seats' || kind === 'column' ? size : 1)) / 2, hw = (wide * (kind === 'column' ? size : 1)) / 2;
-      solid([[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([p, q]) => place(at[0] + p * c - q * s, at[1] + p * s + q * c)), y, y + (kind === 'column' ? Math.min(high, (roomOn(h, n, ...at)?.high ?? plan.ceiling)) : high));
+      solid([[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([p, q]) => place(at[0] + p * c - q * s, at[1] + p * s + q * c)), y, y + (kind === 'column' ? Math.min(high, (roomOn(h, n, ...at)?.high ?? plan.ceiling)) : high), false, high < 1.4);
     }
   });
   return out;
