@@ -229,6 +229,20 @@ export class Sound {
     }
     this.fire.gain.gain.setTargetAtTime(level * 0.8, ctx.currentTime, 0.3);
   }
+  /** A boot on a rung of the ladder. */
+  rung(): void { this.tone('triangle', 620 + Math.random() * 120, 380, 0.16, 0.22); this.burst('bandpass', 1500, 700, 0.08, 0.25, undefined, 0, 4); }
+  /** The emergency stop: a heavy switch, and all the bells of the control room. */
+  button(): void {
+    this.burst('lowpass', 1800, 200, 0.14, 0.9);
+    this.tone('sine', 110, 40, 0.5, 0.9);
+    for (let i = 0; i < 10; i++) this.tone('square', i % 2 ? 880 : 1174, i % 2 ? 880 : 1174, 0.13, 0.06, undefined, 0.25 + i * 0.15);
+  }
+  splash(at?: P): void { this.burst('bandpass', 1300, 320, 0.4, 0.9, at, 0, 0.8); this.burst('highpass', 2600, 1200, 0.3, 0.2, at, 0.05); }
+  /** A boot in shallow water. */
+  wade(): void { this.burst('bandpass', 900, 420, 0.2, 0.2); this.tone('sine', 75, 38, 0.12, 0.25); }
+  /** Something breathes out under the water. */
+  gurgle(at: P): void { for (let i = 0; i < 6; i++) this.tone('sine', 90 + Math.random() * 70, 190 + Math.random() * 160, 0.12, 0.6, at, i * 0.11 + Math.random() * 0.05); }
+  drip(): void { const f = 1100 + Math.random() * 900; this.tone('sine', f, f * 1.6, 0.07, 0.05); }
   dawn(): void { [392, 294, 220].forEach((f, i) => this.tone('sine', f, f * 0.99, 1.6, 0.07, undefined, i * 0.2)); }
   /** A night hag calls. */
   wail(at: P): void {

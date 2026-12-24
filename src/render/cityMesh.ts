@@ -134,6 +134,8 @@ export interface CityView {
   update(x: number, z: number, time: number): void;
   /** Hides the shelter over reactor four on the night of the accident. Its shadow stays. */
   uncover(open: boolean): void;
+  /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. */
+  night?(dark: number): void;
 }
 
 /** Turns outlines on the map into walls, roofs, streets and ground. */

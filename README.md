@@ -2,7 +2,7 @@
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl ten years after the explosion.
 The first chapter takes place in the real city centre, the second on the real road to the power plant, the third around
-reactor four itself, all at true scale.
+reactor four itself, all at true scale. The fourth goes inside the plant, down to the Elephant's Foot.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
 down to the Elephant's Foot under reactor four.
 
@@ -11,6 +11,8 @@ down to the Elephant's Foot under reactor four.
 ![The Red Forest](docs/chapter-two.jpg)
 
 ![Block Four, on the night that comes back](docs/chapter-three.jpg)
+
+![Room 217/2, the Elephant's Foot](docs/chapter-four.jpg)
 
 ## Play
 
@@ -64,6 +66,9 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
 | The same for chapter two | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
 | The same for chapter three, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
+| Rooms, stairs, lamps, wreckage, creatures and items of chapter four | `src/level/inside.ts` |
+| How that plan becomes walls and floors | `src/level/rooms.ts` |
+| What the inside of the plant looks like | `src/render/inside.ts`, `src/render/insideTextures.ts` |
 | Which chapters there are, and their order | `src/chapters.ts` |
 | How map data becomes a city | `src/level/city.ts` |
 | Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
@@ -123,6 +128,10 @@ is in its true direction, but drawn larger than life.
 In chapter three the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
 The steel arch that has covered reactor four since 2016 is left out, and the older shelter stands in its place. Its map outline is real;
 its height and shape, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
+
+Chapter four uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
+and the place of the Foot follow published descriptions. The size and shape of most rooms, the stairs, the ladder and the flooded corridors
+are our own guess. [docs/STORY.md](docs/STORY.md) lists which is which.
 
 Land heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), made from SRTM data courtesy of the
 U.S. Geological Survey.

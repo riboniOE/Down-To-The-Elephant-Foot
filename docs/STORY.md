@@ -1,6 +1,6 @@
 # Story plan
 
-This is a proposal. Chapters I to III are built, without the insides of buildings and tunnels. Chapter IV goes inside.
+All four chapters are built. The first three are outdoors; chapter IV goes inside.
 
 **Premise.** Ten years ago reactor four opened, and something answered. The Zone around it is full of artefacts that
 all hum the same note. The note comes from the Elephant's Foot, the mass of melted core under the reactor.
@@ -11,21 +11,29 @@ You are Sapper, in salvaged power armour. Vera talks to you by radio from outsid
 | I. The Dead City (built) | The real centre of Pripyat | A helicopter drops you over the avenue. Walk up it, find the Everember by the Ferris wheel, and use its endless current to open the pump station by the square |
 | II. The Red Forest (built) | The real avenue south of Pripyat, the railway bridge and the Red Forest | The tunnel is flooded, so you go over ground. No radio. The first voice that answers is not Vera: it leads you to a second artefact, the Hush, and into the heating main that runs to the plant |
 | III. Block Four (built) | The yards of the power plant, around the shelter over reactor four | The Zone repeats the night of the explosion. A siren sounds, the shelter is gone, and the open reactor burns whoever its light falls on. The door of the turbine hall was open only that night, so you take a third artefact, the Minute, which makes the night stay |
-| IV. The Foot | Inside the plant: from the turbine hall down to the corridors under the reactor | Find out what the artefacts are, and choose what to do with the one you carry |
+| IV. The Foot (built) | Inside the plant: from the turbine hall down to the corridors under the reactor | The Minute keeps you in the night until you press AZ-5, the red button in Control Room 4. That breaks it, and night and day take turns again. Climb to the reactor hall, let go into the shaft, follow the hardened melt to the Foot, and choose what to do with the stones |
 
-**Chapter IV, ideas so far**
+**What the stones are.** Three wishes of the night shift, which the Zone granted: current that does not run down (the
+Everember), an alarm that falls silent (the Hush), and one more minute (the Minute). At the Foot you give them back, or
+you keep them and go further down. Each choice has its own ending.
 
-It should feel like going down a rabbit hole: narrow corridors, destruction on every side, always deeper. The way
-passes the important real places, in this order. The list comes from general knowledge, so the real layout still has to be checked.
+**Chapter IV, the way down**
 
-1. The turbine hall: giant wrecked machines and the broken roof.
-2. The "golden corridor", the long hallway that links the reactor blocks.
-3. Control Room 4, where the test was run that night.
-4. The reactor hall: the empty shaft, and the huge lid of the reactor on its side.
-5. The steam corridors: narrow, dark and flooded, with melted fuel hardened on the walls.
-6. The Elephant's Foot, the end of the rabbit hole.
+| Place | Height | Known from sources | Our guess |
+| --- | --- | --- | --- |
+| Turbine hall | 0 m | Two turbines for each reactor, numbers seven and eight here; the roof burned | What lies where, the stairs |
+| Golden corridor | +10 m | It runs the whole length of the building, past all the control rooms | Doors, the fallen ceiling |
+| Control Room 4 | +10 m | Curved wall of instruments, round display, patterned stone floor | Exact size, where the button sits |
+| Reactor hall | +35.5 m | The lid, about 17 m wide, stands on its edge, 15 degrees off upright | The floor height, the ladder, all other wreckage. In truth the shaft is choked with debris |
+| Room 305/2 | +9 m | It lies under the reactor, whose bottom plate sank about four metres into it | Shape of the plate and the melt |
+| 304/3, 301/5, 301/6 | +9 m | The melt took this way, then went down through cable holes | Size and shape of the rooms |
+| Flooded steam corridors | +6 m | Pipes, water and darkness are real | The course of the corridors |
+| Room 217/2 | +6 m | The Elephant's Foot, about 15 m south-east of the reactor, by a stair down to 017/2. Found in December 1986, with a skin like tree bark | Size of the room, and that anything still glows. In truth it has been cold for years |
 
-Chapter III ends on the stairs beside the turbine hall, with the night of the accident still held by the Minute.
+Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Chernobyl)) and
+[the sarcophagus](https://en.wikipedia.org/wiki/Chernobyl_Nuclear_Power_Plant_sarcophagus) on Wikipedia,
+[a study of the melt](https://www.iam.kit.edu/awp/downloads/cegsam/Project%20Nr2916_a.pdf), and
+[the first half hour after the accident](https://www.hwinfo.com/Chernobyl/Documents/post%20accident/half_an_hour_after_the_beginning_of_the_accident.pdf).
 
 **Rules of the world**
 
@@ -40,4 +48,6 @@ Chapter III ends on the stairs beside the turbine hall, with the night of the ac
 - The Nochnitsa, a night hag from Slavic folklore, is a heap of ash by day and gets up when the night returns.
 - The Likho, a one-eyed bringer of misfortune, comes from Slavic folklore.
 - Names, creatures and artefacts are our own. Fallout, S.T.A.K.E.R. and Roadside Picnic are inspirations, not sources to copy.
+- The Vodyanoy, a water spirit from Slavic folklore, is blind. It lies in flooded rooms and swims to whatever is loud: a sprint, a shot or a thrown bolt.
+- Figures of light are the night shift, still at work. They harm nobody and carry no real names.
 - The people who fought the real disaster are never the monsters.

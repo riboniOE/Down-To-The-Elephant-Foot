@@ -17,6 +17,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .compass b { position: absolute; left: 50%; bottom: 0; width: 1px; height: 6px; background: var(--amber); }
 #goal { position: absolute; bottom: 1px; left: 50%; width: 9px; height: 9px; margin-left: -4px; background: #fff3cf; transform: rotate(45deg); }
 #objective { margin-top: 6px; font-size: 13px; color: #ffd9a0; }
+#depth { color: #ffe2b4; }
+#height[hidden] { display: none; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px;
   background: linear-gradient(var(--amber), var(--amber)) 50% 0 / 2px 6px, linear-gradient(var(--amber), var(--amber)) 50% 100% / 2px 6px,
     linear-gradient(var(--amber), var(--amber)) 0 50% / 6px 2px, linear-gradient(var(--amber), var(--amber)) 100% 50% / 6px 2px;

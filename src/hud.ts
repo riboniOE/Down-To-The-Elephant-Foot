@@ -3,7 +3,7 @@ import type { World } from './sim/world';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { door: 'Open the door', note: 'Read' };
+const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -62,10 +62,13 @@ export class Hud {
     $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = ` / ${w.reserve}`;
     $('objective').textContent = this.story.objective(w);
-    const prompt = w.usable === 'artefact' ? this.story.artefact.prompt : w.usable ? PROMPTS[w.usable] : '';
+    const prompt = w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable ? PROMPTS[w.usable] : '';
     $('prompt').textContent = prompt && `E  ${prompt}`;
     $('use').textContent = prompt;
     $('use').hidden = !prompt;
+
+    $('height').hidden = !w.level.inside;
+    if (w.level.inside) $('depth').textContent = `${w.mark < -0.05 ? '−' : '+'}${Math.abs(w.mark).toFixed(1)} m`;
 
     const width = $('strip').parentElement!.clientWidth;
     // Yaw grows to the left, compass bearings grow to the right.
@@ -95,7 +98,7 @@ export class Hud {
       // The button was pressed at 01:23:40, and the reactor blew up a few seconds later.
       const second = dark ? Math.min(58, 48 + plan.dark - night.timer) : 40 + (1 - night.timer / plan.siren) * 8;
       alarm.firstElementChild!.textContent = `01:23:${Math.floor(Number.isFinite(night.timer) ? second : 58)}`;
-      alarm.lastElementChild!.textContent = w.burning ? 'In the light: get into the shadow' : w.shaded ? 'In the shadow: stay here' : 'Hide from the reactor';
+      alarm.lastElementChild!.textContent = w.burning ? 'In the light: get into the shadow' : w.shaded && this.story.night && w.reached !== 5 ? this.story.night.safe : w.shaded ? 'In the shadow: stay here' : 'Hide from the reactor';
     }
     this.toastTime -= dt;
     $('toast').classList.toggle('on', this.toastTime > 0);

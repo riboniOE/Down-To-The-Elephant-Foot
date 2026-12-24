@@ -284,3 +284,70 @@ export class AnomalyView {
     this.shell.material.uniforms.power.value = charge;
   }
 }
+
+const drowned = new THREE.MeshLambertMaterial({ map: grimeTexture([58, 74, 60], 25) });
+const weed = new THREE.MeshLambertMaterial({ map: grimeTexture([38, 52, 26], 26) });
+
+/** The Vodyanoy: the old man of the water in Slavic folklore. Blind down here, with only its pale eyes above the surface. */
+export class Vodyanoy {
+  readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly arms: THREE.Group[] = [];
+  private readonly rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private up = 0;
+  private flinch = 0;
+
+  constructor() {
+    this.root.add(this.body);
+    rod(this.body, drowned, v(0, 0, 0.05), v(0, 0.9, 0), 0.5, 0.62, 10);
+    rod(this.body, drowned, v(0, 0.9, 0), v(0, 1.45, -0.05), 0.62, 0.4, 10);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), drowned);
+    head.scale.set(1.15, 0.72, 1);
+    head.position.set(0, 1.68, -0.18);
+    this.body.add(head);
+    box(this.body, MAT.dark, [0.62, 0.07, 0.1], [0, 1.55, -0.55]);
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow(0xd8e8c8, 1.1));
+      eye.position.set(s * 0.24, 1.94, -0.3);
+      this.body.add(eye);
+      const arm = new THREE.Group();
+      arm.position.set(s * 0.55, 1.25, -0.1);
+      rod(arm, drowned, v(0, 0, 0), v(s * 0.22, -0.55, -0.25), 0.16, 0.12, 7);
+      rod(arm, drowned, v(s * 0.22, -0.55, -0.25), v(s * 0.12, -0.8, -0.8), 0.12, 0.08, 7);
+      for (let i = 0; i < 4; i++) rod(arm, bone, v(s * 0.12, -0.8, -0.8), v(s * 0.12 + (i - 1.5) * 0.12, -0.86, -1.1), 0.03, 0.01, 4);
+      this.body.add(arm);
+      this.arms.push(arm);
+    }
+    // A beard of weed.
+    for (let i = 0; i < 9; i++) rod(this.body, weed, v(-0.36 + i * 0.09, 1.5, -0.46), v(-0.42 + i * 0.105, 0.75 - (i % 3) * 0.12, -0.66), 0.045, 0.015, 4);
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 28), new THREE.MeshBasicMaterial({ color: 0x9ab88a, transparent: true, opacity: 0.4, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.renderOrder = 2;
+      this.root.add(ring);
+      this.rings.push(ring);
+    }
+  }
+
+  hit(): void { this.flinch = 1; }
+
+  update(m: Monster, dt: number, time: number): void {
+    this.root.position.set(m.x, m.y, m.z);
+    this.body.rotation.y = m.yaw;
+    this.flinch = Math.max(0, this.flinch - dt * 5);
+    const goal = m.state === 'idle' || m.state === 'dead' ? 0 : m.state === 'attack' ? 1 : 0.62;
+    this.up += (goal - this.up) * Math.min(1, dt * (goal > this.up ? 9 : 3));
+    // At rest only the eyes and the crown of the head are above the water.
+    this.body.position.y = -1.42 + this.up * 1.4 + Math.sin(time * 1.4 + m.id) * 0.03 - (m.state === 'dead' ? Math.min(1, m.timer) * 0.9 : 0);
+    this.body.rotation.x = this.flinch * 0.3 - (m.moving ? 0.2 : 0);
+    const attack = m.state === 'attack' ? 1 - m.timer / 0.5 : 0;
+    this.arms.forEach((a, i) => { a.rotation.x = 0.2 + attack * 1.5 + Math.sin(time * 6 + i * 3) * (m.moving ? 0.35 : 0.04); });
+    this.root.visible = m.state !== 'dead' || m.timer < 3;
+    this.rings.forEach((ring, i) => {
+      const k = (time * (m.moving ? 1.6 : 0.35) + i / 3 + m.id * 0.17) % 1;
+      ring.position.y = 0.37;
+      ring.scale.setScalar(0.5 + k * (m.moving ? 2 : 1.5));
+      ring.material.opacity = (1 - k) * (m.moving ? 0.5 : 0.28);
+    });
+  }
+}

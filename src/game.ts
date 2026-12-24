@@ -4,7 +4,8 @@ import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
 import { buildCity, type Level } from './level/city';
-import { AnomalyView, Hag, Leshy, Likho } from './render/actors';
+import { AnomalyView, Hag, Leshy, Likho, Vodyanoy } from './render/actors';
+import { buildInsideScenery, buildInsideView } from './render/inside';
 import { Intro } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
@@ -47,7 +48,8 @@ export class Game {
   private level!: Level;
   /** The land never changes, so it is built once for each chapter and kept when the game starts over. */
   private city!: CityView;
-  private grass!: Grass;
+  /** Nothing grows indoors. */
+  private grass: Grass | null = null;
   private sun!: THREE.DirectionalLight;
   private headlamp!: THREE.SpotLight;
   private sky!: THREE.HemisphereLight;
@@ -59,13 +61,14 @@ export class Game {
   private artefactLight!: THREE.PointLight;
   private pickups: THREE.Group[] = [];
   private anomalies: AnomalyView[] = [];
-  private creatures = new Map<number, Likho | Leshy | Hag>();
+  private creatures = new Map<number, Likho | Leshy | Hag | Vodyanoy>();
   private bolts = new Map<number, THREE.Mesh>();
   private played = new Set<string>();
   private shake = 0;
   private hurt = 0;
   private time = 0;
   private beep = 0;
+  private drip = 0;
   private stepSide = 1;
 
   constructor(canvas: HTMLCanvasElement, public chapter: Chapter) {
@@ -87,7 +90,7 @@ export class Game {
   open(chapter: Chapter): void {
     if (this.scene) {
       this.dispose();
-      for (const root of [this.city.root, this.grass.mesh]) root.traverse((o) => {
+      for (const root of [this.city.root, ...this.grass ? [this.grass.mesh] : []]) root.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.geometry.dispose();
         if (o instanceof THREE.InstancedMesh) o.dispose();
@@ -98,8 +101,8 @@ export class Game {
     this.chapter = chapter;
     this.hud.story = chapter.story;
     this.level = buildCity(chapter.map, chapter.source);
-    this.city = buildCityMesh(this.level);
-    this.grass = new Grass(this.level);
+    this.city = this.level.inside ? buildInsideView(this.level) : buildCityMesh(this.level);
+    this.grass = this.level.inside ? null : new Grass(this.level);
     this.restart(false, chapter.flight);
   }
 
@@ -121,7 +124,7 @@ export class Game {
     this.post.uniforms.dead.value = 0;
 
     const scene = (this.scene = new THREE.Scene());
-    scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, 0.0044);
+    scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, this.level.inside ? 0.0135 : 0.0044);
     this.sky = new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5);
     scene.add(this.sky);
     this.dark = w.dark ? 1 : 0;
@@ -133,9 +136,12 @@ export class Game {
     const wide = w.level.source.plant ? 170 : 120;
     Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 1, far: 300 + wide });
     sun.shadow.normalBias = 0.2;
-    scene.add(sun, sun.target, this.city.root, this.grass.mesh);
+    scene.add(sun, sun.target, this.city.root);
+    if (this.grass) scene.add(this.grass.mesh);
+    // The sun does not reach in here; the light of the lamps is stored in the walls.
+    if (this.level.inside) { sun.castShadow = false; sun.intensity = 0; this.sky.intensity = 0.32; this.city.night!(this.dark); }
 
-    this.scenery = buildScenery(w.level, scene, (x, z) => w.terrain.floorAt(x, z));
+    this.scenery = (this.level.inside ? buildInsideScenery : buildScenery)(w.level, scene, (x, z) => w.terrain.floorAt(x, z));
     this.effects = new Effects(scene);
     this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
@@ -143,9 +149,11 @@ export class Game {
     this.door = buildDoor();
     this.door.position.set(w.door.x, w.level.door.base, w.door.z);
     this.door.rotation.y = w.level.door.turn;
+    if (this.level.inside) this.door.scale.set(0.48, 0.83, 1);
     const relic: Relic = this.level.source.night ? 'minute' : this.level.source.hush ? 'hush' : 'everember';
-    this.artefact = buildArtefact(relic);
-    this.artefactLight = new THREE.PointLight(RELIC[relic][2], 6, 12);
+    const { button } = this.level.source;
+    this.artefact = button ? new THREE.Group() : buildArtefact(relic);
+    this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
     this.artefact.add(this.artefactLight);
     scene.add(this.door, this.artefact);
     this.pickups = w.pickups.map((p) => {
@@ -168,10 +176,10 @@ export class Game {
     this.renderer.setRenderTarget(null);
   }
 
-  private creature({ id, kind }: World['monsters'][number]): Likho | Leshy | Hag {
+  private creature({ id, kind }: World['monsters'][number]): Likho | Leshy | Hag | Vodyanoy {
     let view = this.creatures.get(id);
     if (!view) {
-      view = kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : new Likho();
+      view = kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
       this.creatures.set(id, view);
       this.scene.add(view.root);
     }
@@ -182,7 +190,9 @@ export class Game {
     this.city.uncover(false);
     this.uncovered = false;
     this.sound.roar(0);
-    this.scene.remove(this.city.root, this.grass.mesh);
+    this.sound.flight(0, 0);
+    this.scene.remove(this.city.root);
+    if (this.grass) this.scene.remove(this.grass.mesh);
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh || o instanceof THREE.Points)) return;
       o.geometry.dispose();
@@ -220,10 +230,21 @@ export class Game {
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
       this.sound.update(w, w.dose, w.interference);
-      this.sound.roar(w.dark ? (w.shaded ? 0.45 : 1) : 0);
+      this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : 0);
       this.detect(dt);
+      if (this.level.inside) this.indoors(dt);
     }
     this.draw(dt);
+  }
+
+  /** Rushing air on the way down, and water that drips in the lower rooms. */
+  private indoors(dt: number): void {
+    const { ride, y } = this.world;
+    this.sound.flight(0, ride?.link.kind === 'drop' ? Math.min(1, ride.time) : 0);
+    this.drip -= dt;
+    if (this.drip > 0) return;
+    this.drip = 0.6 + Math.random() * 3.4;
+    if (y < 9.5 && y > 1) this.sound.drip();
   }
 
   /** Draws a phone's picture with fewer lines when it cannot keep up. */
@@ -274,7 +295,7 @@ export class Game {
   /** The detector beeps faster as the artefact gets closer. */
   private detect(dt: number): void {
     const w = this.world;
-    if (w.artefact.taken) return;
+    if (w.artefact.taken || this.level.source.button) return;
     const closeness = Math.max(0, 1 - w.distance(w.artefact) / 45);
     this.beep -= dt;
     if (closeness > 0 && this.beep <= 0) {
@@ -308,7 +329,18 @@ export class Game {
       case 'dry': s.dry(); break;
       case 'reload': s.reload(); break;
       case 'throw': s.throwBolt(); this.weapon.thrown(); break;
-      case 'step': s.step(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
+      case 'climb': s.rung(); this.shake = Math.max(this.shake, 0.15); break;
+      case 'fall': s.throwBolt(); break;
+      case 'landed':
+        s.land();
+        if (this.level.inside?.roomAt(w.x, w.z)?.water) s.splash();
+        this.shake = 1;
+        fx.burst({ x: w.x, y: w.y + 0.3, z: w.z }, 60, 0x9a8f78, 6, 0.12, 1.2, 6, { x: 0, y: 2, z: 0 });
+        break;
+      case 'button': s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
+      case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
+      case 'gurgle': s.gurgle(e.at); break;
+      case 'step': if (this.level.inside?.roomAt(w.x, w.z)?.water) s.wade(); else s.step(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
       case 'hurt': s.hurt(); this.hurt = 1; this.shake = 0.8; break;
       case 'clink': s.clink(e.at); fx.burst(e.at, 3, 0xffd080, 1.2, 0.03, 0.3); break;
       case 'anomalyFire': s.anomalyFire(e.at); break;
@@ -343,6 +375,7 @@ export class Game {
 
   /** Shadows are drawn only around the player, and again only after some walking. */
   private moveSun(x: number, z: number): void {
+    if (this.level.inside) return;
     const { position, target } = this.sun, plan = this.level.source.night, night = !!plan && this.uncovered;
     // At night the light is the reactor's, so its direction changes with every step.
     if (Math.hypot(target.position.x - x, target.position.z - z) < (night ? 1.5 : 14) && position.y > 1 && this.sun.userData.night === night) return;
@@ -366,6 +399,11 @@ export class Game {
     // The night shows through before it comes.
     const hint = night.phase === 'siren' && !this.calm ? 0.16 * (1 - Math.cos(this.time * 4)) * (1 - night.timer / this.level.source.night!.siren) : 0;
     this.dark += ((w.dark ? 1 : hint) - this.dark) * Math.min(1, dt * (w.dark && !this.calm ? 9 : 2.4));
+    if (this.level.inside) {
+      this.scenery.dark = this.dark;
+      this.city.night!(this.dark);
+      return;
+    }
     const k = this.dark, mix = (a: number, b: number) => new THREE.Color(a).lerp(new THREE.Color(b), k);
     const open = k > 0.5;
     if (open !== this.uncovered) { this.uncovered = open; this.city.uncover(open); }
@@ -404,20 +442,23 @@ export class Game {
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
     this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker : 0;
 
+    // Another floor of the plant is never in sight.
+    const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
+    const away = (p: { x: number; z: number }) => !!inside && inside.roomAt(p.x, p.z)?.storey !== floor;
     for (const m of w.monsters) {
       const view = this.creature(m);
       view.update(m, dt, t, w.dark);
       // The opening brings its own creatures.
-      if (flying || w.distance(m) > SEEN) view.root.visible = false;
+      if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;
     }
     w.anomalies.forEach((a, i) => {
       this.anomalies[i].update(a, dt, t);
-      this.anomalies[i].root.visible = w.distance(a) < SEEN;
+      this.anomalies[i].root.visible = w.distance(a) < SEEN && !away(a);
     });
     w.pickups.forEach((p, i) => {
       const g = this.pickups[i];
-      g.visible = !p.taken;
+      g.visible = !p.taken && !away(p);
       g.position.set(p.x, p.y + 1 + Math.sin(t * 2 + i) * 0.08, p.z);
       g.rotation.y = t * 1.2;
     });
@@ -443,9 +484,9 @@ export class Game {
 
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
-    this.weapon.update(w, dt, w.terrain.inStairwell(w.x, w.z));
+    this.weapon.update(w, dt, !!this.level.inside || w.terrain.inStairwell(w.x, w.z));
     const { x, z } = flying ? flying.focus : w;
-    this.grass.update(x, z);
+    this.grass?.update(x, z);
     this.city.update(cam.position.x, cam.position.z, t);
     this.moveSun(x, z);
     this.weapon.scene.position.y = flying ? -flying.lowered * 0.7 : 0;

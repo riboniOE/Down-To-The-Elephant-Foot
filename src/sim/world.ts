@@ -1,4 +1,5 @@
 import type { Level } from '../level/city';
+import type { Link } from '../level/rooms';
 import { Suit } from './suit';
 import { Terrain } from './terrain';
 
@@ -28,7 +29,9 @@ export type GameEvent =
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
-  | { type: 'siren' | 'night' | 'day' };
+  | { type: 'siren' | 'night' | 'day' }
+  | { type: 'climb' | 'fall' | 'landed' | 'button' }
+  | { type: 'splash' | 'gurgle'; at: Point };
 
 export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power';
 
@@ -37,8 +40,11 @@ export interface Monster {
   /**
    * A likho hunts in the open. A leshy looks like a dead tree and only moves while nobody watches it.
    * A hag is a heap of ash by day, and gets up in the returning night.
+   * A vodyanoy lies blind under the water and swims to whatever is loud.
    */
-  kind: 'likho' | 'leshy' | 'hag';
+  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy';
+  /** What a vodyanoy has heard: the way to it, and where it was. */
+  heard?: { x: number; z: number; dist: Int16Array };
   x: number; z: number; y: number;
   yaw: number;
   hp: number;
@@ -65,6 +71,14 @@ export const RULES = {
   leshySpeed: 6.6,
   hagHeight: 2.7,
   hagSpeed: 5.2,
+  vodyanoyHeight: 2.1,
+  vodyanoySpeed: 6.2,
+  /** Height of a vodyanoy that lies in wait: only its eyes are above the water. */
+  sunkHeight: 0.75,
+  /** How far each noise carries to it, in metres. */
+  loud: { walk: 2.6, sprint: 15, shot: 26, bolt: 15, crush: 22 },
+  climbSpeed: 6.4,
+  gravity: 15,
   /** Height of a hag while she is a heap of ash. */
   ashHeight: 0.8,
   /** Half the angle in which the player keeps an eye on things, in radians. */
@@ -93,6 +107,10 @@ export class World {
   readonly door: { x: number; z: number; open: number; opening: boolean };
   artefact: { x: number; z: number; taken: boolean };
   readonly exit: { x: number; z: number };
+  /** On the way to another floor, by ladder or through a hole: seconds so far, and where the player let go. */
+  ride: { link: Link; time: number; from: Point } | null = null;
+  /** What the player did with the stones, once the story is over. */
+  ending: 'give' | 'keep' | null = null;
   /** The night of the accident: what part of its round it is in, and for how many more seconds. */
   night: { phase: 'day' | 'siren' | 'dark'; timer: number; count: number } | null = null;
   /** Something solid stands between the player and the open reactor. */
@@ -131,7 +149,7 @@ export class World {
   constructor(readonly level: Level, private readonly random: () => number = Math.random) {
     this.terrain = new Terrain(level);
     const { start, artefact, night } = level.source;
-    if (night) this.night = { phase: 'day', timer: night.first, count: 0 };
+    if (night) this.night = night.stays ? { phase: 'dark', timer: Infinity, count: 0 } : { phase: 'day', timer: night.first, count: 0 };
     [this.x, this.z] = start.at;
     this.yaw = start.yaw;
     this.y = this.terrain.floorAt(this.x, this.z);
@@ -140,7 +158,7 @@ export class World {
     this.exit = level.exit;
     for (const { kind, x, z } of level.entities) {
       if (kind === 'monster') this.spawn(x, z);
-      else if (kind === 'leshy' || kind === 'hag') this.spawn(x, z, kind);
+      else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy') this.spawn(x, z, kind);
       else if (kind === 'anomaly') this.anomalies.push({ x, z, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, read: false });
       else if (kind === 'medkit' || kind === 'ammo' || kind === 'iodine' || kind === 'power') {
@@ -169,15 +187,33 @@ export class World {
     this.nextId = Math.max(this.nextId, ...this.monsters.map((m) => m.id + 1));
     // A new day, unless the Minute has stopped the clock.
     const plan = this.level.source.night;
-    if (plan) this.night = this.artefact.taken ? { phase: 'dark', timer: Infinity, count: 1 } : { phase: 'day', timer: plan.first, count: 1 };
+    if (plan?.stays) this.night = this.restless();
+    else if (plan) this.night = this.artefact.taken ? { phase: 'dark', timer: Infinity, count: 1 } : { phase: 'day', timer: plan.first, count: 1 };
+    // Whoever got past the door has opened it.
+    if (this.level.inside && this.reached > this.last) {
+      this.door.opening = true;
+      this.door.open = 1;
+      this.terrain.doorShut = false;
+    }
+    for (const m of this.monsters) delete m.heard;
     // Give the player a moment before anything is close enough to strike.
     this.monsters = this.monsters.filter((m) => m.state === 'dead' || this.distance(m) > 12);
     this.saved = saved;
   }
 
+  /** Number of the checkpoint that comes with the artefact. */
+  private get last(): number { return (this.level.source.way?.length ?? 1) + 1; }
+
+  /** The time of day after a checkpoint in a chapter that began at night. */
+  private restless(): World['night'] {
+    if (!this.artefact.taken) return { phase: 'dark', timer: Infinity, count: 0 };
+    // Under the reactor no minute comes back any more.
+    return { phase: 'day', timer: this.reached > this.last + 1 ? Infinity : this.level.source.night!.first, count: 1 };
+  }
+
   private checkpoints(): void {
-    const last = (this.level.source.way?.length ?? 1) + 1;
-    const done = this.artefact.taken ? last : this.level.source.stage(this.x, this.z);
+    const { last } = this, here = this.level.source.stage(this.x, this.z);
+    const done = this.artefact.taken ? Math.max(last, here) : here;
     // Nobody should wake up in the light of the reactor.
     if (this.dark && !this.shaded) return;
     if (done <= this.reached || this.anomalies.some((a) => this.distance(a) < 6)) return;
@@ -191,14 +227,24 @@ export class World {
       const stop = this.level.source.way?.[this.reached];
       return stop ? { x: stop[0], z: stop[1] } : this.artefact;
     }
-    return this.door.opening ? this.exit : this.door;
+    if (!this.door.opening) return this.door;
+    const stop = this.level.inside?.plan.deeper[Math.max(0, this.reached - this.last)];
+    return stop ? { x: stop[0], z: stop[1] } : this.exit;
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | null {
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | null {
+    if (this.ride) return null;
     const near = (p: { x: number; z: number }) => this.distance(p) < RULES.useRange;
     if (!this.artefact.taken && this.distance(this.artefact) < 2.2) return 'artefact';
     if (!this.door.opening && near(this.door)) return 'door';
+    const plan = this.level.inside?.plan;
+    if (plan) {
+      const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
+      if (plan.links.some((l) => l.kind === 'climb' && at(l.at, l.r))) return 'climb';
+      if (at(plan.finale.give, 1.9)) return 'give';
+      if (at(plan.finale.keep, 1.8)) return 'keep';
+    }
     if (this.notes.some((n) => !n.read && near(n))) return 'note';
     return null;
   }
@@ -208,6 +254,9 @@ export class World {
 
   /** Whether it is the night of the accident. */
   get dark(): boolean { return this.night?.phase === 'dark'; }
+
+  /** Height above the floor of the turbine hall, as the signs in the plant count it. */
+  get mark(): number { return this.y; }
 
   /** Whether the open reactor shines on the player. */
   get burning(): boolean { return this.dark && !this.shaded; }
@@ -226,7 +275,7 @@ export class World {
   spawn(x: number, z: number, kind: Monster['kind'] = 'likho'): Monster {
     const m: Monster = {
       id: this.nextId++, kind, x, z, y: this.terrain.floorAt(x, z), yaw: this.random() * 6.28,
-      hp: kind === 'leshy' ? 150 : kind === 'hag' ? 72 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
+      hp: kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
     return m;
@@ -238,7 +287,10 @@ export class World {
     this.time += dt;
     this.yaw = c.yaw;
     this.pitch = c.pitch;
+    if (this.ride) { this.travel(dt); this.updateSuit(dt); return; }
     this.movePlayer(dt, c);
+    this.fallIn();
+    if (this.ride) return;
     this.updateNight(dt);
     if (c.use) this.use();
     this.updateWeapon(dt, c);
@@ -256,7 +308,7 @@ export class World {
     if (this.suit.dead) {
       this.status = 'dead';
       this.events.push({ type: 'dead' });
-    } else if (this.distance(this.exit) < 1.6) {
+    } else if (this.ending || (!this.level.inside && this.distance(this.exit) < 1.6)) {
       this.status = 'won';
       this.events.push({ type: 'won' });
     }
@@ -282,6 +334,64 @@ export class World {
     if (this.stride > 2.6) {
       this.stride = 0;
       this.events.push({ type: 'step' });
+      this.noise(this, this.sprinting ? RULES.loud.sprint : RULES.loud.walk);
+    }
+  }
+
+  /** Steps over the edge of a hole. */
+  private fallIn(): void {
+    const link = this.level.inside?.plan.links.find((l) => l.kind === 'drop' && this.distance({ x: l.at[0], z: l.at[1] }) < l.r - 0.15);
+    if (link) this.leave(link);
+  }
+
+  private leave(link: Link): void {
+    this.ride = { link, time: 0, from: { x: this.x, y: this.y, z: this.z } };
+    this.speed = 0;
+    this.sprinting = false;
+    this.events.push({ type: link.kind === 'climb' ? 'climb' : 'fall' });
+  }
+
+  /** Climbs or falls to another floor. */
+  private travel(dt: number): void {
+    const { link, from } = this.ride!, { kind, at, to, down } = link, high = Math.abs(down - from.y);
+    const all = kind === 'climb' ? high / RULES.climbSpeed : Math.sqrt((2 * high) / RULES.gravity);
+    const before = this.ride!.time, time = Math.min(all, before + dt), k = time / all;
+    this.ride!.time = time;
+    this.y = kind === 'climb' ? from.y + (down - from.y) * k : from.y - 0.5 * RULES.gravity * time * time;
+    // Both floors have the same shaft, so nobody sees the change from one to the other.
+    const [gx, gz] = kind === 'climb' ? [at[0] - 0.4, at[1]] : [at[0], at[1]], there = kind === 'climb' ? k >= 1 : k > 0.55;
+    const near = Math.min(1, time * 3);
+    if (kind === 'climb') {
+      this.x = there ? to[0] : from.x + (gx - from.x) * near;
+      this.z = there ? to[1] : from.z + (gz - from.z) * near;
+      if (Math.floor(time * 2.4) !== Math.floor(before * 2.4)) this.events.push({ type: 'climb' });
+    } else {
+      // Drifts towards a place where nothing lies in the way. `to` is above or below `at` in the real building.
+      const plan = this.level.inside!.plan, floor = (p: [number, number]) => plan.storeys[this.level.inside!.roomAt(...p)!.storey].shift;
+      const [ax, az] = floor(at), [bx, bz] = floor(to), sx = bx - ax, sz = bz - az;
+      this.x = from.x + (to[0] - sx - from.x) * k + (there ? sx : 0);
+      this.z = from.z + (to[1] - sz - from.z) * k + (there ? sz : 0);
+    }
+    if (k < 1) return;
+    this.y = down;
+    this.ride = null;
+    if (kind === 'drop') this.events.push({ type: 'landed' });
+    if (this.night && this.level.inside!.plan.links.indexOf(link) > 0) this.night = { phase: 'day', timer: Infinity, count: this.night.count };
+    this.checkpoints();
+  }
+
+  /** Tells the blind ones where something was loud. */
+  private noise(p: { x: number; z: number }, reach: number): void {
+    let dist: Int16Array | null = null;
+    for (const m of this.monsters) {
+      if (m.kind !== 'vodyanoy' || m.state === 'dead' || m.state === 'attack') continue;
+      // Once it is awake it listens harder. Only standing still helps then.
+      if (Math.hypot(m.x - p.x, m.z - p.z) > reach * (m.state === 'idle' ? 1 : 2.2)) continue;
+      dist ??= this.terrain.distancesTo(p.x, p.z, [], 60);
+      if (m.state === 'idle') this.events.push({ type: 'gurgle', at: { x: m.x, y: m.y, z: m.z } });
+      m.heard = { x: p.x, z: p.z, dist };
+      if (m.state === 'idle') m.state = 'chase';
+      m.timer = 7;
     }
   }
 
@@ -311,12 +421,17 @@ export class World {
     const target = this.usable;
     if (target === 'artefact') {
       this.artefact.taken = true;
-      this.events.push({ type: 'artefact' });
+      this.events.push({ type: this.level.source.button ? 'button' : 'artefact' });
       for (const [x, z] of this.level.source.ambush) this.spawn(x, z).state = 'chase';
       for (const [x, z] of this.level.source.leshyAmbush ?? []) this.spawn(x, z, 'leshy').state = 'chase';
       for (const [x, z] of this.level.source.hagAmbush ?? []) this.spawn(x, z, 'hag').state = 'chase';
       // The Minute holds the night, which then no longer ends.
-      if (this.night) this.fallDark(Infinity);
+      const plan = this.level.source.night;
+      if (plan) this.fallDark(plan.stays ? plan.dark : Infinity);
+    } else if (target === 'climb') {
+      this.leave(this.level.inside!.plan.links.find((l) => l.kind === 'climb')!);
+    } else if (target === 'give' || target === 'keep') {
+      this.ending = target;
     } else if (target === 'door') {
       if (this.artefact.taken) {
         this.door.opening = true;
@@ -377,7 +492,7 @@ export class World {
     let victim: Monster | null = null;
     for (const m of this.monsters) {
       if (m.state === 'dead') continue;
-      const t = rayCylinder(from, d, m, 0.55 + this.aimHelp * Math.min(40, this.distance(m)), heightOf(m, this.dark));
+      const t = rayCylinder(from, d, m, (m.kind === 'vodyanoy' ? 0.7 : 0.55) + this.aimHelp * Math.min(40, this.distance(m)), heightOf(m, this.dark));
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
@@ -389,8 +504,12 @@ export class World {
       const head = to.y - victim.y > heightOf(victim, this.dark) - 0.55 && !(victim.kind === 'hag' && !this.dark);
       this.damageMonster(victim, RULES.slugDamage * (head ? 2 : 1), true);
     }
-    for (const m of this.monsters) if (m.state === 'idle' && this.distance(m) < 24) this.wake(m);
+    this.noise(this, RULES.loud.shot);
+    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && m.state === 'idle' && this.near(m)) this.wake(m);
   }
+
+  /** Close enough to hear a shot, and not behind the walls of another floor. */
+  private near(m: Monster): boolean { return this.distance(m) < (this.level.inside ? 15 : 24) && Math.abs(m.y - this.y) < 6; }
 
   private wake(m: Monster): void {
     m.state = 'chase';
@@ -430,7 +549,7 @@ export class World {
       b.vy = (b.vy - 2 * into * hit.ny) * 0.4;
       b.vz = (b.vz - 2 * into * hit.nz) * 0.4;
       if (hit.ny > 0 && b.vy < 1) b.vx = b.vy = b.vz = 0;
-      if (v > 2) this.events.push({ type: 'clink', at: { x: b.x, y: b.y, z: b.z } });
+      if (v > 2) { this.events.push({ type: 'clink', at: { x: b.x, y: b.y, z: b.z } }); this.noise(b, RULES.loud.bolt); }
     }
     remove(this.bolts, (b) => b.life <= 0);
   }
@@ -463,6 +582,7 @@ export class World {
         a.state = 'dormant';
         a.timer = RULES.anomalyRest;
         this.events.push({ type: 'anomalyCrush', at: { x: a.x, y: this.terrain.floorAt(a.x, a.z) + 1.2, z: a.z } });
+        this.noise(a, RULES.loud.crush);
         if (near(a, this, 2)) {
           this.suit.hurt(RULES.anomalyDamage);
           this.events.push({ type: 'hurt' });
@@ -489,6 +609,7 @@ export class World {
         if (m.state === 'attack') m.state = 'chase';
         continue;
       }
+      if (m.kind === 'vodyanoy') { this.swim(m, d, dt); continue; }
       const eye = m.y + 2;
       const sees = d < 32 && this.terrain.canSee(m.x, eye, m.z, this.x, this.y + 1.6, this.z);
 
@@ -540,7 +661,8 @@ export class World {
       }
       const step = (m.kind === 'leshy' ? RULES.leshySpeed : m.kind === 'hag' ? RULES.hagSpeed : RULES.monsterSpeed) * dt;
       const to = this.terrain.move(m.x, m.z, dx * step, dz * step, 0.5, m.y);
-      m.x = to.x; m.z = to.z;
+      // Only the player goes down the holes.
+      if (!this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
       m.y += (this.terrain.floorAt(m.x, m.z) - m.y) * Math.min(1, dt * 12);
       m.yaw = turn(m.yaw, Math.atan2(-dx, -dz), 7 * dt);
       m.moving = true;
@@ -550,6 +672,55 @@ export class World {
         if (this.random() < dt * 0.3) this.events.push({ type: 'wail', at: { x: m.x, y: eye, z: m.z } });
       } else if (this.random() < dt * 0.22) this.events.push({ type: 'growl', at: { x: m.x, y: eye, z: m.z } });
     }
+  }
+
+  /** A vodyanoy: goes where the last noise was, and strikes at whatever it bumps into there. */
+  private swim(m: Monster, d: number, dt: number): void {
+    const toPlayer = Math.atan2(-(this.x - m.x), -(this.z - m.z)), at = { x: m.x, y: m.y + 1.4, z: m.z };
+    const touches = d < 2.1 && this.terrain.canSee(m.x, m.y + 1.4, m.z, this.x, this.y + 1.4, this.z);
+    if (m.state === 'idle') {
+      // Whoever steps on one needs no noise to be noticed.
+      if (d < 1.5 && touches) { m.state = 'chase'; m.timer = 3; this.events.push({ type: 'gurgle', at }); }
+      return;
+    }
+    if (m.state === 'stagger') {
+      if (m.timer <= 0) { m.state = 'chase'; m.timer = 5; }
+      return;
+    }
+    if (m.state === 'attack') {
+      m.yaw = turn(m.yaw, toPlayer, 6 * dt);
+      if (m.timer > 0) return;
+      m.state = 'chase';
+      m.timer = 3;
+      m.cooldown = 0.9;
+      if (d < 2.6 && touches) {
+        this.suit.hurt(24);
+        this.events.push({ type: 'hurt' }, { type: 'strike', at });
+      }
+      return;
+    }
+    if (touches) {
+      m.yaw = turn(m.yaw, toPlayer, 6 * dt);
+      if (m.cooldown <= 0) { m.state = 'attack'; m.timer = 0.5; this.events.push({ type: 'splash', at }); }
+      return;
+    }
+    const { heard } = m;
+    if (m.timer <= 0 || !heard || Math.hypot(heard.x - m.x, heard.z - m.z) < 1.2) {
+      // Nothing here. It listens for a moment and sinks again.
+      m.timer = Math.min(m.timer, 1.6);
+      if (m.timer <= 0) { m.state = 'idle'; delete m.heard; }
+      return;
+    }
+    const close = Math.hypot(heard.x - m.x, heard.z - m.z) < 3, to = close ? heard : this.terrain.nextStep(m.x, m.z, heard.dist);
+    if (!to) { m.timer = 0; return; }
+    const dx = to.x - m.x, dz = to.z - m.z, l = Math.hypot(dx, dz) || 1, step = RULES.vodyanoySpeed * dt;
+    const next = this.terrain.move(m.x, m.z, (dx / l) * step, (dz / l) * step, 0.5, m.y);
+    // It never leaves the water.
+    if (!this.level.inside?.roomAt(next.x, next.z)?.water) { m.timer = Math.min(m.timer, 1); return; }
+    m.x = next.x; m.z = next.z;
+    m.yaw = turn(m.yaw, Math.atan2(-dx, -dz), 8 * dt);
+    m.moving = true;
+    if (this.random() < dt * 0.8) this.events.push({ type: 'gurgle', at });
   }
 
   /** Whether a creature is in the player's view, with nothing in between. */
@@ -589,7 +760,7 @@ export class World {
     }
     if (this.artefact.taken) {
       if (hush) this.dose *= 0.5;
-      else if (!night) {
+      else if (!night && !this.level.source.button) {
         this.suit.charge(2.5 * dt);
         this.dose += 0.5;
       }
@@ -598,7 +769,7 @@ export class World {
 
     let noise = this.hushed ? 0 : Math.min(0.75, this.dose / 8);
     if (!this.hushed) for (const m of this.monsters) {
-      if (m.state === 'dead' || m.kind === 'leshy' || (m.kind === 'hag' && !this.dark)) continue;
+      if (m.state === 'dead' || m.kind === 'leshy' || (m.kind === 'hag' && !this.dark) || Math.abs(m.y - this.y) > 6) continue;
       noise = Math.max(noise, 0.7 * (1 - this.distance(m) / 13));
     }
     if (!this.hushed) for (const a of this.anomalies) {
@@ -609,7 +780,7 @@ export class World {
 }
 
 const heightOf = (m: Monster, dark: boolean) =>
-  (m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
+  (m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
 
 function remove<T>(list: T[], when: (item: T) => boolean): void {
   for (let i = list.length - 1; i >= 0; i--) if (when(list[i])) list.splice(i, 1);

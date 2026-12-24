@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import type { Surface } from '../level/shapes';
 import { seeded } from '../random';
 
-type Ctx = CanvasRenderingContext2D;
-type RGB = [number, number, number];
+export type Ctx = CanvasRenderingContext2D;
+export type RGB = [number, number, number];
 
-function canvas(w: number, h: number, draw: (g: Ctx, rnd: () => number) => void, seed: number): THREE.CanvasTexture {
+export function canvas(w: number, h: number, draw: (g: Ctx, rnd: () => number) => void, seed: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d')!, seeded(seed));
@@ -19,7 +19,7 @@ function canvas(w: number, h: number, draw: (g: Ctx, rnd: () => number) => void,
 }
 
 /** Fills the whole canvas with blotchy, speckled colour. */
-function grime(g: Ctx, rnd: () => number, base: RGB, speckle: number, blotches = 14, blotch = 0.12): void {
+export function grime(g: Ctx, rnd: () => number, base: RGB, speckle: number, blotches = 14, blotch = 0.12): void {
   const { width: w, height: h } = g.canvas;
   g.fillStyle = `rgb(${base})`;
   g.fillRect(0, 0, w, h);
@@ -39,7 +39,7 @@ function grime(g: Ctx, rnd: () => number, base: RGB, speckle: number, blotches =
   g.putImageData(img, 0, 0);
 }
 
-function crack(g: Ctx, rnd: () => number, color: string, length = 26): void {
+export function crack(g: Ctx, rnd: () => number, color: string, length = 26): void {
   let x = rnd() * g.canvas.width, y = rnd() * g.canvas.height, a = rnd() * 6.28;
   g.fillStyle = color;
   for (let i = 0; i < length; i++) {
@@ -49,7 +49,7 @@ function crack(g: Ctx, rnd: () => number, color: string, length = 26): void {
   }
 }
 
-function streaks(g: Ctx, rnd: () => number, n: number, color: string): void {
+export function streaks(g: Ctx, rnd: () => number, n: number, color: string): void {
   for (let i = 0; i < n; i++) {
     const x = rnd() * g.canvas.width | 0, y = rnd() * g.canvas.height * 0.6, len = 8 + rnd() * 40;
     const s = g.createLinearGradient(0, y, 0, y + len);

@@ -3,6 +3,7 @@ import { Ground, STREET, rolling, type Bank, type Heights } from './ground';
 import { buildBridge, buildSpan, type Bridge } from './bridge';
 import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
+import { buildInside, type Inside, type InsidePlan } from './rooms';
 import {
   block, circle, distanceTo, inside, middle, nearestOn, pieces, project, square, strip, turning,
   type Deck, type Hollow, type Prism, type Slope, type Spot,
@@ -10,7 +11,7 @@ import {
 
 export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
-  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag';
+  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy';
 /** What grows in the city after ten years without people. */
 export type Tree = 'bare' | 'birch' | 'poplar' | 'pine' | 'bush' | 'dead' | 'snag';
 /** `engine` is a fire engine, `wagon` a goods wagon that stands within reach. */
@@ -37,6 +38,8 @@ export interface NightPlan {
   first: number; day: number; siren: number; dark: number;
   /** Radiation per second in the light, and once the night no longer ends. */
   rate: number; held: number;
+  /** The night is already here when the chapter begins, and goes on until the button is pressed. */
+  stays?: boolean;
 }
 
 /** What tools/import-map.mjs writes. */
@@ -64,6 +67,10 @@ export interface LevelSource {
   /** The plant stands here, not on the horizon. */
   plant?: boolean;
   night?: NightPlan;
+  /** The chapter takes place indoors, on this plan. */
+  inside?: InsidePlan;
+  /** In place of an artefact there is a button to press. */
+  button?: boolean;
   /** Places on the way to the artefact, one for each checkpoint before it. Without them the compass points straight there. */
   way?: Spot[];
   /** How many checkpoints lie behind someone at this place. Taking the artefact is always the last one. */
@@ -96,6 +103,8 @@ export interface LevelSource {
   /** Creatures that only wake in the returning night, and those that join the ambush. */
   hags?: Spot[];
   hagAmbush?: Spot[];
+  /** Blind creatures in the flooded corridors, which go after any loud noise. */
+  vodyanoys?: Spot[];
   bank?: Bank;
   bridge?: Bridge;
   ridges?: Spot[][];
@@ -150,6 +159,8 @@ export interface Level {
   /** Round objects that block the way. */
   posts: { x: number; z: number; r: number }[];
   bounds: { x0: number; z0: number; x1: number; z1: number };
+  /** The rooms, if the level is indoors. */
+  inside?: Inside;
 }
 
 /** The swing carousel of the park, on its wooden platform. */
@@ -172,6 +183,7 @@ const isHard = (level: Level, x: number, z: number): boolean => level.ground.cov
   }));
 
 export function buildCity(map: MapData, source: LevelSource): Level {
+  if (source.inside) return buildInside(source, source.inside);
   const prisms: Prism[] = [], decks: Deck[] = [], posts: Level['posts'] = [], crests: Level['crests'] = [], mosaics: Level['mosaics'] = [];
   const slopes: Slope[] = [], trestles: Level['trestles'] = [];
   const rnd = seeded(7);
