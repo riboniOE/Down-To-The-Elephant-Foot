@@ -13,7 +13,7 @@ export const PART = { arrive: 0, circle: 6, hover: 16, fall: 19.4, land: 25.2, e
 /** The place in the square that the helicopter circles. */
 export const SQUARE = { x: 28, z: 62 };
 
-const ORBIT = 25, LOW = 17, HIGH = 118, STANDING = 1.95;
+const ORBIT = 25, LOW = 17, HIGH = 118, STANDING = 1.75;
 /** Unit vector from the city towards the reactor. */
 const FROM = { x: 0.841, z: 0.541 };
 const WATCHER = { x: 190, y: 27, z: 300 };

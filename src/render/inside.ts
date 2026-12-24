@@ -661,6 +661,9 @@ export class Shift {
   }
 }
 
+/** Places on the way, with the height of the floor where there is more than one. */
+type Path = [x: number, z: number, y?: number][];
+
 /** One of the night shift walks ahead of the player. Small lights run along the way too, for a player who asked or got lost. */
 export class Guide {
   private readonly walker = new THREE.Group();
@@ -668,10 +671,10 @@ export class Guide {
   private shown = 0;
   private readonly beads: THREE.InstancedMesh;
   private readonly material = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  private path: Spot[] = [];
+  private path: Path = [];
   private stale = 0;
 
-  constructor(scene: THREE.Scene, private readonly floor: (x: number, z: number) => number) {
+  constructor(scene: THREE.Scene, private readonly floor: (x: number, z: number, y?: number) => number) {
     this.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), this.material, 24);
     this.beads.frustumCulled = false;
     const figure = new THREE.Group(), arm = new THREE.Group();
@@ -685,7 +688,7 @@ export class Guide {
   }
 
   /** `leads` keeps the figure in sight, `on` the lights. */
-  update(time: number, dt: number, leads: boolean, on: boolean, way: () => Spot[]): void {
+  update(time: number, dt: number, leads: boolean, on: boolean, way: () => Path): void {
     const { material, beads } = this;
     this.stale -= dt;
     if ((leads || on || this.shown > 0.02) && this.stale <= 0) { this.stale = 0.2; this.path = way(); }
@@ -697,8 +700,8 @@ export class Guide {
     for (let i = 0; i < beads.count; i++) {
       const at = along(path, 1.2 + i * 1.3 + ((time * 2.6) % 1.3));
       if (!at) { beads.setMatrixAt(i, place.makeScale(0, 0, 0)); continue; }
-      const [x, z] = at;
-      beads.setMatrixAt(i, place.makeTranslation(x, this.floor(x, z) + 0.75 + Math.sin(time * 2 + i) * 0.1, z));
+      const [x, z, y] = at;
+      beads.setMatrixAt(i, place.makeTranslation(x, this.floor(x, z, y) + 0.75 + Math.sin(time * 2 + i) * 0.1, z));
     }
     beads.instanceMatrix.needsUpdate = true;
   }
@@ -725,10 +728,13 @@ export class Guide {
 }
 
 /** The place `left` metres along a path, or null if the path is shorter. */
-function along(path: Spot[], left: number): Spot | null {
+function along(path: Path, left: number): Path[number] | null {
   for (let k = 1; k < path.length; k++) {
     const [a, b] = [path[k - 1], path[k]], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (left <= long) return [a[0] + ((b[0] - a[0]) * left) / (long || 1), a[1] + ((b[1] - a[1]) * left) / (long || 1)];
+    if (left <= long) {
+      const k = left / (long || 1);
+      return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] === undefined || b[2] === undefined ? undefined : a[2] + (b[2] - a[2]) * k];
+    }
     left -= long;
   }
   return null;

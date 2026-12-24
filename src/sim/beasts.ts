@@ -32,7 +32,7 @@ function go(w: World, m: Monster, x: number, z: number, step: number, r = 0.5): 
   m.x = to.x; m.z = to.z;
   return moved / (step || 1);
 }
-const settle = (w: World, m: Monster, dt: number) => { m.y += (w.terrain.floorAt(m.x, m.z) - m.y) * Math.min(1, dt * 12); };
+const settle = (w: World, m: Monster, dt: number) => { m.y += (w.terrain.floorAt(m.x, m.z, m.y) - m.y) * Math.min(1, dt * 12); };
 
 /** Keeps a group from standing in one place. */
 function apart(w: World, m: Monster, dir: [number, number], room: number): [number, number] {
@@ -63,7 +63,7 @@ export function hunt(w: World, m: Monster, d: number, sees: boolean, dt: number)
 
 /** The Nav circles overhead, hangs in the air for a moment, and dives. */
 function nav(w: World, m: Monster, d: number, sees: boolean, dt: number): void {
-  const floor = w.terrain.floorAt(m.x, m.z);
+  const floor = w.terrain.floorAt(m.x, m.z, m.y);
   if (m.state === 'attack') {
     if (m.timer > NAV.dash) {
       // It folds its wings. That is the moment to shoot.

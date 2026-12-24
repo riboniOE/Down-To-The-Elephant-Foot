@@ -4,7 +4,7 @@ import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk' };
+const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', beacon: 'Switch on the listening post' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -89,7 +89,8 @@ export class Hud {
     });
     $('swap').hidden = !next;
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
-    $('objective').textContent = this.story.objective(w);
+    const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;
+    $('objective').textContent = this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
     const prompt = w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable ? PROMPTS[w.usable] : '';
     $('prompt').textContent = prompt && `E  ${prompt}`;
     $('use').textContent = prompt;

@@ -1,7 +1,7 @@
 # Down To The Elephant's Foot
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl ten years after the explosion.
-The first chapter takes place in the real city centre, the second on the real road to the power plant, the third around
+The first chapter leads through the real city and into nine of its buildings, the second on the real road to the power plant, the third around
 reactor four itself, all at true scale. The fourth goes inside the plant, down to the Elephant's Foot.
 You wear salvaged power armour, cross zones that break the laws of physics, and follow the hum of the artefacts
 down to the Elephant's Foot under reactor four.
@@ -65,6 +65,11 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | To change | Edit |
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
+| Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
+| How those plans become walls, floors and stairs | `src/level/houses.ts` |
+| What the rooms look like: daylight, broken glass, wall paint | `src/render/houses.ts`, `src/render/linings.ts` |
+| Furniture | `src/render/furniture.ts` |
+| Playgrounds, kiosks, boats, floodlights and what lies about in the yards | `src/render/yard.ts` |
 | The same for chapter two | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
 | The same for chapter three, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
 | Rooms, stairs, lamps, wreckage, creatures and items of chapter four | `src/level/inside.ts` |
@@ -80,6 +85,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The open reactor, the stack and the pipes | `src/render/plant.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
 | Trees | `src/render/trees.ts` |
+| The car | `src/render/car.ts` |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
 | Damage, magazines and reach of each weapon | `src/sim/weapons.ts` |
@@ -128,6 +134,11 @@ available under the [Open Database License](https://opendatacommons.org/licenses
 The map gives outlines, floor counts, tree rows, pools, lawns, ditches, crossings and small things such as phone booths.
 Building fronts, ruins, fences, single trees, potholes and burial mounds are invented. So are the small hills, which are
 rougher than the real, gentle land.
+
+Nine buildings of chapter one can be walked into: the hospital, Café Pripyat, the Prometheus cinema, the music school, Hotel Polissya, the Palace
+of Culture, the Azure pool, School No. 3 and the supermarket. Where they stand and roughly how large they are comes from the map. The rooms are our own
+plans after published descriptions: which halls there are is mostly real, but their size, order, stairs and furniture are guessed. The seven listening posts,
+the goals and floodlights at the stadium, the wrecks and everything else that lies about are invented.
 
 In chapter two the avenue, the bridge, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
 bridge and its bank, the vehicles, the wagons, the trenches and the last stretch of the heating main are invented. The valve house stands on

@@ -20,6 +20,8 @@ export interface Prism {
   unseen?: boolean;
   /** Storeys of flats, which get balconies, entrances and things on the roof. */
   floors?: number;
+  /** Part of a building with rooms, which has its own squares for path-finding. */
+  house?: boolean;
   /** Part of the shelter over reactor four, which is not there on the night of the accident. */
   shelter?: boolean;
 }
@@ -30,7 +32,7 @@ export interface Slope { p: [number, number, number][]; side: Surface; tint: [nu
 /** Ground that is not at street level. */
 export interface Hollow { outline: Spot[]; y: number }
 /** A low platform to step onto. */
-export interface Deck { outline: Spot[]; y: number; side: Surface; /** Part of a street, with kerbs and road paint. */ road?: boolean }
+export interface Deck { outline: Spot[]; y: number; side: Surface; /** Part of a street, with kerbs and road paint. */ road?: boolean; /** A balcony: it only carries those who come from the same height. */ upper?: boolean }
 
 /** y0 and y1 are metres above `base` here. */
 export const block = (
@@ -57,13 +59,19 @@ export function nearestOn(a: Spot, b: Spot, x: number, z: number): Spot {
 
 /** Distance to the edge of an outline, 0 anywhere inside it. */
 export function distanceTo(outline: Spot[], x: number, z: number): number {
-  if (inside(outline, x, z)) return 0;
-  let best = Infinity;
+  return inside(outline, x, z) ? 0 : rimTo(outline, x, z);
+}
+
+/** Metres to the edge of an outline, from inside or outside. Asked very often, so it makes no garbage. */
+export function rimTo(outline: Spot[], x: number, z: number): number {
+  let best = Infinity, [ax, az] = outline[outline.length - 1];
   for (let i = 0; i < outline.length; i++) {
-    const [px, pz] = nearestOn(outline[i], outline[(i + 1) % outline.length], x, z);
-    best = Math.min(best, Math.hypot(x - px, z - pz));
+    const p = outline[i], dx = p[0] - ax, dz = p[1] - az, l = dx * dx + dz * dz;
+    const k = l > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0, px = ax + dx * k - x, pz = az + dz * k - z, d = px * px + pz * pz;
+    if (d < best) best = d;
+    ax = p[0]; az = p[1];
   }
-  return best;
+  return Math.sqrt(best);
 }
 
 export function middle(outline: Spot[]): Spot {

@@ -1,5 +1,5 @@
 import { seeded } from '../random';
-import { distanceTo, inside, nearestOn, project, type Spot } from './shapes';
+import { distanceTo, inside, nearestOn, project, rimTo, type Spot } from './shapes';
 
 /** Land heights on a square grid, in metres above the central square. */
 export interface Heights { from: number; step: number; side: number; v: number[] }
@@ -37,6 +37,10 @@ export interface GroundPlan {
   bank?: Bank;
   /** Long mounds over filled trenches. */
   ridges?: Spot[][];
+  /** Buildings with rooms inside: the shapes they stand on, and how far their floor lies above the land. */
+  houses?: { outline: Spot[][]; raise: number }[];
+  /** The fence. Far outside it the ground has no small bumps. */
+  edge?: Spot[];
   /** Places that heaps and potholes must leave alone. */
   keep: Spot[];
 }
@@ -57,6 +61,9 @@ const WATERLINE = 2.6, BED = 4, BANK = 9;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 /** 0 below a, 1 above b, and a soft curve in between. */
 export const smooth = (a: number, b: number, n: number): number => { const k = clamp((n - a) / (b - a)); return k * k * (3 - 2 * k); };
+/** A smooth line through b and c, with a and d on either side. */
+const curve = (a: number, b: number, c: number, d: number, t: number) =>
+  b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 function hash(x: number, z: number): number {
@@ -90,6 +97,14 @@ export class Ground {
   readonly heaps: { x: number; z: number; r: number }[] = [];
   /** Large mounds where clean-up crews buried what was too hot to move. */
   readonly mounds: { x: number; z: number; r: number }[] = [];
+  /** Height of the ground floor of each of the houses. */
+  readonly floors: number[] = [];
+  /** Whether a place is under the floor of a house, where no ground is drawn. */
+  under(x: number, z: number): boolean {
+    for (const { outline, x0, z0, x1, z1 } of this.covered) if (x > x0 && x < x1 && z > z0 && z < z1 && outline.some((o) => inside(o, x, z))) return true;
+    return false;
+  }
+  private readonly covered: { outline: Spot[][]; x0: number; z0: number; x1: number; z1: number }[];
   /** No ground is higher than this. */
   readonly top: number;
   /** The box around the channel and its banks. */
@@ -97,6 +112,10 @@ export class Ground {
 
   constructor(private readonly plan: GroundPlan) {
     const size = TILE_CELLS * CELL, margin = 30, b = plan.bounds;
+    this.covered = (plan.houses ?? []).map(({ outline }) => {
+      const xs = outline.flatMap((o) => o.map((p) => p[0])), zs = outline.flatMap((o) => o.map((p) => p[1]));
+      return { outline, x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
+    });
     this.x0 = Math.floor((b.x0 - margin) / size) * size;
     this.z0 = Math.floor((b.z0 - margin) / size) * size;
     this.cols = (Math.ceil((b.x1 + margin) / size) * size - this.x0) / CELL;
@@ -120,20 +139,22 @@ export class Ground {
     const bed = new Float32Array(n).fill(FAR);
     for (const p of plan.beds) this.nearArea(bed, p, 3);
     for (let i = 0; i < n; i++) if (bed[i] < 3) this.hard[i] = Math.max(this.hard[i], -bed[i]);
-    for (const p of plan.buildings) this.nearArea(this.wall, p, 8);
+    for (const p of [...plan.buildings, ...(plan.houses ?? []).flatMap((h) => h.outline)]) this.nearArea(this.wall, p, 8);
     const ditch = new Float32Array(n).fill(FAR);
     for (const d of plan.ditches) for (let i = 1; i < d.length; i++) this.nearLine(ditch, d[i - 1], d[i], 0);
 
+    const bumpy = this.detail();
     this.each((i, x, z) => {
+      const fine = bumpy(x, z);
       const street = this.street[i], hard = Math.min(this.hard[i], street);
       const soft = smooth(0.2, 4.5, hard), open = smooth(0.5, 6, this.wall[i]);
       let y = this.land(x, z);
       // Streets are higher in the middle, so that rain runs off, and lie a kerb lower than the rest.
       y += street < 0 ? Math.min(0.09, -street * 0.03) : 0.15 * smooth(0, 0.9, street);
       if (bed[i] < 0) y += 0.2;
-      y += soft * open * (rolling(x, z + 500, 38) * 0.55 + rolling(x, z, 15) * 0.7 + rolling(x + 300, z, 6) * 0.2 + rolling(x, z + 300, 2.3) * 0.07);
+      if (fine > 0) y += fine * soft * open * (rolling(x, z + 500, 38) * 0.55 + rolling(x, z, 15) * 0.7 + rolling(x + 300, z, 6) * 0.2 + rolling(x, z + 300, 2.3) * 0.07);
       // Roots and frost have lifted the slabs.
-      y += (1 - soft) * open * ((rolling(x, z + 900, 24) * 0.16 + rolling(x, z + 900, 7) * 0.1) + (street > 0 ? rolling(x + 900, z, 2.6) * 0.05 : 0));
+      if (fine > 0) y += fine * (1 - soft) * open * ((rolling(x, z + 900, 24) * 0.16 + rolling(x, z + 900, 7) * 0.1) + (street > 0 ? rolling(x + 900, z, 2.6) * 0.05 : 0));
       y -= 1.15 * (1 - smooth(0.4, 3.2, ditch[i])) * smooth(0, 3, hard) * open;
       this.heights[i] = y + this.raised(x, z);
     });
@@ -141,6 +162,7 @@ export class Ground {
     for (const [a, b] of plan.ridges ?? []) this.nearLine(ridge, a, b, 0);
     this.each((i, x, z) => { if (ridge[i] < 5) this.heights[i] += (2.1 + rolling(x, z, 5) * 0.25) * (1 - smooth(0.6, 5, ridge[i])); });
 
+    for (const h of plan.houses ?? []) this.level(h);
     this.scatter();
     for (const [x, z] of plan.bowls) this.press(x, z, 3, 0.32, 0.5);
     for (const { at: [x, z], r } of plan.pads) {
@@ -175,6 +197,29 @@ export class Ground {
     this.top = Math.max(top, ...plan.heights.v) + 0.3;
   }
 
+  /** How much of the small bumps there is at a place: all of them inside the fence, none far outside it. */
+  private detail(): (x: number, z: number) => number {
+    const { edge } = this.plan, SIDE = 16, known = new Map<number, number>();
+    if (!edge) return () => 1;
+    return (x, z) => {
+      const i = Math.floor(x / SIDE), k = Math.floor(z / SIDE), key = i * 8192 + k;
+      let far = known.get(key);
+      if (far === undefined) known.set(key, (far = distanceTo(edge, (i + 0.5) * SIDE, (k + 0.5) * SIDE)));
+      return far < 13 ? 1 : far > 57 ? 0 : 1 - smooth(25, 45, distanceTo(edge, x, z));
+    };
+  }
+
+  /** Evens out the land under a house, and lets it rise or fall to its door. */
+  private level({ outline, raise }: { outline: Spot[][]; raise: number }): void {
+    const all = outline.map((o) => this.range(o)), low = Math.min(...all.map((r) => r.low)), high = Math.max(...all.map((r) => r.high));
+    const y = low + (high - low) * 0.75 + raise, REACH = 7, points = outline.flat(), xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
+    this.floors.push(y);
+    this.box(Math.min(...xs) - REACH, Math.min(...zs) - REACH, Math.max(...xs) + REACH, Math.max(...zs) + REACH, (i, x, z) => {
+      const d = Math.min(...outline.map((o) => distanceTo(o, x, z)));
+      if (d < REACH) this.heights[i] = mix(y - 0.2, this.heights[i], smooth(1, REACH, Math.max(0, d)));
+    });
+  }
+
   /** How much the road bank adds to the land. */
   private raised(x: number, z: number): number {
     const { bank } = this.plan;
@@ -199,11 +244,13 @@ export class Ground {
     const { from, step, side, v } = this.plan.heights;
     const at = (n: number) => Math.max(0, Math.min(side - 1.001, (n - from) / step));
     const gx = at(x), gz = at(z), i = Math.floor(gx), k = Math.floor(gz);
-    const get = (a: number, b: number) => v[Math.max(0, Math.min(side - 1, b)) * side + Math.max(0, Math.min(side - 1, a))];
-    const curve = (a: number, b: number, c: number, d: number, t: number) =>
-      b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-    const row = (b: number) => curve(get(i - 1, b), get(i, b), get(i + 1, b), get(i + 2, b), gx - i);
-    return curve(row(k - 1), row(k), row(k + 1), row(k + 2), gz - k);
+    let rows0 = 0, rows1 = 0, rows2 = 0, rows3 = 0;
+    for (let n = 0; n < 4; n++) {
+      const r = Math.max(0, Math.min(side - 1, k - 1 + n)) * side;
+      const y = curve(v[r + Math.max(0, i - 1)], v[r + i], v[r + Math.min(side - 1, i + 1)], v[r + Math.min(side - 1, i + 2)], gx - i);
+      if (n === 0) rows0 = y; else if (n === 1) rows1 = y; else if (n === 2) rows2 = y; else rows3 = y;
+    }
+    return curve(rows0, rows1, rows2, rows3, gz - k);
   }
 
   /** Height of the ground. Uses the same triangles as the picture, so nothing floats or sinks. */
@@ -284,11 +331,7 @@ export class Ground {
   private nearArea(map: Float32Array, outline: Spot[], reach: number): void {
     const xs = outline.map((p) => p[0]), zs = outline.map((p) => p[1]);
     this.box(Math.min(...xs) - reach, Math.min(...zs) - reach, Math.max(...xs) + reach, Math.max(...zs) + reach, (i, x, z) => {
-      let d = Infinity;
-      for (let k = 0; k < outline.length; k++) {
-        const [px, pz] = nearestOn(outline[k], outline[(k + 1) % outline.length], x, z);
-        d = Math.min(d, Math.hypot(px - x, pz - z));
-      }
+      let d = rimTo(outline, x, z);
       if (inside(outline, x, z)) d = -d;
       if (d < map[i]) map[i] = d;
     });

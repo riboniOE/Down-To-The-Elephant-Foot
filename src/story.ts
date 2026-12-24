@@ -41,7 +41,9 @@ const CITY_BEATS: Beat[] = [
     lines: [
       { who: 'VERA', text: 'Sapper, this is Vera. The street has a new hole in it and your suit still answers, so I will call that a landing.' },
       { who: 'VERA', text: 'Ten years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
-      { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. Start with the pump station by the central square, up this avenue.' },
+      { who: 'VERA', text: 'Nobody has reached it on the surface. You go down, through the pump station by the square. Its door is dead, so first we need current.' },
+      { who: 'VERA', text: 'An Everember would do. One sleeps at the big wheel, folded out of sight. The expedition before you left seven listening posts around town. Switch them all on and it will open.' },
+      { who: 'VERA', text: 'Your compass points to the nearest on the way. The first is on the top floor of the hospital. Any order will do.' },
     ],
   },
   {
@@ -65,12 +67,82 @@ const CITY_BEATS: Beat[] = [
     ],
   },
   {
-    id: 'square',
-    when: (w) => w.z < 118 && !w.artefact.taken,
+    id: 'post-hospital',
+    hush: true,
+    when: (w) => w.beacons[0]?.on,
     lines: [
-      { who: 'VERA', text: 'Central square. You passed the pump station at the end of the avenue. Its lock is dead.' },
-      { who: 'VERA', text: 'My detector shows a power source past the Palace of Culture, in the amusement park. Look for the wheel.' },
+      { who: 'VERA', text: 'That is one. I hear the hospital breathe. The first firemen were carried in here. Whatever is in the cellar, let it lie.' },
+      { who: 'VERA', text: 'Next post: the cinema, west along the river road. If you like coloured glass, the café by the harbour is on your way.' },
     ],
+  },
+  {
+    id: 'post-cinema',
+    hush: true,
+    when: (w) => w.beacons[1]?.on,
+    lines: [
+      { who: 'VERA', text: 'Two. The Prometheus. They named it after the one who stole fire. The town was sixteen years old and liked a joke.' },
+      { who: 'VERA', text: 'The hotel is next. The post is on the roof. Seven floors, and the lift has been resting since 1986.' },
+    ],
+  },
+  {
+    id: 'post-hotel',
+    hush: true,
+    when: (w) => w.beacons[2]?.on,
+    lines: [
+      { who: 'VERA', text: 'Three. From that roof they steered the helicopters. Do not look at the horizon for long.' },
+      { who: 'VERA', text: 'Now the Palace of Culture, right beside you. The post stands on the theatre stage. Something else was left there too.' },
+    ],
+  },
+  {
+    id: 'post-palace',
+    hush: true,
+    when: (w) => w.beacons[3]?.on,
+    lines: [
+      { who: 'VERA', text: 'Four. People danced here on Friday evenings. My detector says something still does.' },
+      { who: 'VERA', text: 'West now, to the Azure pool. Go in through the changing rooms and up the stairs.' },
+    ],
+  },
+  {
+    id: 'post-pool',
+    hush: true,
+    when: (w) => w.beacons[4]?.on,
+    lines: [
+      { who: 'VERA', text: 'Five. The water was kept warm for the clean-up crews until 1998. Nobody told it to stop.' },
+      { who: 'VERA', text: 'School number three is next door. The post is upstairs, in the last classroom.' },
+    ],
+  },
+  {
+    id: 'post-school',
+    hush: true,
+    when: (w) => w.beacons[5]?.on,
+    lines: [
+      { who: 'VERA', text: 'Six. You saw the masks in the canteen. They were never worn. Somebody only wanted the silver in the filters.' },
+      { who: 'VERA', text: 'The last post is at the stadium, up on the stand. North, past the dormitories.' },
+    ],
+  },
+  {
+    id: 'post-stadium',
+    hush: true,
+    when: (w) => w.beacons[6]?.on,
+    lines: [
+      { who: 'VERA', text: 'Seven. Listen. They are all in tune.' },
+      { who: 'VERA', text: 'There it is. A power source at the wheel, as if it had always been there. Go and take it. Throw a bolt first.' },
+    ],
+  },
+  {
+    id: 'inside',
+    when: (w) => !!w.level.houses?.length && !!w.terrain.houseAt(w.x, w.z),
+    lines: [{ who: 'VERA', text: 'Watch your step on the stairs. If you lose the way, small lights will show it, and every way out is marked in green.' }],
+  },
+  {
+    id: 'cellar',
+    when: (w) => w.doseAt(w.x, w.z) > 4 && !!w.level.radiation.find((r) => r.y !== undefined && Math.abs(r.y - w.y) < 2),
+    lines: [{ who: 'VERA', text: 'Sapper, those are their clothes. Boots, helmets, jackets. Leave them where they lie, and come up. Please.' }],
+  },
+  {
+    id: 'volot',
+    when: (w) => w.monsters.some((m) => m.kind === 'volot' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 50),
+    lines: [{ who: 'VERA', text: 'That is a Volot. Do not stand in front of it. Let it run into a wall, then shoot it in the back. There are supplies on the square.' }],
   },
   {
     id: 'anomaly',
@@ -82,7 +154,7 @@ const CITY_BEATS: Beat[] = [
   },
   {
     id: 'ring',
-    when: (w) => !w.artefact.taken && w.distance(w.artefact) < 14,
+    when: (w) => !w.artefact.taken && !w.hidden && w.distance(w.artefact) < 14,
     lines: [{ who: 'VERA', text: 'There, inside the ring. An Everember. It gives current and never runs down. We need it for the station door.' }],
   },
   {
@@ -105,7 +177,8 @@ const CITY_BEATS: Beat[] = [
 ];
 
 function cityObjective(w: World): string {
-  if (!w.artefact.taken) return 'Find a power source: the Everember, by the big wheel in the park';
+  if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
+  if (!w.artefact.taken) return 'Take the Everember, by the big wheel in the park';
   if (!w.door.opening) return 'Take the Everember back to the pump station, by the square';
   return 'Go down the stairs';
 }

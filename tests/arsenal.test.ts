@@ -56,7 +56,7 @@ describe('places', () => {
     const had = new Set<WeaponId>(['gvozd']);
     for (const { source } of CHAPTERS) {
       for (const id of source.carries ?? []) expect(had.has(id), `${id} in ${source.name}`).toBe(true);
-      for (const id of WEAPONS) if (id !== 'gvozd' && source.arms?.[id]) had.add(id);
+      for (const id of WEAPONS) if (id !== 'gvozd' && (source.arms?.[id] || source.houses?.some((h) => h.things?.some((t) => t.kind === id)))) had.add(id);
     }
     expect([...had].sort()).toEqual([...WEAPONS].sort());
   });

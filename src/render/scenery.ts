@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 import { groza, jarModel, kuvalda, samovar } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAROUSEL, SWINGS, type Entity, type Level } from '../level/city';
+import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
+import { car } from './car';
 import { buildPlant } from './plant';
+import { YARD } from './yard';
 import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
 /** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
 const HORIZON = 640;
+/** Things that never move are joined in squares of this size, and drawn within a distance the haze still lets through. */
+const SQUARE = 120, LOST = 420;
 
 const paint = (rgb: [number, number, number], seed: number) =>
   new THREE.MeshLambertMaterial({ map: grimeTexture(rgb, seed) });
@@ -70,25 +74,6 @@ export function freeze(group: THREE.Object3D): THREE.Group {
     out.add(m);
   }
   return out;
-}
-
-function car(rnd: () => number): THREE.Group {
-  const g = new THREE.Group();
-  const body = rnd() < 0.5 ? MAT.blue : MAT.rust;
-  box(g, body, [1.7, 0.6, 4], [0, 0.62, 0]);
-  box(g, body, [1.5, 0.12, 1.7], [0, 1.42, 0.15]);
-  box(g, MAT.dark, [1.42, 0.5, 1.75], [0, 1.15, 0.15]);
-  for (const x of [-0.7, 0.7]) for (const z of [-0.65, 0.95]) box(g, body, [0.09, 0.5, 0.09], [x, 1.15, z]);
-  box(g, MAT.steel, [1.75, 0.14, 0.12], [0, 0.45, -2.02]);
-  box(g, MAT.steel, [1.75, 0.14, 0.12], [0, 0.45, 2.02]);
-  for (const x of [-0.6, 0.6]) box(g, MAT.white, [0.28, 0.2, 0.05], [x, 0.72, -2.01]);
-  for (const x of [-0.8, 0.8]) for (const z of [-1.25, 1.25]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.2, 9), MAT.dark);
-    w.rotation.z = Math.PI / 2;
-    w.position.set(x, 0.3, z);
-    g.add(w);
-  }
-  return g;
 }
 
 /** The wheel of the Pripyat amusement park, which never opened: yellow tubs under canopies on heavy brown legs. */
@@ -239,16 +224,16 @@ function flagpole(): THREE.Group {
 /** A city bus with its windows gone. Buses like these took the people of Pripyat away. */
 function bus(rnd: () => number): THREE.Group {
   const g = new THREE.Group(), body = rnd() < 0.6 ? MAT.yellow : MAT.white;
-  box(g, body, [2.5, 1, 9.4], [0, 0.95, 0]);
-  box(g, body, [2.5, 0.35, 9.4], [0, 2.75, 0]);
-  box(g, MAT.white, [2.3, 0.1, 9], [0, 2.95, 0]);
-  box(g, MAT.dark, [2.3, 1.2, 9.1], [0, 2, 0]);
-  for (let i = 0; i <= 7; i++) for (const x of [-1.22, 1.22]) box(g, body, [0.08, 1.2, 0.14], [x, 2, -4.6 + i * 1.314]);
-  for (const x of [-1.15, 0, 1.15]) for (const z of [-4.65, 4.65]) box(g, body, [0.12, 1.2, 0.1], [x, 2, z]);
-  box(g, MAT.rust, [2.54, 0.16, 9.44], [0, 0.55, 0]);
-  for (const z of [-3.4, 1]) box(g, MAT.dark, [0.06, 2, 0.95], [-1.25, 1.6, z]);
-  for (const x of [-0.85, 0.85]) box(g, MAT.steel, [0.3, 0.3, 0.06], [x, 0.9, 4.72]);
-  wheels(g, 1.05, [-2.9, 2.9], 0.48);
+  box(g, body, [2.5, 1, 9.2], [0, 0.95, 0]);
+  box(g, body, [2.5, 0.35, 9.2], [0, 2.75, 0]);
+  box(g, MAT.white, [2.3, 0.1, 8.8], [0, 2.95, 0]);
+  box(g, MAT.dark, [2.3, 1.2, 8.9], [0, 2, 0]);
+  for (let i = 0; i <= 7; i++) for (const x of [-1.22, 1.22]) box(g, body, [0.08, 1.2, 0.14], [x, 2, -4.5 + i * 1.286]);
+  for (const x of [-1.15, 0, 1.15]) for (const z of [-4.55, 4.55]) box(g, body, [0.12, 1.2, 0.1], [x, 2, z]);
+  box(g, MAT.rust, [2.54, 0.16, 9.24], [0, 0.55, 0]);
+  for (const z of [-3.4, 3.6]) box(g, MAT.dark, [0.06, 2, 0.95], [-1.25, 1.6, z]);
+  for (const x of [-0.85, 0.85]) box(g, MAT.steel, [0.3, 0.3, 0.06], [x, 0.9, 4.62]);
+  wheels(g, 1.05, [-1.9, 2.29], 0.48);
   return g;
 }
 
@@ -269,6 +254,7 @@ function truck(): THREE.Group {
     box(g, MAT.steel, [2.2, 0.05, 0.05], [0, 2.8, z]);
   }
   wheels(g, 0.95, [-2.6, -1.3, 2.3], 0.52);
+  g.scale.set(1.04, 1, 1.02);
   return g;
 }
 
@@ -291,6 +277,7 @@ function fireEngine(): THREE.Group {
   rod(g, MAT.white, v(1.1, 0.9, -3.2), v(1.5, 0.1, -4.4), 0.07, 0.07, 5);
   rod(g, MAT.white, v(1.5, 0.06, -4.4), v(0.4, 0.06, -7.6), 0.07, 0.07, 5);
   wheels(g, 1, [-2.5, -1.4, 2.3], 0.52);
+  g.scale.set(1.06, 1.05, 1.05);
   return g;
 }
 
@@ -331,11 +318,11 @@ function bogies(g: THREE.Group): void {
 function boxcar(): THREE.Group {
   const g = new THREE.Group();
   bogies(g);
-  box(g, MAT.rust, [2.8, 2.7, 13.4], [0, 2.7, 0]);
-  box(g, MAT.dark, [2.3, 0.3, 13.5], [0, 4.15, 0]);
-  for (const x of [-1.42, 1.42]) {
-    box(g, MAT.red, [0.08, 2.3, 2.4], [x, 2.6, 0]);
-    for (const z of [-6.4, -4.3, -2.2, 2.2, 4.3, 6.4]) box(g, MAT.rust, [0.1, 2.7, 0.14], [x, 2.7, z]);
+  box(g, MAT.rust, [3.1, 3.05, 13.8], [0, 2.87, 0]);
+  box(g, MAT.dark, [2.5, 0.34, 13.9], [0, 4.55, 0]);
+  for (const x of [-1.57, 1.57]) {
+    box(g, MAT.red, [0.08, 2.5, 2.4], [x, 2.7, 0]);
+    for (const z of [-6.4, -4.3, -2.2, 2.2, 4.3, 6.4]) box(g, MAT.rust, [0.1, 3.05, 0.14], [x, 2.87, z]);
   }
   return g;
 }
@@ -485,8 +472,10 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const flames: THREE.Mesh[] = [];
 
   const still = new THREE.Group();
-  const place = (o: THREE.Object3D, e: { x: number; z: number }, turn = 0) => {
-    o.position.set(e.x, floor(e.x, e.z), e.z);
+  /** What is only drawn within some distance of the viewer. */
+  const parts: { x: number; z: number; far: number; o: THREE.Object3D }[] = [];
+  const place = (o: THREE.Object3D, e: { x: number; z: number }, turn = 0, y = floor(e.x, e.z)) => {
+    o.position.set(e.x, y, e.z);
     o.rotation.y = turn;
     still.add(o);
   };
@@ -555,8 +544,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       paper.position.y = 1.15;
       paper.rotation.set(0.35, 0.5, 0);
       g.add(paper);
-      place(g, e);
+      place(g, e, 0, e.y);
     }
+    if (e.kind in YARD) place(YARD[e.kind as YardThing](rnd), e, e.turn);
   }
   const { wheel } = level.source;
   if (wheel) place(ferrisWheel(), { x: wheel.at[0], z: wheel.at[1] }, wheel.turn);
@@ -583,25 +573,37 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     m.receiveShadow = true;
     scene.add(m);
   }
-  for (const s of level.source.signs) {
+  for (const s of level.signs) {
     if (!s.dark || s.lines.length > 1) continue;
-    const y = floor(...s.at) + s.y, dx = Math.cos(s.turn), dz = -Math.sin(s.turn), n = Math.round(s.width / 2.5);
+    const y = (s.base ?? floor(...s.at)) + s.y, dx = Math.cos(s.turn), dz = -Math.sin(s.turn), n = Math.round(s.width / 2.5);
     const at = (along: number, up: number) => v(s.at[0] + dx * along - Math.sin(s.turn) * 0.25, y + up, s.at[1] + dz * along - Math.cos(s.turn) * 0.25);
     for (const up of [-s.height * 0.36, s.height * 0.3]) rod(still, MAT.rust, at(-s.width / 2, up), at(s.width / 2, up), 0.05, 0.05, 4);
     for (let i = 0; i <= n; i++) rod(still, MAT.rust, at((i / n - 0.5) * s.width, -s.height / 2 - 1), at((i / n - 0.5) * s.width, s.height * 0.4), 0.05, 0.05, 4);
   }
   for (const d of map(level, 'pylon')) place(pylon(), { x: d[0], z: d[1] }, 0.4);
-  if (level.source.pipe) still.add(heatingMain(level));
+  if (level.source.pipe) still.add(...heatingMain(level).children);
   if (level.source.carried) place(hatch(), { x: level.start.at[0] + Math.sin(level.start.yaw) * 3.4, z: level.start.at[1] + Math.cos(level.start.yaw) * 3.4 });
-  scene.add(freeze(still));
+  const squares = new Map<string, THREE.Group>();
+  for (const o of [...still.children]) {
+    const at = [o.position.x, o.position.z].map((n) => Math.floor(n / SQUARE)), key = at.join('/');
+    if (!squares.has(key)) squares.set(key, new THREE.Group());
+    squares.get(key)!.add(o);
+  }
+  for (const [key, group] of squares) {
+    const [x, z] = key.split('/').map((n) => (Number(n) + 0.5) * SQUARE), o = freeze(group);
+    parts.push({ x, z, far: LOST + SQUARE, o });
+    scene.add(o);
+  }
 
   // Street lamps are one shape, repeated.
-  const repeat = (shapes: THREE.Group[], list: Entity[]) => shapes.forEach((shape, n) => {
-    const mine = list.filter((_, i) => i % shapes.length === n);
-    if (!mine.length) return;
-    for (const part of freeze(shape).children as THREE.Mesh[]) {
+  const repeat = (shape: THREE.Group, list: Entity[]) => {
+    const models = freeze(shape).children as THREE.Mesh[], groups = new Map<string, Entity[]>(), o = new THREE.Object3D();
+    for (const e of list) {
+      const key = `${Math.floor(e.x / SQUARE / 2)}/${Math.floor(e.z / SQUARE / 2)}`;
+      groups.set(key, [...groups.get(key) ?? [], e]);
+    }
+    for (const mine of groups.values()) for (const part of models) {
       const m = new THREE.InstancedMesh(part.geometry, part.material, mine.length);
-      const o = new THREE.Object3D();
       mine.forEach((e, i) => {
         o.position.set(e.x, level.ground.at(e.x, e.z), e.z);
         o.rotation.set(Math.sin(e.x) * 0.04, e.turn, Math.cos(e.z) * 0.05);
@@ -610,20 +612,22 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
         m.setMatrixAt(i, o.matrix);
       });
       m.castShadow = m.receiveShadow = true;
-      m.frustumCulled = false;
+      m.computeBoundingSphere();
+      const { center: { x, z }, radius } = m.boundingSphere!;
+      parts.push({ x, z, far: LOST + radius, o: m });
       scene.add(m);
     }
-  });
-  repeat([lampPost()], level.entities.filter((e) => e.kind === 'lamp'));
-  repeat([boxcar()], level.entities.filter((e) => e.kind === 'boxcar'));
-  repeat([tanker()], level.entities.filter((e) => e.kind === 'tanker'));
+  };
+  repeat(lampPost(), level.entities.filter((e) => e.kind === 'lamp'));
+  repeat(boxcar(), level.entities.filter((e) => e.kind === 'boxcar'));
+  repeat(tanker(), level.entities.filter((e) => e.kind === 'tanker'));
 
   // The sick light above the sludge and at the bottom of the stairs.
   lamp(level.exit.x, level.door.base - 0.8, level.exit.z, 0x9dff5a, 14, 9);
   const [pool] = level.source.radiation;
   if (level.source.sludge.length) lamp(pool.at[0], floor(...pool.at) + 1.8, pool.at[1], 0x9dff3a, 60, 28);
 
-  for (const s of level.source.signs) {
+  for (const s of level.signs) {
     const paper = s.board ? '#2f4a52' : null;
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(s.width, s.height),
@@ -632,8 +636,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
         color: paper ? 0x808080 : 0xb0a890, transparent: !paper, side: paper ? THREE.DoubleSide : THREE.FrontSide,
       }),
     );
-    m.position.set(s.at[0], floor(...s.at) + s.y, s.at[1]);
+    m.position.set(s.at[0], (s.base ?? floor(...s.at)) + s.y, s.at[1]);
     m.rotation.set(0, s.turn, s.lean ? s.lean * 0.12 : 0, 'YXZ');
+    parts.push({ x: s.at[0], z: s.at[1], far: 40 + s.height * 160, o: m });
     scene.add(m);
     if (s.board) for (const x of [-s.width / 2 + 0.3, s.width / 2 - 0.3]) {
       box(m, MAT.steel, [0.14, s.y + s.height / 2, 0.14], [x, -(s.y - s.height / 2) / 2, -0.1]);
@@ -676,6 +681,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       uniforms.time.value = time;
       uniforms.dark.value = this.dark;
       near?.update(time, this.dark);
+      for (const p of parts) p.o.visible = Math.hypot(p.x - camera.x, p.z - camera.z) < p.far;
       // Always in its true direction. It is larger than life, and grows on the way there.
       const [rx, rz] = level.source.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz);
       plant.position.set(camera.x + (dx / far) * HORIZON, -6, camera.z + (dz / far) * HORIZON);
@@ -767,6 +773,49 @@ export function buildPickup(kind: PickupKind): THREE.Group {
     g.add(core);
   }
   return g;
+}
+
+/** A listening post: a field radio with a wire reel on a tripod, and a lamp that shows from afar whether it is on. */
+export class PostView {
+  readonly root = new THREE.Group();
+  private readonly lamp = glow(0xff9a2a, 1.6);
+  private readonly dial = glow(0x3a2a18);
+  private readonly halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: grain(), color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  private readonly dish = new THREE.Group();
+
+  constructor() {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3; rod(g, MAT.steel, v(Math.sin(a) * 0.55, 0, Math.cos(a) * 0.55), v(Math.sin(a) * 0.05, 1.02, Math.cos(a) * 0.05), 0.022); }
+    box(g, MAT.olive, [0.62, 0.36, 0.34], [0, 1.18, 0]);
+    box(g, MAT.steel, [0.56, 0.3, 0.02], [0, 1.18, 0.175]);
+    for (const x of [-0.2, -0.08]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.04, 12).rotateX(Math.PI / 2), MAT.dark); k.position.set(x, 1.1, 0.2); g.add(k); }
+    const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 18).rotateZ(Math.PI / 2), MAT.dark);
+    reel.position.set(0.46, 0.26, 0.2);
+    g.add(reel);
+    rod(g, MAT.steel, v(-0.2, 1.36, 0), v(-0.2, 2.5, 0), 0.014, 0.006);
+    rod(g, MAT.steel, v(0.14, 1.36, 0), v(0.14, 1.72, 0), 0.02);
+    this.root.add(freeze(g));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.09), this.dial);
+    face.position.set(0.12, 1.22, 0.19);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), this.lamp);
+    bulb.position.set(-0.2, 2.5, 0);
+    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 8, 0, Math.PI * 2, 0, 0.95).rotateX(-Math.PI / 2).translate(0, 0, 0.3), new THREE.MeshLambertMaterial({ map: grimeTexture([92, 96, 98], 2), side: THREE.DoubleSide }));
+    rod(this.dish, MAT.steel, v(0, 0, 0), v(0, 0, -0.32), 0.01);
+    this.dish.add(bowl);
+    this.dish.position.set(0.14, 1.8, 0);
+    this.halo.position.copy(bulb.position);
+    this.root.add(face, bulb, this.dish, this.halo);
+  }
+
+  /** `next` is the post the player is looking for; its lamp blinks in amber and can be seen across a square. */
+  update(on: boolean, next: boolean, time: number, away: number): void {
+    const beat = on ? 0.8 : next ? 0.35 + 0.65 * Math.max(0, Math.sin(time * 3.4)) : 0.12;
+    this.lamp.color.setHex(on ? 0x6aff8a : 0xff9a2a).multiplyScalar(0.3 + beat * 1.6);
+    this.dial.color.setHex(on ? 0xffd890 : 0x2a2018);
+    this.halo.material.color.setHex(on ? 0x50ff80 : 0xffa040).multiplyScalar(beat * Math.min(1, 0.35 + away / 30));
+    this.halo.scale.setScalar((on ? 0.4 : 0.6) + Math.min(3.2, away * 0.035));
+    if (on) this.dish.rotation.y = time * 0.7;
+  }
 }
 
 export type Relic = 'everember' | 'hush' | 'minute';

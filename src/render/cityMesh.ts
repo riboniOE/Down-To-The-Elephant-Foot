@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { rolling } from '../level/ground';
 import { distanceTo, inside, middle, turning, type Prism, type Spot, type Surface } from '../level/shapes';
+import { buildHouses } from './houses';
 import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh';
 import { TILE, grassBlades, surfaceMaterials } from './textures';
 import { Triangles } from './triangles';
@@ -11,6 +12,8 @@ import { Woods } from './trees';
 const CHUNK = 120;
 /** Balconies and other small parts are only built this far from the playable area. */
 const DETAILED = 70;
+/** The haze has swallowed everything beyond this. */
+const LOST = 480;
 
 const WHITE = [1, 1, 1];
 /** Walls are cut into whole windows of this width. */
@@ -131,7 +134,7 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles): void {
 export interface CityView {
   root: THREE.Group;
   /** Chooses what to draw around a place. */
-  update(x: number, z: number, time: number): void;
+  update(x: number, z: number, time: number, y?: number): void;
   /** Hides the shelter over reactor four on the night of the accident. Its shadow stays. */
   uncover(open: boolean): void;
   /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. */
@@ -168,6 +171,7 @@ export function buildCityMesh(level: Level): CityView {
     chunk(shelter ? `${side}+` : side, [a[0], a[2]]).quad(a, b, c, d, [0, 0, far(a, b) / tw, Math.max(far(a, d), far(b, c)) / th], tint);
   }
   for (const d of level.decks) {
+    if (d.upper) continue;
     const at = middle(d.outline), base = d.y - 0.3;
     sides((surface) => chunk(surface, at), { outline: d.outline, y0: d.y - 2, y1: d.y, side: 'concrete', tint: [1.4, 1.4, 1.35], base });
     flat(chunk(d.side, at), d.outline, d.y, true, d.side, [1.25, 1.25, 1.2], 1);
@@ -185,23 +189,29 @@ export function buildCityMesh(level: Level): CityView {
   const paint = materials.concrete.clone();
   paint.polygonOffset = true;
   paint.polygonOffsetFactor = paint.polygonOffsetUnits = -2;
-  const shelter: THREE.Mesh[] = [];
+  const shelter: THREE.Mesh[] = [], squares: { x: number; z: number; far: number; m: THREE.Mesh }[] = [];
   for (const [key, t] of chunks) {
     if (t.empty) continue;
     const name = key.split('/')[0], kind = name.replace('+', '');
     const m = t.mesh(kind === 'paint' ? paint : kind === 'kerb' ? materials.concrete : materials[kind as Surface]);
     m.castShadow = kind !== 'paint' && kind !== 'kerb' && kind !== 'sludge';
     root.add(m);
-    if (name.endsWith('+')) shelter.push(m);
+    if (name.endsWith('+')) { shelter.push(m); continue; }
+    m.geometry.computeBoundingSphere();
+    const { center, radius } = m.geometry.boundingSphere!;
+    squares.push({ x: center.x, z: center.z, far: LOST + radius, m });
   }
   // Draws nothing, but still throws a shadow.
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), solid = shelter.map((m) => m.material);
 
-  const ground = buildGround(level), water = buildWater(level), woods = new Woods(level);
+  const ground = buildGround(level), water = buildWater(level), woods = new Woods(level), houses = level.houses?.length ? buildHouses(level.houses, materials) : null;
+  if (houses) root.add(houses.root);
   root.add(ground.root, water.mesh, woods.root, rubble(level));
   return {
     root,
-    update(x, z, time) {
+    update(x, z, time, y = 0) {
+      for (const s of squares) s.m.visible = Math.hypot(s.x - x, s.z - z) < s.far;
+      houses?.update(x, y, z);
       ground.update(x, z);
       woods.update(x, z);
       water.update(time % 1000);

@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { CHAPTERS } from '../src/chapters';
+import { buildCity } from '../src/level/city';
+import { roomOn, within } from '../src/level/houses';
+import { inside } from '../src/level/shapes';
+import { World } from '../src/sim/world';
+
+const [city] = CHAPTERS, level = buildCity(city.map, city.source), world = new World(level), houses = level.houses!;
+
+describe('the buildings of Pripyat', () => {
+  it('has nine that can be walked into', () => {
+    expect(houses.map((h) => h.plan.name)).toEqual(['Hospital', 'Café Pripyat', 'Prometheus', 'Music school', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Supermarket']);
+  });
+
+  it.each(houses.map((h) => [h.plan.name, h] as const))('%s: every room can be reached from the start and left again', (_, h) => {
+    const { start } = level, way = world.terrain.distancesTo(start.at[0], start.at[1], [], 30000);
+    h.plan.floors.forEach((f, n) => f.rooms.forEach((r) => {
+      if (r.hole) return;
+      // Somewhere in the room there is a place to stand from which the start can be reached.
+      let free = 0;
+      for (let u = r.at[0] + 1; u < r.at[2]; u++) for (let v = r.at[1] + 1; v < r.at[3]; v++) {
+        if (roomOn(h, n, u, v) !== r) continue;
+        const [x, z] = h.place(u, v), y = h.floors[n].y;
+        if (world.terrain.nextStep(x, z, way, y)) free++;
+      }
+      expect(free, `${h.plan.name}, floor ${n}, room at ${r.at}`).toBeGreaterThan(0);
+    }));
+  });
+
+  it('keeps everything inside on the floor of its own storey', () => {
+    for (const e of level.entities) {
+      const h = houses.find((o) => within(o, ...o.local(e.x, e.z)));
+      if (!h || e.y === undefined) continue;
+      expect(Math.abs(world.terrain.floorAt(e.x, e.z, e.y) - e.y), `${e.kind} in ${h.plan.name}`).toBeLessThan(0.3);
+    }
+  });
+
+  it('puts a listening post in six buildings and one at the stadium', () => {
+    expect(level.beacons.map((b) => houses.find((h) => within(h, ...h.local(b.x, b.z)))?.plan.name ?? b.name))
+      .toEqual(['Hospital', 'Prometheus', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Stadium']);
+  });
+
+  it('leaves no ground lying in a cellar', () => {
+    for (const h of houses) for (const f of h.plan.floors) for (const r of f.rooms) {
+      const [x, z] = h.place((r.at[0] + r.at[2]) / 2, (r.at[1] + r.at[3]) / 2);
+      if (within(h, ...h.local(x, z))) expect(level.ground.under(x, z)).toBe(true);
+    }
+  });
+});
+
+describe('cars and lorries', () => {
+  it('cannot be walked through from end to end', () => {
+    const [x, z] = level.source.cars[0], { turn } = level.entities.find((e) => e.kind === 'car' && e.x === x && e.z === z)!;
+    // The nose of the car is 2 metres from its middle.
+    for (const along of [-1.9, 0, 1.9]) {
+      const px = x + Math.sin(turn) * along, pz = z + Math.cos(turn) * along, y = world.terrain.floorAt(px, pz) + 1;
+      expect(level.prisms.some((p) => p.unseen && inside(p.outline, px, pz) && p.y1 > y)).toBe(true);
+    }
+  });
+});
