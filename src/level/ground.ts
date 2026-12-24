@@ -426,7 +426,7 @@ export class Ground {
     // On plain land outside there is nothing to press a shape into.
     const clear = (x: number, z: number, r: number) =>
       (!edge || distanceTo(edge, x, z) < 28) && keep.every((p) => Math.hypot(p[0] - x, p[1] - z) > r + 3)
-      && [...basins, ...sludge].every((p) => distanceTo(p, x, z) > r + 2)
+      && [...basins, ...sludge, ...this.plan.channel ? [this.plan.channel] : []].every((p) => distanceTo(p, x, z) > r + 2 && !inside(p, x, z))
       && !(this.plan.ridges ?? []).some((l) => project(l, x, z).far < r + 6)
       && this.raised(x, z) < 0.3;
     for (let i = 0; i < 1500 && this.mounds.length < mounds + 16; i++) {

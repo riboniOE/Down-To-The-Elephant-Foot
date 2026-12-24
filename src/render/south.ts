@@ -262,7 +262,7 @@ export class SouthView {
         // They keep to the side on which somebody walks.
         const side = Math.max(-13, Math.min(13, (w.x - best.x) * -best.uz + (w.z - best.z) * best.ux)), t = time * (0.16 + i * 0.012) + i * 1.9, along = Math.sin(t) * 11, across = side * 0.75 + Math.cos(t * 1.7 + i) * 2.2;
         const x = best.x + best.ux * along - best.uz * across, z = best.z + best.uz * along + best.ux * across, dir = Math.cos(t) > 0 ? 1 : -1;
-        f.position.set(x, basins.length ? Math.max(level.ground.at(x, z) + 0.3, basins.reduce((a, b) => (b.outline.length > a.outline.length ? b : a)).y - 0.3) : level.ground.at(x, z) + 0.4, z);
+        f.position.set(x, basins.length ? Math.max(level.ground.at(x, z) + 0.3, basins.reduce((a, b) => (b.outline.length > a.outline.length ? b : a)).y - 0.07) : level.ground.at(x, z) + 0.4, z);
         f.rotation.y = Math.atan2(-best.ux * dir, -best.uz * dir) + Math.sin(time * 3 + i) * 0.09;
         tail.rotation.y = Math.sin(time * 5 + i) * 0.45;
       });
