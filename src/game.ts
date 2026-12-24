@@ -10,6 +10,7 @@ import { beastActor, type BeastActor } from './render/beastActors';
 import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { AlarmView } from './render/alarm';
+import { TaskView } from './render/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
 import { Intro, type Opening } from './render/intro';
@@ -109,6 +110,10 @@ export class Game {
   private shift: Shift | null = null;
   private guide: Guide | null = null;
   private alarm: AlarmView | null = null;
+  /** What moves in the chapters with ordered steps. */
+  private works: TaskView | null = null;
+  /** How well the player sees without a lamp, 0 to 1. */
+  private sight = 0;
   /** How far the light has turned yellow on the way out, 0 to 1. */
   private yellow = 0;
   /** How far the player bends down under a barrier, in metres. */
@@ -178,7 +183,8 @@ export class Game {
     scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, this.level.inside ? 0.0135 : 0.0044);
     this.sky = new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5);
     scene.add(this.sky);
-    this.dark = w.dark ? 1 : 0;
+    this.dark = w.dark || this.level.source.tasks?.lit?.(w) ? 1 : 0;
+    this.sight = 0;
     const sun = new THREE.DirectionalLight(0xffa860, 3);
     this.sun = sun;
     sun.castShadow = true;
@@ -201,6 +207,8 @@ export class Game {
     this.yellow = w.sealed ? 1 : 0;
     this.sound.alarm(0);
     this.effects = new Effects(scene);
+    this.works = w.tasks ? new TaskView(w, this.sound, this.effects) : null;
+    if (this.works) scene.add(this.works.root);
     this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
 
@@ -221,7 +229,7 @@ export class Game {
       scene.add(this.lid);
     }
     // The lid is what opens there, and there is no door.
-    this.door.visible = !this.level.source.drain;
+    this.door.visible = !this.level.source.drain && !w.tasks;
     this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
     scene.add(this.door, this.artefact, this.artefactLight);
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
@@ -313,12 +321,14 @@ export class Game {
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
       if (this.level.inside) this.indoors(dt);
+      this.works?.play(w, dt);
     }
     this.draw(dt);
   }
 
   /** The horns nearest to the player speak, all at once and not quite together. */
   private announce(): void {
+    if (this.works) { this.works.announce(this.world); return; }
     const w = this.world, horns = this.level.entities.filter((e) => e.kind === 'horn').sort((a, b) => w.distance(a) - w.distance(b));
     for (const { x, z } of horns.slice(0, 2)) this.sound.murmur({ x, z });
   }
@@ -524,6 +534,12 @@ export class Game {
         this.hud.say([{ who: note.title.toUpperCase(), text: note.text }], true);
         break;
       }
+      case 'switch': case 'task': case 'gate': {
+        const { toast, shake } = this.works!.react(e, w);
+        if (toast) this.hud.toast(toast);
+        this.shake = Math.max(this.shake, shake);
+        break;
+      }
       case 'beacon': {
         const { x, z, y } = w.beacons[e.index], { name } = this.level.beacons[e.index], { beacon } = this.chapter.story;
         if (beacon) s.valve({ x, z }); else { s.artefact(); this.scenery.flash(); }
@@ -611,7 +627,18 @@ export class Game {
 
   /** Turns the day into the night of the accident, and back. */
   private nightfall(dt: number): void {
-    const w = this.world, { night } = w;
+    const w = this.world, { night } = w, { tasks } = this.level.source;
+    if (tasks) {
+      // Old tubes flicker before they hold. Eyes that are no longer quite human take a while to notice the dark.
+      const lit = +!!tasks.lit?.(w), shown = this.dark + (lit - this.dark) * Math.min(1, dt * (this.calm ? 1.2 : 2.6)), flicker = lit && shown < 0.94 && !this.calm && Math.sin(this.time * 47) > 0.55 ? 0.25 : 1;
+      this.dark = shown;
+      this.city.night!(shown * flicker);
+      this.sight += ((tasks.sight?.(w) ?? 0) - this.sight) * Math.min(1, dt * 0.22);
+      const deep = this.works!.depth, fog = this.scene.fog as THREE.FogExp2;
+      this.sky.intensity = 0.32 + this.sight * 1.9;
+      fog.color.setHex(this.level.source.haze!).lerp(GREEN, deep * 0.8);
+      fog.density = 0.0135 + deep * 0.09;
+    }
     if (!night) return;
     // The night shows through before it comes.
     const hint = night.phase === 'siren' && !this.calm ? 0.16 * (1 - Math.cos(this.time * 4)) * (1 - night.timer / this.level.source.night!.siren) : 0;
@@ -675,7 +702,7 @@ export class Game {
     if (w.status === 'won' && this.chapter.flows) this.leaving = Math.min(1.4, this.leaving + dt);
     const gone = this.leaving ** 2 * (this.level.source.drain ? -0.6 : 0.8), over = this.leaving / 1.4;
     // Behind the factory gate there is nothing to climb into; the picture only goes black.
-    const [ex, ez] = w.escape ? [w.x, w.z] : [w.exit.x, w.exit.z], sinks = w.escape ? 0 : gone;
+    const [ex, ez] = w.escape ? [w.x, w.z] : [w.exit.x, w.exit.z], sinks = w.escape || this.level.inside?.plan.leads === 'on' ? 0 : gone * (this.level.inside?.plan.leads === 'down' ? -0.8 : 1);
     this.ducked += (this.stoop() - this.ducked) * Math.min(1, dt * 9);
     if (!flying) cam.position.set(w.x + (ex - w.x) * over, w.y + RULES.eye - this.ducked - deadMix.value * 1.4 + sinks, w.z + (ez - w.z) * over);
     if (!flying) cam.rotation.set(
@@ -691,7 +718,7 @@ export class Game {
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
     // So close to the lid of a manhole the full beam would only show a white disc.
     const near = flying && this.lid ? 0.16 + 0.84 * (flying.lid ?? 1) : 1;
-    this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker * near : 0;
+    this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker * near * (this.level.source.tasks?.lamp?.(w) ?? 1) : 0;
 
     // Another floor of the plant is never in sight.
     const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
@@ -750,6 +777,7 @@ export class Game {
       this.artefactLight.position.set(x, y + 2.2, z);
       this.artefactLight.intensity = 3 + 3 * Math.max(0, Math.sin(t * 3.4));
     } else this.artefactLight.position.copy(this.artefact.position);
+    this.works?.update(w, dt, t, cam.position, this.artefactLight);
     this.door.position.y = w.level.door.base + w.door.open * 3.3;
     if (this.lid) poseLid(this.lid, this.level.source.drain ? w.door.open : flying?.lid ?? 1);
     this.drained += Math.max(-dt, Math.min(dt * 0.14, w.door.open - this.drained));

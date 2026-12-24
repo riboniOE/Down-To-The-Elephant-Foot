@@ -203,6 +203,33 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
     }
     for (let i = 0; i < 20; i++) { g.fillStyle = 'rgba(10,8,7,.8)'; speck(g, r() * N, r() * N, 5 + r() * 12, 1.5); }
   }],
+  // New ones go to the end, because the place in this list decides how each one looks.
+  white: [N, N, [3, 3], (g, r) => {
+    // Enamelled panels, kept clean for a secret, and only a little yellow after forty years.
+    grime(g, r, [178, 184, 180], 9, 10, 0.05);
+    g.fillStyle = 'rgba(40,46,46,.55)'; for (const n of [0, 64]) { g.fillRect(n, 0, 1, N); g.fillRect(0, n, N, 1); }
+    for (const x of [5, 59, 69, 123]) for (const y of [5, 59, 69, 123]) { g.fillStyle = 'rgba(50,54,54,.8)'; g.fillRect(x - 1, y - 1, 2, 2); }
+    streaks(g, r, 14, 'rgba(120,96,50,.28)');
+  }],
+  gravel: [N, N, [3, 3], (g, r) => {
+    grime(g, r, [70, 66, 60], 26, 40, 0.24);
+    for (let i = 0; i < 620; i++) { const n = 34 + r() * 92; g.fillStyle = `rgba(${n},${n * 0.94},${n * 0.86},.85)`; speck(g, r() * N, r() * N, 2 + r() * 4, 2 + r() * 3); }
+    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(92,50,24,${r() * 0.35})`; speck(g, r() * N, r() * N, 6 + r() * 20, 4 + r() * 10); }
+  }],
+  coach: [N, N, [2, 2.4], (g, r) => {
+    // Brown veneer up to the window, and cream above it, with a strip of metal between.
+    grime(g, r, [158, 148, 118], 12, 14, 0.08);
+    g.fillStyle = 'rgba(96,58,32,.95)'; g.fillRect(0, 78, N, 50);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '40,20,10' : '150,98,58'},.3)`; g.fillRect(0, 78 + r() * 50, N, 1); }
+    g.fillStyle = 'rgba(170,170,160,.9)'; g.fillRect(0, 76, N, 2);
+    g.fillStyle = 'rgba(24,16,10,.7)'; g.fillRect(0, 0, 1, N); g.fillRect(0, 124, N, 4);
+    streaks(g, r, 12, 'rgba(60,40,20,.3)');
+  }],
+  carpet: [N, N, [2, 2], (g, r) => {
+    grime(g, r, [92, 34, 30], 16, 20, 0.16);
+    g.fillStyle = 'rgba(196,164,84,.5)'; for (const x of [12, 114]) g.fillRect(x, 0, 2, N);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(20,8,8,${r() * 0.3})`; g.fillRect(r() * N, r() * N, 2, 1); }
+  }],
 };
 export type InsideSurface = keyof typeof paints;
 

@@ -155,7 +155,7 @@ describe('the chapters', () => {
   });
 
   it('are numbered in the order they are played', () => {
-    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Under the Wheel', 'Chapter III: The Red Forest', 'Chapter IV: Block Four', 'Chapter V: The Foot']);
+    expect(CHAPTERS.map((c) => c.title)).toEqual(['Chapter I: The Dead City', 'Chapter II: Jupiter Factory', 'Chapter III: Under the Wheel', 'Chapter IV: Yaniv Station', 'Chapter V: The Red Forest', 'Chapter VI: Block Four', 'Chapter VII: The Foot']);
     expect(new Set(CHAPTERS.map((c) => c.id)).size).toBe(CHAPTERS.length);
   });
 

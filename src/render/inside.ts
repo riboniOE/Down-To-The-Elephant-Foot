@@ -5,6 +5,7 @@ import type { Prism, Spot } from '../level/shapes';
 import { seeded } from '../random';
 import type { CityView } from './cityMesh';
 import { insideTexture, type InsideSurface } from './insideTextures';
+import { drawWorks } from './works';
 import { MAT, box, freeze, glow, rod, v, type Scenery } from './scenery';
 import { grain, signTexture } from './textures';
 
@@ -259,11 +260,12 @@ function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material): void {
   rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
 }
 
-interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }
+export interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }
 
 function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
   const { size = 1 } = prop, { rnd } = kit;
   const mesh = (geometry: THREE.BufferGeometry, m: THREE.Material, y = 0) => { const o = new THREE.Mesh(geometry, m); o.position.y = y; g.add(o); return o; };
+  if (drawWorks(prop, g, kit)) return;
   switch (prop.kind) {
     case 'turbine': {
       const low = kit.surface('hall'), skin = MAT.blue;

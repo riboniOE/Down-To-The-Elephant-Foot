@@ -1,11 +1,12 @@
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
+import { switchAt } from './sim/tasks';
 import type { World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Everember to the switch box' };
+const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Everember to the switch box', switch: '' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -96,7 +97,7 @@ export class Hud {
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;
     $('objective').textContent = this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
-    const prompt = w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable ? PROMPTS[w.usable] : '';
+    const prompt = w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable ? PROMPTS[w.usable] : '';
     $('prompt').textContent = prompt && `E  ${prompt}`;
     $('use').textContent = prompt;
     $('use').hidden = !prompt;
@@ -110,7 +111,7 @@ export class Hud {
       const d = bearing + w.yaw;
       return (Math.atan2(Math.sin(d), Math.cos(d)) / Math.PI) * width * 1.1;
     };
-    this.marks.forEach((m, i) => { m.style.transform = `translateX(calc(${offset((i / 16) * Math.PI * 2)}px - 50%))`; });
+    this.marks.forEach((m, i) => { m.style.transform = `translateX(calc(${offset((i / 16) * Math.PI * 2 - (w.level.source.turned ?? 0))}px - 50%))`; });
     const { guide } = w, goal = offset(Math.atan2(guide.x - w.x, -(guide.z - w.z)));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 

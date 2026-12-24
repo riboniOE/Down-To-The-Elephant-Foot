@@ -50,13 +50,15 @@ export class Terrain {
   private readonly door: Solid;
   /** The gate at the end of an escape. */
   private readonly gate: Solid | null;
+  /** The doors of a list of tasks. */
+  private readonly bars: Solid[];
   private readonly cols: number;
   private readonly rows: number;
   /** How many squares there are outdoors. Those of the buildings follow after them. */
   private readonly outdoors: number;
   private readonly floors: Floor[] = [];
   private readonly houses: House[];
-  /** 1 where a body does not fit, 2 in the doorway, 4 in the gateway. */
+  /** 1 where a body does not fit, 2 in the doorway, 4 in the gateway, and from 8 on in the doors of a list of tasks. */
   private readonly walls: Uint8Array;
   /** The same for the borders to the next square east and south: a fence is thin enough to fit between two centres. */
   private readonly east: Uint8Array;
@@ -68,6 +70,8 @@ export class Terrain {
   private readonly posts = new Map<number, Level['posts']>();
   doorShut = true;
   gateShut = true;
+  /** Which doors of a list of tasks are shut. */
+  barred: boolean[] = [];
 
   /** The land of a level, measured only the first time. Each game gets a door of its own. */
   static of(level: Level): Terrain {
@@ -76,6 +80,7 @@ export class Terrain {
     const own: Terrain = Object.create(whole);
     own.doorShut = true;
     own.gateShut = true;
+    own.barred = whole.bars.map(() => true);
     return own;
   }
 
@@ -83,6 +88,7 @@ export class Terrain {
     const b = level.bounds;
     this.door = boxed(level.door);
     this.gate = level.gate ? boxed(level.gate) : null;
+    this.bars = (level.bars ?? []).map(boxed);
     this.decks = level.decks.map(boxed);
     this.hollows = level.hollows;
     this.houses = level.houses ?? [];
@@ -133,7 +139,8 @@ export class Terrain {
       }
     }
     for (const p of level.posts) mark(p.x - p.r, p.z - p.r, p.x + p.r, p.z + p.r, 1, (x, z) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6);
-    wall(this.door, 2);
+    if (!level.source.tasks) wall(this.door, 2);
+    this.bars.forEach((b, i) => wall(b, 8 + i));
     for (const p of level.posts) {
       const reach = p.r + 5, at = (n: number) => Math.floor(n / GROUP);
       for (let i = at(p.x - reach); i <= at(p.x + reach); i++) for (let k = at(p.z - reach); k <= at(p.z + reach); k++) {
@@ -278,8 +285,12 @@ export class Terrain {
   }
 
   private free(cell: number): boolean {
-    return cell >= 0 && (this.walls[cell] === 0 || (this.walls[cell] === 2 && !this.doorShut) || (this.walls[cell] === 4 && !this.gateShut));
+    return cell >= 0 && (this.walls[cell] === 0 || (this.walls[cell] === 2 && !this.doorShut) || (this.walls[cell] === 4 && !this.gateShut) || this.lets(this.walls[cell]));
   }
+
+  private lets(mark: number): boolean { return mark >= 8 && !this.barred[mark - 8]; }
+  /** Changes whenever a door opens or shuts, so that ways are worked out again. */
+  get doors(): string { return `${this.doorShut}/${this.gateShut}/${this.barred.join()}`; }
 
   /** Whether a body fits through the border between two squares that share a side, or that stairs or a door join. */
   private open(a: number, b: number): boolean {
@@ -294,12 +305,13 @@ export class Terrain {
     }
     const low = Math.min(a, b);
     const border = Math.abs(a - b) === 1 ? this.east[low] : this.south[low];
-    return border === 0 || (border === 2 && !this.doorShut);
+    return border === 0 || (border === 2 && !this.doorShut) || this.lets(border);
   }
 
   private *shut(): Generator<Solid> {
-    if (this.doorShut) yield this.door;
+    if (this.doorShut && !this.level.source.tasks) yield this.door;
     if (this.gateShut && this.gate) yield this.gate;
+    for (let i = 0; i < this.bars.length; i++) if (this.barred[i]) yield this.bars[i];
   }
 
   /** The squares that can be walked to from this one in a single step. */
