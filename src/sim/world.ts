@@ -29,6 +29,8 @@ export interface Controls {
   /** Changes to the next weapon, or to the one with this number, counted from 1. */
   swap: boolean;
   pick: number;
+  /** Switches the lamp of the suit on or off. */
+  lamp?: boolean;
 }
 
 export const IDLE: Controls = {
@@ -42,7 +44,7 @@ export type GameEvent =
   | { type: 'shot'; weapon: WeaponId; from: Point; traces: Trace[] }
   /** Lightning: every place it touched, from the muzzle on. `struck` is false when it found nothing to jump to. */
   | { type: 'arc'; path: Point[]; struck: boolean }
-  | { type: 'lob' | 'swap' }
+  | { type: 'lob' | 'swap' | 'lamp' }
   | { type: 'jarOpen' | 'jarCrush'; at: Point }
   | { type: 'spit' | 'splat' | 'chitter' | 'screech' | 'flap' | 'stomp' | 'roar' | 'slam' | 'fizz' | 'giggle' | 'burst' | 'clang'; at: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
@@ -267,6 +269,10 @@ export class World {
   private floor = 0;
   private wish = 0;
   sprinting = false;
+  /** The lamp of the suit. It has a battery of its own, and only the player's switch has the last word on it. */
+  lamp = true;
+  /** It went out by itself: `out` until it comes back or the player switches it on, and what became of it after that. */
+  lampFault: 'none' | 'out' | 'passed' | 'mended' = 'none';
   /** Everything the player carries to shoot with, and what is in hand. */
   arms: Belt;
   weapon: WeaponId = 'gvozd';
@@ -340,6 +346,8 @@ export class World {
         this.pickups.push({ kind: kind as PickupKind, x, z, y, taken: false });
       }
     }
+    // What walks out of the last room sees without it.
+    this.lamp = !level.source.act || level.source.act === 'end';
     this.act = level.source.act ? actOf(level.source.act, this) : null;
     this.act?.begin(0);
   }
@@ -691,6 +699,7 @@ export class World {
     this.time += dt;
     this.yaw = c.yaw;
     this.pitch = c.pitch;
+    this.updateLamp(c);
     if (this.ride) { this.travel(dt); this.updateSuit(dt); return; }
     if (this.act?.film) {
       this.speed = 0;
@@ -737,6 +746,17 @@ export class World {
       this.status = 'won';
       this.events.push({ type: 'won' });
     }
+  }
+
+  private updateLamp(c: Controls): void {
+    const fails = !!this.level.source.tasks?.lampFails?.(this);
+    // Once the player has switched it back on, it does not fail again.
+    if (fails && this.lamp && this.lampFault !== 'mended') { this.lamp = false; this.lampFault = 'out'; }
+    else if (!fails && this.lampFault === 'out') { this.lamp = true; this.lampFault = 'passed'; }
+    if (!c.lamp) return;
+    this.lamp = !this.lamp;
+    if (this.lampFault === 'out') this.lampFault = 'mended';
+    this.events.push({ type: 'lamp' });
   }
 
   private movePlayer(dt: number, c: Controls): void {

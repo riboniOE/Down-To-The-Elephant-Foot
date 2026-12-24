@@ -24,7 +24,7 @@ export const DEFENCE_STORY: Story = {
       { who: 'NIGHT SHIFT', clear: true, text: '01:24. Shift over.' },
       { who: 'NIGHT SHIFT', clear: true, text: 'Good night. Thank you. Good night.' },
       { who: 'SUIT', clear: true, text: 'Date: today. Hum: none. For the first time, none.' },
-      { who: 'SUIT', clear: true, text: 'Lamp: broken.' },
+      { who: 'SUIT', clear: true, text: 'Lamp: off. You see well without it.' },
     ] },
     { id: 'walk', when: (w) => act(w).stage < 2 && act(w).clock > 5 && w.speed > 1, lines: [{ who: 'SUIT', clear: true, text: 'You are walking. You are not touching the walls.' }] },
     { id: 'mirror', when: (w) => act(w).stage === 1, lines: [

@@ -82,6 +82,7 @@ export class Input {
       use: hit('KeyE'),
       keep: hit('KeyK'),
       swap: hit('Swap', 'KeyF'),
+      lamp: hit('KeyL'),
       pick: [1, 2, 3, 4, 5].find((n) => hit(`Digit${n}`)) ?? 0,
     };
     this.pressed.clear();

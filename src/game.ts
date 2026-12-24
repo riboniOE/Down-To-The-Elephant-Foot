@@ -494,6 +494,7 @@ export class Game {
       }
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
       case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
+      case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
       case 'jarOpen': s.jarOpen(e.at); fx.burst(e.at, 14, 0xbfe0d8, 4, 0.05, 0.6); break;
       case 'jarCrush':
         s.anomalyCrush(e.at);
@@ -792,7 +793,7 @@ export class Game {
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
     // So close to the lid of a manhole the full beam would only show a white disc.
     const near = flying && this.lid ? 0.16 + 0.84 * (flying.lid ?? 1) : 1;
-    this.headlamp.intensity = w.suit.powered && !this.view?.unlit && (!flying || flying.suitOn) ? 34 * flicker * near * (this.level.source.tasks?.lamp?.(w) ?? 1) : 0;
+    this.headlamp.intensity = w.lamp && !(this.view?.unlit && w.act?.film) && (!flying || flying.suitOn) ? 34 * flicker * near : 0;
 
     // Another floor of the plant is never in sight.
     const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;

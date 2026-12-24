@@ -130,6 +130,8 @@ export class Hud {
       b.classList.toggle('on', id === w.weapon);
       b.classList.toggle('empty', !(magazine + reserve));
     });
+    $('lamp').classList.toggle('lit', w.lamp);
+    $('lamp').setAttribute('aria-pressed', String(w.lamp));
     $('swap').hidden = !next;
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;

@@ -47,11 +47,12 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Space | Jump, over low walls and onto cars |
 | 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
+| L | Lamp on or off, in every chapter |
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
-drags to look. Buttons fire, jump, throw bolts, reload, change to the next weapon, and take or open things.
+drags to look. Buttons fire, jump, switch the lamp, throw bolts, reload, change to the next weapon, and take or open things.
 
 Android phones and iPads fill the screen by themselves. iPhones allow that only for games opened from the Home Screen:
 in Safari, tap Share, then "Add to Home Screen", keep "Open as Web App" on, and open the game from its icon.
