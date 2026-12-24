@@ -10,7 +10,7 @@ export const walk = (s: number, side = 0): Spot => along(ROAD_IN, s, -side);
 
 /** Metres along the road to where the bank of the bridge begins to rise. */
 export const RISE = LONG - 851;
-/** The same bridge as in chapter three, seen from its other end. */
+/** The same bridge as in the Red Forest, seen from its other end. */
 export const BANK: Bank = {
   line: ROAD_IN,
   rise: [[RISE, 0], [RISE + 121, 7], [RISE + 215, 7], [RISE + 335, 0]],
