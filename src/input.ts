@@ -12,6 +12,7 @@ export class Input {
   /** Set by the touch controls. */
   readonly stick = { x: 0, y: 0, sprint: false };
   trigger = false;
+  private wheel = 0;
 
   constructor(private readonly target: HTMLElement) {
     addEventListener('keydown', (e) => {
@@ -34,6 +35,12 @@ export class Input {
       if (e.button === 0) this.firing = true;
       if (e.button === 2) this.pressed.add('Bolt');
     });
+    target.addEventListener('wheel', (e) => {
+      // One turn of the wheel sends many events, and a trackpad even more.
+      if (!this.enabled || e.timeStamp - this.wheel < 260 || Math.abs(e.deltaY) < 4) return;
+      this.wheel = e.timeStamp;
+      this.pressed.add('Swap');
+    }, { passive: true });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.firing = false; });
     addEventListener('mousemove', (e) => {
       if (!this.enabled || (!this.captured && !e.buttons)) return;
@@ -74,6 +81,8 @@ export class Input {
       bolt: hit('Bolt', 'KeyQ'),
       reload: hit('KeyR'),
       use: hit('KeyE'),
+      swap: hit('Swap', 'KeyF'),
+      pick: [1, 2, 3, 4].find((n) => hit(`Digit${n}`)) ?? 0,
     };
     this.pressed.clear();
     return c;

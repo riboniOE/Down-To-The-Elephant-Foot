@@ -4,22 +4,28 @@ import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
 import { buildCity, type Level } from './level/city';
+import { beastActor, type BeastActor } from './render/beastActors';
 import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { Intro } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { Post } from './render/post';
-import { RELIC, buildArtefact, buildDoor, buildPickup, buildScenery, type Relic, type Scenery } from './render/scenery';
+import { RELIC, buildArtefact, buildDoor, buildPickup, buildScenery, glow, type Relic, type Scenery } from './render/scenery';
+import { jarModel } from './render/arsenal';
 import { WeaponView } from './render/weapon';
+import { isBeast } from './sim/beasts';
+import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
 import { SQUARE, type Cue } from './sim/flight';
 
 const PICKED = {
   medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
+  scrap: `+${ARMS.kuvalda.box} scrap shells`, charge: `+${ARMS.groza.box} charge`, jars: `+${ARMS.samovar.box} jars`,
+  kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower',
 };
 
-type Creature = Likho | Leshy | Hag | Vodyanoy | Khort;
+type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort;
 
 /** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
 const SEEN = 130;
@@ -71,6 +77,8 @@ export class Game {
   private anomalies: AnomalyView[] = [];
   private creatures = new Map<number, Creature>();
   private bolts = new Map<number, THREE.Mesh>();
+  /** Jars in the air and what has come out of them, and what the kikimoras spit. */
+  private thrown = new Map<number, { root: THREE.Object3D; update?: (time: number, dt: number) => void; open?: boolean }>();
   private played = new Set<string>();
   private shake = 0;
   private hurt = 0;
@@ -132,6 +140,7 @@ export class Game {
     if (!saved) this.played.clear();
     this.creatures.clear();
     this.bolts.clear();
+    this.thrown.clear();
     this.shake = this.hurt = 0;
     this.post.uniforms.dead.value = 0;
 
@@ -194,7 +203,7 @@ export class Game {
   private creature({ id, kind }: World['monsters'][number]): Creature {
     let view = this.creatures.get(id);
     if (!view) {
-      view = kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
+      view = isBeast(kind) ? beastActor(kind) : kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
       this.creatures.set(id, view);
       this.scene.add(view.root);
     }
@@ -327,24 +336,63 @@ export class Game {
     const w = this.world, fx = this.effects, s = this.sound;
     switch (e.type) {
       case 'shot': {
-        s.shot();
+        if (e.weapon === 'kuvalda') s.blast(); else s.shot();
         this.weapon.shot();
-        this.shake = Math.max(this.shake, 0.25);
-        const muzzle = new THREE.Vector3(0.28, -0.22, -1.1).applyQuaternion(this.camera.quaternion).add(this.camera.position);
-        fx.shot(muzzle, e.to);
-        if (e.hit === 'wall') {
-          s.impact(e.to);
-          const push = { x: e.normal.x * 2.5, y: e.normal.y * 2.5 + 1, z: e.normal.z * 2.5 };
-          fx.burst(e.to, 9, 0xffc060, 3.5, 0.04, 0.45, 9, push);
-          fx.burst(e.to, 8, 0x8a8478, 1.4, 0.09, 0.8, 4, push);
-        } else if (e.hit === 'monster') {
-          this.hud.hit();
-          fx.burst(e.to, 14, 0x5a1a10, 3, 0.07, 0.7);
-          const m = w.monsters.reduce((a, b) => (Math.hypot(a.x - e.to.x, a.z - e.to.z) < Math.hypot(b.x - e.to.x, b.z - e.to.z) ? a : b));
-          this.creatures.get(m.id)?.hit();
+        this.shake = Math.max(this.shake, e.weapon === 'kuvalda' ? 0.6 : 0.25);
+        fx.shot(this.weapon.muzzle(this.camera), e.traces.map((t) => t.to));
+        // A load of scrap throws up as much dust as a nail, only in more places.
+        const share = e.traces.length > 1 ? 0.35 : 1, wall = e.traces.find((t) => t.hit === 'wall');
+        if (wall) s.impact(wall.to);
+        for (const { to, hit, normal } of e.traces) {
+          if (hit === 'wall') {
+            const push = { x: normal.x * 2.5, y: normal.y * 2.5 + 1, z: normal.z * 2.5 };
+            fx.burst(to, Math.ceil(9 * share), 0xffc060, 3.5, 0.04, 0.45, 9, push);
+            fx.burst(to, Math.ceil(8 * share), 0x8a8478, 1.4, 0.09, 0.8, 4, push);
+          } else if (hit === 'monster') {
+            fx.burst(to, Math.ceil(14 * share), 0x5a1a10, 3, 0.07, 0.7);
+            this.flinch(to);
+          }
         }
         break;
       }
+      case 'arc': {
+        s.arc();
+        this.weapon.shot();
+        const { x, y, z } = this.weapon.muzzle(this.camera);
+        fx.arc([{ x, y, z }, ...e.path.slice(1)], this.camera.position);
+        for (const p of e.path.slice(1)) {
+          if (e.struck) this.flinch(p);
+          fx.burst(p, 2, 0x9ad0ff, 3, 0.035, 0.3);
+        }
+        break;
+      }
+      case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
+      case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
+      case 'jarOpen': s.jarOpen(e.at); fx.burst(e.at, 14, 0xbfe0d8, 4, 0.05, 0.6); break;
+      case 'jarCrush':
+        s.anomalyCrush(e.at);
+        fx.burst(e.at, 60, 0x9a7ad8, 11, 0.1, 0.8, 5);
+        fx.flash(e.at, 0xb48aff, 120);
+        this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 20));
+        break;
+      case 'clang': s.clink(e.at); fx.burst(e.at, 6, 0xffd080, 3, 0.03, 0.35); fx.burst(e.at, 5, 0x9a958a, 2, 0.08, 0.7); break;
+      case 'spit': s.spit(e.at); break;
+      case 'splat': s.splat(e.at); fx.burst(e.at, 16, 0x9adf20, 3, 0.07, 0.6); break;
+      case 'chitter': if (!w.hushed) s.chitter(e.at); break;
+      case 'giggle': if (!w.hushed) s.giggle(e.at); break;
+      case 'fizz': s.fizz(e.at); break;
+      case 'burst':
+        s.pop(e.at);
+        fx.burst(e.at, 34, 0x9a9a30, 7, 0.1, 0.8);
+        fx.burst(e.at, 12, 0x5a1a10, 4, 0.12, 0.9);
+        fx.flash(e.at, 0xd8e060, 50);
+        this.shake = Math.max(this.shake, 0.8 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 10));
+        break;
+      case 'screech': s.screech(e.at); break;
+      case 'flap': s.flap(e.at); fx.burst(e.at, 14, 0x9a8f78, 3, 0.08, 1, 3); break;
+      case 'stomp': s.stomp(e.at); fx.burst(e.at, 14, 0x9a8f78, 4, 0.12, 0.9); break;
+      case 'roar': if (!w.hushed) s.roarAt(e.at); break;
+      case 'slam': s.slam(e.at); fx.burst(e.at, 40, 0x9a8f78, 7, 0.13, 1.1); this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 18)); break;
       case 'dry': s.dry(); break;
       case 'reload': s.reload(); break;
       case 'throw': s.throwBolt(); this.weapon.thrown(); break;
@@ -402,6 +450,48 @@ export class Game {
       case 'doorOpen': s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won'); this.onEnd(e.type === 'won'); break;
     }
+  }
+
+  /** The creature that was hit at this place shows it. */
+  private flinch(at: { x: number; z: number }): void {
+    this.hud.hit();
+    const { monsters } = this.world, far = (m: { x: number; z: number }) => Math.hypot(m.x - at.x, m.z - at.z);
+    if (monsters.length) this.creatures.get(monsters.reduce((a, b) => (far(a) < far(b) ? a : b)).id)?.hit();
+  }
+
+  /** Everything that flies, besides bolts. */
+  private drawThrown(dt: number): void {
+    const w = this.world, t = this.time, seen = new Set<number>();
+    for (const j of w.jars) {
+      seen.add(j.id);
+      let view = this.thrown.get(j.id);
+      if (view && !!view.open !== j.open) { this.scene.remove(view.root); view = undefined; }
+      if (!view) {
+        if (j.open) {
+          const anomaly = { x: j.x, z: j.z, state: 'firing' as const, timer: 0.9 }, bent = new AnomalyView(anomaly, j.y - 1.6);
+          bent.root.scale.setScalar(1.7);
+          view = { root: bent.root, open: true, update: (time, step) => { anomaly.timer = (j.timer / JAR.open) * 0.9; bent.update(anomaly, step, time); } };
+        } else { const { root, update } = jarModel(); view = { root, update }; }
+        this.thrown.set(j.id, view);
+        this.scene.add(view.root);
+      }
+      if (!j.open) { view.root.position.set(j.x, j.y, j.z); view.root.rotation.set(t * 9, 0, t * 5); }
+      view.update!(t, dt);
+    }
+    for (const p of w.spits) {
+      seen.add(p.id);
+      let view = this.thrown.get(p.id);
+      if (!view) {
+        view = { root: new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 2), glow(0x9adf20, 1.3)) };
+        this.thrown.set(p.id, view);
+        this.scene.add(view.root);
+      }
+      view.root.position.set(p.x, p.y, p.z);
+      const wobble = Math.sin(t * 30 + p.id) * 0.25;
+      view.root.scale.set(1 + wobble, 1 - wobble, 1 + wobble * 0.5);
+      if (Math.random() < dt * 25) this.effects.burst(p, 1, 0x9adf20, 0.5, 0.045, 0.5, 6);
+    }
+    for (const [id, { root }] of this.thrown) if (!seen.has(id)) { this.scene.remove(root); this.thrown.delete(id); }
   }
 
   /** Shadows are drawn only around the player, and again only after some walking. */
@@ -508,6 +598,7 @@ export class Game {
       mesh.position.set(b.x, b.y, b.z);
       if (b.vx || b.vz) mesh.rotation.set(t * 14, t * 9, 0);
     }
+    this.drawThrown(dt);
     for (const [id, mesh] of this.bolts) if (!seen.has(id)) { this.scene.remove(mesh); this.bolts.delete(id); }
 
     this.artefact.position.set(w.artefact.x, w.terrain.floorAt(w.artefact.x, w.artefact.z) + 1.15 + Math.sin(t * 1.4) * 0.12, w.artefact.z);

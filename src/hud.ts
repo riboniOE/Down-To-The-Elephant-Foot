@@ -1,5 +1,6 @@
 import { CITY_STORY, type Line, type Story } from './story';
 import type { World } from './sim/world';
+import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
@@ -10,6 +11,7 @@ export class Hud {
   private readonly root = $('hud');
   private readonly marks: HTMLElement[];
   private readonly echo: HTMLElement[];
+  private readonly belt: HTMLElement[];
   private readonly lines: Line[] = [];
   private current: Line | null = null;
   private shown = 0;
@@ -28,12 +30,21 @@ export class Hud {
       $('strip').append(s);
       return s;
     });
+    this.belt = WEAPONS.map((_, i) => {
+      const b = document.createElement('i');
+      b.textContent = String(i + 1);
+      $('belt').append(b);
+      return b;
+    });
     this.echo = Array.from({ length: 8 }, () => {
       const i = document.createElement('i');
       $('echo').append(i);
       return i;
     });
   }
+
+  /** First words of the weapons, for places with little room. */
+  private static short(id: (typeof WEAPONS)[number]): string { return ARMS[id].name.split(' ')[0]; }
 
   show(on: boolean): void { this.root.hidden = !on; }
   /** Urgent lines, such as warnings, go ahead of whatever is still waiting. */
@@ -67,6 +78,17 @@ export class Hud {
     bar('dose', w.suit.rads, w.suit.rads > 70);
     $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = ` / ${w.reserve}`;
+    $('gun').textContent = ARMS[w.weapon].name;
+    const owned = WEAPONS.filter((id) => w.arms[id].owned), next = w.nextWeapon;
+    $('belt').hidden = owned.length < 2;
+    WEAPONS.forEach((id, i) => {
+      const { owned: has, magazine, reserve } = w.arms[id], b = this.belt[i];
+      b.hidden = !has;
+      b.classList.toggle('on', id === w.weapon);
+      b.classList.toggle('empty', !(magazine + reserve));
+    });
+    $('swap').hidden = !next;
+    if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     $('objective').textContent = this.story.objective(w);
     const prompt = w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable ? PROMPTS[w.usable] : '';
     $('prompt').textContent = prompt && `E  ${prompt}`;

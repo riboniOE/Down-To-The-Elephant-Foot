@@ -1,0 +1,55 @@
+/** What the player can carry, in the order of the number keys. */
+export type WeaponId = 'gvozd' | 'kuvalda' | 'groza' | 'samovar';
+export const WEAPONS: WeaponId[] = ['gvozd', 'kuvalda', 'groza', 'samovar'];
+
+export interface Weapon {
+  name: string;
+  /** What it shoots, for messages. */
+  ammo: string;
+  magazine: number;
+  /** Seconds between shots, and for a reload. */
+  delay: number;
+  reload: number;
+  /** For each slug, pellet or spark. */
+  damage: number;
+  /** How far the noise carries, in metres. */
+  loud: number;
+  /** Shots that lie beside the weapon, that come in one box, and that fit in the pouches. */
+  found: number;
+  box: number;
+  most: number;
+}
+
+export const ARMS: Record<WeaponId, Weapon> = {
+  /** Drives nails with magnets. Exact at any distance. */
+  gvozd: { name: 'Gvozd coil rifle', ammo: 'nails', magazine: 10, delay: 0.34, reload: 1.5, damage: 36, loud: 26, found: 60, box: 24, most: 300 },
+  /** Two pipes full of scrap metal. Terrible up close, useless far away. */
+  kuvalda: { name: 'Kuvalda scatter gun', ammo: 'scrap shells', magazine: 4, delay: 0.8, reload: 1.9, damage: 15, loud: 30, found: 12, box: 8, most: 48 },
+  /** Lightning that looks for its own way, and jumps from one creature to the next. */
+  groza: { name: 'Groza arc thrower', ammo: 'charge', magazine: 45, delay: 0.11, reload: 2.1, damage: 9, loud: 16, found: 90, box: 60, most: 270 },
+  /** Throws an anomaly in a jar. */
+  samovar: { name: 'Samovar jar thrower', ammo: 'jars', magazine: 1, delay: 0.5, reload: 1.5, damage: 260, loud: 14, found: 3, box: 2, most: 8 },
+};
+
+export const PELLETS = 9;
+/** How far a pellet strays, and between which distances it loses its force. */
+export const SCATTER = { angle: 0.075, near: 7, far: 26 };
+/** How far the lightning reaches, how far beside the sights, and how it jumps on. */
+export const ARC = { reach: 15, angle: 0.24, jump: 6.5, jumps: 3, loss: 0.65 };
+/** The anomaly from a jar: how long it stays open, how far it pulls, and how far it crushes. */
+export const JAR = { speed: 19, open: 1.15, pull: 7, strength: 8.5, crush: 3.4, self: 45 };
+
+/** Something that flew, and where it ended. */
+type Point = { x: number; y: number; z: number };
+export interface Trace { to: Point; hit: 'wall' | 'monster' | 'none'; normal: Point }
+
+/** A jar in the air, or the anomaly that came out of it. */
+export interface Jar extends Point { id: number; vx: number; vy: number; vz: number; open: boolean; timer: number }
+
+export type Belt = Record<WeaponId, { owned: boolean; magazine: number; reserve: number }>;
+export function belt(owned: readonly WeaponId[]): Belt {
+  return Object.fromEntries(WEAPONS.map((id) => {
+    const has = owned.includes(id), { magazine, found } = ARMS[id];
+    return [id, { owned: has, magazine: has ? magazine : 0, reserve: has ? found : 0 }];
+  })) as Belt;
+}

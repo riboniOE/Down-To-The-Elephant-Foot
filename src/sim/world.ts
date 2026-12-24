@@ -2,6 +2,8 @@ import type { Level } from '../level/city';
 import type { Link } from '../level/rooms';
 import { Suit } from './suit';
 import { Terrain } from './terrain';
+import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
+import { ARC, ARMS, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
 
 export interface Controls {
   forward: number;
@@ -13,17 +15,25 @@ export interface Controls {
   bolt: boolean;
   reload: boolean;
   use: boolean;
+  /** Changes to the next weapon, or to the one with this number, counted from 1. */
+  swap: boolean;
+  pick: number;
 }
 
 export const IDLE: Controls = {
-  forward: 0, strafe: 0, sprint: false, yaw: 0, pitch: 0, fire: false, bolt: false, reload: false, use: false,
+  forward: 0, strafe: 0, sprint: false, yaw: 0, pitch: 0, fire: false, bolt: false, reload: false, use: false, swap: false, pick: 0,
 };
 
 type Point = { x: number; y: number; z: number };
 
 /** Things that happened this frame, for the graphics, the sound and the HUD. */
 export type GameEvent =
-  | { type: 'shot'; from: Point; to: Point; hit: 'wall' | 'monster' | 'none'; normal: Point }
+  | { type: 'shot'; weapon: WeaponId; from: Point; traces: Trace[] }
+  /** Lightning: every place it touched, from the muzzle on. `struck` is false when it found nothing to jump to. */
+  | { type: 'arc'; path: Point[]; struck: boolean }
+  | { type: 'lob' | 'swap' }
+  | { type: 'jarOpen' | 'jarCrush'; at: Point }
+  | { type: 'spit' | 'splat' | 'chitter' | 'screech' | 'flap' | 'stomp' | 'roar' | 'slam' | 'fizz' | 'giggle' | 'burst' | 'clang'; at: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
   | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
   | { type: 'pickup'; kind: PickupKind }
@@ -35,7 +45,11 @@ export type GameEvent =
   /** One of the night shift speaks, for the first time or because the player asked. */
   | { type: 'talk'; index: number; asked: boolean };
 
-export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power';
+/** Boxes of ammunition for the weapons that do not shoot nails. */
+export type Refill = 'scrap' | 'charge' | 'jars';
+export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power' | Refill | Exclude<WeaponId, 'gvozd'>;
+const FILLS: Record<'ammo' | Refill, WeaponId> = { ammo: 'gvozd', scrap: 'kuvalda', charge: 'groza', jars: 'samovar' };
+const PICKUPS: string[] = ['medkit', 'iodine', 'power', ...Object.keys(FILLS), ...WEAPONS.slice(1)];
 
 export interface Monster {
   id: number;
@@ -45,7 +59,9 @@ export interface Monster {
    * A khort is a wild dog. It hunts in a pack, circles, and leaps.
    * A vodyanoy lies blind under the water and swims to whatever is loud.
    */
-  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort';
+  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | Beast;
+  /** The place a nav dives at. */
+  aim?: Point;
   /** What a vodyanoy has heard: the way to it, and where it was. */
   heard?: { x: number; z: number; dist: Int16Array };
   x: number; z: number; y: number;
@@ -66,8 +82,9 @@ export const RULES = {
   radius: 0.65,
   walk: 5.6,
   sprint: 8.8,
-  magazine: 10,
-  slugDamage: 36,
+  magazine: ARMS.gvozd.magazine,
+  /** Seconds to put one weapon away and take out the next. */
+  swap: 0.42,
   monsterHeight: 2.4,
   monsterSpeed: 4.6,
   leshyHeight: 3.3,
@@ -86,7 +103,7 @@ export const RULES = {
   /** Height of a vodyanoy that lies in wait: only its eyes are above the water. */
   sunkHeight: 0.75,
   /** How far each noise carries to it, in metres. */
-  loud: { walk: 2.6, sprint: 15, shot: 26, bolt: 15, crush: 22 },
+  loud: { walk: 2.6, sprint: 15, bolt: 15, crush: 22 },
   climbSpeed: 6.4,
   gravity: 15,
   /** Height of a hag while she is a heap of ash. */
@@ -107,7 +124,7 @@ export const RULES = {
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'x' | 'z' | 'yaw' | 'magazine' | 'reserve' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts'>
+type Saved = Pick<World, 'x' | 'z' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts'>
   & { health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
@@ -117,6 +134,8 @@ export class World {
   monsters: Monster[] = [];
   readonly anomalies: Anomaly[] = [];
   readonly bolts: Bolt[] = [];
+  readonly jars: Jar[] = [];
+  spits: Spit[] = [];
   pickups: Pickup[] = [];
   notes: { x: number; z: number; read: boolean }[] = [];
   /** The night shift: who has spoken to the player already, and when each spoke last. */
@@ -137,9 +156,14 @@ export class World {
   yaw = 0; pitch = 0;
   speed = 0;
   sprinting = false;
-  magazine = RULES.magazine;
-  reserve = 60;
+  /** Everything the player carries to shoot with, and what is in hand. */
+  arms: Belt;
+  weapon: WeaponId = 'gvozd';
   reloading = 0;
+  /** Seconds until the weapon that was just taken out can shoot. */
+  swapping = 0;
+  /** How fast the player moves, for whoever aims at them. */
+  drift = { x: 0, z: 0 };
   time = 0;
   /** How many checkpoints have been passed. */
   reached = 0;
@@ -168,8 +192,9 @@ export class World {
   private closest = Infinity;
   lost = 0;
 
-  constructor(readonly level: Level, private readonly random: () => number = Math.random) {
+  constructor(readonly level: Level, readonly random: () => number = Math.random) {
     this.terrain = new Terrain(level);
+    this.arms = belt(['gvozd', ...level.source.carries ?? []]);
     const { start, artefact, night } = level.source;
     if (night) this.night = night.stays ? { phase: 'dark', timer: Infinity, count: 0 } : { phase: 'day', timer: night.first, count: 0 };
     [this.x, this.z] = start.at;
@@ -181,22 +206,46 @@ export class World {
     this.ghosts = (level.inside?.plan.ghosts ?? []).map(({ at: [x, z] }) => ({ x, z, met: false, spoke: -99 }));
     for (const { kind, x, z } of level.entities) {
       if (kind === 'monster') this.spawn(x, z);
-      else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort') this.spawn(x, z, kind);
+      else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort' || isBeast(kind as Beast)) this.spawn(x, z, kind as Monster['kind']);
       else if (kind === 'anomaly') this.anomalies.push({ x, z, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, read: false });
-      else if (kind === 'medkit' || kind === 'ammo' || kind === 'iodine' || kind === 'power') {
-        this.pickups.push({ kind, x, z, y: this.terrain.floorAt(x, z), taken: false });
+      else if (PICKUPS.includes(kind)) {
+        this.pickups.push({ kind: kind as PickupKind, x, z, y: this.terrain.floorAt(x, z), taken: false });
       }
     }
   }
 
+  /** Rounds in the weapon in hand, and in the pouches for it. */
+  get magazine(): number { return this.arms[this.weapon].magazine; }
+  set magazine(n: number) { this.arms[this.weapon].magazine = n; }
+  get reserve(): number { return this.arms[this.weapon].reserve; }
+  set reserve(n: number) { this.arms[this.weapon].reserve = n; }
+
+  /** The weapon after the one in hand, leaving out what is empty. */
+  get nextWeapon(): WeaponId | null {
+    const at = WEAPONS.indexOf(this.weapon);
+    return [1, 2, 3].map((i) => WEAPONS[(at + i) % WEAPONS.length]).find((id) => this.loaded(id)) ?? null;
+  }
+  private loaded(id: WeaponId): boolean { const { owned, magazine, reserve } = this.arms[id]; return owned && magazine + reserve > 0; }
+
+  take(id: WeaponId): void {
+    if (id === this.weapon || !this.arms[id].owned) return;
+    this.weapon = id;
+    this.reloading = 0;
+    this.swapping = RULES.swap;
+    this.events.push({ type: 'swap' });
+  }
+
+  /** A number for something new. */
+  id(): number { return this.nextId++; }
+
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, yaw, magazine, reserve, time, kills, monsters, notes, pickups, artefact, reached, ghosts, suit } = this;
+    const { x, z, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, suit } = this;
     this.saved = structuredClone({
-      x, z, yaw, magazine, time, kills, monsters, notes, pickups, artefact, reached, ghosts,
+      x, z, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts,
       // A checkpoint in hopeless shape would be a trap.
-      reserve: Math.max(30, reserve), health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
+      arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
     this.events.push({ type: 'checkpoint' });
   }
@@ -375,7 +424,7 @@ export class World {
   spawn(x: number, z: number, kind: Monster['kind'] = 'likho'): Monster {
     const m: Monster = {
       id: this.nextId++, kind, x, z, y: this.terrain.floorAt(x, z), yaw: this.random() * 6.28,
-      hp: kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
+      hp: isBeast(kind) ? BODY[kind].hp : kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
     return m;
@@ -388,15 +437,20 @@ export class World {
     this.yaw = c.yaw;
     this.pitch = c.pitch;
     if (this.ride) { this.travel(dt); this.updateSuit(dt); return; }
+    const { x, z } = this;
     this.movePlayer(dt, c);
+    this.drift = { x: (this.x - x) / dt, z: (this.z - z) / dt };
     this.fallIn();
     if (this.ride) return;
     this.updateNight(dt);
     if (c.use) this.use();
     this.updateWeapon(dt, c);
     this.updateBolts(dt);
+    this.updateJars(dt);
     this.updateAnomalies(dt);
     this.updateMonsters(dt);
+    updateSpits(this, dt);
+    this.slide(dt);
     this.collect();
     this.hail();
     this.wander(dt);
@@ -529,6 +583,7 @@ export class World {
       for (const [x, z] of this.level.source.khortAmbush ?? []) this.spawn(x, z, 'khort').state = 'chase';
       for (const [x, z] of this.level.source.leshyAmbush ?? []) this.spawn(x, z, 'leshy').state = 'chase';
       for (const [x, z] of this.level.source.hagAmbush ?? []) this.spawn(x, z, 'hag').state = 'chase';
+      for (const kind of BEASTS) for (const [x, z] of this.level.source.beastAmbush?.[kind] ?? []) this.spawn(x, z, kind).state = 'chase';
       // The Minute holds the night, which then no longer ends.
       const plan = this.level.source.night;
       if (plan) this.fallDark(plan.stays ? plan.dark : Infinity);
@@ -560,25 +615,33 @@ export class World {
   private updateWeapon(dt: number, c: Controls): void {
     this.fireDelay -= dt;
     this.boltDelay -= dt;
+    this.swapping = Math.max(0, this.swapping - dt);
+    if (c.pick) { const id = WEAPONS[c.pick - 1]; if (id) this.take(id); } else if (c.swap && this.nextWeapon) this.take(this.nextWeapon);
+    const arm = ARMS[this.weapon];
     if (this.reloading > 0) {
       this.reloading -= dt;
       if (this.reloading <= 0) {
         this.reloading = 0;
-        const n = Math.min(RULES.magazine - this.magazine, this.reserve);
+        const n = Math.min(arm.magazine - this.magazine, this.reserve);
         this.magazine += n;
         this.reserve -= n;
         this.events.push({ type: 'reloaded' });
       }
     }
     const wantsReload = c.reload || (c.fire && this.magazine === 0);
-    if (wantsReload && !this.reloading && this.magazine < RULES.magazine && this.reserve > 0) {
-      this.reloading = 1.5;
+    if (wantsReload && !this.reloading && !this.swapping && this.magazine < arm.magazine && this.reserve > 0) {
+      this.reloading = arm.reload;
       this.events.push({ type: 'reload' });
     }
-    if (c.fire && this.fireDelay <= 0 && !this.reloading) {
-      this.fireDelay = 0.34;
+    if (c.fire && this.fireDelay <= 0 && !this.reloading && !this.swapping) {
+      this.fireDelay = arm.delay;
       if (this.magazine > 0) this.shoot();
-      else this.events.push({ type: 'dry' });
+      else {
+        this.fireDelay = 0.34;
+        this.events.push({ type: 'dry' });
+        // Nothing left for this one, so the hand goes to the next.
+        if (this.nextWeapon) this.take(this.nextWeapon);
+      }
     }
     if (c.bolt && this.boltDelay <= 0) {
       this.boltDelay = 0.5;
@@ -593,11 +656,26 @@ export class World {
 
   private shoot(): void {
     this.magazine--;
-    const d = this.aim;
-    const from = { x: this.x, y: this.y + RULES.eye, z: this.z };
-    const wall = this.terrain.raycast(from.x, from.y, from.z, d.x, d.y, d.z, 120);
-    let range = wall ? wall.t : 120;
-    let victim: Monster | null = null, head = false;
+    const { weapon, aim: d } = this, arm = ARMS[weapon], from = { x: this.x, y: this.y + RULES.eye, z: this.z };
+    if (weapon === 'gvozd') {
+      const { trace, victim, head } = this.trace(from, d);
+      this.events.push({ type: 'shot', weapon, from, traces: [trace] });
+      if (victim) this.wound(victim, arm.damage * (head ? 2 : 1), trace.to);
+    } else if (weapon === 'kuvalda') this.scatter(from, d);
+    else if (weapon === 'groza') this.arc(from, d);
+    else {
+      const id = this.nextId++, { speed } = JAR;
+      this.jars.push({ id, x: from.x + d.x * 0.5, y: from.y - 0.25, z: from.z + d.z * 0.5, vx: d.x * speed, vy: d.y * speed + 3, vz: d.z * speed, open: false, timer: 5 });
+      this.events.push({ type: 'lob' });
+    }
+    this.noise(this, arm.loud);
+    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && m.state === 'idle' && this.near(m)) this.wake(m);
+  }
+
+  /** Follows a shot to the first thing in its way. */
+  private trace(from: Point, d: Point, max = 120): { trace: Trace; victim: Monster | null; head: boolean; range: number } {
+    const wall = this.terrain.raycast(from.x, from.y, from.z, d.x, d.y, d.z, max);
+    let range = wall ? wall.t : max, victim: Monster | null = null, head = false;
     for (const m of this.monsters) {
       if (m.state === 'dead') continue;
       const help = this.aimHelp * Math.min(40, this.distance(m));
@@ -606,20 +684,114 @@ export class World {
         if (hit && hit.t < range) { range = hit.t; victim = m; head = hit.head; }
         continue;
       }
-      const t = rayCylinder(from, d, m, (m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
+      const t = rayCylinder(from, d, m, (isBeast(m.kind) ? BODY[m.kind].radius : m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
-    this.events.push({
-      type: 'shot', from, to, hit: victim ? 'monster' : wall ? 'wall' : 'none',
-      normal: wall && !victim ? { x: wall.nx, y: wall.ny, z: wall.nz } : { x: -d.x, y: -d.y, z: -d.z },
-    });
-    if (victim) {
-      if (victim.kind !== 'khort') head = to.y - victim.y > heightOf(victim, this.dark) - 0.55 && !(victim.kind === 'hag' && !this.dark);
-      this.damageMonster(victim, RULES.slugDamage * (head ? 2 : 1), true);
+    if (victim && victim.kind !== 'khort') {
+      const top = isBeast(victim.kind) ? BODY[victim.kind].head : victim.kind === 'hag' && !this.dark ? 0 : 0.55;
+      head = to.y - victim.y > heightOf(victim, this.dark) - top;
     }
-    this.noise(this, RULES.loud.shot);
-    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && m.state === 'idle' && this.near(m)) this.wake(m);
+    const normal = wall && !victim ? { x: wall.nx, y: wall.ny, z: wall.nz } : { x: -d.x, y: -d.y, z: -d.z };
+    return { trace: { to, hit: victim ? 'monster' : wall ? 'wall' : 'none', normal }, victim, head, range };
+  }
+
+  /** Hurts a creature with something shot at it. */
+  private wound(m: Monster, amount: number, at: Point, stagger = true): void {
+    const k = soften(m, this);
+    if (k < 1) this.events.push({ type: 'clang', at });
+    this.damageMonster(m, amount * k, stagger);
+  }
+
+  private scatter(from: Point, d: Point): void {
+    const traces: Trace[] = [], hurt = new Map<Monster, { amount: number; at: Point }>();
+    // Across and up, seen from the shooter.
+    const across = { x: Math.cos(this.yaw), z: -Math.sin(this.yaw) }, sp = Math.sin(this.pitch), up = { x: Math.sin(this.yaw) * sp, y: Math.cos(this.pitch), z: Math.cos(this.yaw) * sp };
+    for (let i = 0; i < PELLETS; i++) {
+      // One straight on and the rest in a ring, so that luck does not decide a fight.
+      const a = i * 2.4 + this.random(), r = Math.sqrt(i / (PELLETS - 1)) * SCATTER.angle, u = Math.cos(a) * r, v = Math.sin(a) * r;
+      const x = d.x + across.x * u + up.x * v, y = d.y + up.y * v, z = d.z + across.z * u + up.z * v, l = Math.hypot(x, y, z);
+      const { trace, victim, head, range } = this.trace(from, { x: x / l, y: y / l, z: z / l }, 60);
+      traces.push(trace);
+      if (!victim) continue;
+      const force = Math.max(0.15, 1 - Math.max(0, range - SCATTER.near) / (SCATTER.far - SCATTER.near));
+      const sum = hurt.get(victim) ?? { amount: 0, at: trace.to };
+      sum.amount += ARMS.kuvalda.damage * force * (head ? 1.5 : 1);
+      hurt.set(victim, sum);
+    }
+    this.events.push({ type: 'shot', weapon: 'kuvalda', from, traces });
+    for (const [m, { amount, at }] of hurt) {
+      this.wound(m, amount, at);
+      // The blow throws light creatures back.
+      const push = m.kind === 'volot' || m.kind === 'leshy' || m.kind === 'vodyanoy' ? 0 : Math.min(1.6, amount / 45), l = this.distance(m) || 1;
+      const to = this.terrain.move(m.x, m.z, ((m.x - this.x) / l) * push, ((m.z - this.z) / l) * push, 0.5, m.y);
+      if (push && !this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
+    }
+  }
+
+  private arc(from: Point, d: Point): void {
+    const middle = (m: Monster): Point => ({ x: m.x, y: m.y + heightOf(m, this.dark) * 0.6, z: m.z });
+    const path: Point[] = [{ x: from.x, y: from.y, z: from.z }], done = new Set<Monster>();
+    let damage = ARMS.groza.damage;
+    for (let i = 0; i <= ARC.jumps; i++) {
+      const at = path[path.length - 1];
+      let best: Monster | null = null, least = Infinity;
+      for (const m of this.monsters) {
+        if (m.state === 'dead' || done.has(m) || (m.kind === 'hag' && !this.dark)) continue;
+        const p = middle(m), dx = p.x - at.x, dy = p.y - at.y, dz = p.z - at.z, l = Math.hypot(dx, dy, dz) || 1;
+        // The first jump needs aim, the others only something near.
+        const off = i ? 0 : Math.acos(Math.min(1, (dx * d.x + dy * d.y + dz * d.z) / l));
+        if (l > (i ? ARC.jump : ARC.reach) || off > ARC.angle + 0.6 / l) continue;
+        const cost = l * (1 + off * 6);
+        if (cost < least && this.terrain.canSee(at.x, at.y, at.z, p.x, p.y, p.z)) { least = cost; best = m; }
+      }
+      if (!best) break;
+      done.add(best);
+      path.push(middle(best));
+      // Water carries it.
+      const wet = best.kind === 'vodyanoy' ? 2.2 : 1;
+      this.damageMonster(best, damage * wet, false, true);
+      damage *= ARC.loss;
+    }
+    if (!done.size) {
+      const { trace } = this.trace(from, d, ARC.reach * 0.6);
+      path.push(trace.to);
+    }
+    this.events.push({ type: 'arc', path, struck: done.size > 0 });
+  }
+
+  /** Jars fly in a bow, and open where they land. */
+  private updateJars(dt: number): void {
+    for (const j of this.jars) {
+      j.timer -= dt;
+      if (!j.open) {
+        j.vy -= 14 * dt;
+        const v = Math.hypot(j.vx, j.vy, j.vz), d = { x: j.vx / v, y: j.vy / v, z: j.vz / v };
+        const { trace, victim, range } = this.trace(j, d, v * dt);
+        if (!victim && trace.hit === 'none') { j.x += j.vx * dt; j.y += j.vy * dt; j.z += j.vz * dt; if (j.timer > 0) continue; }
+        else { const k = Math.max(0, range - 0.3); j.x += d.x * k; j.z += d.z * k; j.y += d.y * k; }
+        j.open = true;
+        j.timer = JAR.open;
+        this.events.push({ type: 'jarOpen', at: { x: j.x, y: j.y, z: j.z } });
+        continue;
+      }
+      const reach = (p: { x: number; y: number; z: number }) => (Math.abs(p.y - j.y) > 9 ? Infinity : Math.hypot(p.x - j.x, p.z - j.z));
+      for (const m of this.monsters) {
+        const d = reach(m);
+        if (m.state === 'dead' || d > JAR.pull || d < 0.2) continue;
+        const step = Math.min(d, JAR.strength * (m.kind === 'volot' || m.kind === 'leshy' ? 0.35 : 1) * dt);
+        const to = this.terrain.move(m.x, m.z, ((j.x - m.x) / d) * step, ((j.z - m.z) / d) * step, 0.4, m.y);
+        if (!this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
+        if (m.kind === 'nav') m.y += Math.max(-step, Math.min(step, j.y - m.y));
+      }
+      if (j.timer > 0) continue;
+      const at = { x: j.x, y: j.y, z: j.z };
+      this.events.push({ type: 'jarCrush', at });
+      this.noise(j, RULES.loud.crush);
+      for (const m of this.monsters) if (m.state !== 'dead' && reach(m) < JAR.crush) this.damageMonster(m, ARMS.samovar.damage, true);
+      if (reach(this) < JAR.crush) this.hurtPlayer(JAR.self);
+    }
+    remove(this.jars, (j) => j.open && j.timer <= 0);
   }
 
   /** Close enough to hear a shot, and not behind the walls of another floor. */
@@ -637,11 +809,20 @@ export class World {
       }
     }
     if (m.kind === 'hag') this.events.push({ type: 'wail', at: { x: m.x, y: m.y + 2, z: m.z } });
+    if (m.kind === 'nav') {
+      // They all take off together.
+      for (const o of this.monsters) if (o.kind === 'nav' && (o === m || (o.state === 'idle' && Math.hypot(o.x - m.x, o.z - m.z) < 20))) { o.state = 'chase'; o.cooldown = 1.6 + this.random() * 3; }
+      this.events.push({ type: 'flap', at: { x: m.x, y: m.y + 1, z: m.z } });
+    }
+    if (m.kind === 'kikimora') this.events.push({ type: 'chitter', at: { x: m.x, y: m.y + 1, z: m.z } });
+    if (m.kind === 'anchutka') this.events.push({ type: 'giggle', at: { x: m.x, y: m.y + 0.6, z: m.z } });
+    if (m.kind === 'volot') { m.cooldown = 1; this.events.push({ type: 'roar', at: { x: m.x, y: m.y + 2, z: m.z } }); }
     // A leshy gives no sign that it has noticed anyone.
     if (m.kind === 'likho') this.events.push({ type: 'alert', at: { x: m.x, y: m.y + 2, z: m.z } });
   }
 
-  private damageMonster(m: Monster, amount: number, stagger: boolean): void {
+  /** `steady` damage comes many times a second, so the creature cries out only now and then. */
+  damageMonster(m: Monster, amount: number, stagger: boolean, steady = false): void {
     if (m.state === 'dead') return;
     m.hp -= amount;
     const at = { x: m.x, y: m.y + 1.4, z: m.z };
@@ -651,11 +832,39 @@ export class World {
       m.moving = false;
       this.kills++;
       this.events.push({ type: 'monsterDead', at });
+      if (m.kind === 'anchutka') burst(this, m);
     } else {
-      if (stagger && m.kind !== 'leshy') { m.state = 'stagger'; m.timer = 0.28; }
-      this.events.push({ type: m.kind === 'khort' ? 'yelp' : 'monsterHurt', at });
+      if (stagger && m.kind !== 'leshy' && m.kind !== 'volot' && !(m.kind === 'anchutka' && m.state === 'attack')) { m.state = 'stagger'; m.timer = 0.28; }
+      if (!steady || this.random() < 0.12) this.events.push({ type: m.kind === 'khort' ? 'yelp' : 'monsterHurt', at });
     }
   }
+
+  /** Hurts the player, whatever did it. */
+  hurtPlayer(amount: number): void {
+    this.suit.hurt(amount);
+    this.events.push({ type: 'hurt' });
+  }
+
+  /** A blow from a creature. */
+  strike(m: Monster, damage: number): void {
+    this.hurtPlayer(damage);
+    this.events.push({ type: 'strike', at: { x: m.x, y: m.y + 1, z: m.z } });
+  }
+
+  private push = { x: 0, z: 0 };
+  /** Throws the player back, `speed` in metres per second. */
+  shove(x: number, z: number, speed: number): void { this.push = { x: x * speed, z: z * speed }; }
+  private slide(dt: number): void {
+    const { push } = this;
+    if (Math.hypot(push.x, push.z) < 0.3) return;
+    const to = this.terrain.move(this.x, this.z, push.x * dt, push.z * dt, RULES.radius, this.y);
+    if (!this.level.inside?.isPit(to.x, to.z)) { this.x = to.x; this.z = to.z; }
+    const k = Math.exp(-5 * dt);
+    this.push = { x: push.x * k, z: push.z * k };
+  }
+
+  /** The next place on a creature's way to the player. */
+  wayFrom(m: Monster): { x: number; z: number } | null { return this.terrain.nextStep(m.x, m.z, this.distances); }
 
   private updateBolts(dt: number): void {
     for (const b of this.bolts) {
@@ -685,7 +894,8 @@ export class World {
         // A bolt lying on the ground no longer counts: only movement wakes it.
         const touched = near(a, this, RULES.anomalyTrigger)
           || this.bolts.some((b) => (b.vx || b.vy || b.vz) && b.y < this.terrain.floorAt(a.x, a.z) + 3 && near(a, b, RULES.anomalyTrigger))
-          || this.monsters.some((m) => m.state !== 'dead' && near(a, m, RULES.anomalyTrigger));
+          || this.jars.some((j) => !j.open && j.y < this.terrain.floorAt(a.x, a.z) + 3 && near(a, j, RULES.anomalyTrigger))
+          || this.monsters.some((m) => m.state !== 'dead' && !this.flies(m) && near(a, m, RULES.anomalyTrigger));
         if (!touched) continue;
         a.state = 'firing';
         a.timer = RULES.anomalyFuse;
@@ -699,7 +909,7 @@ export class World {
           p.x = to.x; p.z = to.z;
         };
         pull(this, RULES.radius, 3.4);
-        for (const m of this.monsters) if (m.state !== 'dead') pull(m, 0.5, 5);
+        for (const m of this.monsters) if (m.state !== 'dead' && !this.flies(m)) pull(m, 0.5, 5);
         for (const b of this.bolts) if (near(a, b, RULES.anomalyPull)) { b.vx = b.vz = 0; b.vy = 3; b.x = a.x; b.z = a.z; }
         if (a.timer > 0) continue;
         a.state = 'dormant';
@@ -710,11 +920,14 @@ export class World {
           this.suit.hurt(RULES.anomalyDamage);
           this.events.push({ type: 'hurt' });
         }
-        for (const m of this.monsters) if (near(a, m, 2)) this.damageMonster(m, 200, false);
+        for (const m of this.monsters) if (near(a, m, 2) && !this.flies(m)) this.damageMonster(m, 200, false);
         remove(this.bolts, (b) => near(a, b, 2));
       } else if (a.timer <= 0) a.state = 'armed';
     }
   }
+
+  /** High enough to pass over an anomaly. */
+  private flies(m: Monster): boolean { return m.kind === 'nav' && m.y > this.terrain.floorAt(m.x, m.z) + 3; }
 
   private updateMonsters(dt: number): void {
     const key = `${this.terrain.cellAt(this.x, this.z)}/${this.terrain.doorShut}`;
@@ -724,7 +937,10 @@ export class World {
     }
     for (const m of this.monsters) {
       m.timer += m.state === 'dead' ? dt : -dt;
-      if (m.state === 'dead') continue;
+      if (m.state === 'dead') {
+        if (m.kind === 'nav') m.y = Math.max(this.terrain.floorAt(m.x, m.z), m.y - 10 * m.timer * dt);
+        continue;
+      }
       m.moving = false;
       m.cooldown -= dt;
       const d = this.distance(m);
@@ -733,7 +949,7 @@ export class World {
         continue;
       }
       if (m.kind === 'vodyanoy') { this.swim(m, d, dt); continue; }
-      const eye = m.y + (m.kind === 'khort' ? 1.1 : 2);
+      const eye = m.y + (m.kind === 'khort' ? 1.1 : m.kind === 'volot' ? 2.4 : isBeast(m.kind) ? 0.8 : 2);
       const sees = d < 32 && this.terrain.canSee(m.x, eye, m.z, this.x, this.y + 1.6, this.z);
 
       if (m.state === 'idle') {
@@ -744,6 +960,7 @@ export class World {
         if (m.timer <= 0) m.state = 'chase';
         continue;
       }
+      if (isBeast(m.kind)) { hunt(this, m, d, sees, dt); continue; }
       if (m.kind === 'khort' && this.prowl(m, d, sees, dt)) continue;
       if (m.kind === 'leshy' && this.watches(m)) {
         if (m.state === 'attack') { m.state = 'chase'; m.cooldown = 0.5; }
@@ -915,11 +1132,18 @@ export class World {
       if (p.kind === 'medkit' && this.suit.health >= this.suit.maxHealth - 1) continue;
       if (p.kind === 'iodine' && this.suit.rads < 5) continue;
       if (p.kind === 'power' && this.suit.power > 95) continue;
+      const fills = p.kind in FILLS ? FILLS[p.kind as keyof typeof FILLS] : null, gun = WEAPONS.find((id) => id === p.kind);
+      if (fills && this.arms[fills].reserve >= ARMS[fills].most) continue;
       p.taken = true;
       if (p.kind === 'medkit') this.suit.heal(50);
       if (p.kind === 'iodine') this.suit.decontaminate(45);
       if (p.kind === 'power') this.suit.charge(60);
-      if (p.kind === 'ammo') this.reserve += 24;
+      if (fills) this.arms[fills].reserve = Math.min(ARMS[fills].most, this.arms[fills].reserve + ARMS[fills].box);
+      if (gun) {
+        const mine = this.arms[gun], { magazine, found, most } = ARMS[gun];
+        mine.reserve = Math.min(most, mine.reserve + found);
+        if (!mine.owned) { mine.owned = true; mine.magazine = magazine; this.take(gun); }
+      }
       this.events.push({ type: 'pickup', kind: p.kind });
     }
   }
@@ -955,7 +1179,7 @@ export class World {
 }
 
 const heightOf = (m: Monster, dark: boolean) =>
-  (m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
+  (isBeast(m.kind) ? BODY[m.kind].height : m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
 
 function remove<T>(list: T[], when: (item: T) => boolean): void {
   for (let i = list.length - 1; i >= 0; i--) if (when(list[i])) list.splice(i, 1);

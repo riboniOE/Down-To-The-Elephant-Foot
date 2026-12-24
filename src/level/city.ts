@@ -3,6 +3,9 @@ import { Ground, STREET, rolling, type Bank, type Heights } from './ground';
 import { buildBridge, buildSpan, type Bridge } from './bridge';
 import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
+import type { Beast } from '../sim/beasts';
+import type { WeaponId } from '../sim/weapons';
+import type { Refill } from '../sim/world';
 import { buildInside, type Inside, type InsidePlan } from './rooms';
 import {
   block, circle, distanceTo, inside, middle, nearestOn, pieces, project, square, strip, turning,
@@ -11,7 +14,9 @@ import {
 
 export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
-  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy' | 'khort';
+  | Tree | StreetThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | Beast | ArmKind;
+/** Weapons that lie about, and what they shoot. */
+export type ArmKind = Exclude<WeaponId, 'gvozd'> | Refill;
 /** What grows in the city after ten years without people. */
 export type Tree = 'bare' | 'birch' | 'poplar' | 'pine' | 'bush' | 'dead' | 'snag';
 /** `engine` is a fire engine, `wagon` a goods wagon that stands within reach. */
@@ -108,6 +113,13 @@ export interface LevelSource {
   hagAmbush?: Spot[];
   /** Blind creatures in the flooded corridors, which go after any loud noise. */
   vodyanoys?: Spot[];
+  /** Birds, spitters, imps and the armoured giant; see sim/beasts.ts. The second list joins the ambush. */
+  beasts?: Partial<Record<Beast, Spot[]>>;
+  beastAmbush?: Partial<Record<Beast, Spot[]>>;
+  /** Weapons and ammunition to find, besides nails. */
+  arms?: Partial<Record<ArmKind, Spot[]>>;
+  /** Weapons the player brings along from earlier chapters. */
+  carries?: WeaponId[];
   bank?: Bank;
   bridge?: Bridge;
   ridges?: Spot[][];
@@ -204,7 +216,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   const front: Spot = [(corner[0] + along[0]) / 2, (corner[1] + along[1]) / 2];
   const busy: Spot[] = [source.start.at, source.artefact, front, ...source.anomalies, ...source.monsters,
     ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
-    ...source.notes.map((n) => n.at), ...source.khorts ?? [], ...source.khortAmbush ?? [], ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...(source.vehicles ?? []).map((v) => v.at)];
+    ...source.notes.map((n) => n.at), ...source.khorts ?? [], ...source.khortAmbush ?? [], ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...extras(source).map(([, at]) => at), ...Object.values(source.beastAmbush ?? {}).flat(), ...(source.vehicles ?? []).map((v) => v.at)];
   const rails = (map.rails ?? []) as Spot[][];
   const ring = Array.from({ length: 8 }, (_, i): Spot => {
     const a = (i / 8) * Math.PI * 2;
@@ -438,6 +450,11 @@ function add(level: Level, kind: EntityKind, [x, z]: Spot, size: number, turn: n
   if (r) level.posts.push({ x, z, r: r * size });
 }
 
+/** The creatures and weapons that are listed by kind. */
+export function extras({ beasts, arms }: LevelSource): [Beast | ArmKind, Spot][] {
+  return Object.entries({ ...beasts, ...arms }).flatMap(([kind, list]) => list.map((at): [Beast | ArmKind, Spot] => [kind as Beast | ArmKind, at]));
+}
+
 function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   const { source, posts } = level;
   const put = (kind: EntityKind, list: Spot[]) => { for (const p of list) add(level, kind, p, 1, rnd() * 6.28); };
@@ -454,6 +471,7 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   put('leshy', source.leshies ?? []);
   put('hag', source.hags ?? []);
   put('khort', source.khorts ?? []);
+  for (const [kind, at] of extras(source)) add(level, kind, at, 1, 0);
   for (const { kind, at: [x, z], turn } of source.vehicles ?? []) {
     add(level, kind, [x, z], 1, turn);
     const { long, wide, high } = SIZE[kind], sin = Math.sin(turn) * long / 2, cos = Math.cos(turn) * long / 2;

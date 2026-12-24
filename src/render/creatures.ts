@@ -4,12 +4,12 @@ import type { RGB } from './textures';
 
 /** The shapes of all creatures. They look towards minus z, and all lengths are in metres. */
 
-const SIDES = [[-1, 'L'], [1, 'R']] as const;
+export const SIDES = [[-1, 'L'], [1, 'R']] as const;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const blend = (c: RGB, to: RGB, t: number) => { for (let i = 0; i < 3; i++) c[i] = mix(c[i], to[i], t); };
-const step = (from: number, to: number, x: number) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
+export const blend = (c: RGB, to: RGB, t: number) => { for (let i = 0; i < 3; i++) c[i] = mix(c[i], to[i], t); };
+export const step = (from: number, to: number, x: number) => { const t = Math.max(0, Math.min(1, (x - from) / (to - from))); return t * t * (3 - 2 * t); };
 
-const BONE: RGB = [196, 180, 146], RAW: RGB = [104, 46, 38], GUMS: RGB = [84, 22, 24], BLACK: RGB = [16, 14, 14];
+export const BONE: RGB = [196, 180, 146], RAW: RGB = [104, 46, 38], GUMS: RGB = [84, 22, 24], BLACK: RGB = [16, 14, 14];
 
 const made = { fine: new Map<Maker, Model>(), rough: new Map<Maker, Model>() };
 type Maker = (rough: boolean) => Model;
