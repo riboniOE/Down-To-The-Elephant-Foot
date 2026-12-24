@@ -5,58 +5,116 @@ import { seeded } from '../random';
 export type Ctx = CanvasRenderingContext2D;
 export type RGB = [number, number, number];
 
+/** How many dots a painter's unit gets on each side. Painters think in small pictures, which come out finer than that. */
+const FINE = 4, LARGEST = 1024;
+const units = new WeakMap<Ctx, number>();
+/** Width and height of a picture in the painter's own units. */
+const sizeOf = (g: Ctx): [number, number] => { const k = units.get(g) ?? 1; return [g.canvas.width / k, g.canvas.height / k]; };
+
 export function canvas(w: number, h: number, draw: (g: Ctx, rnd: () => number) => void, seed: number): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d')!, seeded(seed));
+  const c = document.createElement('canvas'), k = Math.max(1, Math.min(FINE, Math.floor(LARGEST / Math.max(w, h))));
+  c.width = w * k; c.height = h * k;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  units.set(g, k);
+  g.scale(k, k);
+  draw(g, seeded(seed));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestMipmapLinearFilter;
   t.anisotropy = 4;
   return t;
 }
 
 /** Fills the whole canvas with blotchy, speckled colour. */
 export function grime(g: Ctx, rnd: () => number, base: RGB, speckle: number, blotches = 14, blotch = 0.12): void {
-  const { width: w, height: h } = g.canvas;
+  const [w, h] = sizeOf(g);
   g.fillStyle = `rgb(${base})`;
   g.fillRect(0, 0, w, h);
   for (let i = 0; i < blotches; i++) {
-    const x = rnd() * w, y = rnd() * h, r = 6 + rnd() * w * 0.25;
-    g.fillStyle = rnd() < 0.6 ? `rgba(0,0,0,${blotch * rnd()})` : `rgba(255,240,200,${blotch * 0.6 * rnd()})`;
+    const x = rnd() * w, y = rnd() * h, r = (6 + rnd() * w * 0.25) * 1.25, dark = rnd() < 0.6, k = dark ? blotch * rnd() : blotch * 0.6 * rnd();
+    const tone = dark ? '0,0,0' : '255,240,200';
     // Drawn again on the other side so the texture tiles.
     for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
-      g.beginPath(); g.arc(x + ox, y + oy, r, 0, 7); g.fill();
+      if (x + ox + r < 0 || x + ox - r > w || y + oy + r < 0 || y + oy - r > h) continue;
+      const soft = g.createRadialGradient(x + ox, y + oy, r * 0.35, x + ox, y + oy, r);
+      soft.addColorStop(0, `rgba(${tone},${k})`); soft.addColorStop(1, `rgba(${tone},0)`);
+      g.fillStyle = soft;
+      g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
     }
   }
-  const img = g.getImageData(0, 0, w, h);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = (rnd() - 0.5) * speckle;
-    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
+  // Grain of two sizes: soft lumps one unit wide, and fine dust on them.
+  const { width, height } = g.canvas, img = g.getImageData(0, 0, width, height), { data } = img, k = width / w;
+  const lumps = Float32Array.from({ length: w * h }, () => rnd() - 0.5);
+  let dust = (rnd() * 4294967296) >>> 0;
+  for (let y = 0, i = 0; y < height; y++) {
+    const v = y / k, y0 = Math.floor(v), fy = v - y0, up = y0 * w, down = ((y0 + 1) % h) * w;
+    for (let x = 0; x < width; x++, i += 4) {
+      const u = x / k, x0 = Math.floor(u), fx = u - x0, x1 = (x0 + 1) % w;
+      const top = lumps[up + x0] * (1 - fx) + lumps[up + x1] * fx, low = lumps[down + x0] * (1 - fx) + lumps[down + x1] * fx;
+      dust = (Math.imul(dust, 1664525) + 1013904223) >>> 0;
+      const n = ((top * (1 - fy) + low * fy) * 1.1 + (dust / 4294967296 - 0.5) * 0.55) * speckle;
+      data[i] += n; data[i + 1] += n; data[i + 2] += n;
+    }
   }
   g.putImageData(img, 0, 0);
 }
 
-export function crack(g: Ctx, rnd: () => number, color: string, length = 26): void {
-  let x = rnd() * g.canvas.width, y = rnd() * g.canvas.height, a = rnd() * 6.28;
-  g.fillStyle = color;
-  for (let i = 0; i < length; i++) {
-    g.fillRect(x | 0, y | 0, 1, 1);
-    a += (rnd() - 0.5) * 1.1;
-    x += Math.cos(a); y += Math.sin(a);
+/** A stain, leaf or pebble with a soft outline, where a rectangle would look like a brick. Big ones fray at the edge. */
+export function speck(g: Ctx, x: number, y: number, w: number, h: number): void {
+  const cx = x + w / 2, cy = y + h / 2, turn = x * 7 + y * 3;
+  g.beginPath();
+  if (w * h < 24) g.ellipse(cx, cy, w * 0.58, h * 0.58, (turn % 0.9) - 0.45, 0, 7);
+  else for (let a = 0; a < 6.28; a += 0.08) {
+    // Whole numbers of waves, so that the outline closes. The place decides their phase.
+    const r = 0.56 + 0.13 * Math.sin(a * 2 + turn) + 0.09 * Math.sin(a * 5 + turn * 1.7) + 0.05 * Math.sin(a * 11 + turn * 2.9) + 0.03 * Math.sin(a * 23 + turn * 4.3);
+    g.lineTo(cx + Math.cos(a) * w * r, cy + Math.sin(a) * h * r);
   }
+  g.fill();
+}
+
+/** Round grains for dust and ash. Without a picture, points are squares. */
+export function grain(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d')!, soft = g.createRadialGradient(16, 16, 3, 16, 16, 16);
+  soft.addColorStop(0, '#fff'); soft.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = soft;
+  g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
+
+export function crack(g: Ctx, rnd: () => number, color: string, length = 26): void {
+  const [w, h] = sizeOf(g);
+  let x = rnd() * w, y = rnd() * h, a = rnd() * 6.28;
+  g.save();
+  g.strokeStyle = color;
+  g.lineCap = 'round';
+  for (let i = 0; i < length; i++) {
+    a += (rnd() - 0.5) * 1.1;
+    const nx = x + Math.cos(a), ny = y + Math.sin(a);
+    // Widest where it began.
+    g.lineWidth = 0.15 + 0.45 * (1 - i / length);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+    x = nx; y = ny;
+  }
+  g.restore();
 }
 
 export function streaks(g: Ctx, rnd: () => number, n: number, color: string): void {
+  const [w, h] = sizeOf(g);
+  g.save();
+  g.globalAlpha = 0.4;
   for (let i = 0; i < n; i++) {
-    const x = rnd() * g.canvas.width | 0, y = rnd() * g.canvas.height * 0.6, len = 8 + rnd() * 40;
-    const s = g.createLinearGradient(0, y, 0, y + len);
-    s.addColorStop(0, color); s.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = s;
-    g.fillRect(x, y, 1 + (rnd() * 2 | 0), len);
+    const x = rnd() * w, y = rnd() * h * 0.6, len = 8 + rnd() * 40, wide = 0.8 + rnd() * 2;
+    // Three on top of each other make a run that fades to the sides.
+    for (const k of [1, 0.6, 0.25]) {
+      const s = g.createLinearGradient(0, y, 0, y + len * (0.6 + k * 0.4));
+      s.addColorStop(0, color); s.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = s;
+      g.beginPath(); g.moveTo(x - wide * k, y); g.lineTo(x + wide * k, y); g.lineTo(x + wide * k * 0.4, y + len); g.lineTo(x - wide * k * 0.4, y + len); g.fill();
+    }
   }
+  g.restore();
 }
 
 /** Four flats wide and five floors high, one floor every three metres. */
@@ -114,7 +172,7 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 0, 2, S);
       g.fillStyle = 'rgba(255,255,255,.09)'; g.fillRect(x + 4, 0, 1, S);
     }
-    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${110 + r() * 40},${55 + r() * 20},25,.6)`; g.fillRect(r() * S, S - r() * r() * S, 1 + r() * 6, 1 + r() * 5); }
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(${110 + r() * 40},${55 + r() * 20},25,.6)`; speck(g, r() * S, S - r() * r() * S, 1 + r() * 6, 1 + r() * 5); }
     streaks(g, r, 14, 'rgba(120,60,25,.6)');
   }],
   glass: [S, S, (g, r) => {
@@ -143,7 +201,7 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     }
     g.fillStyle = 'rgba(40,34,26,.4)';
     for (let y = 0; y < 16; y++) g.fillRect(0, y * 4, S, 1);
-    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(166,158,138,.55)'; g.fillRect(r() * S, r() * S, 6 + r() * 14, 4 + r() * 10); }
+    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(166,158,138,.55)'; speck(g, r() * S, r() * S, 6 + r() * 14, 4 + r() * 10); }
     streaks(g, r, 12, 'rgba(50,40,20,.5)');
   }],
   office: [S * 2, S * 2, (g, r) => {
@@ -181,7 +239,7 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     grime(g, r, [138, 135, 123], 22, 46, 0.15);
     g.fillStyle = 'rgba(24,22,18,.75)';
     g.fillRect(0, 0, S * 2, 1); g.fillRect(0, S, S * 2, 1); g.fillRect(0, 0, 2, S * 2); g.fillRect(S, 0, 1, S * 2);
-    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(94,70,48,.35)'; g.fillRect(r() * 100, r() * 110, 8 + r() * 18, 5 + r() * 12); }
+    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(94,70,48,.35)'; speck(g, r() * 100, r() * 110, 8 + r() * 18, 5 + r() * 12); }
     streaks(g, r, 26, 'rgba(44,34,20,.45)');
     for (let i = 0; i < 6; i++) crack(g, r, 'rgba(25,22,20,.8)', 44);
   }],
@@ -196,7 +254,7 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
     }
     g.fillStyle = 'rgba(26,24,20,.35)'; g.fillRect(0, 0, S * 2, 1);
     streaks(g, r, 60, 'rgba(58,44,26,.38)');
-    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(96,84,62,.35)'; g.fillRect(r() * 110, r() * 110, 4 + r() * 12, 8 + r() * 18); }
+    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(96,84,62,.35)'; speck(g, r() * 110, r() * 110, 4 + r() * 12, 8 + r() * 18); }
   }],
   dark: [S, S, (g, r) => {
     // Shop windows in deep shade, most of them broken.
@@ -210,7 +268,7 @@ const painters: Record<Surface, [number, number, (g: Ctx, rnd: () => number) => 
   }],
   metal: [S / 2, S / 2, (g, r) => {
     grime(g, r, [150, 142, 126], 26, 12, 0.3);
-    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${105 + r() * 40},${52 + r() * 20},24,.6)`; g.fillRect(r() * 32, r() * 32, 1 + r() * 5, 1 + r() * 4); }
+    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${105 + r() * 40},${52 + r() * 20},24,.6)`; speck(g, r() * 32, r() * 32, 1 + r() * 5, 1 + r() * 4); }
     streaks(g, r, 8, 'rgba(110,55,22,.6)');
   }],
   planks: [S, S, (g, r) => {
@@ -276,15 +334,15 @@ const soil: Record<'grass' | 'mud' | 'paving' | 'asphalt', (g: Ctx, rnd: () => n
     grime(g, r, [64, 70, 38], 32, 50, 0.2);
     for (let i = 0; i < 1100; i++) {
       g.fillStyle = `rgba(${85 + r() * 60},${84 + r() * 46},${34 + r() * 25},.55)`;
-      g.fillRect(r() * G, r() * G, 1, 1 + r() * 3);
+      speck(g, r() * G, r() * G, 1, 1 + r() * 3);
     }
     // Leaves of the last ten autumns.
-    for (let i = 0; i < 190; i++) { g.fillStyle = `rgba(${120 + r() * 60},${72 + r() * 40},30,.7)`; g.fillRect(r() * G, r() * G, 1 + r() * 2, 1); }
+    for (let i = 0; i < 190; i++) { g.fillStyle = `rgba(${120 + r() * 60},${72 + r() * 40},30,.7)`; speck(g, r() * G, r() * G, 1 + r() * 2, 1); }
   },
   mud(g, r) {
     grime(g, r, [74, 62, 44], 30, 40, 0.24);
-    for (let i = 0; i < 220; i++) { const n = 60 + r() * 80; g.fillStyle = `rgba(${n},${n * 0.92},${n * 0.78},.7)`; g.fillRect(r() * G, r() * G, 1 + r() * 2, 1 + r() * 2); }
-    for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(92,98,44,.6)'; g.fillRect(r() * G, r() * G, 2, 1); }
+    for (let i = 0; i < 220; i++) { const n = 60 + r() * 80; g.fillStyle = `rgba(${n},${n * 0.92},${n * 0.78},.7)`; speck(g, r() * G, r() * G, 1 + r() * 2, 1 + r() * 2); }
+    for (let i = 0; i < 120; i++) { g.fillStyle = 'rgba(92,98,44,.6)'; speck(g, r() * G, r() * G, 2, 1); }
   },
   paving(g, r) {
     grime(g, r, [136, 131, 118], 20, 30, 0.12);
@@ -302,8 +360,8 @@ const soil: Record<'grass' | 'mud' | 'paving' | 'asphalt', (g: Ctx, rnd: () => n
     grime(g, r, [64, 67, 71], 26, 40, 0.07);
     // Newer patches, and moss that follows the cracks.
     for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(28,28,28,.4)'; g.fillRect(r() * 90, r() * 90, 14 + r() * 26, 10 + r() * 22); }
-    for (let i = 0; i < 9; i++) { crack(g, r, 'rgba(84,96,46,.75)', 60); crack(g, r, 'rgba(14,14,13,.9)', 70); }
-    for (let i = 0; i < 90; i++) { const n = 80 + r() * 60; g.fillStyle = `rgba(${n},${n},${n - 8},.6)`; g.fillRect(r() * G, r() * G, 1, 1); }
+    for (let i = 0; i < 9; i++) { crack(g, r, 'rgba(84,96,46,.75)', 60); crack(g, r, 'rgba(14,14,13,.8)', 45); }
+    for (let i = 0; i < 90; i++) { const n = 80 + r() * 60; g.fillStyle = `rgba(${n},${n},${n - 8},.6)`; speck(g, r() * G, r() * G, 1, 1); }
   },
 };
 
@@ -338,9 +396,10 @@ export function grimeTexture(base: RGB, seed: number, speckle = 34): THREE.Canva
 export function grassBlades(): THREE.CanvasTexture {
   const t = canvas(32, 32, (g, r) => {
     for (let i = 0; i < 30; i++) {
-      g.strokeStyle = `rgb(${105 + r() * 65},${98 + r() * 45},${42 + r() * 30})`;
+      g.fillStyle = `rgb(${105 + r() * 65},${98 + r() * 45},${42 + r() * 30})`;
       const x = 3 + r() * 26;
-      g.beginPath(); g.moveTo(x, 32); g.quadraticCurveTo(x, 18, x + (r() - 0.5) * 14, r() * 18); g.stroke();
+      const tipX = x + (r() - 0.5) * 14, tipY = r() * 18, w = 0.5 + r() * 0.35;
+      g.beginPath(); g.moveTo(x - w, 32); g.quadraticCurveTo(x - w, 18, tipX, tipY); g.quadraticCurveTo(x + w, 18, x + w, 32); g.fill();
     }
   }, 9);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
@@ -365,7 +424,7 @@ export function foliage(kind: 'needles' | 'leaves' | 'column', color: RGB, seed:
       // Gaps between the branches let the sky through.
       if (Math.sin(y * 0.4 + a) > (kind === 'column' ? 0.75 : 0.6)) continue;
       g.fillStyle = tone();
-      g.fillRect(32 + Math.cos(a) * wide * Math.sqrt(r()), y, 1 + r() * 1.6, 1 + r() * 1.6);
+      speck(g, 32 + Math.cos(a) * wide * Math.sqrt(r()), y, 1 + r() * 1.8, 1 + r() * 1.3);
     }
   }, seed);
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;

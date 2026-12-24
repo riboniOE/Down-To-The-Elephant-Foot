@@ -4,25 +4,25 @@ import { glow } from './scenery';
 type P = { x: number; y: number; z: number };
 const COUNT = 260;
 
-/** Sparks, dust and tracers. Everything is a small cube from one shared pool. */
+/** Sparks, dust and tracers. Everything is a small grain from one shared pool. */
 export class Effects {
-  private readonly cubes: THREE.InstancedMesh;
+  private readonly grains: THREE.InstancedMesh;
   private readonly live = Array.from({ length: COUNT }, () => ({
     p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, total: 1, size: 0.05, gravity: 9,
   }));
   private next = 0;
-  private readonly tracer = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 1), glow(0x9fd8ff, 2));
+  private readonly tracer = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 6).rotateX(Math.PI / 2), glow(0x9fd8ff, 2));
   private tracerLife = 0;
   private readonly light = new THREE.PointLight(0xbfdcff, 0, 18);
   private readonly dummy = new THREE.Object3D();
 
   constructor(scene: THREE.Scene) {
-    this.cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), COUNT);
-    this.cubes.frustumCulled = false;
-    for (let i = 0; i < COUNT; i++) this.cubes.setColorAt(i, new THREE.Color(1, 1, 1));
+    this.grains = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.6, 0), new THREE.MeshBasicMaterial(), COUNT);
+    this.grains.frustumCulled = false;
+    for (let i = 0; i < COUNT; i++) this.grains.setColorAt(i, new THREE.Color(1, 1, 1));
     this.tracer.visible = false;
     this.tracer.frustumCulled = false;
-    scene.add(this.cubes, this.tracer, this.light);
+    scene.add(this.grains, this.tracer, this.light);
   }
 
   burst(at: P, count: number, color: number, speed: number, size = 0.05, life = 0.6, gravity = 9, push: P = { x: 0, y: 0, z: 0 }): void {
@@ -34,10 +34,10 @@ export class Effects {
       s.total = s.life = life * (0.5 + Math.random() * 0.5);
       s.size = size * (0.6 + Math.random() * 0.8);
       s.gravity = gravity;
-      this.cubes.setColorAt(this.next, new THREE.Color(color).multiplyScalar(0.7 + Math.random() * 0.5));
+      this.grains.setColorAt(this.next, new THREE.Color(color).multiplyScalar(0.7 + Math.random() * 0.5));
       this.next = (this.next + 1) % COUNT;
     }
-    if (this.cubes.instanceColor) this.cubes.instanceColor.needsUpdate = true;
+    if (this.grains.instanceColor) this.grains.instanceColor.needsUpdate = true;
   }
 
   shot(muzzle: P, to: P): void {
@@ -64,8 +64,8 @@ export class Effects {
         this.dummy.scale.setScalar(s.size * Math.min(1, (s.life / s.total) * 2));
       } else this.dummy.scale.setScalar(0);
       this.dummy.updateMatrix();
-      this.cubes.setMatrixAt(i, this.dummy.matrix);
+      this.grains.setMatrixAt(i, this.dummy.matrix);
     });
-    this.cubes.instanceMatrix.needsUpdate = true;
+    this.grains.instanceMatrix.needsUpdate = true;
   }
 }

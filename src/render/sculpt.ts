@@ -263,6 +263,12 @@ export class Sculpt {
 
 export interface Model { geometry: THREE.BufferGeometry; names: string[]; bones: { parent: number; at: P3 }[] }
 
+/** Smooth noise for shaders. */
+export const NOISE = `float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float soft3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+
 /** Hair, pores and bark are drawn by the graphics card, so they stay fine from close by and cost no memory. */
 function living(tint: number, grain: number, depth: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: tint, vertexColors: true, side: THREE.DoubleSide });
@@ -275,10 +281,7 @@ function living(tint: number, grain: number, depth: number): THREE.MeshStandardM
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vRest; varying vec4 vCoat; uniform float grain, depth;
-float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float soft3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
+${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec3 q = (vRest - vCoat.xyz * dot(vRest, vCoat.xyz) * 0.82 * (1.0 - vCoat.w)) * grain;
 // Too fine to see from far away, where it would only flicker.

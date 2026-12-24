@@ -6,7 +6,7 @@ import { seeded } from '../random';
 import type { CityView } from './cityMesh';
 import { insideTexture, type InsideSurface } from './insideTextures';
 import { MAT, box, freeze, glow, rod, v, type Scenery } from './scenery';
-import { signTexture } from './textures';
+import { grain, signTexture } from './textures';
 
 type P3 = [number, number, number];
 /** Shared by everything that is lit by lamps: 1 in the night of the accident, 0 ten years later, and the flicker of old tubes. */
@@ -593,7 +593,7 @@ export function buildInsideScenery(level: Level, scene: THREE.Scene, floor: (x: 
   const COUNT = 300, SPAN = 16, seeds = new Float32Array(COUNT * 3).map(() => rnd() * SPAN);
   const geometry = new THREE.BufferGeometry(), dust = new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3);
   geometry.setAttribute('position', dust);
-  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0x8a8474, size: 0.03, transparent: true, opacity: 0.55 }));
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0x8a8474, map: grain(), size: 0.039, transparent: true, depthWrite: false, opacity: 0.55 }));
   points.frustumCulled = false;
   scene.add(points);
   let flash = 0, last = 0;

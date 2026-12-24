@@ -40,8 +40,11 @@ export class Game {
   onEnd: (won: boolean) => void = () => {};
 
   /** Played with thumbs, probably on a phone. */
-  touch = false;
+  get touch(): boolean { return this.thumbs; }
+  set touch(on: boolean) { if (on !== this.thumbs) { this.thumbs = on; this.resize(); } }
+  private thumbs = false;
   private slow = 0;
+  private weak = false;
 
   private readonly renderer: THREE.WebGLRenderer;
   private readonly post: Post;
@@ -86,6 +89,7 @@ export class Game {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.autoClear = false;
     this.post = new Post(this.renderer);
+    this.weapon.reflect(this.renderer);
     this.input = new Input(canvas);
     this.hud.onLine = () => this.sound.radio();
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
@@ -216,7 +220,9 @@ export class Game {
   private resize(): void {
     const { clientWidth, clientHeight } = this.renderer.domElement;
     if (!clientWidth || !clientHeight) return;
-    this.post.resize(clientWidth, clientHeight);
+    // A phone has so many dots that twice the usual number looks sharp.
+    const dots = Math.min(2, devicePixelRatio || 1);
+    this.post.resize(clientWidth * dots, clientHeight * dots, !this.touch && !this.weak);
     for (const c of [this.camera, this.weapon.camera]) {
       c.aspect = clientWidth / clientHeight;
       c.updateProjectionMatrix();
@@ -259,14 +265,15 @@ export class Game {
     if (y < 9.5 && y > 1) this.sound.drip();
   }
 
-  /** Draws a phone's picture with fewer lines when it cannot keep up. */
+  /** Draws the picture with fewer lines when the graphics card cannot keep up. */
   private keepUp(dt: number): void {
-    if (!this.touch || this.post.lines <= 240) return;
     // Rises on slow frames and falls on quick ones, so that single hitches do not count.
     this.slow = Math.max(0, this.slow + (dt > 0.03 ? dt : -dt));
-    if (this.slow < 2) return;
+    if (this.slow < 1.2) return;
     this.slow = 0;
-    this.post.lines -= 70;
+    // Smooth edges go first, then the sharpness.
+    if (!this.touch && !this.weak) this.weak = true;
+    else if (!this.post.coarser()) return;
     this.resize();
   }
 

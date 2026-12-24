@@ -4,7 +4,7 @@ import { CAROUSEL, SWINGS, type Entity, type Level } from '../level/city';
 import { seeded } from '../random';
 import type { PickupKind } from '../sim/world';
 import { buildPlant } from './plant';
-import { crestTexture, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
+import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
 /** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
 const HORIZON = 640;
@@ -661,7 +661,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const ashGeometry = new THREE.BufferGeometry();
   const ashAttribute = new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3);
   ashGeometry.setAttribute('position', ashAttribute);
-  const points = new THREE.Points(ashGeometry, new THREE.PointsMaterial({ color: 0xb8ac90, size: 0.05, transparent: true, opacity: 0.7 }));
+  const points = new THREE.Points(ashGeometry, new THREE.PointsMaterial({ color: 0xb8ac90, map: grain(), size: 0.065, transparent: true, depthWrite: false, opacity: 0.7 }));
   points.frustumCulled = false;
   scene.add(points);
 
