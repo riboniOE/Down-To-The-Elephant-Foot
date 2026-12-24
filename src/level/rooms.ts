@@ -21,6 +21,8 @@ export interface Room {
   water?: number; flood?: number;
   /** The ceiling has a hole in it and is drawn by hand. */
   open?: boolean;
+  /** Not a room at all but a place in the open, with railings in place of walls and nothing above. */
+  air?: boolean;
 }
 
 /**
@@ -169,11 +171,18 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
       if (next === room) continue;
       const a: Spot = nx ? [ex, mz - 1] : [mx - 1, ez], b: Spot = nx ? [ex, mz + 1] : [mx + 1, ez], n: Spot = [nx, nz];
       const y = floorOf(room, ex, ez), low = Math.min(floorOf(room, ...a), floorOf(room, ...b));
-      if (!next) { add({ a, b, n, y0: low, y1: room.top, room }); continue; }
+      if (!next && !room.air) { add({ a, b, n, y0: low, y1: room.top, room }); continue; }
+      if (!next) {
+        const c0: Spot = [a[0] + nx * 0.1, a[1] + nz * 0.1], c1: Spot = [b[0] + nx * 0.1, b[1] + nz * 0.1];
+        rail(c0, c1, y);
+        // Nobody jumps over it either.
+        prisms.push({ ...block(strip([a[0] - nx * 0.3, a[1] - nz * 0.3], [b[0] - nx * 0.3, b[1] - nz * 0.3], 0.8), 0, 7, 'concrete', [1, 1, 1], y), open: true, unseen: true });
+        continue;
+      }
       const other = floorOf(next, ex, ez);
       if (other > y + 0.05) add({ a, b, n, y0: low, y1: Math.min(room.top, Math.max(floorOf(next, ...a), floorOf(next, ...b))), room });
       if (other < y - 0.7) rail([a[0] + nx * 0.1, a[1] + nz * 0.1], [b[0] + nx * 0.1, b[1] + nz * 0.1], y);
-      if (next.top < room.top - 0.05) add({ a, b, n, y0: next.top, y1: room.top, room });
+      if (next.top < room.top - 0.05 && !room.air) add({ a, b, n, y0: next.top, y1: room.top, room });
     }
   }
   for (const { a, b, n, y0, y1, room } of faces) {
@@ -184,7 +193,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   }
   for (const r of rooms) {
     const [x0, z0, x1, z1] = r.at;
-    if (!r.open) solid([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], r.top, r.top + 0.5, r.y);
+    if (!r.open && !r.air) solid([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], r.top, r.top + 0.5, r.y);
   }
 
   const posts: Level['posts'] = [];

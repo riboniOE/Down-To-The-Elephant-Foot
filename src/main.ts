@@ -1,10 +1,10 @@
 import { fillScreen, watchScreen } from './fullscreen';
-import { CHAPTERS, remembered } from './chapters';
+import { CHAPTERS, after, remembered } from './chapters';
 import { Game } from './game';
 import { Touch } from './touch';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const menu = $('menu'), play = $<HTMLButtonElement>('play'), over = $<HTMLButtonElement>('over');
+const menu = $('menu'), play = $<HTMLButtonElement>('play'), over = $<HTMLButtonElement>('over'), other = $<HTMLButtonElement>('other');
 /** The published game goes through the chapters in order. Only the test version and `npm run dev` offer a list of them. */
 const LIST = import.meta.env.MODE !== 'production';
 const sensitivity = $<HTMLInputElement>('sensitivity'), calm = $<HTMLInputElement>('calm');
@@ -32,6 +32,8 @@ const upright = matchMedia('(orientation: portrait)');
 let playing = false;
 /** Set when the run is over: where the next one begins. */
 let next: 'opening' | 'start' | 'checkpoint' | 'chapter' | null = null;
+/** The chapter that comes next, which depends on what the player did. */
+let onward = -1;
 
 function showChapters(): void {
   [...$('chapters').children].slice(0, CHAPTERS.length).forEach((b, i) => b.setAttribute('aria-pressed', String(i === current)));
@@ -85,12 +87,13 @@ function openMenu(subtitle: string, message: string, button: string): void {
   $('message').textContent = message;
   play.textContent = button;
   offerOver();
+  other.hidden = true;
   menu.hidden = false;
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
 function resume(): void {
-  if (next === 'chapter') { choose(current + 1); return; }
+  if (next === 'chapter') { choose(onward); return; }
   if (next) { game.restart(next === 'checkpoint', next === 'opening'); next = null; }
   menu.hidden = true;
   game.sound.start();
@@ -116,11 +119,13 @@ let hurry: (() => void) | null = null;
 
 /** From one chapter straight into the next: black, a few lines to read, and on with the same weapons. */
 async function pass(): Promise<void> {
-  const from = CHAPTERS[current], to = CHAPTERS[current + 1], box = $('passage'), { arms } = game.world, locked = Boolean(document.pointerLockElement);
+  const from = CHAPTERS[current], to = CHAPTERS[onward], box = $('passage'), { arms } = game.world, locked = Boolean(document.pointerLockElement);
   const read = new Promise<void>((done) => { hurry = done; });
   await seconds(0.7);
   $('passageDone').textContent = `End of ${from.title}`;
-  $('passageText').textContent = from.story.ending;
+  const done = (game.world.ending && from.story.endings?.[game.world.ending]) || from.story.ending;
+  const text = to.source.act && !from.leads ? `${done}\n\n${to.story.opening}` : done;
+  $('passageText').textContent = text;
   $('passageCount').textContent = tally();
   $('passageNext').textContent = 'Loading';
   box.hidden = false;
@@ -129,12 +134,12 @@ async function pass(): Promise<void> {
   // The land is built once the screen is black, because the picture stands still meanwhile.
   await seconds(1);
   game.hud.show(false);
-  current++;
+  current = onward;
   store.set('place', to.id);
   game.open(to, arms);
   offer();
   $('passageNext').textContent = `${touch.active ? 'Tap' : 'Enter'} to go on: ${to.title}`;
-  await Promise.race([read, seconds(Math.max(5, from.story.ending.split(' ').length / 2.8))]);
+  await Promise.race([read, seconds(Math.max(5, text.split(' ').length / 2.8))]);
   hurry = null;
   next = null;
   // Whoever has looked away in the meantime finds the chapter waiting.
@@ -159,7 +164,8 @@ function tally(): string {
 }
 
 game.onEnd = (won) => {
-  const more = current + 1 < CHAPTERS.length, { title, story, opening, flows } = CHAPTERS[current];
+  onward = after(current, game.world.ending);
+  const more = onward >= 0, { title, story, opening, flows, last } = CHAPTERS[current];
   next = won ? (more ? 'chapter' : opening ? 'opening' : 'start') : game.world.saved ? 'checkpoint' : 'start';
   playing = false;
   touch.release();
@@ -168,11 +174,31 @@ game.onEnd = (won) => {
   const w = game.world;
   setTimeout(() => {
     game.hud.show(false);
-    if (won) openMenu(`End of ${title}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} ${tally()}`, more ? 'Go on to the next chapter' : 'Play again');
+    if (won && last) {
+      game.hud.curtain();
+      openMenu('The end', `${story.ending} ${tally()}`, 'Play this chapter again');
+      other.hidden = false;
+    } else if (won) openMenu(`End of ${title}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} ${tally()}`, more ? 'Go on to the next chapter' : 'Play again');
     else openMenu('You stay in the Zone', w.lateBy && story.late ? story.late : w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
   }, won ? 900 : 2200);
 };
 
+/** Back to the room of the Foot, for those who want to see what the other choice does. */
+other.addEventListener('click', () => {
+  if (play.disabled) return;
+  current = CHAPTERS.findIndex((c) => c.leads);
+  store.set('place', CHAPTERS[current].id);
+  offer();
+  play.disabled = other.disabled = true;
+  play.textContent = 'Loading';
+  setTimeout(() => {
+    game.open(CHAPTERS[current]);
+    game.toFoot();
+    play.disabled = other.disabled = false;
+    next = null;
+    resume();
+  }, 60);
+});
 play.addEventListener('click', resume);
 over.addEventListener('click', () => { if (over.dataset.sure === 'true') choose(0); else if (!play.disabled) offerOver(true); });
 $('pause').addEventListener('click', pause);

@@ -1,5 +1,6 @@
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
+import type { Film } from './sim/act';
 import type { World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
 
@@ -68,7 +69,40 @@ export class Hud {
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
   hit(): void { this.hitTime = 0.12; }
 
-  reset(): void { this.lines.length = 0; this.current = null; this.toastTime = 0; }
+  reset(): void { this.lines.length = 0; this.current = null; this.toastTime = 0; this.film(null, 0); }
+
+  /** Colours and words over the whole picture. `tint` is the light that comes from behind. */
+  film(f: Film | null, tint: number): void {
+    const box = $('film'), [gold, white, black] = box.children as unknown as HTMLElement[];
+    gold.style.opacity = String(Math.max(tint, f?.gold ?? 0));
+    white.style.opacity = String(f?.white ?? 0);
+    black.style.opacity = String(f?.black ?? 0);
+    box.classList.toggle('white', (f?.white ?? 0) > 0.5);
+    for (const [id, text] of [['filmText', f?.text ?? ''], ['filmBig', f?.big ?? '']]) { const p = $(id); if (text) p.textContent = text; p.classList.toggle('on', !!text); }
+    document.body.classList.toggle('filming', !!f);
+  }
+  /** Black, behind the menu at the very end. */
+  curtain(): void { this.film({ time: 0, white: 0, gold: 0, black: 1, text: '', big: '' }, 0); }
+
+  /** Abilities in place of weapons. They use the same three buttons. */
+  private abilities({ act }: World): void {
+    const { body } = document, powers = act?.powers ?? [];
+    body.classList.toggle('acting', !!act);
+    body.classList.toggle('bare', !!act && !powers.length);
+    $('powers').hidden = !powers.length;
+    for (const [key, name] of [['fire', 'Fire'], ['bolt', 'Bolt'], ['reload', 'Reload']]) {
+      const p = powers.find((o) => o.key === key), b = $(key), text = p?.name ?? name;
+      if (b.textContent !== text) b.textContent = text;
+      b.classList.toggle('on', !!p?.on);
+      if (p) b.style.setProperty('--k', p.ready.toFixed(2));
+    }
+    powers.forEach((p, i) => {
+      const row = ($('powers').children[i] ?? $('powers').appendChild(document.createElement('div'))) as HTMLElement, text = `${{ fire: 'Click', bolt: 'Q', reload: 'R' }[p.key]}  ${p.name}`;
+      if (row.textContent !== text) row.textContent = text;
+      row.className = p.on ? 'on' : p.ready >= 1 ? 'ready' : '';
+      row.style.setProperty('--k', p.ready.toFixed(2));
+    });
+  }
 
   update(w: World, dt: number): void {
     const bar = (id: string, value: number, low: boolean) => {
@@ -96,7 +130,7 @@ export class Hud {
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;
     $('objective').textContent = this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
-    const prompt = w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable ? PROMPTS[w.usable] : '';
+    const prompt = w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' || w.usable === 'keep' ? this.story.choice![w.usable] : w.usable === 'act' ? w.act!.prompt : w.usable ? PROMPTS[w.usable] : '';
     $('prompt').textContent = prompt && `E  ${prompt}`;
     $('use').textContent = prompt;
     $('use').hidden = !prompt;
@@ -146,6 +180,14 @@ export class Hud {
         alarm.lastElementChild!.textContent = 'Run to the factory gate';
       }
     }
+    this.abilities(w);
+    if (w.act) {
+      const { sign } = w.act;
+      alarm.classList.toggle('on', !!sign);
+      alarm.classList.toggle('burning', !!sign?.hot);
+      alarm.classList.toggle('safe', !!sign && !sign.hot);
+      if (sign) { alarm.firstElementChild!.textContent = sign.time; alarm.lastElementChild!.textContent = sign.text; }
+    } else if (!night && !w.escape) alarm.classList.remove('on');
     this.toastTime -= dt;
     $('toast').classList.toggle('on', this.toastTime > 0);
     this.hitTime -= dt;

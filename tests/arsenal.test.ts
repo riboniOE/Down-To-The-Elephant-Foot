@@ -38,6 +38,8 @@ const look = (w: World, m: Monster, up: number) => {
 describe('places', () => {
   it('puts every new creature and weapon where it can be reached', () => {
     levels.forEach((level, i) => {
+      // The last chapters bring their own.
+      if (level.source.act) return;
       const w = new World(level, () => 0.5), { source } = level;
       w.terrain.doorShut = false;
       const dist = w.terrain.distancesTo(...(source.inside ? source.start.at : [w.x, w.z] as [number, number]));

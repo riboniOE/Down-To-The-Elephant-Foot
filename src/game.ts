@@ -12,6 +12,8 @@ import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/insi
 import { AlarmView } from './render/alarm';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
+import { viewOf, type ActView } from './render/finale';
+import { Guard } from './render/guard';
 import { Intro, type Opening } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
@@ -33,7 +35,7 @@ const PICKED = {
   kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower',
 };
 
-type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort;
+type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort | Guard;
 
 /** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
 const SEEN = 130;
@@ -109,6 +111,8 @@ export class Game {
   private shift: Shift | null = null;
   private guide: Guide | null = null;
   private alarm: AlarmView | null = null;
+  /** Pictures of the last chapters. */
+  private view: ActView | null = null;
   /** How far the light has turned yellow on the way out, 0 to 1. */
   private yellow = 0;
   /** How far the player bends down under a barrier, in metres. */
@@ -201,6 +205,9 @@ export class Game {
     this.yellow = w.sealed ? 1 : 0;
     this.sound.alarm(0);
     this.effects = new Effects(scene);
+    this.view = w.act ? viewOf({ scene, world: w, effects: this.effects, sky: this.sky, sun, city: this.city.root }) : null;
+    if (w.act) { this.dark = w.act.dark; this.city.night!(this.dark); this.city.root.visible = true; }
+    this.sound.silence(false);
     this.headlamp = new THREE.SpotLight(0xffe2b8, 34, 34, 0.6, 0.7, 1.4);
     scene.add(this.headlamp, this.headlamp.target);
 
@@ -221,7 +228,7 @@ export class Game {
       scene.add(this.lid);
     }
     // The lid is what opens there, and there is no door.
-    this.door.visible = !this.level.source.drain;
+    this.door.visible = !this.level.source.drain && !w.act;
     this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
     scene.add(this.door, this.artefact, this.artefactLight);
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
@@ -252,7 +259,7 @@ export class Game {
   private creature({ id, kind }: World['monsters'][number]): Creature {
     let view = this.creatures.get(id);
     if (!view) {
-      view = isBeast(kind) ? beastActor(kind) : kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
+      view = isBeast(kind) ? beastActor(kind) : kind === 'guard' ? new Guard() : kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
       this.creatures.set(id, view);
       this.scene.add(view.root);
     }
@@ -305,16 +312,32 @@ export class Game {
         if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start');
         if (beat.lines[0].who === 'LOUDSPEAKER') this.announce();
       }
-      for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
+      if (!w.act) for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
-      this.sound.update(w, w.dose, w.interference);
+      if (this.view) { this.hud.film(w.act!.film, this.view.tint); this.lookDown(dt); }
+      if (w.act?.film && w.act.film.white > 0.6) this.sound.silence(true);
+      this.sound.update(w, w.dose, Math.max(w.interference, this.view?.noise ?? 0));
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : 0);
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
       if (this.level.inside) this.indoors(dt);
     }
     this.draw(dt);
+  }
+
+  /** Some things draw the eye to them. */
+  private lookDown(dt: number): void {
+    const to = this.view!.gaze;
+    if (typeof to === 'number') this.input.pitch += (to - this.input.pitch) * Math.min(1, dt * 1.8);
+  }
+
+  /** Puts the player in front of the last room under the reactor, with the stones and everything said before. */
+  toFoot(): void {
+    const [x, z] = this.level.inside!.plan.deeper[3], w = this.world;
+    w.skipTo(x, z - 4, w.last + 5);
+    this.restart(true);
+    for (const beat of this.chapter.story.beats) if (beat.when(this.world)) this.played.add(beat.id);
   }
 
   /** The horns nearest to the player speak, all at once and not quite together. */
@@ -531,6 +554,9 @@ export class Game {
         this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
         break;
       }
+      case 'say': this.hud.say(e.lines, true); break;
+      case 'cue': s.act(e.name, e.at); this.shake = Math.max(this.shake, Math.min(2.4, this.view!.cue(e.name, e.at))); break;
+      case 'tracer': s.impact(e.from); fx.shot(e.from, [e.to]); break;
       case 'talk': {
         const ghost = this.level.inside!.plan.ghosts[e.index], { hint, to } = (w.artefact.taken && ghost.after) || ghost, text = e.asked ? hint : ghost.hail, [x, z] = ghost.at;
         s.murmur({ x, z });
@@ -544,7 +570,7 @@ export class Game {
       case 'checkpoint': this.hud.toast('Checkpoint reached'); break;
       case 'doorLocked': s.denied(); this.hud.toast(this.chapter.story.doorLocked); break;
       case 'doorOpen': if (this.level.source.drain) s.lid(RULES.lid, w.door); else if (!this.level.inside?.plan.out) s.door(w.door); break;
-      case 'dead': case 'won': s.end(e.type === 'won'); this.onEnd(e.type === 'won'); break;
+      case 'dead': case 'won': s.end(e.type === 'won' && this.level.source.act !== 'end'); this.onEnd(e.type === 'won'); break;
     }
   }
 
@@ -611,7 +637,13 @@ export class Game {
 
   /** Turns the day into the night of the accident, and back. */
   private nightfall(dt: number): void {
-    const w = this.world, { night } = w;
+    const w = this.world, { night, act } = w;
+    if (act) {
+      this.dark += (act.dark - this.dark) * Math.min(1, dt * 2.6);
+      this.scenery.dark = this.dark;
+      this.city.night!(this.dark);
+      return;
+    }
     if (!night) return;
     // The night shows through before it comes.
     const hint = night.phase === 'siren' && !this.calm ? 0.16 * (1 - Math.cos(this.time * 4)) * (1 - night.timer / this.level.source.night!.siren) : 0;
@@ -675,7 +707,7 @@ export class Game {
     if (w.status === 'won' && this.chapter.flows) this.leaving = Math.min(1.4, this.leaving + dt);
     const gone = this.leaving ** 2 * (this.level.source.drain ? -0.6 : 0.8), over = this.leaving / 1.4;
     // Behind the factory gate there is nothing to climb into; the picture only goes black.
-    const [ex, ez] = w.escape ? [w.x, w.z] : [w.exit.x, w.exit.z], sinks = w.escape ? 0 : gone;
+    const [ex, ez] = w.escape || w.ending ? [w.x, w.z] : [w.exit.x, w.exit.z], sinks = w.escape || w.ending ? 0 : gone;
     this.ducked += (this.stoop() - this.ducked) * Math.min(1, dt * 9);
     if (!flying) cam.position.set(w.x + (ex - w.x) * over, w.y + RULES.eye - this.ducked - deadMix.value * 1.4 + sinks, w.z + (ez - w.z) * over);
     if (!flying) cam.rotation.set(
@@ -691,7 +723,7 @@ export class Game {
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
     // So close to the lid of a manhole the full beam would only show a white disc.
     const near = flying && this.lid ? 0.16 + 0.84 * (flying.lid ?? 1) : 1;
-    this.headlamp.intensity = w.suit.powered && (!flying || flying.suitOn) ? 34 * flicker * near : 0;
+    this.headlamp.intensity = w.suit.powered && !this.view?.unlit && (!flying || flying.suitOn) ? 34 * flicker * near : 0;
 
     // Another floor of the plant is never in sight.
     const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
@@ -701,7 +733,7 @@ export class Game {
       : !!houses && p.y !== undefined && Math.abs(p.y - w.y) > 6 && houses.some((h) => within(h, ...h.local(p.x, p.z))));
     for (const m of w.monsters) {
       const view = this.creature(m);
-      view.update(m, dt, t, w.dark);
+      view.update(m, dt, t, w.dark || !!w.act);
       // The opening brings its own creatures.
       if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
       else if (m.state !== 'dead') view.root.visible = true;
@@ -757,6 +789,7 @@ export class Game {
 
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
+    this.view?.update(dt, t, cam);
     this.weapon.update(w, dt, !!this.level.inside || w.terrain.inStairwell(w.x, w.z));
     const { x, z } = flying ? flying.focus : w;
     this.grass?.update(x, z);
@@ -766,13 +799,14 @@ export class Game {
 
     const u = this.post.uniforms;
     u.time.value = t % 1000;
-    const noise = flying ? flying.noise : w.interference;
+    const noise = flying ? flying.noise : Math.max(w.interference, this.view?.noise ?? 0);
     u.noise.value = this.calm ? noise * 0.2 : noise;
     u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
+    this.view?.before?.(this.renderer, cam);
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.clear();
     this.renderer.render(this.scene, cam);
-    if (!dead && !this.leaving && (!flying || flying.suitOn)) {
+    if (!dead && !this.leaving && !w.act && (!flying || flying.suitOn)) {
       this.renderer.clearDepth();
       this.renderer.render(this.weapon.scene, this.weapon.camera);
     }

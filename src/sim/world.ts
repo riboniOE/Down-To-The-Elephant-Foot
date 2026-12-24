@@ -1,4 +1,7 @@
 import type { Level } from '../level/city';
+import type { Line } from '../story';
+import type { Act } from './act';
+import { actOf } from './acts';
 import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
@@ -53,6 +56,10 @@ export type GameEvent =
   | { type: 'sight'; id: string }
   /** The shaft is blocked; the switch box has current; the count to the cloud begins. */
   | { type: 'sealed' | 'box' | 'count' }
+  /** From the acts of the last chapters: words, a sound or a sight by its name, and somebody else's shot. */
+  | { type: 'say'; lines: Line[] }
+  | { type: 'cue'; name: string; at?: Point }
+  | { type: 'tracer'; from: Point; to: Point }
   /** One of the night shift speaks, for the first time or because the player asked. */
   | { type: 'talk'; index: number; asked: boolean };
 
@@ -69,8 +76,9 @@ export interface Monster {
    * A hag is a heap of ash by day, and gets up in the returning night.
    * A khort is a wild dog. It hunts in a pack, circles, and leaps.
    * A vodyanoy lies blind under the water and swims to whatever is loud.
+   * A guard is no creature: a person of today, in a white suit.
    */
-  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | Beast;
+  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'guard' | Beast;
   /** A shy one watches from afar and runs from the player. A calm one has something else on its mind. */
   mood?: 'shy' | 'calm';
   /** The place a nav dives at. */
@@ -84,6 +92,8 @@ export interface Monster {
   timer: number;
   cooldown: number;
   moving: boolean;
+  /** What a guard still carries, and for how long the lamp stays out. */
+  gear?: { lamp: boolean; radio: boolean; out?: number };
 }
 
 export interface Anomaly { x: number; z: number; y: number; state: 'armed' | 'firing' | 'dormant'; timer: number }
@@ -207,7 +217,9 @@ export class World {
   /** From the moment the switch box of the factory gets its current. */
   escape: Escape | null = null;
   /** What was faster than the player. */
-  lateBy: 'cloud' | null = null;
+  lateBy: 'cloud' | 'charge' | 'light' | null = null;
+  /** The rules of a last chapter, where the usual ones end. */
+  readonly act: Act | null;
 
   x = 0; z = 0; y = 0;
   yaw = 0; pitch = 0;
@@ -283,6 +295,8 @@ export class World {
         this.pickups.push({ kind: kind as PickupKind, x, z, y, taken: false });
       }
     }
+    this.act = level.source.act ? actOf(level.source.act, this) : null;
+    this.act?.begin(0);
   }
 
   /** Rounds in the weapon in hand, and in the pouches for it. */
@@ -320,6 +334,14 @@ export class World {
     this.events.push({ type: 'checkpoint' });
   }
 
+  /** Makes a checkpoint of a place far inside, for those who have been there before. */
+  skipTo(x: number, z: number, reached: number): void {
+    Object.assign(this, { x, z, reached });
+    this.y = this.terrain.floorAt(x, z);
+    this.artefact.taken = true;
+    this.save();
+  }
+
   /** Puts a fresh world in the state of an earlier checkpoint. */
   load(saved: Saved): void {
     const { health, power, rads, ...rest } = structuredClone(saved);
@@ -342,6 +364,7 @@ export class World {
     // Give the player a moment before anything is close enough to strike.
     this.monsters = this.monsters.filter((m) => m.state === 'dead' || m.mood === 'calm' || this.distance(m) > 12);
     this.saved = saved;
+    this.act?.begin(this.reached);
   }
 
   private openLid(): void {
@@ -385,6 +408,7 @@ export class World {
   }
 
   private checkpoints(): void {
+    if (this.act) { if (this.act.stage > this.reached) { this.reached = this.act.stage; this.save(); } return; }
     if (this.beacons.length) this.explore();
     const { last } = this, here = this.beacons.length && !(this.level.inside && this.artefact.taken) ? this.tuned + this.visited.length : this.level.source.stage(this.x, this.z);
     const done = this.artefact.taken ? Math.max(last, here) + (this.sealed ? 1 + this.visited.filter((n) => n >= 200).length : 0) : here;
@@ -399,6 +423,7 @@ export class World {
 
   /** Where the story wants the player to go next. */
   get goal(): { x: number; z: number; y?: number } {
+    if (this.act) return this.act.goal;
     if (this.sealed) return this.refuge;
     if (!this.artefact.taken) {
       const post = this.beacons.find((b) => !b.on);
@@ -468,7 +493,7 @@ export class World {
 
   /** Whether one of the night shift walks ahead. It steps aside in a fight. */
   get led(): boolean {
-    return this.status === 'playing' && !this.ride && !this.fighting;
+    return this.status === 'playing' && !this.ride && !this.fighting && !this.act;
   }
 
   private get fighting(): boolean {
@@ -522,9 +547,10 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | 'out' | 'box' | null {
-    if (this.ride) return null;
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'keep' | 'talk' | 'beacon' | 'out' | 'box' | 'act' | null {
+    if (this.ride || this.act?.film) return null;
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
+    if (this.act) return this.act.prompt ? 'act' : this.ladder ? 'climb' : this.notes.some((n) => !n.read && near(n)) ? 'note' : null;
     if (this.sealed && !this.escape) { const [x, z] = this.level.source.escape!.box.at; if (this.distance({ x, z }) < 2.6) return 'box'; }
     if (!this.artefact.taken && !this.hidden && this.distance(this.artefact) < 2.2) return 'artefact';
     if (this.beacons.some((b) => !b.on && near(b))) return 'beacon';
@@ -532,7 +558,7 @@ export class World {
     const plan = this.level.inside?.plan;
     if (plan) {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
-      if (plan.links.some((l) => l.kind === 'climb' && at(l.at, l.r))) return 'climb';
+      if (this.ladder) return 'climb';
       if (plan.finale && at(plan.finale.give, 1.9)) return 'give';
       if (plan.finale && at(plan.finale.keep, 2.8)) return 'keep';
       if (plan.out && this.door.opening && at(plan.out, 1.9)) return 'out';
@@ -541,6 +567,8 @@ export class World {
     if (this.asked >= 0) return 'talk';
     return null;
   }
+
+  private get ladder(): Link | undefined { return this.level.inside?.plan.links.find((l) => l.kind === 'climb' && this.distance({ x: l.at[0], z: l.at[1] }) < l.r); }
 
   /** The one of the night shift that stands near enough to be asked, or -1. */
   private get asked(): number { return this.nearest(RULES.ask); }
@@ -609,6 +637,13 @@ export class World {
     this.yaw = c.yaw;
     this.pitch = c.pitch;
     if (this.ride) { this.travel(dt); this.updateSuit(dt); return; }
+    if (this.act?.film) {
+      this.speed = 0;
+      this.act.update(dt, c);
+      this.updateMonsters(dt);
+      if (this.left) { this.status = 'won'; this.events.push({ type: 'won' }); }
+      return;
+    }
     const { x, z } = this;
     this.movePlayer(dt, c);
     this.drift = { x: (this.x - x) / dt, z: (this.z - z) / dt };
@@ -616,7 +651,7 @@ export class World {
     if (this.ride) return;
     this.updateNight(dt);
     if (c.use) this.use();
-    this.updateWeapon(dt, c);
+    if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);
     this.updateBolts(dt);
     this.updateJars(dt);
     this.updateAnomalies(dt);
@@ -649,7 +684,7 @@ export class World {
     const length = Math.max(1, Math.hypot(c.forward, c.strafe));
     const f = c.forward / length, s = c.strafe / length;
     this.sprinting = c.sprint && f > 0 && this.suit.powered;
-    const speed = (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk) * (this.depth > RULES.deep ? RULES.wade : 1);
+    const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
@@ -685,6 +720,15 @@ export class World {
       if (!had.owned) continue;
       Object.assign(mine, { owned: true, magazine: mine.owned ? Math.max(mine.magazine, had.magazine) : had.magazine, reserve: Math.max(mine.reserve, had.reserve) });
     }
+  }
+
+  /** Thrown into the air by the player's own legs, `up` metres per second. */
+  spring(up: number): void {
+    if (this.airborne) return;
+    if (!this.perched) this.floor = this.terrain.floorAt(this.x, this.z, this.y);
+    this.airborne = true;
+    this.drop = -up;
+    this.events.push({ type: 'jump' });
   }
 
   private leap(dt: number, wanted: boolean): void {
@@ -825,7 +869,8 @@ export class World {
 
   private use(): void {
     const target = this.usable;
-    if (target === 'box') wakeTown(this);
+    if (target === 'act') this.act!.use();
+    else if (target === 'box') wakeTown(this);
     else if (target === 'artefact') {
       this.artefact.taken = true;
       this.events.push({ type: this.level.source.button ? 'button' : 'artefact' });
@@ -839,7 +884,7 @@ export class World {
       const plan = this.level.source.night;
       if (plan) this.fallDark(plan.stays ? plan.dark : Infinity);
     } else if (target === 'climb') {
-      this.leave(this.level.inside!.plan.links.find((l) => l.kind === 'climb')!);
+      this.leave(this.ladder!);
     } else if (target === 'give' || target === 'keep') {
       this.ending = target;
     } else if (target === 'out') {
@@ -1201,6 +1246,7 @@ export class World {
       m.moving = false;
       m.cooldown -= dt;
       const d = this.distance(m);
+      if (this.act) { this.act.mind(m, d, dt); continue; }
       if (m.mood) { this.linger(m, d, dt); continue; }
       if (m.kind === 'hag' && !this.dark) {
         if (m.state === 'attack') m.state = 'chase';

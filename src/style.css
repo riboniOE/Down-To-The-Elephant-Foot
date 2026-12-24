@@ -65,6 +65,25 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #echo i { width: 7px; height: 12px; background: #3a2b14; }
 #echo i.on { background: #fff0c0; box-shadow: 0 0 6px var(--amber); }
 
+/* The last chapters: abilities in place of weapons, and a film over the picture. */
+#powers { display: grid; gap: 5px; }
+#powers div { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 3px 8px; border: 1px solid #4d3a1f; overflow: hidden; color: #c99750; }
+#powers div::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(255, 179, 71, .28); transform-origin: left; transform: scaleX(var(--k, 1)); }
+#powers .ready { color: #ffe2b4; border-color: var(--amber); }
+#powers .on { color: var(--ink); background: var(--amber); }
+.acting .ammo, .acting .gun, .acting #belt, .acting .detector, .acting .crosshair { display: none; }
+.acting.bare .right { display: none; }
+#film { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#film i { position: absolute; inset: 0; opacity: 0; background: #ffbe3c; }
+#film i:nth-child(2) { background: #fff; }
+#film i:nth-child(3) { background: #000; }
+#film p { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); padding: 0 8vw; text-align: center; opacity: 0; transition: opacity 1.1s; color: #fff6e2; text-wrap: balance;
+  font: 400 clamp(20px, 3.3vw, 42px)/1.35 Georgia, 'Times New Roman', serif; text-shadow: 0 0 26px rgba(30, 14, 0, .75), 0 1px 3px rgba(30, 14, 0, .7); }
+#film #filmBig { font-size: clamp(38px, 8vw, 112px); font-weight: 700; line-height: 1.05; }
+#film p.on { opacity: 1; }
+#film.white p { color: #2b1a0a; text-shadow: none; }
+.filming #hud > :not(#radio), .filming #touch { display: none !important; }
+
 /* The opening flight: film bars, the pilot's lines and the title. */
 #intro { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #intro::before, #intro::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #000; transition: height .5s; }
@@ -111,6 +130,8 @@ dd { color: #c9a878; }
 #chapters { display: flex; flex-wrap: wrap; gap: 10px; margin: -8px 0 20px; }
 #chapters button { margin: 0; padding: 9px 14px; font-weight: 400; font-size: 14px; color: #e9d3ae; background: none; border: 1px solid #7a6038; }
 #chapters:empty { display: none; }
+button#other { display: block; margin: -8px 0 20px; padding: 11px 16px; font-size: 15px; color: #ffe2b4; background: none; border: 1px solid var(--amber); }
+button#other:hover { background: rgba(255, 190, 100, .12); }
 button#over { display: block; margin: -8px 0 20px; padding: 9px 14px; font-weight: 400; font-size: 14px; color: #e9d3ae; background: none; border: 1px solid #7a6038; }
 button#over:hover { background: rgba(255, 190, 100, .12); }
 #chapters button:hover { background: rgba(255, 190, 100, .12); }
@@ -146,6 +167,15 @@ input { accent-color: var(--amber); }
 #touch #swap small { display: block; font-size: 10px; color: #d9b07a; }
 #touch #jump { right: calc(var(--r) + 32px); bottom: calc(var(--b) + 124px); width: 66px; height: 66px; }
 #touch #use { right: calc(var(--r) + 112px); bottom: calc(var(--b) + 162px); min-width: 100px; height: 48px; padding: 0 16px; border-radius: 24px; color: var(--ink); background: var(--amber); font-size: 14px; }
+/* A button that rests is filled again from below. */
+.acting #touch #fire, .acting #touch #bolt, .acting #touch #reload { background: linear-gradient(0deg, rgba(200, 120, 40, .62) calc(var(--k, 1) * 100%), rgba(24, 17, 8, .5) 0); }
+.acting #touch .on { background: var(--amber) !important; color: var(--ink); }
+.acting #touch #bolt, .acting #touch #reload, .acting #touch #fire { font-size: 12px; }
+.acting #touch #swap { display: none; }
+.acting.bare #touch #fire, .acting.bare #touch #bolt, .acting.bare #touch #reload { display: none; }
+.acting.bare #touch #jump { right: calc(var(--r) + 26px); bottom: calc(var(--b) + 26px); width: 84px; height: 84px; }
+.acting.bare #touch #use { right: calc(var(--r) + 26px); bottom: calc(var(--b) + 126px); }
+.touch.acting .right { display: none; }
 #stick { position: absolute; left: calc(var(--l) + 86px); top: calc(100% - var(--b) - 86px); width: 116px; height: 116px; margin: -58px; border: 2px solid rgba(255, 179, 71, .35); border-radius: 50%; pointer-events: none; opacity: .6; }
 #stick.held { opacity: 1; }
 #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgba(255, 179, 71, .5); }

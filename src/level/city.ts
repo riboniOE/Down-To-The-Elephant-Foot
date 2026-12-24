@@ -3,6 +3,7 @@ import { Ground, STREET, rolling, type Bank, type Box, type Heights } from './gr
 import { buildBridge, buildSpan, type Bridge } from './bridge';
 import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
+import type { ActKind } from '../sim/act';
 import type { Beast } from '../sim/beasts';
 import type { WeaponId } from '../sim/weapons';
 import type { Refill } from '../sim/world';
@@ -127,6 +128,8 @@ export interface LevelSource {
   night?: NightPlan;
   /** The chapter takes place indoors, on this plan. */
   inside?: InsidePlan;
+  /** Rules of its own, from sim/act.ts. */
+  act?: ActKind;
   /** In place of an artefact there is a button to press. */
   button?: boolean;
   /** Places on the way to the artefact, one for each checkpoint before it. Without them the compass points straight there. */

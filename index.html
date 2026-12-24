@@ -19,6 +19,7 @@
 </head>
 <body>
   <canvas id="view"></canvas>
+  <div id="film"><i></i><i></i><i></i><p id="filmText"></p><p id="filmBig"></p></div>
   <div id="hud" hidden>
     <div class="visor"></div>
     <div class="top">
@@ -40,6 +41,7 @@
       <div class="ammo"><b id="magazine"></b><span id="reserve"></span></div>
       <div class="gun" id="gun"></div>
       <div id="belt"></div>
+      <div id="powers" hidden></div>
       <div class="detector"><label>Echo</label><div id="echo"></div></div>
     </div>
   </div>
@@ -77,6 +79,7 @@
       <p id="message">Pripyat, forty years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.</p>
       <button id="play">Enter the Zone</button>
       <div id="chapters" role="group" aria-label="Chapters"></div>
+      <button id="other" hidden>Go back to the Foot and choose again</button>
       <button id="over" hidden></button>
       <div class="home">
         <b>Play it full screen</b>

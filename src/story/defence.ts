@@ -1,0 +1,62 @@
+import type { Defence } from '../sim/defence';
+import type { World } from '../sim/world';
+import type { Story } from '../story';
+
+const act = (w: World) => w.act as Defence;
+
+/** Chapter ten, if the stones went back. The people who come are of today, and they mean well. */
+export const DEFENCE_STORY: Story = {
+  opening: 'You put the stones where they came from: the Everember, the Hush and the Minute. The clock on the wall moves. 01:24. Above you, one after another, the people of the night shift put down what they are holding, and go home.',
+  ending: 'You have won. The Foot is quiet, and the people are gone. But the wind is blowing in, and something else is blowing out. High above you, where the sky should not be, there is sky.',
+  late: 'The last charge went off. That night came back, a hundred times larger.',
+  artefact: { prompt: '', toast: '' },
+  doorLocked: '',
+  objective: (w) => {
+    const a = act(w);
+    if (a.stage < 2) return 'Climb up from the Foot';
+    if (a.stage === 2) return a.answered >= 0 ? 'Defend the Foot' : a.called > 0 ? 'Answer Vera' : 'Look for the way up';
+    if (a.stage >= 6) return 'Follow the light on the stairs';
+    if (a.torn === 3) return 'Drive the invaders out of the plant';
+    return a.set ? `Tear off the charges: ${a.torn} of 3` : a.stage === 3 ? 'Defend the Foot' : 'Go back down. Defend the Foot';
+  },
+  beats: [
+    { id: 'start', when: (w) => act(w).stage === 0, lines: [
+      { who: 'NIGHT SHIFT', clear: true, text: '01:24. Shift over.' },
+      { who: 'NIGHT SHIFT', clear: true, text: 'Good night. Thank you. Good night.' },
+      { who: 'SUIT', clear: true, text: 'Date: today. Hum: none. For the first time, none.' },
+      { who: 'SUIT', clear: true, text: 'Lamp: broken.' },
+    ] },
+    { id: 'walk', when: (w) => act(w).stage < 2 && act(w).clock > 5 && w.speed > 1, lines: [{ who: 'SUIT', clear: true, text: 'You are walking. You are not touching the walls.' }] },
+    { id: 'mirror', when: (w) => act(w).stage === 1, lines: [
+      { who: 'SUIT', clear: true, text: 'Likho, one metre.' },
+      { who: 'SUIT', clear: true, text: 'Correction. That is a reflection.' },
+      { who: 'SUIT', clear: true, text: 'You never asked, so I did not say. The seal of this armour broke when you landed at the crossroads.' },
+      { who: 'SUIT', clear: true, text: 'Dose received: deadly. Since the first day. Heartbeat: none since Reactor Five.' },
+      { who: 'THE VOICE', clear: true, text: 'Now you know why I could talk to you. I cannot talk to people.' },
+      { who: 'THE VOICE', clear: true, text: 'I did not do it to be cruel. I called, and you came, and coming takes time.' },
+    ] },
+    { id: 'five', when: (w) => act(w).stage === 1 && act(w).mirrored > 6 && w.monsters.some((m) => m.kind === 'likho' && w.distance(m) < 8), lines: [{ who: 'SUIT', clear: true, text: 'The doctor. The one by the door. The others. Five of them. They are not angry.' }] },
+    { id: 'vera', when: (w) => act(w).called >= 0 && act(w).stage === 2, lines: [
+      { who: 'VERA', text: 'Sapper! The hum has stopped. You did it. We are on the roof, we are coming in through the hole.' },
+      { who: 'VERA', text: 'I brought people this time, and enough explosives to bury that thing for ever. Say something!' },
+    ] },
+    { id: 'static', when: (w) => act(w).answered > 1.2 && act(w).stage < 4, hush: true, lines: [
+      { who: 'VERA', text: 'There is only static. Something is very near Sapper.' },
+      { who: 'VERA', text: 'Listen, everybody. Static means that one of them is close. If you see it, shoot.' },
+      { who: 'THE VOICE', clear: true, text: 'If they burn me, everything that sleeps in me wakes up at once. It would be that night again, and a hundred times larger.' },
+      { who: 'SUIT', clear: true, text: 'It is telling the truth. I have done the sum twice.' },
+    ] },
+    { id: 'wave1', when: (w) => act(w).stage === 3 && act(w).set, lines: [
+      { who: 'TEAM LEADER', text: 'Movement. Two o’clock. God, how many are there?' },
+      { who: 'SUIT', clear: true, text: 'Take their lamps and their radios. A man without either runs away. Stand still, and they overlook you.' },
+    ] },
+    { id: 'one', when: (w) => act(w).torn === 1, hush: true, lines: [{ who: 'SUIT', clear: true, text: 'One of three. It was set to ten minutes.' }] },
+    { id: 'two', when: (w) => act(w).torn === 2, hush: true, lines: [{ who: 'SUIT', clear: true, text: 'Two of three.' }] },
+    { id: 'wave3', when: (w) => act(w).stage === 5 && act(w).set, hush: true, lines: [{ who: 'TEAM LEADER', text: 'Last charge is on the thing. One minute. Everybody out!' }] },
+    { id: 'rocket', when: (w) => act(w).opened > 1.5, hush: true, lines: [
+      { who: 'TEAM LEADER', text: 'We have torn it open! It is coming out, it is all coming out!' },
+      { who: 'SUIT', clear: true, text: 'Opening in the dome: before, two metres. Now, twenty.' },
+      { who: 'VERA', text: 'What have I done. What have I done again.' },
+    ] },
+  ],
+};

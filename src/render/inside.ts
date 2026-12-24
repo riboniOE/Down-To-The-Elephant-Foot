@@ -164,7 +164,7 @@ function buildRooms(inside: Inside, sheet: (storey: number, s: InsideSurface) =>
         sheet(r.storey, r.floor).add([x + dx, r.y, z + dz], [cut, 0, 0], [0, 0, cut], [0, 1, 0], cut, flat);
       }
       const torn = r.open && shaft ? Math.hypot(x + 1 - 10, z + 1) < shaft.r + 0.4 : big && holes.some((l) => Math.hypot(x + 1 - l.at[0], (z + 1 - l.at[1]) * 0.8) < 6 + ((x * 7 + z * 13) % 5));
-      if (torn || r.vault) continue;
+      if (torn || r.vault || r.air) continue;
       const roof = sheet(r.storey, r.ceiling ?? 'ceiling'), well = plan.wells?.find((w) => Math.hypot(Math.max(x - w.at[0], 0, w.at[0] - x - 2), Math.max(z - w.at[1], 0, w.at[1] - z - 2)) < w.r);
       if (well) { for (let dz = 0; dz < 2; dz += 0.25) for (let dx = 0; dx < 2; dx += 0.25) if (Math.hypot(x + dx + 0.125 - well.at[0], z + dz + 0.125 - well.at[1]) > well.r) roof.add([x + dx, r.top, z + dz], [0.25, 0, 0], [0, 0, 0.25], [0, -1, 0], 1, over); }
       else roof.add([x, r.top, z], [2, 0, 0], [0, 0, 2], [0, -1, 0], big ? 2 : 1, over);
@@ -515,6 +515,17 @@ function ghostly(): THREE.ShaderMaterial {
   });
 }
 
+/** One figure of light that somebody else moves. */
+export function figure(): { root: THREE.Group; power(k: number, time: number): void } {
+  const body = new THREE.Group(), arm = new THREE.Group(), material = ghostly(), root = new THREE.Group();
+  person(body, arm, material);
+  arm.position.set(0.24, 1.45, 0);
+  arm.rotation.x = -0.85;
+  body.add(arm);
+  root.add(freeze(body));
+  return { root, power(k, time) { material.uniforms.power.value = k; material.uniforms.time.value = time % 1000; } };
+}
+
 /** Builds everything indoors that does not change when the chapter starts over. */
 export function buildInsideView(level: Level): CityView {
   const inside = level.inside!, { plan } = inside, root = new THREE.Group(), baker = new Baker(level, plan.lamps), rnd = seeded(44);
@@ -618,7 +629,7 @@ export function buildInsideView(level: Level): CityView {
   }
   // Railings around stairs and the shaft.
   for (const p of level.prisms) {
-    if (!p.open) continue;
+    if (!p.open || p.unseen) continue;
     const [a, b] = p.outline, s = inside.roomAt(a[0], a[1])?.storey ?? above, g = still[s];
     for (const y of [0.55, 1.1]) rod(g, MAT.yellow, v(a[0], p.y0 + y, a[1]), v(b[0], p.y0 + y, b[1]), 0.035, 0.035, 5);
     rod(g, MAT.yellow, v(a[0], p.y0 - 0.1, a[1]), v(a[0], p.y0 + 1.1, a[1]), 0.035, 0.035, 5);
@@ -626,7 +637,7 @@ export function buildInsideView(level: Level): CityView {
   still.forEach((g, i) => { for (const m of freeze(g).children as THREE.Mesh[]) put(i, m.geometry, skin(m.material as THREE.Material)); });
 
   // What shows through the holes in the roof.
-  const skies = plan.storeys.flatMap((_, i) => inside.rooms.filter((r) => r.storey === i && r.top - r.y > 24 && !r.stairs && r.at[2] - r.at[0] > 20)).map((r) => {
+  const skies = plan.storeys.flatMap((_, i) => inside.rooms.filter((r) => r.storey === i && r.top - r.y > 24 && !r.stairs && !r.air && r.at[2] - r.at[0] > 20)).map((r) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(r.at[2] - r.at[0], r.at[3] - r.at[1]), new THREE.MeshBasicMaterial({ fog: false }));
     m.rotation.x = Math.PI / 2;
     m.position.set((r.at[0] + r.at[2]) / 2, r.top + 3, (r.at[1] + r.at[3]) / 2);
