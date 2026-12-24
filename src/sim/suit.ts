@@ -4,6 +4,8 @@ export class Suit {
   power = 100;
   /** Absorbed dose, 0 to 100. It lowers the health you can hold; 100 is fatal. */
   rads = 0;
+  /** What a field coil still holds off, 0 to 100. It is used up before the health is, and nothing fills it again. */
+  shield = 0;
 
   get maxHealth(): number { return Math.max(0, 100 - this.rads * 0.7); }
   get powered(): boolean { return this.power > 0; }
@@ -14,7 +16,9 @@ export class Suit {
       this.power = Math.max(0, this.power - amount * 0.3);
       amount *= 0.6;
     }
-    this.health = Math.max(0, this.health - amount);
+    const held = Math.min(this.shield, amount);
+    this.shield -= held;
+    this.health = Math.max(0, this.health - (amount - held));
   }
 
   /** `dose` is the strength of the field per second, before shielding. */

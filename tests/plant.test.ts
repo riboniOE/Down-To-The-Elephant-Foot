@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
+import { DOME, inDome } from '../src/level/blockFour';
 import { buildCity } from '../src/level/city';
 import { PLANT } from '../src/level/plant';
 import plantMap from '../src/level/plant-map.json';
@@ -22,18 +23,25 @@ const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
   return seen;
 };
 const put = (w: World, x: number, z: number) => { w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z); };
+/** Lets the clock run through the flashes, until the night has come. */
+const untilNight = (w: World) => {
+  w.reached = Math.max(w.reached, 1);
+  const seen: string[] = [];
+  for (let i = 0; i < 100 && !seen.includes('night'); i++) seen.push(...run(w, 1));
+  expect(w.dark).toBe(true);
+  return seen;
+};
 /** Lets the clock run until the night has come. */
 const nightAt = (x: number, z: number) => {
   const w = makeWorld();
   w.monsters.length = w.anomalies.length = 0;
   put(w, x, z);
-  run(w, plan.first + plan.siren + 0.3);
-  expect(w.dark).toBe(true);
+  untilNight(w);
   return w;
 };
 
 describe('plant map', () => {
-  it('holds no names, and not the steel arch of 2016', () => {
+  it('holds no names, and leaves the dome of 2016 to the night', () => {
     expect(plantMap.source).toContain('OpenStreetMap');
     for (const b of plantMap.buildings) expect(Object.keys(b).sort()).toEqual(['id', 'kind', 'levels', 'p']);
     for (const r of plantMap.roads) expect(Object.keys(r).sort()).toEqual(['kind', 'p', 'width']);
@@ -57,7 +65,7 @@ describe('plant level', () => {
   });
 
   it('never lets the player through the wire or into Block Four', () => {
-    for (const [x, z] of [PLANT.start.at, [-80, -100], [-60, 40], [0, 160], [150, 250]]) {
+    for (const [x, z] of [PLANT.start.at, [400, -100], [20, -160], [-80, -100], [-60, 40], [0, 160], [150, 250]]) {
       const w = makeWorld();
       w.monsters.length = w.anomalies.length = 0;
       put(w, x, z);
@@ -76,9 +84,11 @@ describe('the returning night', () => {
   it('announces itself, burns in the open, and ends', () => {
     const w = makeWorld();
     w.monsters.length = w.anomalies.length = 0;
+    run(w, 30);
+    expect(w.night!.phase).toBe('day');
     put(w, 0, -150);
-    const seen = run(w, plan.first + plan.siren + plan.dark + 0.5);
-    expect(seen.filter((e) => ['siren', 'night', 'day'].includes(e))).toEqual(['siren', 'night', 'day']);
+    const seen = [...untilNight(w), ...run(w, plan.dark + 0.5)];
+    expect(seen.filter((e) => ['flash', 'siren', 'night', 'day'].includes(e))).toEqual(['flash', 'flash', 'siren', 'night', 'day']);
     expect(w.suit.rads).toBeGreaterThan(20);
     expect(w.suit.dead).toBe(false);
     expect(w.dark).toBe(false);
@@ -91,7 +101,10 @@ describe('the returning night', () => {
   });
 
   it('has a shadow within a few seconds of every place on the way', () => {
-    const w = makeWorld(), top = level.ground.at(...plan.at) + plan.y;
+    const w = makeWorld();
+    w.terrain.domeShut = false;
+    put(w, ...PLANT.way![0]);
+    const top = level.ground.at(...plan.at) + plan.y;
     const safe = (x: number, z: number) => !w.terrain.isBlocked(x, z) && !w.terrain.canSee(x, w.terrain.floorAt(x, z) + 1.2, z, plan.at[0], top, plan.at[1]);
     const goals = [...PLANT.way!, PLANT.artefact];
     for (const [gx, gz] of goals) {
@@ -114,9 +127,35 @@ describe('the returning night', () => {
     run(w, 5);
     expect([hag.x, hag.z]).toEqual([-10, -140]);
     expect(hag.state).toBe('idle');
-    run(w, plan.first + plan.siren - 4 + 2);
+    untilNight(w);
+    run(w, 1);
     expect(hag.state).not.toBe('idle');
     expect(run(w, 5)).toContain('strike');
+  });
+
+  it('opens the wall of the dome, which nobody can pass by day', () => {
+    const [x, z] = [DOME.x1 + 6, -100], w = makeWorld();
+    w.monsters.length = w.anomalies.length = 0;
+    put(w, x, z);
+    run(w, 3, { forward: 1, yaw: Math.PI / 2 });
+    expect(inDome(w.x, w.z)).toBe(false);
+    untilNight(w);
+    run(w, 3, { forward: 1, yaw: Math.PI / 2 });
+    expect(inDome(w.x, w.z)).toBe(true);
+    run(w, plan.dark + 1);
+    expect(w.dark).toBe(false);
+    run(w, 4, { forward: 1, yaw: -Math.PI / 2 });
+    expect(inDome(w.x, w.z)).toBe(true);
+  });
+
+  it('has one hag that only looks', () => {
+    const w = makeWorld(), [x, z] = PLANT.knows!, health = w.suit.health;
+    w.monsters = w.monsters.filter((m) => m.mood);
+    w.anomalies.length = 0;
+    put(w, x - 6, z);
+    run(w, 7);
+    expect(w.known).toBeGreaterThan(6);
+    expect(w.suit.health).toBeGreaterThan(health - 1);
   });
 
   it('stays once the Minute is taken, also after a checkpoint', () => {
@@ -162,9 +201,20 @@ describe('the fourth chapter', () => {
       while (w.distance(to) > 0.4) steer(to);
       expect(w.suit.health).toBeGreaterThan(30);
     };
-    // This walker looks neither for the loose anomalies nor for shadows, so it is given iodine at each checkpoint.
+    // This walker looks neither for the loose anomalies nor for shadows, so it is healed at each checkpoint.
     w.anomalies.splice(0, w.anomalies.length - 8);
-    PLANT.way!.forEach(([x, z], i) => { walkTo({ x, z }, 2); run(w, 0.2); expect(w.goal, `after stop ${i}`).not.toEqual({ x, z }); expect(w.suit.rads).toBeLessThan(90); w.suit.rads = 0; });
+    PLANT.way!.forEach(([x, z], i) => {
+      // Through the walls of the dome only a night helps.
+      if (i === 1 || i === 3) {
+        const [ax, az] = i === 1 ? [DOME.x1 + 4, -100] : [-88, DOME.z1 - 4];
+        walkTo({ x: ax, z: az }, 1);
+        while (!w.dark || !w.night!.count) { run(w, DT); listen(); w.suit.rads = Math.min(w.suit.rads, 30); }
+      }
+      walkTo({ x, z }, 2);
+      // No checkpoint counts in the light of the reactor.
+      while (w.dark) { run(w, DT); listen(); }
+      run(w, 0.2); expect(w.goal, `after stop ${i}`).not.toEqual({ x, z }); expect(w.suit.rads).toBeLessThan(90); w.suit.rads = 0; w.suit.health = 100;
+    });
     const south = w.anomalies.reduce((a, b) => (b.z > a.z ? b : a)), clearing = { x: south.x, z: south.z + 3.5 };
     walkTo({ x: south.x, z: south.z + 9 }, 1);
     cross(south, clearing, w.artefact);
@@ -181,7 +231,7 @@ describe('the fourth chapter', () => {
     walkTo(w.exit, 0.5);
     expect(w.status).toBe('won');
     expect(w.suit.rads).toBeLessThan(90);
-    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'hag').sort());
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'hag' && id !== 'knows').sort());
     console.log('walk', Math.round(w.time), 's, last dose', Math.round(w.suit.rads));
   }, 30_000);
 });

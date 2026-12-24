@@ -252,6 +252,49 @@ export function samovar(): Gun {
   };
 }
 
+/** The Skatert: a roll of cloth that nobody wove here. Its folds stand in the air in front of it, one for each time it can be used. */
+export function skatert(): Gun {
+  const root = new THREE.Group(), m = paints(), b = new Bench();
+  // Straps and a grip, so that a gauntlet can hold it. Those are ours.
+  handle(b, m);
+  b.lathe(m.rubber, [0, -0.02, 0.24], [0, -0.02, -0.6], [[0, 0], [0, 0.05], [0.04, 0.062], [0.5, 0.066], [0.96, 0.062], [1, 0.05], [1, 0]], 30);
+  for (const z of [0.14, -0.12, -0.33]) b.lathe(m.copper, [0, -0.02, z], [0, -0.02, z - 0.03], [[0, 0.06], [0, 0.07], [1, 0.07], [1, 0.06]], 30);
+  root.add(b.done());
+  const map = document.createElement('canvas'); map.width = map.height = 64;
+  const c = map.getContext('2d')!;
+  let x = 0;
+  for (let i = 0; x < 64; i++) { const w = 3 + ((i * 7) % 8); let y = 0; for (let k = 0; y < 64; k++) { const h = 3 + ((k * 5 + i) % 7); c.fillStyle = (i + k) % 2 ? '#cfc8b4' : i % 5 === 3 ? '#1c2440' : '#7c1f22'; c.fillRect(x, y, w, h); y += h; } x += w; }
+  const print = new THREE.CanvasTexture(map); print.colorSpace = THREE.SRGBColorSpace;
+  const cloth = new THREE.MeshStandardMaterial({ map: print, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: 0.6 }), rim = glow(0xbfe6ff, 1.3);
+  // A body of cloth, wound tightly.
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.46, 9, 6).rotateX(Math.PI / 2), cloth);
+  roll.position.set(0, 0.07, -0.02);
+  root.add(roll);
+  const folds = [0, 1, 2].map((i) => {
+    const g = new THREE.Group(), size = 0.19 + i * 0.05, sheet = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 6, 6), cloth), p = sheet.geometry.getAttribute('position');
+    // The middle is missing: there, one sees through to somewhere bright.
+    for (let k = 0; k < p.count; k++) { const r = Math.hypot(p.getX(k), p.getY(k)) / size; p.setZ(k, -r * r * 0.16); }
+    sheet.geometry.computeVertexNormals();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03 + i * 0.012, 0.0028, 6, 36), rim);
+    g.add(sheet, ring);
+    g.position.set(0, 0.07, -0.42 - i * 0.17);
+    root.add(g);
+    return g;
+  });
+  return {
+    root, muzzle: [0, 0.07, -0.95], light: 0xdfeaff, kick: 0.5,
+    update(w, _, kick) {
+      const n = w.arms.skatert.magazine;
+      folds.forEach((g, i) => {
+        const out = i < n ? 1 : 0, s = g.scale.x + (out - g.scale.x) * 0.16;
+        g.scale.setScalar(Math.max(0.001, s));
+        g.rotation.set(Math.sin(w.time * 1.3 + i) * 0.1, Math.cos(w.time * 1.1 + i * 2) * 0.12, w.time * (0.35 - i * 0.3) + kick * 1.5);
+      });
+      roll.rotation.z = w.time * 0.25;
+    },
+  };
+}
+
 /** A preserving jar with a small anomaly in it. It stands upright. */
 export function jarModel(): { root: THREE.Group; update(time: number): void } {
   const root = new THREE.Group(), b = new Bench(), steel = worn(0x34383b), rubber = worn(0x4a1510, { metal: 0, rough: 0.7, wear: 0.2, rust: 0 });

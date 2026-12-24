@@ -1,9 +1,9 @@
 import type { LevelSource } from './city';
-import { along, type Spot } from './shapes';
+import { along, project, type Spot } from './shapes';
 
 /**
- * Chapter three, on the real road from Pripyat to the power plant. Roads, railway lines
- * and buildings come from OpenStreetMap (road-map.json, made by tools/import-land.py).
+ * The Red Forest, on the real railway from Yaniv station and the real road from Pripyat to the power plant. Roads, railway
+ * lines and buildings come from OpenStreetMap (road-map.json and rails-map.json, made by tools/import-land.py).
  *
  * A place is [x, z]: metres east and south of the middle of this chapter, which lies
  * 1060 m east and 1360 m south of the square of chapter one.
@@ -25,16 +25,31 @@ const bank: NonNullable<LevelSource['bank']> = {
 };
 const railings: [number, number] = [RISE + 116, RISE + 218];
 
+/** The turn of a wagon on the rails. */
+const TRACK = Math.atan2(1, -0.08);
+/** Above the bank, or still at its foot: how far along the avenue the climb has to have come. */
+const onRoad = (x: number, z: number) => { const { s, far } = project(AVENUE, x, z); return far < 9 && s > 280; };
+
 export const ROAD: LevelSource = {
   name: 'The Red Forest',
-  start: { at: road(116, -1), yaw: Math.PI + 0.6 },
+  start: { at: [-1097, 3], yaw: -Math.PI / 2 },
+  portal: { at: [-1105, 3.5], turn: 0, wide: 15, high: 6 },
+  /** The cloud that followed the hero out of the houses stands over the city and does not cross the railway. */
+  cloud: [[-1900, -620], [500, -760]],
+  regions: [{ x0: -440, z0: -330, x1: 300, z1: 340 }, { x0: -1112, z0: -110, x1: -440, z1: 44 }],
+  /** Along the rails, to the foot of the bank, up to the road, and across. */
+  way: [[-655, -30], [-262, -86], road(318, -1), [-140, 20]],
   reactor: [2930 - 1060, 1890 - 1360],
+  dome: true,
   haze: 0x5c3f28,
   wire: true,
   perimeter: [
     road(100, 26), road(210, 40), road(300, 28), road(railings[0] - 8, 13), road(railings[0], 5.9), road(railings[1], 5.9), road(railings[1] + 8, 14),
     [-110, -38], [0, -34], [120, -40], [225, -38], [285, 30], [290, 120], [286, 215], [275, 264], [240, 272], [205, 272], [110, 276], road(840, 14),
-    road(840, -14), road(railings[1] + 14, -14), road(railings[1], -5.9), road(railings[0], -5.9), road(railings[0] - 8, -13), road(300, -26), road(210, -36), road(100, -26),
+    road(840, -14), road(railings[1] + 14, -14), road(railings[1], -5.9), road(railings[0], -5.9),
+    // Down the end of the bank, and along both sides of the railway to the tunnel mouth.
+    road(362, -6.4), road(362, -27), [-215, -62], [-223, -40], [-300, -25], [-420, -27], [-540, -8], [-640, 12], [-780, 30], [-900, 36], [-1106, 34],
+    [-1106, -30], [-900, -46], [-640, -74], [-440, -104], [-345, -150], road(210, -36), road(100, -26),
   ],
   fences: [],
   plazas: [],
@@ -47,7 +62,7 @@ export const ROAD: LevelSource = {
     [[96, 10], [136, 0]], [[215, 56], [225, 100]], [[152, 132], [198, 144]], [[60, 166], [104, 182]], [[140, 188], [182, 202]], [[22, 200], [52, 216]],
   ],
   deadwood: [[-150, -24], [-60, -30], [120, -36], [222, -32], [280, 34], [284, 215], [262, 258], [70, 262], [52, 250]],
-  stage: (x, z) => (Math.hypot(x - 270, z - 160) < 440 && z > -20 ? 1 : 0),
+  stage: (x, z) => (Math.hypot(x - 270, z - 160) < 440 && z > -20 ? 4 : onRoad(x, z) ? 3 : x > -300 && z > -150 ? 2 : x > -665 ? 1 : 0),
   radiation: [
     { at: road(RISE + 167), radius: 46, rate: 3.5 },
     { at: [110, 90], radius: 120, rate: 1.4 },
@@ -57,35 +72,39 @@ export const ROAD: LevelSource = {
   ],
   artefact: [165, 70],
   hush: true,
-  climbs: true,
   carried: { power: 1.4, dose: 0.12 },
   anomalies: [
+    [-985, -12], [-884, 4], [-742, -30], [-596, -44], [-480, -40], [-372, -60],
     road(RISE + 167, 3.8), road(RISE + 167, 0), road(RISE + 167, -3.8), [62, 146], [-30, 108], [214, 148], [132, 38], [100, 88],
   ],
   station: { corner: [215.3, 244], along: [230.7, 244] },
   monsters: [
+    [-818, -34], [-520, -58], [-330, -46],
     road(176, 8), road(286, 5), road(railings[1] + 74, -5), [-70, 88], [112, 62], [192, 96], [198, 216], [246, 176],
   ],
   ambush: [[118, 22], [256, 84]],
-  khorts: [road(222, -7), road(228, -9), road(railings[1] + 26, 6), road(railings[1] + 30, 9), [6, 46], [12, 50], [2, 52], [148, 164], [154, 160], [150, 156]],
+  khorts: [[-706, -8], [-700, -12], [-704, -18], road(222, -7), road(228, -9), road(railings[1] + 26, 6), road(railings[1] + 30, 9), [6, 46], [12, 50], [2, 52], [148, 164], [154, 160], [150, 156]],
   khortAmbush: [[108, 104], [112, 108], [104, 108]],
   leshies: [[-24, 12], [48, 96], [134, 92], [188, 36], [102, 206], [172, 168]],
   leshyAmbush: [[204, 122], [236, 212]],
   carries: ['kuvalda', 'groza'],
   beasts: {
-    nav: [road(262, 4), road(268, -3), road(274, 5), [80, 60], [86, 66], [76, 70], [84, 74]],
+    nav: [[-940, -20], [-934, -24], [-930, -16], road(262, 4), road(268, -3), road(274, 5), [80, 60], [86, 66], [76, 70], [84, 74]],
     kikimora: [[-40, 98], [120, 126], [216, 176], [182, 96]],
-    anchutka: [road(306, -4), road(310, 2), road(314, -2), [60, 110], [64, 114], [58, 116], [192, 200], [196, 204]],
+    anchutka: [[-430, -66], [-426, -70], road(306, -4), road(310, 2), road(314, -2), [60, 110], [64, 114], [58, 116], [192, 200], [196, 204]],
     volot: [[222, 206]],
   },
   beastAmbush: { anchutka: [[190, 84], [194, 88], [188, 92]], nav: [[130, 92], [136, 96]] },
-  arms: { scrap: [road(204, 7), [-6, 70], [104, 70], [170, 190]], charge: [road(300, -6), [40, 88], [150, 140]], samovar: [[176, 84]], jars: [[212, 190]] },
-  medkits: [road(196, 9), road(railings[1] + 30, -7), [30, 48], [206, 122]],
-  ammo: [road(132, 7), road(244, 8), road(railings[1] + 12, 4), [-62, 58], [72, 44], [142, 112], [228, 196], [92, 152]],
-  iodine: [road(318, 7), [2, 92], [178, 112], [152, 218]],
-  power: [road(262, -8), [110, 84]],
+  arms: { scrap: [[-866, -30], road(204, 7), [-6, 70], [104, 70], [170, 190]], charge: [road(300, -6), [40, 88], [150, 140]], samovar: [[176, 84]], jars: [[212, 190]] },
+  medkits: [[-618, -20], [-300, -92], road(196, 9), road(railings[1] + 30, -7), [30, 48], [206, 122]],
+  ammo: [[-1020, -18], [-776, 8], [-566, -56], [-400, -36], road(132, 7), road(244, 8), road(railings[1] + 12, 4), [-62, 58], [72, 44], [142, 112], [228, 196], [92, 152]],
+  iodine: [[-690, -52], [-282, -52], road(318, 7), [2, 92], [178, 112], [152, 218]],
+  power: [[-900, 14], [-450, -84], road(262, -8), [110, 84]],
   cars: [road(150, 7), road(232, 3.2), road(312, 6.2), road(railings[1] + 40, 2.6), road(740, 3)],
   vehicles: [
+    { kind: 'wagon', at: [-1012, 9.2], turn: TRACK }, { kind: 'wagon', at: [-997, 8], turn: TRACK },
+    { kind: 'wagon', at: [-838, -21], turn: TRACK }, { kind: 'wagon', at: [-823, -22.2], turn: TRACK }, { kind: 'wagon', at: [-808, -23.4], turn: TRACK },
+    { kind: 'wagon', at: [-664, -8.6], turn: TRACK - 0.05 }, { kind: 'wagon', at: [-544, -34], turn: TRACK + 0.1 }, { kind: 'wagon', at: [-430, -43.7], turn: TRACK },
     { kind: 'bus', at: road(142, -2.4), turn: drive() },
     { kind: 'bus', at: road(168, 2), turn: drive(0.35) },
     { kind: 'truck', at: road(190, -2.6), turn: drive(0.05) },
@@ -103,10 +122,9 @@ export const ROAD: LevelSource = {
   ],
   notes: [
     {
-      at: road(122, 5.5),
-      title: 'Chalk on the hatch',
-      text: 'Sewer fallen in from here to the plant. Go over ground: the avenue, the railway bridge, then the forest. '
-        + 'The heating main is dry. Its valve house stands inside the wire, on the far side of the trees.',
+      at: [-1093, 9],
+      title: 'Chalk at the tunnel mouth',
+      text: 'Sewer fallen in from here to the plant. Go over ground: the rails, the railway bridge, then the forest.',
     },
     {
       at: road(182, 5),
@@ -119,6 +137,11 @@ export const ROAD: LevelSource = {
       title: 'Forester’s logbook',
       text: 'We buried the red pines in trenches and I counted every trunk. This morning there is one more standing than I left. '
         + 'It does not move while I look at it. I am writing this without looking down.',
+    },
+    {
+      at: [206, 238],
+      title: 'Forester’s list, last page',
+      text: 'A column of trunks, all crossed out. The last entry has a height of 1.90 metres and today’s date.',
     },
   ],
   signs: [

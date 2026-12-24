@@ -92,7 +92,9 @@ describe('jumping', () => {
   });
 
   it.each(CHAPTERS.map((c) => c.id))('keeps somebody who jumps about at random inside the chapter: %s', (id) => {
-    const w = quiet(id), rnd = dice(11), { level, terrain } = w, { perimeter } = level.source, walk = terrain.distancesTo(w.x, w.z, [], 30000, w.y);
+    const w = quiet(id), rnd = dice(11), { level, terrain } = w, { perimeter } = level.source, hoist = level.source.lifts?.[0].at;
+    // Where a chapter begins on a roof, most of it lies at the foot of the lift.
+    const walk = hoist ? terrain.distancesTo(...hoist, [], 30000, level.ground.at(...hoist)) : terrain.distancesTo(w.x, w.z, [], 30000, w.y);
     const spots: [number, number, number][] = [], look = (x: number, z: number, y?: number) => {
       const f = terrain.floorAt(x, z, y);
       if (walk[terrain.cellAt(x, z, f)] >= 0 && !terrain.isBlocked(x, z, f) && (level.inside || (inside(perimeter, x, z) && rimTo(perimeter, x, z) > 0.8))) spots.push([x, z, f]);

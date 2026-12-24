@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { ROAD } from '../src/level/road';
+import railsMap from '../src/level/rails-map.json';
 import roadMap from '../src/level/road-map.json';
 import { inside } from '../src/level/shapes';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
@@ -25,9 +26,11 @@ const gates = (w: World) => w.anomalies.filter((a) => Math.hypot(a.x + 201, a.z 
 
 describe('road map', () => {
   it('holds no names', () => {
-    expect(roadMap.source).toContain('OpenStreetMap');
-    for (const b of roadMap.buildings) expect(Object.keys(b).sort()).toEqual(['id', 'kind', 'levels', 'p']);
-    for (const r of roadMap.roads) expect(Object.keys(r).sort()).toEqual(['kind', 'p', 'width']);
+    for (const map of [roadMap, railsMap]) {
+      expect(map.source).toContain('OpenStreetMap');
+      for (const b of map.buildings) expect(Object.keys(b).sort()).toEqual(['id', 'kind', 'levels', 'p']);
+      for (const r of map.roads) expect(Object.keys(r).sort()).toEqual(['kind', 'p', 'width']);
+    }
   });
 });
 
@@ -61,7 +64,7 @@ describe('road level', () => {
   });
 
   it('never lets the player off the bridge or through the wire', () => {
-    for (const [x, z] of [ROAD.start.at, [-210, -82], [-190, -50], [0, 60], [260, 200]]) {
+    for (const [x, z] of [ROAD.start.at, [-640, -30], [-256, -84], [-232, -62], [-210, -82], [-190, -50], [0, 60], [260, 200]]) {
       const w = makeWorld();
       w.monsters.length = w.anomalies.length = 0;
       w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z);
@@ -80,8 +83,8 @@ describe('leshy', () => {
   const meet = () => {
     const w = makeWorld();
     w.monsters.length = 0;
-    const [x, z] = ROAD.start.at;
-    w.x = x + 5; w.z = z + 8; w.y = w.terrain.floorAt(w.x, w.z);
+    const [x, z] = [-1060, -14];
+    w.x = x; w.z = z; w.y = w.terrain.floorAt(w.x, w.z);
     const m = w.spawn(w.x + 5.6, w.z + 8.3, 'leshy');
     m.state = 'chase';
     w.yaw = facing(w, m);
@@ -103,6 +106,14 @@ describe('leshy', () => {
     const seen = run(w, 6, { yaw: w.yaw + Math.PI });
     expect(seen).toContain('strike');
     expect(seen).not.toContain('alert');
+  });
+
+  it('is said to wait as well when nobody moves', () => {
+    const { w } = meet(), beat = story.beats.find((b) => b.id === 'waiting')!;
+    run(w, 9);
+    expect(beat.when(w)).toBe(false);
+    run(w, 1.5);
+    expect(beat.when(w)).toBe(true);
   });
 
   it('stops as soon as the player turns round', () => {
@@ -157,13 +168,15 @@ describe('the third chapter', () => {
     };
     // A walker who takes the straight way does not look out for the loose anomalies in the forest, so only the ones that bar the way stay.
     for (let i = w.anomalies.length - 1; i >= 0; i--) if (!gates(w).includes(w.anomalies[i]) && i < w.anomalies.length - 8) w.anomalies.splice(i, 1);
+    // Out of the tunnel, 900 metres along the rails, and up the bank to the road.
+    for (const [i, [x, z]] of ROAD.way!.slice(0, 3).entries()) { walkTo({ x, z }, 1); run(w, 0.1); expect(w.reached).toBe(i + 1); w.suit.rads = Math.min(w.suit.rads, 20); }
     const middle = gates(w)[1];
     expect(gates(w)).toHaveLength(3);
     // Nobody gets past the bridge without waking one of them.
     expect(w.terrain.nextStep(w.x, w.z, w.terrain.distancesTo(0, 60, w.anomalies))).toBeNull();
     cross(middle, { x: middle.x - 3.4, z: middle.z - 5 }, { x: middle.x + 3.4, z: middle.z + 5 });
     walkTo({ x: -140, z: 20 }, 1);
-    expect(w.reached).toBe(1);
+    expect(w.reached).toBe(4);
     const south = w.anomalies.filter((a) => w.artefact && Math.hypot(a.x - w.artefact.x, a.z - w.artefact.z) < 4).reduce((a, b) => (b.z > a.z ? b : a));
     const clearing = { x: south.x, z: south.z + 3.5 };
     // The straight stretches of a path may brush an anomaly, so this one keeps its distance.
@@ -182,7 +195,7 @@ describe('the third chapter', () => {
     expect(w.status).toBe('won');
     expect(w.suit.rads).toBeGreaterThan(12);
     expect(w.suit.rads).toBeLessThan(90);
-    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'leshy').sort());
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'leshy' && id !== 'waiting').sort());
     console.log('walk', Math.round(w.time), 's, dose', Math.round(w.suit.rads), 'health', Math.round(w.suit.health), 'speed', RULES.walk);
   }, 30_000);
 });

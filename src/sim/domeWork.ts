@@ -1,0 +1,259 @@
+import { CRANE, LAST, MEN, SLOTS, STACK, roofAt } from '../level/dome';
+import type { Spot } from '../level/shapes';
+import { Act, rise } from './act';
+import type { Controls, Monster } from './world';
+
+/** The work on the roof, in seconds and metres. */
+export const WORK = {
+  /** Plates that the hook takes at once, and how long one of them takes to rivet. */
+  load: 2, rivet: 1.1, reach: 2.7,
+  /** The light breathes: how often, how long its warning is, and how near a gap it throws. */
+  breath: 7.5, warn: 1.4, near: 3.1, push: 17, hurt: 14,
+  crane: 4.5,
+  /** When the leshy, the last of them, has gone by. */
+  stream: 36, film: 34,
+};
+/** Who comes home, and when. The five of the expedition come near the end, and then the leshy. */
+const HOME: [at: number, kind: Monster['kind']][] = [
+  [0, 'nav'], [0.7, 'nav'], [1.6, 'khort'], [2.4, 'khort'], [3.2, 'likho'], [4.4, 'nav'], [5.2, 'kikimora'], [6.2, 'khort'], [7.2, 'likho'], [8.4, 'hag'], [9.6, 'anchutka'], [10.3, 'anchutka'],
+  [11.4, 'vodyanoy'], [12.6, 'nav'], [13.4, 'khort'], [14.4, 'likho'], [15.6, 'kikimora'], [16.8, 'volot'], [18.6, 'nav'],
+  [20.5, 'likho'], [21.7, 'likho'], [22.9, 'likho'], [24.1, 'likho'], [25.3, 'likho'], [31.5, 'leshy'],
+];
+/** The last of the five stops beside Sapper. */
+const FRIEND = HOME.length - 2;
+const KNOCK_AFTER = 34;
+
+const spot = ([x, z]: Spot) => ({ x, z });
+
+/** Stages: 0 the climb, 1 the crane, 2 to 4 the plates, 5 one gap is left, 6 the last plate. */
+export class DomeWork extends Act {
+  /** Which gaps have been closed. */
+  closed: boolean[] = SLOTS.map(() => false);
+  carrying = 0;
+  /** 0 to 1 while the crane rides up, and -1 before. */
+  crane = -1;
+  /** The gap that is being riveted, and how far that is. */
+  riveting = -1;
+  rivet = 0;
+  /** Seconds to the next breath of light; below `warn` it can be seen coming. */
+  breath = WORK.breath;
+  /** Seconds since the last one. */
+  burst = 9;
+  /** Seconds since eleven plates are in place, or -1. */
+  homing = -1;
+  /** Seconds since the leshy has gone, since the knock, and since the last bolt. */
+  confessing = -1;
+  knocked = -1;
+  done = -1;
+  bolts = 0;
+  /** Their number in the list, and where each is on its way. */
+  readonly guests = new Map<number, { n: number; t: number }>();
+  private came = 0;
+  private shots = 2;
+
+  get plates(): number { return this.closed.filter(Boolean).length; }
+
+  begin(stage: number): void {
+    super.begin(stage);
+    const n = [0, 0, 0, 4, 8, 11, 11][stage];
+    let left = n;
+    this.closed = SLOTS.map((_, i) => i !== LAST && left-- > 0);
+    // The one that waits for the end is not counted, so one more of the others is closed.
+    while (this.plates < n) this.closed[this.closed.findIndex((c, i) => !c && i !== LAST)] = true;
+    this.carrying = this.bolts = this.rivet = this.came = 0;
+    this.riveting = -1;
+    this.crane = stage > 1 ? 1 : -1;
+    this.breath = WORK.breath;
+    this.burst = 9;
+    this.homing = stage > 4 ? (stage > 5 ? WORK.stream : 0) : -1;
+    if (stage > 5) this.came = HOME.length;
+    this.confessing = stage > 5 ? KNOCK_AFTER : -1;
+    this.knocked = stage > 5 ? 20 : -1;
+    this.done = -1;
+    this.dark = 1;
+    this.guests.clear();
+    if (stage < 5) for (const at of MEN) this.bring('guard', ...at).gear = { lamp: true, radio: true };
+  }
+
+  /** The gap to go to next: the nearest one, but not the last before its time. */
+  get slot(): number {
+    if (this.plates === 11) return LAST;
+    let best = -1, near = Infinity;
+    SLOTS.forEach(([x, z], i) => { const d = this.w.distance({ x, z }); if (!this.closed[i] && i !== LAST && d < near) { near = d; best = i; } });
+    return best;
+  }
+
+  private readonly deck = { x: 13, z: -67 };
+  get goal(): { x: number; z: number } {
+    if (this.stage < 2 && this.crane < 0) return spot(CRANE);
+    if (this.w.y < 77) return this.deck;
+    if (this.homing >= 0 && this.knocked < 0) return spot(SLOTS[LAST]);
+    return this.carrying ? spot(SLOTS[Math.max(0, this.slot)]) : spot(STACK);
+  }
+
+  get sign(): Act['sign'] {
+    if (this.riveting >= 0) return { time: `${Math.round(this.rivet * 100)}%`, text: 'Riveting. Stay close', hot: false };
+    if (this.stage >= 2 && this.stage < 5 && this.breath < WORK.warn) return { time: 'Light', text: 'Step back from the gaps', hot: true };
+    return null;
+  }
+
+  update(dt: number, c: Controls): void {
+    const { w } = this;
+    this.clock += dt;
+    this.struck(c);
+    w.suit.power = 100;
+    w.suit.heal(5 * dt);
+    if (this.film) { this.film.time += dt; this.show(this.film.time); return; }
+    this.burst += dt;
+    if (this.stage === 0 && w.y > 69) this.stage = 1;
+    if (this.crane >= 0 && this.crane < 1) { this.crane = Math.min(1, this.crane + dt / WORK.crane); if (this.crane === 1) { this.stage = Math.max(this.stage, 2); this.cue('hook'); } }
+    this.work(dt);
+    if (this.stage >= 2 && this.stage < 5) { this.breathe(dt); this.fire(dt); }
+    if (this.homing >= 0) this.welcome(dt);
+    if (this.done >= 0) {
+      this.done += dt;
+      this.dark = Math.max(0, 1 - this.done / 2.5);
+      if (this.done > 17) { this.film = { time: 0, white: 0, gold: 0, black: 1, text: '', big: '' }; w.monsters = []; this.cue('film'); }
+    }
+    this.prompt = this.offer();
+  }
+
+  private at([x, z]: Spot, r: number): boolean { return this.w.distance({ x, z }) < r; }
+
+  private offer(): string {
+    const { w } = this;
+    if (this.done >= 0 || this.riveting >= 0) return '';
+    if (this.crane < 0) return w.y > 69 && this.at(CRANE, 2.6) ? 'Give the crane your current' : '';
+    if (w.y < 77 || this.crane < 1) return '';
+    if (this.homing >= 0 && this.knocked < 0) return this.confessing > KNOCK_AFTER ? 'Knock on the steel' : '';
+    if (this.homing >= 0 && this.knocked < 7) return '';
+    if (!this.carrying) return this.at(STACK, 3) ? (this.plates === 11 ? 'Take the last plate' : 'Hook two plates') : '';
+    const { slot } = this;
+    if (slot < 0 || !this.at(SLOTS[slot], WORK.reach)) return '';
+    return slot === LAST ? `Turn the bolt (${this.bolts + 1} of 4)` : 'Rivet the plate';
+  }
+
+  use(): void {
+    if (this.crane < 0) { this.crane = 0; this.cue('crane', { x: CRANE[0], y: 71, z: CRANE[1] }); return; }
+    if (this.confessing > KNOCK_AFTER && this.knocked < 0) {
+      this.knocked = 0;
+      this.cue('knock');
+      this.say({ who: 'SAPPER', clear: true, text: '(Three knocks.)' }, { who: 'VERA', text: 'Thank you.' }, { who: 'VERA', clear: true, text: 'Thank you, Sapper.' });
+      return;
+    }
+    if (!this.carrying) { this.carrying = this.plates === 11 ? 1 : Math.min(WORK.load, 11 - this.plates); this.cue('hook'); return; }
+    if (this.slot === LAST) {
+      this.bolts++;
+      this.cue('bolt');
+      if (this.bolts < 4) return;
+      this.closed[LAST] = true;
+      this.carrying = 0;
+      this.done = 0;
+      this.cue('closed');
+      return;
+    }
+    this.riveting = this.slot;
+    this.rivet = 0;
+    this.cue('rivet');
+  }
+
+  private work(dt: number): void {
+    if (this.riveting < 0) return;
+    if (!this.at(SLOTS[this.riveting], WORK.reach + 0.5)) { this.riveting = -1; this.rivet = 0; return; }
+    this.rivet += dt / WORK.rivet;
+    if (this.rivet < 1) return;
+    this.closed[this.riveting] = true;
+    this.riveting = -1;
+    this.rivet = 0;
+    this.carrying--;
+    this.cue('plate');
+    const n = this.plates;
+    if (n === 11) { this.stage = 5; this.homing = 0; this.w.monsters = []; }
+    else if (n >= 8) this.stage = Math.max(this.stage, 4);
+    else if (n >= 4) this.stage = Math.max(this.stage, 3);
+  }
+
+  private breathe(dt: number): void {
+    const { w } = this, before = this.breath;
+    this.breath -= dt;
+    if (before >= WORK.warn && this.breath < WORK.warn) this.cue('inhale');
+    if (this.breath > 0) return;
+    // Fewer gaps, and it breathes less often.
+    this.breath = WORK.breath + this.plates * 0.4;
+    this.burst = 0;
+    this.cue('breath');
+    let near = Infinity, from: Spot | null = null;
+    SLOTS.forEach(([x, z], i) => { const d = w.distance({ x, z }); if (!this.closed[i] && d < near) { near = d; from = [x, z]; } });
+    if (!from || near > WORK.near || w.y < 77) return;
+    const [x, z] = from as Spot, l = near || 1;
+    w.shove((w.x - x) / l, (w.z - z) / l, WORK.push);
+    w.hurtPlayer(WORK.hurt);
+    this.riveting = -1;
+    this.rivet = 0;
+  }
+
+  /** The last men of the team shoot from below, until they understand. */
+  private fire(dt: number): void {
+    const { w } = this;
+    this.shots -= dt;
+    if (this.plates >= 6 || w.y < 77 || this.shots > 0) return;
+    this.shots = 1.2 + w.random() * 2;
+    const [x, z] = MEN[Math.floor(w.random() * MEN.length) % MEN.length], hit = w.random() < 0.18;
+    w.events.push({ type: 'tracer', from: { x, y: 67.4, z }, to: { x: w.x + (hit ? 0 : 1.6), y: w.y + (hit ? 1.2 : 2.6), z: w.z + 0.6 } });
+    if (hit) w.hurtPlayer(5);
+  }
+
+  private welcome(dt: number): void {
+    const { w } = this;
+    this.homing += dt;
+    while (this.came < HOME.length && this.homing > 5 + HOME[this.came][0]) {
+      const [x, z] = SLOTS[LAST], m = this.bring(HOME[this.came][1], x, z, roofAt(z) + 1);
+      this.guests.set(m.id, { n: this.came++, t: 0 });
+    }
+    if (this.confessing < 0 && this.homing > 5 + WORK.stream) this.confessing = 0;
+    if (this.confessing >= 0) this.confessing += dt;
+    if (this.knocked >= 0) {
+      this.knocked += dt;
+      if (this.knocked > 7 && this.stage < 6) this.stage = 6;
+    }
+    w.suit.health = Math.max(w.suit.health, 40);
+  }
+
+  mind(m: Monster, _d: number, dt: number): void {
+    const g = this.guests.get(m.id), { w } = this;
+    m.state = ['nav', 'khort', 'vodyanoy'].includes(m.kind) ? 'chase' : 'idle';
+    if (!g) { this.face(m, w.x, w.z, dt * 2); return; }
+    g.t += dt;
+    const sz = SLOTS[LAST][1], deck = 78, roof = roofAt(sz) + 1, flies = m.kind === 'nav';
+    if (g.t < 0.9) { m.y = deck + (flies ? 3 : 0) + (roof - deck - (flies ? 3 : 0)) * (1 - (g.t / 0.9) ** 2); return; }
+    // One lays a hand on the shoulder of Sapper before it goes.
+    if (g.n === FRIEND && g.t < 5.6) {
+      const l = w.distance(m);
+      if (l > 1.5) this.go(m, w, 4.2, dt); else if (g.t < 5) { this.face(m, w.x, w.z, dt * 6); if (!this.touched) { this.touched = true; this.cue('hand'); } }
+      return;
+    }
+    const over = m.z > -58.4, out = { x: -9 + (m.id % 9) * 2, z: over ? -40 : -58 };
+    this.go(m, out, m.kind === 'khort' ? 7 : m.kind === 'volot' || m.kind === 'leshy' ? 3.4 : 4.6, dt);
+    // Down into the dark, where they live.
+    if (over) m.y -= dt * (6 + (g.t % 100));
+    if (m.y < 40) { w.monsters = w.monsters.filter((o) => o !== m); this.guests.delete(m.id); }
+  }
+  private touched = false;
+
+  private go(m: Monster, to: { x: number; z: number }, speed: number, dt: number): void {
+    const dx = to.x - m.x, dz = to.z - m.z, l = Math.hypot(dx, dz) || 1, step = Math.min(l, speed * dt);
+    m.x += (dx / l) * step;
+    m.z += (dz / l) * step;
+    this.face(m, to.x, to.z, dt * 7);
+    m.moving = true;
+  }
+
+  /** The last picture, seen from outside. */
+  private show(t: number): void {
+    const f = this.film!;
+    f.black = 1 - rise(t, 0.6, 4) + rise(t, WORK.film - 3, WORK.film - 0.4);
+    f.gold = 0;
+    f.big = t > 20 && t < WORK.film - 1 ? 'You saved the world.' : '';
+    if (t > WORK.film) this.w.left = true;
+  }
+}

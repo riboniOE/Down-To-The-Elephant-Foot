@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { buildCity, type LevelSource } from '../src/level/city';
+import { DEFENCE } from '../src/level/defence';
+import { DOME } from '../src/level/dome';
+import { END } from '../src/level/end';
+import { NO_MAP } from '../src/level/inside';
+import type { Defence } from '../src/sim/defence';
+import { IDLE, World, type Controls } from '../src/sim/world';
+import { seeded } from '../src/random';
+import type { Story } from '../src/story';
+import { DEFENCE_STORY } from '../src/story/defence';
+import { DOME_STORY } from '../src/story/dome';
+import { END_STORY } from '../src/story/end';
+
+const DT = 1 / 30;
+
+/** Plays by the compass alone: walks where it points, uses what can be used, and presses every button. */
+function play(w: World, story: Story, limit: number, more: (w: World) => Partial<Controls> = () => ({})) {
+  const said: string[] = [], beats = new Set<string>(), cues = new Set<string>();
+  let deaths = 0;
+  for (let t = 0; t < limit && w.status !== 'won'; t += DT) {
+    const { goal, guide } = w, d = w.distance(goal), use = w.usable === 'act' || (w.usable === 'climb' && Math.abs((goal as { y?: number }).y ?? 0) >= 0 && d < 2);
+    w.update(DT, { ...IDLE, yaw: Math.atan2(-(guide.x - w.x), -(guide.z - w.z)), forward: d > 0.6 ? 1 : 0, sprint: true, use, ...more(w) });
+    for (const e of w.events) { if (e.type === 'say') said.push(...e.lines.map((l) => l.text)); if (e.type === 'cue') cues.add(e.name); }
+    for (const b of story.beats) if (!beats.has(b.id) && b.when(w)) { beats.add(b.id); said.push(...b.lines.map((l) => l.text)); }
+    if (w.status === 'dead') {
+      if (++deaths > 6) break;
+      const saved = w.saved, late = w.lateBy;
+      if (!saved) throw new Error(`died before the first checkpoint (${late}) at ${w.x},${w.z}`);
+      const again = new World(w.level, w.random);
+      again.load(saved);
+      Object.assign(w, { status: 'playing', lateBy: null });
+      w.load(saved);
+    }
+  }
+  return { said, beats, cues, deaths };
+}
+const make = (source: LevelSource, seed = 5) => new World(buildCity(NO_MAP, source), seeded(seed));
+
+describe.each([['defence', DEFENCE], ['dome', DOME], ['end', END]] as const)('the level of %s', (_, source) => {
+  const w = make(source), { inside } = w.level;
+  it('puts nothing into a wall or out of reach', () => {
+    for (const n of w.level.entities) expect(inside!.roomAt(n.x, n.z), `${n.kind} at ${n.x},${n.z}`).toBeTruthy();
+    for (const m of w.monsters) expect(w.terrain.isBlocked(m.x, m.z), `${m.kind} at ${m.x},${m.z}`).toBe(false);
+    expect(w.terrain.isBlocked(w.x, w.z)).toBe(false);
+  });
+});
+
+describe('the last defence', () => {
+  it('can be won by following the compass, and says all of its lines', () => {
+    const w = make(DEFENCE), act = w.act as Defence;
+    const { beats, said, deaths } = play(w, DEFENCE_STORY, 600, () => {
+      // Goes for the nearest man, and for the charge once there is nobody left to mind.
+      const men = w.monsters.filter((m) => act.men.get(m.id)?.flees === false).sort((a, b) => w.distance(a) - w.distance(b)), at = act.set && act.holding > 1 && men[0];
+      const near = at && w.distance(at) < 9 && w.terrain.clear(w.x, w.z, at.x, at.z, w.y);
+      return { ...(near ? { yaw: Math.atan2(-(at.x - w.x), -(at.z - w.z)), forward: 1 } : {}), fire: Math.floor(w.time * 6) % 2 === 0 && !!near && w.distance(at) < 5.5, bolt: !!near, reload: !!near };
+    });
+    expect(w.status).toBe('won');
+    expect(deaths).toBe(0);
+    expect(DEFENCE_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+    expect(said.some((l) => l.startsWith('Three of three.'))).toBe(true);
+  });
+});
+describe('the dome', () => {
+  it('can be closed by following the compass', () => {
+    const w = make(DOME), { beats, deaths } = play(w, DOME_STORY, 700);
+    expect(w.status).toBe('won');
+    expect(deaths).toBe(0);
+    expect(DOME_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+  });
+});
+describe('the end of the world', () => {
+  it('can be outrun by following the compass', () => {
+    const w = make(END), { beats, deaths } = play(w, END_STORY, 500);
+    expect(w.status).toBe('won');
+    expect(deaths).toBe(0);
+    expect(END_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+  });
+  it('catches whoever stands still, and begins again at the last checkpoint', () => {
+    const w = make(END);
+    for (let t = 0; t < 60 && w.status === 'playing'; t += DT) w.update(DT, IDLE);
+    expect(w.status).toBe('dead');
+    expect(w.lateBy).toBe('light');
+  });
+});

@@ -1,10 +1,15 @@
 """
-Fetches the land of the later chapters: the road to the power plant (src/level/road-map.json, chapter three)
-or the plant itself (src/level/plant-map.json, chapter four).
+Fetches the land of the later chapters: the road to the power plant (src/level/road-map.json), the radar with its
+closed town (src/level/duga-map.json), the way from Reactor Five to Block Four (src/level/walk-map.json), or the
+plant itself (src/level/plant-map.json). `rails` adds the land west of the road, along the railway from Yaniv station
+(src/level/rails-map.json), which is laid beside the map of the road.
 
     pip install pyarrow shapely numpy pillow
     python tools/import-land.py road
+    python tools/import-land.py duga
+    python tools/import-land.py walk
     python tools/import-land.py plant
+    python tools/import-land.py rails
 
 The map comes from OpenStreetMap by way of the Overture Maps releases, which can be read piece by piece.
 Map data (c) OpenStreetMap contributors, Overture Maps Foundation, available under the Open Database License.
@@ -25,19 +30,26 @@ import pyarrow.dataset as ds
 import pyarrow.fs as fs
 import shapely
 from PIL import Image
-from shapely.geometry import box
+from shapely.geometry import LineString, box
 
 AREA_NAME = sys.argv[1] if len(sys.argv) > 1 else ''
-if AREA_NAME not in ('road', 'plant'):
-    sys.exit('Say which land to fetch: road or plant')
-PLANT = AREA_NAME == 'plant'
-# The square of Pripyat, and the middle of the chapter in metres east and south of it. For the plant that is reactor four.
-LAT, LON, MIDDLE, REACH = 51.4066, 30.057, (2930, 1890) if PLANT else (1060, 1360), 640
+# The middle of each chapter in metres east and south of the square of Pripyat, and how far its land reaches.
+AREAS = {'road': ((1060, 1360), 640), 'duga': ((940, 11200), 760), 'walk': ((3700, 2320), 840), 'plant': ((2930, 1890), 640), 'rails': ((1060, 1360), 1280)}
+if AREA_NAME not in AREAS:
+    sys.exit('Say which land to fetch: ' + ', '.join(AREAS))
+PLANT, RADAR = AREA_NAME in ('plant', 'walk'), AREA_NAME == 'duga'
+# The square of Pripyat. For the plant the middle is reactor four.
+LAT, LON, (MIDDLE, REACH) = 51.4066, 30.057, AREAS[AREA_NAME]
+# The walk from Reactor Five to Block Four, in metres from the middle. Only what stands near it is kept.
+WALK = LineString([(560, 520), (500, 250), (430, 8), (10, 10), (5, -90), (143, -130), (145, -530), (-140, -532)]) if AREA_NAME == 'walk' else None
+# The ends of the two antennas, which the height measurements saw as a hill.
+WALLS = [LineString([(-457, 161), (-55, -144)]), LineString([(-484, 180), (-688, 335)])] if RADAR else []
+near = lambda shape: WALK is None or shapely.distance(shape, WALK) < 380
 EAST, SOUTH = math.cos(math.radians(LAT)) * 111_320, 111_320
 BUCKET = 'overturemaps-us-west-2'
 WIDTH = {'tertiary': 9, 'residential': 7, 'unclassified': 8, 'living_street': 5, 'service': 4, 'track': 2.8, 'path': 1.6, 'footway': 2.4}
 
-AREA = box(-REACH, -REACH, REACH, REACH)
+AREA = box(-REACH, -440, -640, 440) if AREA_NAME == 'rails' else box(-REACH, -REACH, REACH, REACH)
 lon = lambda x: LON + (x + MIDDLE[0]) / EAST
 lat = lambda z: LAT - (z + MIDDLE[1]) / SOUTH
 
@@ -70,7 +82,7 @@ def points(line):
 
 def lines(shape):
     """The pieces of a line that lie inside the area."""
-    return [points(p) for p in parts(shape.intersection(AREA)) if p.geom_type == 'LineString']
+    return [points(p) for p in parts(shape.intersection(AREA)) if p.geom_type == 'LineString' and not p.is_empty]
 
 
 listing = read(f'https://{BUCKET}.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/').decode()
@@ -78,7 +90,7 @@ release = sorted(re.findall(r'<CommonPrefixes><Prefix>(release/[^<]+)</Prefix>',
 
 buildings, roads, rails, pylons = [], [], [], []
 # Everything that stood high when the land was measured from space, and hides the ground there.
-tall = []
+tall = list(WALLS)
 
 
 def kind_of(name):
@@ -95,13 +107,20 @@ def kind_of(name):
 
 
 for row, shape in fetch(release, 'theme=buildings/type=building', ['num_floors', 'names', 'height']):
-    kind = kind_of((row['names'] or {}).get('primary') or '') if PLANT else 'yes'
+    name = (row['names'] or {}).get('primary') or ''
+    # The antennas are drawn by code, from the places of their masts.
+    if RADAR and re.search('Антенне поле|Кабель канал', name):
+        continue
+    kind = kind_of(name) if PLANT else 'yes'
+    # The far blocks are part of the picture of the dome.
+    if WALK is not None and (kind in ('shelter', 'block3', 'hall') or (kind == 'block' and shape.centroid.x < 0)):
+        kind = None
     if PLANT and shape.area > 2500:
         tall.append(shape)
     if kind is None:
         continue
     for part in parts(shape):
-        if AREA.intersects(part):
+        if AREA.intersects(part) and near(part):
             levels = row['num_floors'] or (max(1, round(row['height'] / 4)) if PLANT and row['height'] else 1)
             buildings.append({'id': 0, 'levels': levels, 'kind': kind, 'p': points(part.exterior)[:-1]})
 buildings.sort(key=lambda b: b['p'][0])
@@ -116,18 +135,24 @@ for row, shape in fetch(release, 'theme=transportation/type=segment', ['subtype'
 for row, shape in fetch(release, 'theme=base/type=infrastructure', ['class']):
     if row['class'] == 'power_tower' and AREA.contains(shape):
         pylons.append({'kind': 'pylon', 'p': [[round(shape.x, 1), round(shape.y, 1)]]})
-    if PLANT and row['class'] == 'storage_tank' and AREA.contains(shape):
+    if PLANT and row['class'] == 'storage_tank' and shape.geom_type == 'Polygon' and AREA.contains(shape):
         pylons.append({'kind': 'tank', 'p': points(shape.exterior)[:-1]})
     if PLANT and row['class'] == 'pipeline':
         pylons += [{'kind': 'pipe', 'p': p} for p in lines(shape)]
 if PLANT:
     # The channel that brought cooling water to the pumps.
     for row, shape in fetch(release, 'theme=base/type=water', ['class']):
-        if row['class'] == 'reservoir':
-            pylons += [{'kind': 'channel', 'p': points(p.exterior)[:-1]} for p in parts(shape.intersection(AREA))]
+        if row['class'] == 'reservoir' or (AREA_NAME == 'walk' and row['class'] == 'canal'):
+            pylons += [{'kind': 'channel', 'p': points(p.exterior)[:-1]} for p in parts(shape.intersection(AREA)) if p.geom_type == 'Polygon']
 roads.sort(key=lambda r: r['p'])
 rails.sort()
 pylons.sort(key=lambda d: (d['kind'], d['p']) if PLANT else d['p'])
+if WALK is not None:
+    at = lambda p: shapely.MultiPoint(p)
+    roads, rails = [r for r in roads if near(at(r['p']))], [p for p in rails if near(at(p))]
+    # The game only knows one channel, so the one to Block Four comes first.
+    pylons = [d for d in pylons if len(d['p']) and near(at(d['p']))]
+    pylons.sort(key=lambda d: (d['kind'], -len(d['p'])))
 
 
 def heights():
@@ -158,7 +183,7 @@ def heights():
 
     zero, side = at(0, 0), REACH * 2 // step + 1
     # Close to the plant even the ground was measured too high, and the real yard is level.
-    level = lambda x, z: 0.2 + 0.8 * min(1, shapely.distance(shapely.union_all(tall), shapely.Point(x, z)) / 250) if tall else 1
+    level = lambda x, z: 1 if RADAR else 0.2 + 0.8 * min(1, shapely.distance(shapely.union_all(tall), shapely.Point(x, z)) / 250) if tall else 1
     grid = [round((at(x, z) - zero) * level(x, z), 2) for z in range(-REACH, REACH + 1, step) for x in range(-REACH, REACH + 1, step)]
     return {'from': -REACH, 'step': step, 'side': side, 'v': grid}
 

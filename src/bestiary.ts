@@ -11,5 +11,6 @@ export const BEAST_NOTES: Record<Beast, string> = {
 export const WEAPON_NOTES: Record<Exclude<WeaponId, 'gvozd'>, string> = {
   kuvalda: 'Kuvalda, a scatter gun made of water pipe. Terrible within ten steps, a waste of scrap beyond that.',
   groza: 'Groza, an arc thrower. Hold the trigger. The lightning finds its own way and jumps to whatever stands near.',
+  skatert: 'Unknown object. Nobody made this for a hand. It folds away whatever stands in one line, and after a while it is whole again. Name: Skatert, after the cloth that lays its own table.',
   samovar: 'Samovar. It throws an anomaly in a jar. Everything nearby is pulled in and crushed, so throw it far.',
 };

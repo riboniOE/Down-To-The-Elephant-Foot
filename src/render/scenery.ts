@@ -1,5 +1,6 @@
+import type { Spot } from '../level/shapes';
 import * as THREE from 'three';
-import { groza, jarModel, kuvalda, samovar } from './arsenal';
+import { groza, jarModel, kuvalda, samovar, skatert } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
@@ -464,10 +465,11 @@ function powerPlant(): THREE.Group {
   return g;
 }
 
-const SKY_VERTEX = `varying vec3 dir; void main() {
+export const SKY_VERTEX = `varying vec3 dir; void main() {
   dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`;
-const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor; uniform float aside; uniform float yellow;
+export const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor; uniform float aside; uniform float yellow;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float scatter(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -482,7 +484,7 @@ void main() {
   float cloud = noise(p) * 0.55 + noise(p * 2.3 + 7.0) * 0.3 + noise(p * 5.1) * 0.15;
   c = mix(c, c * 0.4 + vec3(0.02, 0.025, 0.02), smoothstep(0.42, 0.75, cloud) * smoothstep(0.02, 0.2, h));
   // On the night of the accident the sky was clear and black, and lit from below.
-  vec3 stars = vec3(step(0.9975, hash(floor(d.xz / (h + 0.3) * 170.0)))) * 0.5 * smoothstep(0.1, 0.4, h);
+  vec3 stars = vec3(step(0.9975, scatter(floor(d.xz / (h + 0.3) * 170.0)))) * 0.5 * smoothstep(0.1, 0.4, h);
   c = mix(c, vec3(0.012, 0.02, 0.034) + stars + vec3(0.30, 0.13, 0.05) * pow(glow, 5.0), dark);
   // A pale column stands over the reactor.
   float beam = exp(-pow((r.x / max(-r.y, 0.05) + aside) * 34.0, 2.0)) * step(r.y, 0.0) * (1.0 - h);
@@ -703,6 +705,9 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   if (!level.source.plant) scene.add(plant.add(freeze(level.source.dome ? dome() : powerPlant())));
   const near = level.source.plant ? buildPlant(level, scene) : null;
 
+  const bank = level.source.cloud && cloudBank(...level.source.cloud);
+  if (bank) scene.add(bank);
+
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(1, 24, 16),
     new THREE.ShaderMaterial({
@@ -732,6 +737,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;
+      if (bank) (bank.material as THREE.ShaderMaterial).uniforms.time.value = time;
       uniforms.dark.value = this.dark;
       uniforms.yellow.value = this.yellow ?? 0;
       near?.update(time, this.dark);
@@ -774,6 +780,28 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   };
 }
 
+/** The radiation cloud from far away: a wall as high as thunderclouds, lit from inside, that stands and does not come closer. */
+function cloudBank([x0, z0]: Spot, [x1, z1]: Spot): THREE.Mesh {
+  const long = Math.hypot(x1 - x0, z1 - z0), HIGH = 230;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(long, HIGH, 1, 1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 }, spanning: { value: long / HIGH } },
+    vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 at; uniform float time; uniform float spanning;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() { vec2 p = vec2(at.x * spanning, at.y) * 5.0; float t = time * 0.03;
+      float b = n(p + vec2(t, -t)) * 0.5 + n(p * 2.1 - vec2(t, t)) * 0.3 + n(p * 4.7 + t) * 0.2;
+      float top = 0.5 + 0.4 * n(vec2(at.x * spanning * 1.7, 3.0)) + (b - 0.5) * 0.35;
+      float a = smoothstep(top, top - 0.3, at.y) * smoothstep(0.0, 0.08, at.x) * smoothstep(1.0, 0.92, at.x);
+      vec3 c = mix(vec3(0.09, 0.1, 0.035), vec3(0.34, 0.4, 0.1), b * b * 1.7);
+      gl_FragColor = vec4(c, a * 0.85); }`,
+  }));
+  m.position.set((x0 + x1) / 2, HIGH / 2 - 12, (z0 + z1) / 2);
+  m.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+  m.renderOrder = 1;
+  return m;
+}
+
 export function buildDoor(): THREE.Group {
   const g = new THREE.Group();
   box(g, MAT.steel, [4.2, 3.4, 0.3], [0, 1.7, 0]);
@@ -795,8 +823,8 @@ export function buildPickup(kind: PickupKind): THREE.Group {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 8), glow(0x7a4bd0, 1.1));
     g.add(b);
     box(g, MAT.white, [0.26, 0.12, 0.26], [0, 0.27, 0]);
-  } else if (kind === 'kuvalda' || kind === 'groza' || kind === 'samovar') {
-    const gun = { kuvalda, groza, samovar }[kind]().root;
+  } else if (kind === 'kuvalda' || kind === 'groza' || kind === 'samovar' || kind === 'skatert') {
+    const gun = { kuvalda, groza, samovar, skatert }[kind]().root;
     gun.position.z = 0.35;
     gun.scale.setScalar(1.15);
     gun.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = false; });
@@ -805,6 +833,11 @@ export function buildPickup(kind: PickupKind): THREE.Group {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.018, 6, 48).rotateX(Math.PI / 2), glow(0xffb84a, 1.2));
     ring.position.y = -0.85;
     g.add(ring);
+  } else if (kind === 'shield') {
+    // A coil in a cage, humming.
+    for (const y of [-0.16, 0.16]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 26).rotateX(Math.PI / 2), MAT.steel); ring.position.y = y; g.add(ring); }
+    for (let i = 0; i < 4; i++) { const a = i * 1.571; rod(g, MAT.dark, v(Math.cos(a) * 0.2, -0.16, Math.sin(a) * 0.2), v(Math.cos(a) * 0.2, 0.16, Math.sin(a) * 0.2), 0.016); }
+    for (let i = 0; i < 5; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.014, 6, 22).rotateX(Math.PI / 2), glow(0xc8dcff, 1.5)); ring.position.y = -0.1 + i * 0.05; g.add(ring); }
   } else if (kind === 'scrap') {
     const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 24), MAT.rust);
     g.add(tin);

@@ -1,0 +1,52 @@
+import type { DomeWork } from '../sim/domeWork';
+import type { World } from '../sim/world';
+import type { Story } from '../story';
+
+const act = (w: World) => w.act as DomeWork;
+
+/** Chapter eleven: the last of the good ending. */
+export const DOME_STORY: Story = {
+  opening: 'The hole is twenty metres wide. A human could work up there for less than two minutes. You have all the time in the world.',
+  ending: 'The dome is closed. The wind smells of pines. In spring somebody counts the storks over Pripyat, and there are more than last year. You saved the world.',
+  artefact: { prompt: '', toast: '' },
+  doorLocked: '',
+  objective: (w) => {
+    const a = act(w);
+    if (a.done >= 0) return 'Rest';
+    if (a.homing >= 0) return a.knocked >= 7 ? 'Close the last plate' : a.confessing >= 0 ? 'Listen' : 'Let them in';
+    if (a.stage < 1) return 'Climb to the roof of the dome';
+    if (a.stage < 2) return a.crane < 0 ? 'Bring the crane to the upper walkway' : 'Go up to the upper walkway';
+    return `Close the hole: ${a.plates} of 12 plates`;
+  },
+  beats: [
+    { id: 'start', when: (w) => act(w).stage === 0, lines: [{ who: 'SUIT', clear: true, text: 'Dose on the roof: deadly for a human after 110 seconds. You are not on the list.' }] },
+    { id: 'half', when: (w) => act(w).stage < 2 && w.y > 36, lines: [
+      { who: 'VERA', text: 'All teams, get away from there. North wind. It will be in the villages tonight, and in the cities tomorrow.' },
+      { who: 'VERA', text: 'Nobody can go up there. Two minutes, and you are dead. Nobody can close it.' },
+    ] },
+    { id: 'top', when: (w) => w.y > 77 && act(w).stage < 3, lines: [{ who: 'SUIT', clear: true, text: 'She is right. Nobody can.' }] },
+    { id: 'p1', when: (w) => act(w).plates >= 1 && act(w).plates < 3, lines: [{ who: 'SUIT', clear: true, text: 'One of twelve. Current for the crane: you.' }] },
+    { id: 'p3', when: (w) => act(w).plates >= 3 && act(w).plates < 5, lines: [{ who: 'TEAM LEADER', text: 'One of them is up there on the roof. It is… what is it doing?' }] },
+    { id: 'p5', when: (w) => act(w).plates >= 5 && act(w).plates < 8, lines: [{ who: 'TEAM LEADER', text: 'Vera, it is closing the hole.' }] },
+    { id: 'p6', when: (w) => act(w).plates >= 6 && act(w).plates < 9, lines: [{ who: 'VERA', text: 'Stop shooting.' }, { who: 'VERA', text: 'Stop shooting! All of you!' }] },
+    { id: 'p8', when: (w) => act(w).plates >= 8 && act(w).stage < 6, lines: [
+      { who: 'VERA', text: 'Which suit does it wear? Tell me the number.' }, { who: 'TEAM MEMBER', text: 'Seven.' }, { who: 'VERA', text: '…' },
+    ] },
+    { id: 'home', when: (w) => act(w).homing > 6 && act(w).stage === 5, lines: [{ who: 'SUIT', clear: true, text: 'Likhos. Khorts. Navs. The one-eyed, the blind and the loud. They want to go home.' }] },
+    { id: 'leshy', when: (w) => act(w).homing > 38 && act(w).stage === 5, lines: [
+      { who: 'SUIT', clear: true, text: 'Tree count: correct.' }, { who: 'SUIT', clear: true, text: 'The last plate has its bolts on the inside.' },
+    ] },
+    { id: 'vera', when: (w) => act(w).confessing > 4 && act(w).knocked < 0, lines: [
+      { who: 'VERA', text: 'Sapper. That is you. It was you the whole time.' },
+      { who: 'VERA', text: 'I was the sixth. I took the only suit and I left them there. I told myself that I was going for help.' },
+      { who: 'VERA', text: 'And when I had to go back, I found somebody else to send. I knew what it does. I knew it on the day you landed.' },
+      { who: 'VERA', text: 'It was the easy way for me. You paid for it. I am not asking you to forgive me.' },
+      { who: 'VERA', text: 'If you can hear me, do something. Anything.' },
+    ] },
+    { id: 'closed', when: (w) => act(w).done > 2.5, hush: true, lines: [
+      { who: 'SUIT', clear: true, text: 'Twelve of twelve. Dose outside: normal.' },
+      { who: 'THE VOICE', clear: true, text: 'Are you staying?' },
+      { who: 'SUIT', clear: true, text: 'It is not alone any more. Neither are you.' },
+    ] },
+  ],
+};

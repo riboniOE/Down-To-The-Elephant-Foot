@@ -1,6 +1,6 @@
 /** What the player can carry, in the order of the number keys. */
-export type WeaponId = 'gvozd' | 'kuvalda' | 'groza' | 'samovar';
-export const WEAPONS: WeaponId[] = ['gvozd', 'kuvalda', 'groza', 'samovar'];
+export type WeaponId = 'gvozd' | 'kuvalda' | 'groza' | 'samovar' | 'skatert';
+export const WEAPONS: WeaponId[] = ['gvozd', 'kuvalda', 'groza', 'samovar', 'skatert'];
 
 export interface Weapon {
   name: string;
@@ -29,6 +29,8 @@ export const ARMS: Record<WeaponId, Weapon> = {
   groza: { name: 'Groza arc thrower', ammo: 'charge', magazine: 45, delay: 0.11, reload: 2.1, damage: 9, loud: 16, found: 90, box: 60, most: 270 },
   /** Throws an anomaly in a jar. */
   samovar: { name: 'Samovar jar thrower', ammo: 'jars', magazine: 1, delay: 0.5, reload: 1.5, damage: 260, loud: 14, found: 3, box: 2, most: 8 },
+  /** Left behind by somebody who is not from here. It needs nothing, and lays itself again. */
+  skatert: { name: 'Skatert', ammo: 'folds', magazine: 3, delay: 0.95, reload: 1, damage: 340, loud: 0, found: 0, box: 0, most: 0 },
 };
 
 export const PELLETS = 9;
@@ -38,6 +40,9 @@ export const SCATTER = { angle: 0.075, near: 7, far: 26 };
 export const ARC = { reach: 15, angle: 0.24, jump: 6.5, jumps: 3, loss: 0.65 };
 /** The anomaly from a jar: how long it stays open, how far it pulls, and how far it crushes. */
 export const JAR = { speed: 19, open: 1.15, pull: 7, strength: 8.5, crush: 3.4, self: 45 };
+
+/** The Skatert folds away whatever stands in one line: how far, how wide, and seconds until it has laid itself once more. */
+export const FOLD = { reach: 60, wide: 0.35, again: 6 };
 
 /** Something that flew, and where it ended. */
 type Point = { x: number; y: number; z: number };
