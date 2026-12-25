@@ -96,7 +96,7 @@ describe('the long road, which teaches this', () => {
     w.monsters.length = 0;
     run(w, 13);
     const before = w.suit.power, cells = w.pickups.filter((p) => p.kind === 'power' && Array.from({ length: LONG }, (_, s) => walk(s)).some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 6));
-    expect(cells.length).toBe(7);
+    expect(cells.length).toBe(8);
     let ran = 0, all = 0;
     // From can to can. What is seen from one of them is the next.
     for (const c of cells) {

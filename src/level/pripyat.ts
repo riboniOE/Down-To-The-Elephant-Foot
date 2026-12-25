@@ -162,7 +162,8 @@ export const PRIPYAT: LevelSource = {
   watchers: [walk(190, 46), walk(196, 50), walk(480, -44), walk(620, 52), walk(626, 56), walk(633, 51), walk(1180, 52), walk(1330, -44), walk(1337, -48)],
   /** Loose anomalies. A ring of eight always surrounds the artefact. */
   anomalies: [[-58, -111.3], [-66, -158]],
-  traps: { shock: [[24, -28]], flame: [[-86, -135]], spring: [[52, 14]] },
+  // One of each kind on the road behind the bridge, far enough apart for the suit to explain them. The shock comes last, before a power cell.
+  traps: { shock: [walk(1490, 0.6), [24, -28]], flame: [walk(1300, -0.5), [-86, -135]], spring: [walk(1392), [52, 14]] },
   station: { corner: [46.5, 189.8], along: [55.3, 202.6] },
   monsters: [
     [303, 246], [444, 208], [536, 176], [588, 96],
@@ -195,7 +196,7 @@ export const PRIPYAT: LevelSource = {
   ],
   iodine: [[84, 172], [-52, -170], [30, 186], [-90, -330]],
   // Along the road they lie where people walk, and so that whoever runs from one to the next hardly has to stop.
-  power: [walk(130), walk(300, 0.8), walk(560, -0.8), walk(780, 0.6), walk(RISE + 226), walk(1240, -0.6), walk(LONG - 14, 5), [300, 452], [-20, 40], [-98, -122], [446, 218], [-500, 8], [-148, -350]],
+  power: [walk(130), walk(300, 0.8), walk(560, -0.8), walk(780, 0.6), walk(RISE + 226), walk(1240, -0.6), walk(1440, 0.6), walk(LONG - 14, 5), [300, 452], [-20, 40], [-98, -122], [446, 218], [-500, 8], [-148, -350]],
   cars: [
     walk(96, 5.5), walk(410, -6), walk(690, 5), walk(1262, -5), walk(1452, 5.6), [452, 690], [424, 636], [372, 575], [335, 505], [300, 470], [262, 398], [246, 372], [214, 338],
     [182, 268], [140, 232], [128, 226], [82, 128], [58, 98], [34, 140], [-14, 172], [84, 44], [104, 4], [124, -22], [92, 78], [66, 146],
