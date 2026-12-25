@@ -9,7 +9,7 @@ import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Everember to the switch box', switch: '' };
+const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Omni-Charge to the switch box', switch: '' };
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -33,6 +33,8 @@ export class Hud {
   private readonly blocks = [...this.root.querySelectorAll<HTMLElement>('.panel, .top, .crosshair')];
   private readonly numbers = ['healthNumber', 'shieldNumber', 'powerNumber', 'doseNumber', 'magazine'].map((id) => $(id));
   private readonly compass = new Compass();
+  /** Red dots for what the Deadringer hears. */
+  private readonly contacts: HTMLElement[];
   calm = false;
   story: Story = CITY_STORY;
   /** Called when a line begins. Returns how many seconds it takes to say it, or 0 if nobody does. */
@@ -58,6 +60,7 @@ export class Hud {
       $('belt').append(b);
       return b;
     });
+    this.contacts = Array.from({ length: 12 }, () => { const i = document.createElement('i'); i.className = 'contact'; $('strip').after(i); return i; });
     this.echo = Array.from({ length: 8 }, () => {
       const i = document.createElement('i');
       $('echo').append(i);
@@ -141,7 +144,7 @@ export class Hud {
     $('shieldRow').hidden = w.suit.shield <= 0;
     bar('shield', w.suit.shield, false);
     bar('power', w.suit.power, w.suit.power < RULES.battery.low);
-    $('power').classList.toggle('charging', w.resting);
+    $('power').classList.toggle('charging', w.charging);
     $('power').classList.toggle('calm', this.calm);
     bar('dose', w.suit.rads, w.suit.rads > 70);
     if (!this.lies.includes($('magazine'))) $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
@@ -180,6 +183,17 @@ export class Hud {
     this.compass.update(w, dt);
     const goal = along(this.compass.offset(w.yaw));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
+
+    // Whatever is behind the player waits at the end of the strip.
+    const heard = w.contacts;
+    this.contacts.forEach((el, i) => {
+      const m = heard[i];
+      el.hidden = !m;
+      if (!m) return;
+      const at = Math.max(-width / 2 + 60, Math.min(width / 2 - 60, offset(Math.atan2(m.x - w.x, -(m.z - w.z)))));
+      el.style.transform = `translateX(${at}px) scale(${(1.25 - 0.65 * Math.min(1, w.distance(m) / RULES.hears)).toFixed(2)})`;
+      el.classList.toggle('awake', m.state !== 'idle' && !m.mood);
+    });
 
     // Outside the town, and while something is worth a look, the compass has nothing to say.
     $('goal').classList.toggle('asleep', !w.awake || w.gaze);

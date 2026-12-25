@@ -229,7 +229,7 @@ export const INSIDE: LevelSource = {
   /** The red button in the control room. Pressing it breaks the minute that the Minute held still. */
   artefact: A(-11, 50.6),
   button: true,
-  carried: { power: 1.4, dose: 0.08 },
+  carried: { power: 1.4, dose: 0.08 }, ringer: 'carried',
   night: { at: B(10, 4.5), y: 30.6, first: 16, day: 20, siren: 6, dark: 9, rate: 7, held: 7, stays: true },
   anomalies: [A(40, 88), A(76, 62), A(-19, 33), D(5, -12)],
   traps: { shock: [A(-1, 62), B(3, -14), C(33, 13)], flame: [A(70, 80), B(20, 14), D(12, 27)] },

@@ -29,7 +29,7 @@ describe('the town and the antenna', () => {
     w.monsters.length = w.anomalies.length = 0;
     put(w, x, z);
     const ground = w.y;
-    expect(handy(w)!.prompt).toBe('Put the Everember to the lift');
+    expect(handy(w)!.prompt).toBe('Put the Omni-Charge to the lift');
     handy(w)!.run();
     handy(w)!.run();
     run(w, 7);

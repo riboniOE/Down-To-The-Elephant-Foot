@@ -1,6 +1,9 @@
 import { FLAME, type AnomalyKind } from './sim/anomalies';
 type P = { x: number; z: number };
 
+/** The sounds that creatures make. */
+type Cry = 'breath' | 'chitter' | 'giggle' | 'roarAt' | 'alert' | 'growl' | 'howl' | 'bark' | 'yelp' | 'wail' | 'creak' | 'screech' | 'flap' | 'stomp' | 'gurgle' | 'monsterHurt' | 'monsterDead' | 'spit' | 'fizz';
+
 /** Every sound but the voices is synthesised here. The voices are in `voices.ts`. */
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -93,16 +96,29 @@ export class Sound {
     o.start();
   }
 
+  /** With the Deadringer the cries of creatures carry farther, are clearer, and tell better where they come from. */
+  keen = false;
+  private crying = false;
+  cry(what: Cry, at: P): void {
+    this.crying = this.keen;
+    this[what](at);
+    this.crying = false;
+  }
+
   /** Volume and left-right position of something in the world. */
   private out(at: P | undefined, level: number): AudioNode {
     const ctx = this.ctx!;
     const g = ctx.createGain();
     if (!at) { g.gain.value = level; g.connect(this.master); return g; }
     const dx = at.x - this.ear.x, dz = at.z - this.ear.z, d = Math.hypot(dx, dz);
-    g.gain.value = level / (1 + d * d * 0.012);
+    g.gain.value = this.crying ? level * 1.3 / (1 + d * d * 0.003) : level / (1 + d * d * 0.012);
     const pan = ctx.createStereoPanner();
-    pan.pan.value = d < 0.5 ? 0 : ((dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / d) * 0.8;
-    g.connect(pan).connect(this.master);
+    pan.pan.value = d < 0.5 ? 0 : ((dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / d) * (this.crying ? 1 : 0.8);
+    if (this.crying) {
+      const clear = ctx.createBiquadFilter();
+      clear.type = 'highshelf'; clear.frequency.value = 900; clear.gain.value = 6;
+      g.connect(clear).connect(pan).connect(this.master);
+    } else g.connect(pan).connect(this.master);
     return g;
   }
 
@@ -243,6 +259,8 @@ export class Sound {
     this.tone('sawtooth', 190, 280, 0.1, 0.012, undefined, 0.09);
   }
   hurt(): void { this.burst('lowpass', 1500, 120, 0.24, 0.7); this.tone('square', 150, 50, 0.22, 0.28); }
+  /** In and out, through something that is not a nose. */
+  breath(at: P): void { this.burst('bandpass', 380, 760, 0.55, 0.32, at, 0, 3); this.burst('bandpass', 620, 240, 0.75, 0.4, at, 0.62, 3); }
   growl(at: P): void {
     const f = 62 + Math.random() * 28;
     this.tone('sawtooth', f, f * 0.55, 0.9, 0.4, at);
@@ -544,8 +562,8 @@ export class Sound {
       case 'split': this.explosion(); this.lid(2.4); break;
       case 'crack': this.burst('highpass', 2400, 1200, 0.14, 0.5, at); break;
       case 'fall': this.tone('sine', 90, 24, 0.4, 0.9, at); this.burst('lowpass', 1500, 80, 0.4, 1, at); break;
-      case 'ember': this.tone('sawtooth', 90, 420, 0.7, 0.18); this.burst('bandpass', 500, 2400, 0.6, 0.4); break;
-      case 'hush': this.tone('sine', 700, 90, 0.8, 0.25); break;
+      case 'omni': this.tone('sawtooth', 90, 420, 0.7, 0.18); this.burst('bandpass', 500, 2400, 0.6, 0.4); break;
+      case 'ringer': case 'hush': this.tone('sine', 700, 90, 0.8, 0.25); break;
       case 'minute': [880, 440, 220].forEach((f, i) => this.tone('sine', f, f * 0.5, 0.9, 0.16, undefined, i * 0.12)); break;
       case 'jump': [0, 0.09, 0.18, 0.27].forEach((d) => this.tone('square', 1900, 1700, 0.03, 0.2, undefined, d)); this.tone('sine', 70, 24, 0.9, 0.9); break;
       case 'herd': if (at) { this.howl(at); this.growl(at); } break;

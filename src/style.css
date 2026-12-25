@@ -17,6 +17,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .compass b { position: absolute; left: 50%; bottom: 0; width: 1px; height: 6px; background: var(--amber); }
 #goal { position: absolute; bottom: 1px; left: 50%; width: 9px; height: 9px; margin-left: -4px; background: #fff3cf; transform: rotate(45deg); }
 #goal { transition: opacity .4s; }
+.contact { position: absolute; bottom: 1px; left: 50%; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: var(--bad); opacity: .6; }
+.contact.awake { opacity: 1; box-shadow: 0 0 7px 1px var(--bad); }
 #goal.asleep { opacity: 0; }
 #objective { margin-top: 6px; font-size: 13px; color: #ffd9a0; }
 #depth { color: #ffe2b4; }
@@ -189,6 +191,7 @@ input { accent-color: var(--amber); }
 .acting #touch #fire, .acting #touch #bolt, .acting #touch #reload { background: linear-gradient(0deg, rgba(200, 120, 40, .62) calc(var(--k, 1) * 100%), rgba(24, 17, 8, .5) 0); }
 .acting #touch .on { background: var(--amber) !important; color: var(--ink); }
 .acting #touch #bolt, .acting #touch #reload, .acting #touch #fire { font-size: 12px; }
+.acting #touch #bolt { width: 76px; height: 76px; font-size: 11px; }
 .acting #touch #swap { display: none; }
 .acting.bare #touch #fire, .acting.bare #touch #bolt, .acting.bare #touch #reload { display: none; }
 .acting.bare #touch #jump { right: calc(var(--r) + 26px); bottom: calc(var(--b) + 26px); width: 84px; height: 84px; }

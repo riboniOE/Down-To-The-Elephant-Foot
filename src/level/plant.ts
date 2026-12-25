@@ -46,7 +46,7 @@ export const PLANT: LevelSource = {
     { at: [165, 300], radius: 14, rate: 2 },
   ],
   artefact: [165, 300],
-  carried: { power: 1.6, dose: 0.12 },
+  carried: { power: 1.6, dose: 0.12 }, ringer: 'carried',
   /** One minute of the night of the accident. The light comes from the open reactor. */
   night: { at: [10, 0], y: 112, first: 22, waits: 1, flashes: [1, 3], day: 38, siren: 8, dark: 10, rate: 5, held: 2.4 },
   anomalies: [

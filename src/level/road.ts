@@ -71,7 +71,7 @@ export const ROAD: LevelSource = {
     { at: [165, 70], radius: 14, rate: 3 },
   ],
   artefact: [165, 70],
-  hush: true,
+  ringer: 'here',
   carried: { power: 1.4, dose: 0.12 },
   anomalies: [
     [-985, -12], [-742, -30], [-480, -40],

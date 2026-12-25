@@ -125,7 +125,7 @@ export class TaskView {
         box(still, MAT.olive, [wide, 2, 0.35], [0, 1.1, -0.5]);
         box(still, MAT.dark, [wide - 0.2, 1.2, 0.03], [0, 1.4, -0.31]);
         for (let i = 0; i < 6; i++) rod(still, MAT.white, v(-wide / 2 + 0.3 + i * (wide - 0.6) / 5, 1.75, -0.3), v(-wide / 2 + 0.3 + i * (wide - 0.6) / 5, 1.75, -0.27), 0.09, 0.09, 14);
-        // The lead box with the Everember goes between the two clamps.
+        // The lead box with the Omni-Charge goes between the two clamps.
         for (const x of [-0.16, 0.16]) box(still, MAT.bright, [0.05, 0.22, 0.2], [x, 1.02, -0.22]);
         led.position.set(0, 2, -0.3);
         const h = lever(0.42, MAT.red, [wide / 2 - 0.3, 1.2, -0.27]), heart = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), glow(0xffb050, 2));

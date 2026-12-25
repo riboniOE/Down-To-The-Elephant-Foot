@@ -80,7 +80,7 @@ export const END: LevelSource = {
   start: { at: [23.4, 8.6], yaw: Math.PI / 2 - 0.5 },
   reactor: [0, 72], haze: 0x0b0c0d, inside: END_PLAN,
   perimeter: [], fences: [], plazas: [], sludge: [], cars: [], barrels: [],
-  stage: () => 0, artefact: [24, 6], button: true, carried: { power: 6, dose: 0 },
+  stage: () => 0, artefact: [24, 6], button: true, carried: { power: 6, dose: 0 }, ringer: 'carried',
   station: { corner: [30, 6], along: [30, 10] },
   anomalies: [], monsters: [], ambush: [], radiation: [], medkits: [], ammo: [], iodine: [], power: [], notes: [],
   signs: [

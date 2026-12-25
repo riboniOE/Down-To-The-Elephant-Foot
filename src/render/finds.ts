@@ -11,7 +11,7 @@ import { canvas } from './textures';
 type Tick = (w: World, dt: number, time: number) => void;
 const ball = (r: number, m: THREE.Material, x: number, y: number, z: number, detail = 14) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, detail, Math.round(detail * 0.7)), m); o.position.set(x, y, z); return o; };
 
-/** A platform on four wheels, with a bench, a lamp and a socket for the Everember. It drives towards minus z. */
+/** A platform on four wheels, with a bench, a lamp and a socket for the Omni-Charge. It drives towards minus z. */
 function trolley(): { root: THREE.Group; wheels: THREE.Object3D[]; core: THREE.MeshBasicMaterial; lamp: THREE.MeshBasicMaterial } {
   const root = new THREE.Group(), g = new THREE.Group(), core = glow(0x4ad8ff, 0.15), lamp = glow(0xffd9a0, 0.2);
   box(g, MAT.bark, [1.24, 0.06, 2.1], [0, 0.33, 0.1]);

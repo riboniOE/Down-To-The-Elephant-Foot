@@ -231,7 +231,7 @@ const CITY_BEATS: Beat[] = [
   {
     id: 'ring',
     when: (w) => !w.artefact.taken && !w.hidden && w.distance(w.artefact) < 14,
-    lines: [{ who: 'VERA', text: 'There, inside the ring. An Everember. It gives current and never runs down. We need it for the lid under the wheel.' }],
+    lines: [{ who: 'VERA', text: 'There, inside the ring. An Omni-Charge. It gives current and never runs down. We need it for the lid under the wheel.' }],
   },
   {
     id: 'taken',
@@ -299,7 +299,7 @@ const CITY_SIGHTS: Record<string, Line[]> = {
   plan: [
     { who: 'VERA', text: 'Forty years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
     { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need current.' },
-    { who: 'VERA', text: 'An Everember would do. One sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
+    { who: 'VERA', text: 'An Omni-Charge would do. One sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
   ],
   bridge: [{ who: 'VERA', text: 'They say people stood on this bridge that night to watch the fire. Nobody ever proved it. I always walk a little faster here.' }],
   checkpoint: [{ who: 'VERA', text: 'You need a paper with a stamp to pass. The man with the stamp has gone home.' }],
@@ -336,8 +336,8 @@ function cityObjective(w: World): string {
   if (w.slip) return `Look at the power plant${towards(w)}`;
   if (!w.awake) return w.flat ? `Stand still to charge the suit: ${Math.floor(w.suit.power)} of ${RULES.ready}` : 'Follow the road into town';
   if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
-  if (!w.artefact.taken) return 'Take the Everember, by the big wheel in the park';
-  if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Everember';
+  if (!w.artefact.taken) return 'Take the Omni-Charge, by the big wheel in the park';
+  if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Omni-Charge';
   return `Hold out until the lid is open: ${Math.floor(w.door.open * 100)}%`;
 }
 
@@ -349,7 +349,7 @@ export const CITY_STORY: Story = {
   beats: CITY_BEATS,
   objective: cityObjective,
   ending: CITY_ENDING,
-  artefact: { prompt: 'Take the Everember', toast: 'Everember: power restored over time, radiation too' },
+  artefact: { prompt: 'Take the Omni-Charge', toast: 'Omni-Charge: power even while you move, and radiation too' },
   doorLocked: 'No current. The motor of the lid needs a power source',
   door: 'Give current to the lid',
   sights: CITY_SIGHTS,
@@ -363,7 +363,7 @@ const SEWER_BEATS: Beat[] = [
     when: () => true,
     lines: [
       { who: 'VERA', text: 'Sapper? I hardly hear you. This is the storm drain. It runs south-east, under the edge of town, to the railway. Stay with the…' },
-      { who: 'SUIT', text: 'Radio: no carrier. Everember sealed in lead. Height: minus six metres.' },
+      { who: 'SUIT', text: 'Radio: no carrier. Omni-Charge sealed in lead. Height: minus six metres.' },
     ],
   },
   {
@@ -472,7 +472,7 @@ const ROAD_BEATS: Beat[] = [
     when: () => true,
     lines: [
       { who: 'SUIT', text: 'Surface. Yaniv station is behind you. Radio: no carrier.' },
-      { who: 'SUIT', text: 'Everember sealed in lead. It still charges you. The dose is lower now, but not gone.' },
+      { who: 'SUIT', text: 'Omni-Charge sealed in lead. It still charges you. The dose is lower now, but not gone.' },
     ],
   },
   {
@@ -498,7 +498,7 @@ const ROAD_BEATS: Beat[] = [
     id: 'forest',
     when: (w) => w.reached >= 4 && !w.artefact.taken,
     lines: [
-      { who: 'VERA', clear: true, text: 'Leave the road. Among the trees there is a second stone, the Hush. The valve house only opens for two.' },
+      { who: 'VERA', clear: true, text: 'Leave the road. Among the trees there is a second stone, the Deadringer. The valve house only opens for two.' },
       { who: 'SUIT', text: 'Warning: that signal has no source. Radio: no carrier.' },
     ],
   },
@@ -529,14 +529,14 @@ const ROAD_BEATS: Beat[] = [
   {
     id: 'ring',
     when: (w) => !w.artefact.taken && w.distance(w.artefact) < 14,
-    lines: [{ who: 'THE VOICE', clear: true, text: 'She is so loud. Take the stone out of the ring, and it will be quiet.' }],
+    lines: [{ who: 'THE VOICE', clear: true, text: 'She is so loud. Take the stone out of the ring, and you will hear who else is here.' }],
   },
   {
     id: 'taken',
     hush: true,
     when: (w) => w.artefact.taken,
     lines: [
-      { who: 'SUIT', text: 'The Hush swallows half of the dose. It swallows the static and their cries as well. You will get no warning.' },
+      { who: 'SUIT', text: 'The Deadringer makes every creature louder. Now I can hear where they are, and I mark them in red on your compass. But up close, they will hurt you more.' },
       { who: 'THE VOICE', clear: true, text: 'Better. Now the valve house, inside the wire. I am at the other end of the pipe.' },
     ],
   },
@@ -559,12 +559,12 @@ export const ROAD_STORY: Story = {
   opening: 'You come out of the ground at the station of Pripyat. The rails lead east, to the bridge that you have already crossed once. South of it stand the trees that were buried. Some of them did not stay down.',
   beats: ROAD_BEATS,
   objective: (w) => {
-    if (!w.artefact.taken) return w.reached < 2 ? 'Follow the rails to the bridge' : w.reached < 3 ? 'Climb the bank to the avenue' : 'Find the Hush among the dead trees of the Red Forest';
+    if (!w.artefact.taken) return w.reached < 2 ? 'Follow the rails to the bridge' : w.reached < 3 ? 'Climb the bank to the avenue' : 'Find the Deadringer among the dead trees of the Red Forest';
     return w.door.opening ? 'Go down into the heating main' : 'Take both stones to the valve house, inside the wire';
   },
   ending: 'The pipe is just wide enough for the armour. It does not run to Block Four. It runs south, away from everything, for almost ten kilometres. '
     + 'You cannot hear your own steps. You can hear the voice.',
-  artefact: { prompt: 'Take the Hush', toast: 'Hush: half the radiation, and no more warnings' },
+  artefact: { prompt: 'Take the Deadringer', toast: 'Deadringer: creatures show on your compass, but they hit harder up close' },
   doorLocked: 'Two sockets. You carry one stone',
 };
 
@@ -784,7 +784,7 @@ const INSIDE_BEATS: Beat[] = [
     when: (w) => w.reached >= 8,
     lines: [
       { who: 'THE VOICE', clear: true, text: 'Here I am. That night they wished for three things. Current that does not run down. An alarm that falls silent. One more minute.' },
-      { who: 'THE VOICE', clear: true, text: 'I made them all. An Everember, a Hush, a Minute. Nobody came to fetch them. Only you.' },
+      { who: 'THE VOICE', clear: true, text: 'I made them all. An Omni-Charge, a Deadringer, a Minute. Nobody came to fetch them. Only you.' },
       { who: 'SUIT', text: 'Weak signal, through the cable of the camera. With static.' },
       { who: 'VERA', text: 'Sapper, it is the Minute that holds them there. Give the stones back, and that night can end.' },
       { who: 'VERA', text: 'Then stay where you are. I am coming to get you. I am not doing it twice.' },
@@ -805,7 +805,7 @@ export const INSIDE_STORY: Story = {
   },
   ending: '',
   endings: {
-    give: 'You put the stones where they came from: the Everember, the Hush and the Minute. The clock on the wall moves. 01:24. Above you, one after another, '
+    give: 'You put the stones where they came from: the Omni-Charge, the Deadringer and the Minute. The clock on the wall moves. 01:24. Above you, one after another, '
       + 'the people of the night shift put down what they are holding, and go home.',
     keep: 'You close your hand around the Minute. It is 01:23:58, and nobody has died yet. Then the clock moves. Not forward. In all directions.',
   },

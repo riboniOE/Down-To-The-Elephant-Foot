@@ -167,7 +167,7 @@ const TASKS: TaskPlan = {
   ],
   switches: [
     ...WINDOWS.map((w): TaskPlan['switches'][number] => ({ id: w.id, at: w.at, turn: w.turn, look: 'crank', prompt: 'Turn the crank', toast: 'Shutter closed' })),
-    { id: 'current', at: [-22, 82.9], turn: 0, look: 'board', prompt: 'Put the Everember to the switchboard', toast: 'The hall has current' },
+    { id: 'current', at: [-22, 82.9], turn: 0, look: 'board', prompt: 'Put the Omni-Charge to the switchboard', toast: 'The hall has current' },
     { id: 'breaker1', at: [-79.1, 50], turn: WEST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned' },
     { id: 'breaker2', at: [-12.9, 50], turn: EAST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned' },
     { id: 'lift', at: [34, 91.2], turn: BACK, look: 'lift', prompt: 'Go down to the laboratory', ride: 0 },

@@ -127,17 +127,38 @@ describe('leshy', () => {
 });
 
 describe('the third chapter', () => {
-  it('halves the dose and silences every warning once the Hush is taken', () => {
+  it('hears creatures once the Deadringer is taken, and warns as before', () => {
     const w = makeWorld();
     w.monsters.length = 0;
     w.x = 60; w.z = 90;
     run(w, 1);
-    const before = w.dose;
-    expect(w.interference).toBeGreaterThan(0.1);
+    const { dose, interference } = w;
+    expect(interference).toBeGreaterThan(0.1);
+    w.spawn(w.x, w.z - 30, 'leshy'); w.spawn(w.x, w.z - 20); w.spawn(w.x, w.z - 18, 'hag'); w.spawn(w.x, w.z - 60);
+    expect(w.contacts).toHaveLength(0);
     w.artefact.taken = true;
-    run(w, 3);
-    expect(w.dose).toBeCloseTo(before / 2, 1);
-    expect(w.interference).toBeLessThan(0.02);
+    // The far one is out of reach, and a hag is only ash by day.
+    expect(w.contacts.map((m) => m.kind)).toEqual(['likho', 'leshy']);
+    w.contacts[0].state = 'dead';
+    expect(w.contacts.map((m) => m.kind)).toEqual(['leshy']);
+    w.monsters.length = 0;
+    run(w, 1);
+    expect(w.dose).toBeCloseTo(dose, 1);
+    expect(w.interference).toBeGreaterThan(0.1);
+  });
+
+  it('is hurt more by a blow, and by nothing else, with the Deadringer', () => {
+    const w = makeWorld(), m = w.spawn(w.x, w.z - 2), lost = (hit: () => void) => { w.suit.health = 100; w.suit.power = 0; hit(); return 100 - w.suit.health; };
+    expect(lost(() => w.strike(m, 10))).toBeCloseTo(10);
+    w.artefact.taken = true;
+    expect(lost(() => w.strike(m, 10))).toBeCloseTo(10 * RULES.harder);
+    expect(lost(() => w.hurtPlayer(10))).toBeCloseTo(10);
+  });
+
+  it('keeps the Deadringer to the end, and has it in no chapter before', () => {
+    const at = CHAPTERS.findIndex((c) => c.id === 'road');
+    // Whoever gives the stones back goes on without it.
+    for (const [i, c] of CHAPTERS.entries()) expect(c.source.ringer, c.id).toBe(i < at || c.id === 'defence' || c.id === 'dome' ? undefined : i === at ? 'here' : 'carried');
   });
 
   it('can be finished from start to exit, and every line is spoken', () => {

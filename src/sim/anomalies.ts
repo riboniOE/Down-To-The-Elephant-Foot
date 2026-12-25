@@ -120,8 +120,6 @@ function sense(w: World): void {
   }
   const d = slipAhead(w);
   if (d < far) { far = d; kind = 'slip'; loud = 0.5; }
-  // In the Hush no instrument says anything.
-  if (w.hushed) kind = null;
   w.unrest = kind ? loud * Math.max(0, 1 - far / SENSE.noise) : 0;
   if (kind && far < SENSE.near) {
     if (!w.warnedOf.includes(kind)) {
