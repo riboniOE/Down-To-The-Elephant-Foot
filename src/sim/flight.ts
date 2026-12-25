@@ -33,7 +33,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const part = (from: number, to: number, t: number) => clamp((t - from) / (to - from));
 type Point = { x: number; y: number; z: number };
 /** The turn and tilt that look from one point to another. */
-const towards = (from: Point, to: Point) => ({
+export const towards = (from: Point, to: Point) => ({
   yaw: Math.atan2(-(to.x - from.x), -(to.z - from.z)),
   pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)),
 });

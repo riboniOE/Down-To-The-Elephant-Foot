@@ -502,6 +502,8 @@ export interface Scenery {
   dark: number;
   /** How far the light has turned yellow, 0 to 1. */
   yellow?: number;
+  /** No ash in the air, for a camera that sits inside a cabin. */
+  still?: boolean;
   /** Lights the reactor's column for a moment. */
   flash(): void;
 }
@@ -737,6 +739,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;
+      points.visible = !this.still;
       if (bank) (bank.material as THREE.ShaderMaterial).uniforms.time.value = time;
       uniforms.dark.value = this.dark;
       uniforms.yellow.value = this.yellow ?? 0;
@@ -748,7 +751,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
         // The arch has its true size: whoever looks for it sees what a visitor sees.
         const k = HORIZON / far;
         // From the air the haze ends the land closer by than the plant, whose foot must not hang above it.
-        const foot = k + Math.max(0, Math.min(1, (camera.y - 14) / 16)) * Math.max(0, 0.9 - k);
+        const foot = k + Math.max(0, Math.min(1, (camera.y - 14) / 16)) * Math.max(0, 0.9 - 0.28 * Math.max(0, Math.min(1, (camera.y - 70) / 25)) - k);
         plant.position.set(camera.x + dx * k, camera.y - (camera.y + 2) * foot, camera.z + dz * k);
         plant.scale.setScalar(k);
       } else {

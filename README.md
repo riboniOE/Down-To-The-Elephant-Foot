@@ -140,6 +140,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What the suit says about them | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
+| The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |
 | How creatures move, and anomalies | `src/render/actors.ts` |
