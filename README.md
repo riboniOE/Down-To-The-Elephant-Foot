@@ -43,7 +43,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Mouse, or left and right arrows | Look |
 | Left click | Fire |
 | Right click, or Q | Throw a bolt |
-| Shift | Sprint (uses power, except on the road into town) |
+| Shift | Sprint (uses power) |
 | Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
 | 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
@@ -53,6 +53,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
+The jump from the helicopter leaves it in the red, and on the road into town the suit explains all this.
 
 Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
 
@@ -97,6 +98,8 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
 | Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
 | The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
+| The night that shows through on the bridge: when, how long, and how it slows the player | `src/sim/slip.ts` |
+| Its people, its fire and its ash | `src/render/slip.ts` |
 | What Vera says about the places you look at | `sights` in `src/level/pripyat.ts` (where) and `CITY_SIGHTS` in `src/story.ts` (what) |
 | The siren, the cloud and the factory gate: timing | `src/sim/escape.ts` |
 | What the siren run looks like | `src/render/alarm.ts` |

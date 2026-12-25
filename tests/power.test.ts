@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { buildCity } from '../src/level/city';
 import { PRIPYAT } from '../src/level/pripyat';
 import { PRIPYAT_MAP } from '../src/level/pripyatMap';
-import { RULES, World } from '../src/sim/world';
+import { LONG, walk } from '../src/level/roadIn';
+import { IDLE, RULES, World } from '../src/sim/world';
+import { CITY_STORY } from '../src/story';
 import { setUp } from './tasks';
 
 const city = buildCity(PRIPYAT_MAP, PRIPYAT), rail = setUp('pipe'), { run } = rail;
 /** An open stretch of the central square with nothing else around. */
 const quiet = () => { const w = new World(city, () => 0.5); w.monsters.length = w.anomalies.length = 0; rail.put(w, 30, 60); w.yaw = 0; return w; };
-/** Awake, because the long road into the town may be run for nothing. */
-const suited = (power: number) => { const w = quiet(); w.awake = true; w.suit.power = power; return w; };
+const suited = (power: number) => { const w = quiet(); w.awake = true; w.suit.power = 100; run(w, 0.1, { forward: 1 }); w.suit.power = power; return w; };
 const count = (seen: string[], type: string) => seen.filter((e) => e === type).length;
 
 describe('the power of the suit', () => {
@@ -62,5 +63,52 @@ describe('the power of the suit', () => {
     expect([count(seen, 'powerLow'), count(seen, 'powerGone')]).toEqual([0, 1]);
     w.suit.charge(RULES.battery.fine); run(w, 0.1, walked); w.suit.drain(25);
     expect(count(run(w, 0.5, walked), 'powerLow')).toBe(1);
+  });
+});
+
+describe('the long road, which teaches this', () => {
+  const beat = (id: string) => CITY_STORY.beats.find((b) => b.id === id)!;
+  const landed = () => new World(city, () => 0.5);
+
+  it('begins in the red, and asks the player to stop until there is enough to run', () => {
+    const w = landed();
+    expect(w.suit.power).toBeLessThan(RULES.battery.low);
+    // The story says it, so the warning does not say it too.
+    expect(run(w, 1)).not.toContain('powerLow');
+    expect(CITY_STORY.objective(w)).toMatch(/^Stand still/);
+    expect(beat('charged').when(w)).toBe(false);
+    run(w, 13);
+    expect(w.suit.power).toBeGreaterThanOrEqual(RULES.ready);
+    expect(CITY_STORY.objective(w)).toBe('Follow the road into town');
+    expect(beat('charged').when(w)).toBe(true);
+    expect(beat('walks-on').when(w)).toBe(false);
+  });
+
+  it('reminds whoever walks on', () => {
+    const w = landed();
+    run(w, 13, { forward: 1 });
+    expect(w.suit.power).toBeLessThan(RULES.battery.low);
+    expect(beat('walks-on').when(w)).toBe(true);
+  });
+
+  it('charges for running, and has cells that carry a runner a long way', () => {
+    const w = landed();
+    w.monsters.length = 0;
+    run(w, 13);
+    const before = w.suit.power, cells = w.pickups.filter((p) => p.kind === 'power' && Array.from({ length: LONG }, (_, s) => walk(s)).some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 6));
+    expect(cells.length).toBe(7);
+    let ran = 0, all = 0;
+    // From can to can. What is seen from one of them is the next.
+    for (const c of cells) {
+      while (w.distance(c) > 1.2 && all < 60 * 400) {
+        w.update(1 / 60, { ...IDLE, yaw: Math.atan2(-(c.x - w.x), -(c.z - w.z)), forward: 1, sprint: true });
+        // Nobody runs through what is on the bridge.
+        if (!w.slip) { all++; if (w.sprinting) ran++; }
+        if (all === 120) expect(w.suit.power).toBeLessThan(before - 4);
+      }
+      run(w, 0.1);
+      expect(c.taken).toBe(true);
+    }
+    expect(ran / all).toBeGreaterThan(0.8);
   });
 });

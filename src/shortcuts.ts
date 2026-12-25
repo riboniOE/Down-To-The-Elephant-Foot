@@ -1,11 +1,12 @@
 /** Buttons of a test version that begin chapter one farther on. The published game does not contain them. */
 import type { Game } from './game';
-import { LONG, walk } from './level/roadIn';
+import { LONG, RAILINGS, walk } from './level/roadIn';
 import type { Spot } from './level/shapes';
 import { seal } from './sim/escape';
 import type { World } from './sim/world';
 
 const STARTS: { name: string; at: Spot; set?: (w: World) => void }[] = [
+  { name: 'Bridge', at: walk(RAILINGS[0] - 40) },
   { name: 'Checkpoint', at: walk(LONG - 40) },
   { name: 'Central square', at: [14, 58] },
   { name: 'Wheel, all posts on', at: [-70, -150], set: tuned },
@@ -25,7 +26,9 @@ export function addShortcuts(box: HTMLElement, game: () => Game, begin: () => vo
     b.addEventListener('click', () => {
       begin();
       const { world: w } = game();
+      w.suit.power = 100;
       w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z);
+      game().skipLanding();
       set?.(w);
     });
     box.append(b);
