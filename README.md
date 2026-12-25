@@ -11,6 +11,8 @@ down to the Elephant's Foot under reactor four.
 
 ![Pripyat](docs/screenshot.jpg)
 
+![The power armour, from inside](docs/power-armour.jpg)
+
 ![The settling tank, under the wheel](docs/sewers.jpg)
 
 ![The Red Forest](docs/red-forest.jpg)
