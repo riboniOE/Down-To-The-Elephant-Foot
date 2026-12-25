@@ -245,7 +245,7 @@ input { accent-color: var(--amber); }
 /* Makes room for the weapon button. */
 .touch:has(#swap:not([hidden])) #radio { width: min(520px, calc(100vw - var(--l) - var(--r) - 470px)); margin-left: -62px; }
 .touch.playing.talking #talk { top: 74px; right: calc(var(--r) + 8px); width: min(360px, 44vw); gap: 5px; }
-.touch.playing.talking #fill, .touch.talking .right { display: none; }
+.touch.playing.talking.talking.talking #fill, .touch.talking .right { display: none; }
 .touch #talk button { min-height: 40px; padding: 6px 12px; font-size: 13px; line-height: 1.25; align-items: center; }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }

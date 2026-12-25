@@ -69,8 +69,14 @@ The Deadringer, the stone of chapter five, makes creatures louder and shows them
 In return their blows hurt more.
 
 Six creatures come only once. They are the friends who went into the Zone with Vera: Pavel, Oksana, Marko, Taras, Nina and the doctor.
-Each waits in one chapter and has a fight of their own. They stand still at first, so you can hear who they were. The suit gives you a hint
-about how to beat them. Pavel has to be laid to rest before the drain opens, and Marko before the tunnel does. You can walk past the others,
+Each waits in one chapter. They do not attack by themselves, and you can talk to them. Three questions tell you who they are, what lies ahead
+and what they remember of Vera. Then you choose: help them, or fight.
+
+![Talking to Oksana, answering Marko, taking a picture of Nina, and Oksana walking away as light](docs/vera-friends-talk.jpg)
+
+Helping is a small task, a different one for each friend. Whoever is helped walks away as a person of light, and comes back in chapter ten
+to put out a lamp of the soldiers. Whoever is fought, or shot at, has a fight of their own, and the suit gives you a hint about it.
+Pavel has to find rest, one way or the other, before the drain opens, and Marko before the tunnel does. You can walk past the others,
 but Vera only gets the messages of Oksana and the doctor if you ended their wait.
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
@@ -178,6 +184,8 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How creatures move, and anomalies | `src/render/actors.ts` |
 | The shape, colours, fur and teeth of each creature | `src/render/creatures.ts` |
 | Vera's six friends: how each of them fights and how strong they are | `src/sim/friends.ts` (`PERSON`, and a list of numbers for each one) |
+| What they ask for when you help them, and how the talk works | `src/sim/talk.ts`, and `src/render/aid.ts` for what you see |
+| What they say in the talk | `src/story/talks.ts` |
 | Where each of the six stands | the `friend` line of the chapter in `src/level/` |
 | Their bodies, what they carry, and how they move | `src/render/friendShapes.ts`, `src/render/friendActors.ts` |
 | Their words, and the lines of Vera that only come if Sapper has met them | the story of the chapter, with the helpers in `src/story/friends.ts` |
