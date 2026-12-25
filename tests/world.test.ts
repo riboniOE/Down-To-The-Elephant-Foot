@@ -4,6 +4,7 @@ import { PRIPYAT } from '../src/level/pripyat';
 import { PRIPYAT_MAP as mapData } from '../src/level/pripyatMap';
 import { LONG, RISE, walk } from '../src/level/roadIn';
 import { distanceTo, inside } from '../src/level/shapes';
+import { ANOMALIES } from '../src/sim/anomalies';
 import { Suit } from '../src/sim/suit';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
 import { COUNT, REST, WAKE, cloudAt, gateAt, left, onTheWay } from '../src/sim/escape';
@@ -29,6 +30,22 @@ const arena = () => {
   w.y = w.terrain.floorAt(w.x, w.z);
   return w;
 };
+
+describe('footsteps', () => {
+  it('come slowly, because the armour is heavy, and a little faster in a run', () => {
+    const steps = (c: Partial<Controls>) => run(arena(), 3, { forward: 1, ...c }).filter((e) => e === 'step').length / 3;
+    expect(steps({})).toBeGreaterThan(1.2);
+    expect(steps({})).toBeLessThan(1.8);
+    expect(steps({ sprint: true })).toBeGreaterThan(steps({}));
+    expect(steps({ sprint: true })).toBeLessThan(2.2);
+  });
+
+  it('stop when the hero stands still', () => {
+    const w = arena();
+    expect(run(w, 2)).not.toContain('step');
+    expect(w.gait).toBe(0);
+  });
+});
 
 describe('city', () => {
   it('has the real landmarks at their real distance', () => {
@@ -398,7 +415,7 @@ describe('anomaly', () => {
     run(w, 1.8);
     expect(gate.state).toBe('dormant');
     run(w, 2.2, { forward: 1 });
-    expect(w.z).toBeLessThan(gate.z - RULES.anomalyTrigger);
+    expect(w.z).toBeLessThan(gate.z - ANOMALIES.crush.trigger);
     expect(w.suit.health).toBeGreaterThan(95);
     run(w, 5);
     expect(gate.state).toBe('armed');

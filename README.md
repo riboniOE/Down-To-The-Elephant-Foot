@@ -11,6 +11,8 @@ down to the Elephant's Foot under reactor four.
 
 ![Pripyat](docs/screenshot.jpg)
 
+![The power armour, from inside](docs/power-armour.jpg)
+
 ![The settling tank, under the wheel](docs/sewers.jpg)
 
 ![The Red Forest](docs/red-forest.jpg)
@@ -43,7 +45,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Mouse, or left and right arrows | Look |
 | Left click | Fire |
 | Right click, or Q | Throw a bolt |
-| Shift | Sprint (uses power, except on the road into town) |
+| Shift | Sprint (uses power) |
 | Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
 | 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
@@ -51,10 +53,32 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
 
+There are four kinds of anomalies. A funnel of turning dirt crushes whatever steps in. Floating scrap with sparks between it empties
+the battery. Ground with glowing cracks sends up a jet of fire. Dust and stones that fall upwards throw you into the air.
+A bolt sets each of them off, and then it rests for a few seconds. The suit warns you, and its readouts break up as you come near.
+It cannot tell which kind it is until you have been caught by one. After that it calls that kind by its name for the rest of the game.
+
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
+With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
+The jump from the helicopter leaves it in the red, and on the road into town the suit explains all this.
 
 Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
+
+The Deadringer, the stone of chapter five, makes creatures louder and shows them as red dots on the compass, up to 45 metres away.
+In return their blows hurt more.
+
+Six creatures come only once. They are the friends who went into the Zone with Vera: Pavel, Oksana, Marko, Taras, Nina and the doctor.
+Each waits in one chapter. They do not attack by themselves, and you can talk to them. Until they tell you their name, the screen only shows what you see. What you can say appears step by step: each answer
+opens the next choices, and help is only offered once you know what somebody needs. Pavel asks first. Oksana talks only while you stand still,
+and Marko listens only in the pause after his ten beats. Upsetting somebody twice, or a shot, starts the fight. Nina listens only while her flash is bright, and wants it dark: the lamp of the suit grows weak near her.
+
+![What can be said to each of the six at different steps of their talks](docs/vera-friends-talk.jpg)
+
+Helping is a small task, a different one for each friend. Whoever is helped walks away as a person of light, and comes back in chapter ten
+to put out a lamp of the soldiers. Whoever is fought, or shot at, has a fight of their own, and the suit gives you a hint about it.
+Pavel has to find rest, one way or the other, before the drain opens, and Marko before the tunnel does. You can walk past the others,
+but Vera only gets the messages of Oksana and the doctor if you ended their wait.
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
 drags to look. Buttons fire, jump, switch the lamp, throw bolts, reload, change to the next weapon, and take or open things.
@@ -95,14 +119,22 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | To change | Edit |
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
+| Where anomalies lie | `anomalies` (crushing) and `traps` (`shock`, `flame`, `spring`) in the file of each chapter. Springboards need open sky or a high ceiling |
+| What anomalies do: reach, damage, rest, how early the suit warns | `src/sim/anomalies.ts` |
+| What anomalies look like, and how they bend the picture | `src/render/anomalies.ts`, `lens` in `src/render/post.ts` |
 | Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
 | The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
+| The night that shows through on the bridge: when, how long, and how it slows the player | `src/sim/slip.ts` |
+| Its people, its fire and its ash | `src/render/slip.ts` |
 | What Vera says about the places you look at | `sights` in `src/level/pripyat.ts` (where) and `CITY_SIGHTS` in `src/story.ts` (what) |
 | The siren, the cloud and the factory gate: timing | `src/sim/escape.ts` |
 | What the siren run looks like | `src/render/alarm.ts` |
 | The town sign, the barrier, the loudspeakers, the switch box and today's arch on the horizon | `src/render/visit.ts` |
 | How those plans become walls, floors and stairs | `src/level/houses.ts` |
 | What the rooms look like: daylight, broken glass, wall paint | `src/render/houses.ts`, `src/render/linings.ts` |
+| The hero's power armour: gauntlets, forearms, and the body you see when you look down | `src/render/armour.ts`; how the hands hold a weapon is in `src/render/weapon.ts` |
+| The rim of the helmet around the view | `src/helmet.ts` |
+| How heavy a step is | `stride` in `RULES` in `src/sim/world.ts` (how far apart), `step` in `src/audio.ts` (sound), `stepped` in `src/game.ts` (shake and dust) |
 | Furniture | `src/render/furniture.ts` |
 | Playgrounds, kiosks, boats, floodlights and what lies about in the yards | `src/render/yard.ts` |
 | Rooms, switches, doors, goals, creatures and notes of the Jupiter factory, chapter two | `src/level/jupiter.ts` (places are metres from the front corner of its gatehouse) |
@@ -152,6 +184,15 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Textures | `src/render/textures.ts` |
 | How creatures move, and anomalies | `src/render/actors.ts` |
 | The shape, colours, fur and teeth of each creature | `src/render/creatures.ts` |
+| Vera's six friends: how each of them fights and how strong they are | `src/sim/friends.ts` (`PERSON`, and a list of numbers for each one) |
+| What they ask for when you help them, and how the talk works | `src/sim/talk.ts`, and `src/render/aid.ts` for what you see |
+| What they say in the talk | `src/story/talks.ts` |
+| What stands on the screen until they have told their name | `src/story/names.ts` |
+| Where each of the six stands | the `friend` line of the chapter in `src/level/` |
+| Their bodies, what they carry, and how they move | `src/render/friendShapes.ts`, `src/render/friendActors.ts` |
+| Their words, and the lines of Vera that only come if Sapper has met them | the story of the chapter, with the helpers in `src/story/friends.ts` |
+| Vera's secret, told at the red button of Control Room 4, and which lines nothing may interrupt | `INSIDE_BEATS` in `src/story.ts`, and `tells` on a beat |
+| Her last question on the dome, and the knock that answers it | `src/sim/domeWork.ts` |
 | The same for the bird, the spitter, the giant and the imp | `src/render/beastActors.ts` (movement), `src/render/beastShapes.ts` (shape) |
 | What the weapons look like | `src/render/weapon.ts` (rifle and gauntlets), `src/render/arsenal.ts` (the others) |
 | The clay all creatures are made of | `src/render/sculpt.ts` |

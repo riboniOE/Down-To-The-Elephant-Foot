@@ -34,6 +34,8 @@ export interface GroundPlan {
   pads: { at: Spot; r: number }[];
   /** Shallow bowls pressed into the ground by anomalies. */
   bowls: Spot[];
+  /** Holes with a raised edge, where something heavy came down. */
+  craters?: Spot[];
   bank?: Bank;
   /** Long mounds over filled trenches. */
   ridges?: Spot[][];
@@ -57,6 +59,8 @@ export const CELL = 1;
 export const TILE_CELLS = 48;
 /** Streets wider than this have kerbs, lamps and potholes; narrower ones are footpaths. */
 export const STREET = 4.5;
+/** How wide and how deep a crater is, how high its edge stands, and how far from the middle the ground is as it was. */
+export const CRATER = { r: 3.1, depth: 0.8, lip: 0.14, reach: 5 };
 const FAR = 99;
 /** Between these two distances from the fence the detailed ground runs out into the plain land. */
 const FADE = 40, GONE = 58;
@@ -190,6 +194,11 @@ export class Ground {
       const level = sum / count;
       this.around(x, z, r + 4, (i, d) => { this.heights[i] = mix(level, this.heights[i], smooth(r, r + 4, d)); });
     }
+    // Only now, because a pad would fill them up again.
+    for (const [x, z] of plan.craters ?? []) {
+      const { r, depth, lip, reach } = CRATER;
+      this.around(x, z, reach, (i, d) => { this.heights[i] += d < r ? mix(-depth, lip, smooth(0.1, 1, d / r)) : lip * (1 - smooth(r, reach, d)); });
+    }
     for (const outline of plan.basins) {
       const y = this.lowest(outline) - 0.28;
       this.basins.push({ outline, y });
@@ -316,6 +325,9 @@ export class Ground {
   at(x: number, z: number): number {
     return this.sample(this.heights, x, z) ?? this.land(x, z);
   }
+
+  /** Whether a place is in a crater, where nothing grows and the paint on the road is gone. */
+  dug(x: number, z: number): boolean { return !!this.plan.craters?.some((c) => Math.hypot(c[0] - x, c[1] - z) < CRATER.r + 0.2); }
 
   /** Whether a place is on the detailed grid. */
   covers(x: number, z: number): boolean {

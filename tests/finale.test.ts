@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildCity, type LevelSource } from '../src/level/city';
 import { CHARGES, DEFENCE } from '../src/level/defence';
-import { DOME } from '../src/level/dome';
+import { DOME, LAST, SLOTS } from '../src/level/dome';
 import { END } from '../src/level/end';
 import { NO_MAP } from '../src/level/inside';
 import { TEAM, type Defence } from '../src/sim/defence';
+import type { DomeWork } from '../src/sim/domeWork';
 import { IDLE, World, type Controls } from '../src/sim/world';
+import { ofHelp } from './friend';
 import { seeded } from '../src/random';
 import type { Story } from '../src/story';
 import { DEFENCE_STORY } from '../src/story/defence';
@@ -57,7 +59,7 @@ describe('the last defence', () => {
     });
     expect(w.status).toBe('won');
     expect(deaths).toBe(0);
-    expect(DEFENCE_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+    expect(DEFENCE_STORY.beats.filter((b) => !beats.has(b.id) && !ofHelp(b.id)).map((b) => b.id)).toEqual([]);
     expect(said.some((l) => l.startsWith('Three of three.'))).toBe(true);
   });
 });
@@ -100,7 +102,33 @@ describe('the dome', () => {
     const w = make(DOME), { beats, deaths } = play(w, DOME_STORY, 700);
     expect(w.status).toBe('won');
     expect(deaths).toBe(0);
-    expect(DOME_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+    expect(DOME_STORY.beats.filter((b) => !beats.has(b.id) && !ofHelp(b.id)).map((b) => b.id)).toEqual([]);
+  });
+});
+describe('the last question', () => {
+  it('is answered with a single knock, and only then the last plate can be closed', () => {
+    const w = make(DOME), act = w.act as DomeWork, seen: string[] = [], said: string[] = [], cues: string[] = [];
+    act.begin(5);
+    const [x, z] = SLOTS[LAST];
+    Object.assign(w, { x, z: z + 3, y: 78 });
+    const run = (seconds: number, use = false) => { for (let t = 0; t < seconds; t += DT) {
+      w.update(DT, { ...IDLE, use });
+      if (act.prompt && seen.at(-1) !== act.prompt) seen.push(act.prompt);
+      for (const e of w.events) { if (e.type === 'say') said.push(...e.lines.map((l) => l.text)); if (e.type === 'cue') cues.push(e.name); }
+    } };
+    run(100);
+    run(DT, true);
+    run(5);
+    expect(act.prompt).toBe('');
+    run(60);
+    expect(act.stage).toBe(5);
+    expect(said.at(-1)).toContain('Knock once');
+    run(DT, true);
+    run(12);
+    expect(seen.slice(0, 2)).toEqual(['Knock on the steel', 'Knock once']);
+    expect(cues.filter((c) => c.startsWith('knock'))).toEqual(['knock', 'knockOnce']);
+    expect(act.stage).toBe(6);
+    expect(DOME_STORY.objective(w)).toBe('Close the last plate');
   });
 });
 describe('the end of the world', () => {

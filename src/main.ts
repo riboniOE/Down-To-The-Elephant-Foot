@@ -1,6 +1,8 @@
 import { fillScreen, watchScreen } from './fullscreen';
 import { CHAPTERS, after, remembered } from './chapters';
 import { Game } from './game';
+import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
+import { isFriend } from './sim/friends';
 import { Touch } from './touch';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -27,6 +29,16 @@ try {
   play.hidden = true;
   throw error;
 }
+
+// What the suit has learned about anomalies lasts until the game begins anew.
+for (const kind of store.get('anomalies')?.split(',') ?? []) if (kind in ANOMALIES) game.known.add(kind as AnomalyKind);
+game.onKnown = () => store.set('anomalies', [...game.known].join());
+// So does which of Vera's friends are at rest, and which were helped, and whose names have been told.
+for (const kind of store.get('friends')?.split(',') ?? []) if (isFriend(kind)) game.laid.add(kind);
+for (const kind of store.get('helped')?.split(',') ?? []) if (isFriend(kind)) game.helped.add(kind);
+for (const kind of store.get('named')?.split(',') ?? []) if (isFriend(kind)) game.hud.known.add(kind);
+game.hud.onKnown = () => store.set('named', [...game.hud.known].join());
+game.onLaid = () => { store.set('friends', [...game.laid].join()); store.set('helped', [...game.helped].join()); };
 
 const touch = new Touch(game.input);
 const upright = matchMedia('(orientation: portrait)');
@@ -111,6 +123,7 @@ function resume(): void {
 }
 function begin(): void {
   if (next) { game.restart(next === 'checkpoint', next === 'opening'); next = null; }
+  if (current === 0 && game.world.time === 0) { game.known.clear(); game.onKnown(); game.laid.clear(); game.helped.clear(); game.onLaid(); game.hud.known.clear(); game.hud.onKnown(); }
   menu.hidden = true;
   if (!game.intro) land();
   playing = true;
@@ -263,8 +276,10 @@ requestAnimationFrame(loop);
 
 // `vite build --mode trial` makes a test version that can begin farther on.
 if (import.meta.env.MODE === 'trial') {
-  void import('./shortcuts').then(({ addShortcuts }) => addShortcuts($('chapters'), () => game, () => {
-    if (current !== 0) { current = 0; game.open(CHAPTERS[0]); offer(); }
+  void import('./shortcuts').then(({ addShortcuts }) => addShortcuts($('chapters'), () => game, (chapter = 'city') => {
+    const to = CHAPTERS.findIndex((c) => c.id === chapter);
+    if (game.chapter !== CHAPTERS[to]) { current = to; game.open(CHAPTERS[to]); offer(); }
+    current = to;
     game.restart(false, false);
     next = null;
     resume();
@@ -272,4 +287,7 @@ if (import.meta.env.MODE === 'trial') {
 }
 
 // Lets tests and the browser console look inside a development build.
-if (import.meta.env.DEV) Object.assign(window, { game, touch, choose });
+if (import.meta.env.DEV) {
+  Object.assign(window, { game, touch, choose });
+  void import('./shortcuts').then(({ meet, reveal }) => Object.assign(window, { meet, reveal }));
+}

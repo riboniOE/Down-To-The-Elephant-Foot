@@ -21,21 +21,21 @@ export const ANCHUTKA = { speed: 7.8, fuse: 0.55, blast: 3, damage: 24 };
 /** Something a kikimora has spat. */
 export interface Spit { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number }
 
-const angleTo = (m: Monster, x: number, z: number) => Math.atan2(-(x - m.x), -(z - m.z));
-const between = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
-const face = (m: Monster, to: number, most: number) => { m.yaw += Math.max(-most, Math.min(most, between(to, m.yaw))); };
+export const angleTo = (m: Monster, x: number, z: number) => Math.atan2(-(x - m.x), -(z - m.z));
+export const between = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+export const face = (m: Monster, to: number, most: number) => { m.yaw += Math.max(-most, Math.min(most, between(to, m.yaw))); };
 
 /** Walks along the ground. Returns how much of the step was possible, 0 to 1. */
-function go(w: World, m: Monster, x: number, z: number, step: number, r = 0.5): number {
+export function go(w: World, m: Monster, x: number, z: number, step: number, r = 0.5): number {
   const to = w.terrain.move(m.x, m.z, x * step, z * step, r, m.y), moved = Math.hypot(to.x - m.x, to.z - m.z);
   if (w.level.inside?.isPit(to.x, to.z)) return 0;
   m.x = to.x; m.z = to.z;
   return moved / (step || 1);
 }
-const settle = (w: World, m: Monster, dt: number) => { m.y += (w.terrain.floorAt(m.x, m.z, m.y) - m.y) * Math.min(1, dt * 12); };
+export const settle = (w: World, m: Monster, dt: number) => { m.y += (w.terrain.floorAt(m.x, m.z, m.y) - m.y) * Math.min(1, dt * 12); };
 
 /** Keeps a group from standing in one place. */
-function apart(w: World, m: Monster, dir: [number, number], room: number): [number, number] {
+export function apart(w: World, m: Monster, dir: [number, number], room: number): [number, number] {
   let [x, z] = dir;
   for (const o of w.monsters) {
     const ox = m.x - o.x, oz = m.z - o.z, d = Math.hypot(ox, oz);
@@ -46,7 +46,7 @@ function apart(w: World, m: Monster, dir: [number, number], room: number): [numb
 }
 
 /** Towards the player: straight on in plain sight, else along the way there. */
-function approach(w: World, m: Monster, sees: boolean): [number, number] | null {
+export function approach(w: World, m: Monster, sees: boolean): [number, number] | null {
   const to = sees ? w : w.wayFrom(m);
   if (!to) return null;
   const dx = to.x - m.x, dz = to.z - m.z, l = Math.hypot(dx, dz) || 1;

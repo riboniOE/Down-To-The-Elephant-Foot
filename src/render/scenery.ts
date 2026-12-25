@@ -14,7 +14,7 @@ import { YARD } from './yard';
 import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
 /** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
-const HORIZON = 640;
+export const HORIZON = 640;
 /** Things that never move are joined in squares of this size, and drawn within a distance the haze still lets through. */
 const SQUARE = 120, LOST = 420;
 
@@ -748,6 +748,8 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       for (const p of parts) p.o.visible = Math.hypot(p.x - camera.x, p.z - camera.z) < p.far;
       // Always in its true direction. The old ruin is larger than life, and grows on the way there.
       const [rx, rz] = level.source.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz);
+      // On the night that shows through there is no arch.
+      plant.visible = !level.source.slip || this.dark < 0.5;
       if (level.source.dome) {
         // The arch has its true size: whoever looks for it sees what a visitor sees.
         const k = HORIZON / far;
@@ -953,10 +955,10 @@ export class ValveView {
   }
 }
 
-export type Relic = 'everember' | 'hush' | 'minute';
+export type Relic = 'omnicharge' | 'deadringer' | 'minute';
 /** The light of each artefact: its stone, its rings and what it throws on the ground. */
 export const RELIC: Record<Relic, [stone: number, rings: number, light: number]> = {
-  everember: [0xff8a20, 0xffc060, 0xffa850], hush: [0x1c2c3a, 0x9ad8ff, 0x9ad8ff], minute: [0xf4f0ff, 0xb48aff, 0xc8a8ff],
+  omnicharge: [0xff8a20, 0xffc060, 0xffa850], deadringer: [0x1c2c3a, 0x9ad8ff, 0x9ad8ff], minute: [0xf4f0ff, 0xb48aff, 0xc8a8ff],
 };
 
 /** A stone wrapped in slow rings of light. */

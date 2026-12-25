@@ -41,6 +41,12 @@ export class Touch {
         this.knob.classList.add('held');
       } else this.looking.set(e.pointerId, { x: e.clientX, y: e.clientY });
     });
+    // What to say is chosen with a finger, or with the mouse where it is not captured.
+    $('talk').addEventListener('pointerdown', (e) => {
+      const key = (e.target as HTMLElement).closest('button')?.dataset.key;
+      e.preventDefault();
+      if (key && input.enabled) input.press(key);
+    });
     // On the window, because a finger may slide off what it started on.
     addEventListener('pointermove', (e) => {
       if (e.pointerId === this.stickId) this.steer(e.clientX - this.origin.x, e.clientY - this.origin.y);

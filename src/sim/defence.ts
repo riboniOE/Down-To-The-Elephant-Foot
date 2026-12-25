@@ -23,7 +23,7 @@ export const TEAM = {
   tear: 2.4, fuse: 60,
 };
 
-export interface Man { lamp: boolean; radio: boolean; flees: boolean; /** Seconds for which he has seen the player. */ sure: number; next: number; post: Spot; /** For how long he does not see, and for how long his lamp stays out. */ dazed: number; out: number; /** 1 on the way down the rope, -1 on the way up. */ rope: number }
+export interface Man { lamp: boolean; radio: boolean; flees: boolean; /** Seconds for which he has seen the player. */ sure: number; next: number; post: Spot; /** For how long he does not see, and for how long his lamp stays out. */ dazed: number; out: number; /** 1 on the way down the rope, -1 on the way up. */ rope: number; /** One of the six puts out his lamp as soon as he is down. */ dims?: boolean }
 
 const spot = ([x, z]: Spot) => ({ x, z });
 
@@ -155,12 +155,18 @@ export class Defence extends Act {
         if (w.level.inside!.roomAt(x, z)?.storey !== (wave ? 1 : 0) || w.terrain.isBlocked(x, z) || w.level.posts.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.7) || !w.terrain.clear(charge[0], charge[1], x, z, w.y) || [...this.men.values()].some((o) => Math.hypot(o.post[0] - x, o.post[1] - z) < 1) || w.monsters.some((m) => Math.hypot(m.x - x, m.z - z) < 1)) continue;
         // They come down a rope, one after the other, and then each goes to a place of their own.
         const [rx, rz] = ROPES[wave], m = this.bring('guard', rx, rz, w.level.inside!.roomAt(rx, rz)!.top + 0.3 + i * 3.4);
-        const man: Man = { lamp: true, radio: true, flees: false, sure: 0, next: 1 + i * 0.3, post: [x, z], dazed: 0, out: 0, rope: 1 };
+        const man: Man = { lamp: true, radio: true, flees: false, sure: 0, next: 1 + i * 0.3, post: [x, z], dazed: 0, out: 0, rope: 1, dims: i < this.dimmed(wave) };
         this.men.set(m.id, man);
         m.gear = man;
         break;
       }
     }
+  }
+
+  /** Everybody whom Sapper has helped puts out one lamp: as many as there are men in the first wave, and the rest in the second. */
+  private dimmed(wave: number): number {
+    const { length } = this.w.helped, [first] = TEAM.waves;
+    return wave === 0 ? Math.min(first, length) : wave === 1 ? Math.max(0, length - first) : 0;
   }
 
   private charge(dt: number): void {
@@ -271,7 +277,7 @@ export class Defence extends Act {
       const room = w.level.inside!.roomAt(m.x, m.z)!, floor = w.terrain.floorAt(m.x, m.z, room.y + 1);
       if (man.flees) man.rope = -1;
       m.y = man.rope > 0 ? Math.max(floor, m.y - TEAM.slide * dt) : m.y + TEAM.climb * dt;
-      if (man.rope > 0 && m.y <= floor) man.rope = 0;
+      if (man.rope > 0 && m.y <= floor) { man.rope = 0; if (man.dims) { man.lamp = false; this.cue('dimmed', { x: m.x, y: m.y + 1.4, z: m.z }); this.startle(m); } }
       // Only when he is out of sight he is gone.
       if (m.y > room.top + 0.2 && man.rope < 0) { w.monsters = w.monsters.filter((o) => o !== m); this.men.delete(m.id); this.cue('gone', { x: m.x, y: m.y, z: m.z }); }
       return;

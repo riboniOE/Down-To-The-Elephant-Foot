@@ -1,12 +1,13 @@
 /** Things to use that are no listening posts, no notes and no relics: lifts, a counter to put down, a button that does nothing. */
 import type { Spot } from '../level/shapes';
+import { over } from './friends';
 import { boarding } from './trolley';
 import type { World } from './world';
 
 /** Something that is used once. What it means is up to the story, which finds the moment under its name in `World.marks`. */
 export interface Device { id: string; at: Spot; prompt: string; reach?: number; /** Height above the ground there. */ y?: number; /** Only there once this has happened. */ needs?: string; /** The player rests at it. */ rests?: boolean }
 
-/** A platform that carries the player between heights. It has no current until the Everember is put to it. */
+/** A platform that carries the player between heights. It has no current until the Omni-Charge is put to it. */
 export interface Lift {
   id: string; at: Spot;
   /** Where it stops, in metres above the ground at `at`, from the lowest up. */
@@ -101,7 +102,7 @@ export function updateDevices(w: World): void {
     w.events.push({ type: 'screech', at: { x: f.at[0][0], y: w.y + 12, z: f.at[0][1] } });
   }
   const { settling } = w.level.source;
-  if (settling && !w.door.opening && after(w, 'artefact', settling)) { w.door.opening = true; w.events.push({ type: 'doorOpen' }); }
+  if (settling && !w.door.opening && (!w.level.source.friend || over(w)) && after(w, 'artefact', settling)) { w.door.opening = true; w.events.push({ type: 'doorOpen' }); }
   w.level.source.frames?.forEach(([x, z], i) => {
     if (`frame${i}` in w.marks || w.distance({ x, z }) > 9) return;
     mark(w, `frame${i}`);

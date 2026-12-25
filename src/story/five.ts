@@ -3,6 +3,7 @@ import { after, toured } from '../sim/devices';
 import { FIRE } from '../level/five';
 import type { World } from '../sim/world';
 import type { Beat, Line, Story } from '../story';
+import { meeting } from './friends';
 
 const suit = (text: string): Line => ({ who: 'SUIT', clear: true, text });
 const vera = (text: string): Line => ({ who: 'VERA', text });
@@ -34,7 +35,7 @@ const FIVE_BEATS: Beat[] = [
   { id: 'door2', when: (w) => 'second' in w.marks, lines: [suit('No door. The bricks were laid from the inside.')] },
   { id: 'control', when: (w) => arrived(w) && w.x > 52 && w.z < -18, lines: [vera('Remember this room. You will see it again, and it will not be empty.')] },
   { id: 'button', when: (w) => near(w, 64, -31.4, 3), lines: [suit('Emergency stop. Not connected to anything.')] },
-  { id: 'pressed', cut: true, when: (w) => 'stop' in w.marks, lines: [suit('Nothing happened. That is what it was for.')] },
+  { id: 'pressed', cut: true, when: (w) => 'stop' in w.marks, lines: [suit('Nothing happened. That is what it was for.'), vera('Leave it, Sapper. That is the only button here that never hurt anybody.')] },
   { id: 'counter', cut: true, when: (w) => 'counter' in w.marks, lines: [suit('Counter on the floor. Step back, please.')] },
   { id: 'slower', cut: true, when: (w) => 'slower' in w.marks, lines: [suit('Slower.')] },
   { id: 'silent', cut: true, when: (w) => 'silent' in w.marks, lines: [suit('Silent.')] },
@@ -63,7 +64,7 @@ export const FIVE_STORY: Story = {
   artefact: { prompt: 'Lift the slab', toast: 'The crane takes the slab' },
   doorLocked: 'The slab lies in front of the ladder',
   door: 'Move the slab',
-  beacon: { prompt: 'Put the Everember to the crane', toast: () => 'The crane has current' },
+  beacon: { prompt: 'Put the Omni-Charge to the crane', toast: () => 'The crane has current' },
   out: 'Climb out onto the roof',
 };
 
@@ -75,6 +76,20 @@ export const WALK_STORY: Story = {
     { id: 'tower', when: (w) => toured(w) >= 1, lines: [suit('Painting on the tower. A man in a mask, with a camera. He was here before you.')] },
     { id: 'fish', when: (w) => toured(w) >= 5, lines: [suit('Large fish in the water. They are coming to the bank as you pass.')] },
     { id: 'hum', when: (w) => toured(w) >= 7, lines: [voice('There you are. You were so quiet. I thought I had lost you.')] },
+    ...meeting('taras', {
+      found: [
+        suit('There is a wall here that is not on the plan. The wall is breathing.'),
+        vera('Somebody built that by hand.'),
+        vera('I once knew a man who built a door wherever he slept.'),
+        vera('He is still on guard, and there is nobody left to guard. Let him rest, Sapper.'),
+      ],
+      fight: [suit('He is building a wall around you. Get out before he comes through it.')],
+      end: [vera('He carried my bag the whole way in. I never asked him to. Go on, Sapper. I need a moment.')],
+      freed: [
+        { who: 'TARAS', by: 'taras', clear: true, text: 'Then everybody is home. Then I can sit down.' },
+        vera('He thinks that I came back. Let him think it. Go on, Sapper. I need a moment.'),
+      ],
+    }),
   ],
   objective: (w) => (toured(w) < 1 && w.y > w.level.ground.at(w.x, w.z) + 3 ? 'Take the hoist down from the roof' : 'Walk to Block Four'),
   ending: 'Behind you stands the reactor where nothing happened. In front of you stands the other one. Between them it is a walk of five minutes, and the counter does not stop once.',

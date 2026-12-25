@@ -76,6 +76,9 @@ export class Effects {
     this.light.intensity = strength;
   }
 
+  /** A white light that stays for as long as somebody asks for it, below any flash. */
+  glare(at: P, strength: number): void { if (this.light.intensity < strength) this.flash(at, 0xf4f6ff, strength); }
+
   /** Crooked light along a path, always turned towards `eye`. */
   arc(path: P[], eye: THREE.Vector3): void {
     const p = this.lightning.geometry.getAttribute('position') as THREE.BufferAttribute;

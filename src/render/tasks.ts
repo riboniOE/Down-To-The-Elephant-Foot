@@ -24,9 +24,9 @@ void main() {
   vec3 ray = where - cameraPosition;
   float k = (2.0 * where.z - who.z - cameraPosition.z) / ray.z;
   vec2 p = cameraPosition.xy + ray.xy * k - who.xy;
-  p.y += abs(sin(walk)) * 0.04;
-  float body = max(ball(p, vec2(0.0, 1.74), vec2(0.2, 0.23)), max(ball(p, vec2(0.0, 1.16), vec2(0.38, 0.48)), max(ball(p, vec2(-0.36, 1.36), vec2(0.19, 0.2)), ball(p, vec2(0.36, 1.36), vec2(0.19, 0.2)))));
-  body = max(body, max(ball(p, vec2(-0.43, 0.98 + sin(walk) * 0.05), vec2(0.12, 0.4)), ball(p, vec2(0.43, 0.98 - sin(walk) * 0.05), vec2(0.12, 0.4))));
+  p.y += abs(sin(walk)) * 0.05;
+  float body = max(ball(p, vec2(0.0, 1.72), vec2(0.21, 0.24)), max(ball(p, vec2(0.0, 1.2), vec2(0.46, 0.42)), max(ball(p, vec2(-0.55, 1.46), vec2(0.29, 0.21)), ball(p, vec2(0.55, 1.46), vec2(0.29, 0.21)))));
+  body = max(body, max(ball(p, vec2(-0.62, 1.0 + sin(walk) * 0.05), vec2(0.17, 0.42)), ball(p, vec2(0.62, 1.0 - sin(walk) * 0.05), vec2(0.17, 0.42))));
   float visor = ball(p, vec2(0.0, 1.76), vec2(0.13, 0.055));
   float light = exp(-length(p - vec2(0.19, 1.84)) * 9.0) * lamp;
   float edge = body * smoothstep(0.1, 0.5, abs(p.x) + 0.12);
@@ -125,7 +125,7 @@ export class TaskView {
         box(still, MAT.olive, [wide, 2, 0.35], [0, 1.1, -0.5]);
         box(still, MAT.dark, [wide - 0.2, 1.2, 0.03], [0, 1.4, -0.31]);
         for (let i = 0; i < 6; i++) rod(still, MAT.white, v(-wide / 2 + 0.3 + i * (wide - 0.6) / 5, 1.75, -0.3), v(-wide / 2 + 0.3 + i * (wide - 0.6) / 5, 1.75, -0.27), 0.09, 0.09, 14);
-        // The lead box with the Everember goes between the two clamps.
+        // The lead box with the Omni-Charge goes between the two clamps.
         for (const x of [-0.16, 0.16]) box(still, MAT.bright, [0.05, 0.22, 0.2], [x, 1.02, -0.22]);
         led.position.set(0, 2, -0.3);
         const h = lever(0.42, MAT.red, [wide / 2 - 0.3, 1.2, -0.27]), heart = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), glow(0xffb050, 2));
@@ -294,7 +294,7 @@ export class TaskView {
       trail.push({ t: time, x: w.x, y: w.y, z: w.z });
       while (trail.length > 1 && trail[1].t <= time - LATE) trail.shift();
       const [p] = trail, { who, walk, lamp } = glass.uniforms;
-      steps += Math.hypot(p.x - who.value.x, p.z - who.value.z) > 1 ? 0 : Math.hypot(p.x - who.value.x, p.z - who.value.z) * 2.2;
+      steps += Math.hypot(p.x - who.value.x, p.z - who.value.z) > 1 ? 0 : Math.hypot(p.x - who.value.x, p.z - who.value.z) * Math.PI / RULES.stride.walk;
       who.value.set(p.x, p.y, p.z);
       walk.value = steps;
       lamp.value = +w.lamp;

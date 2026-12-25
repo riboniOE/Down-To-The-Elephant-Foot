@@ -5,6 +5,7 @@ import { buildCity } from '../src/level/city';
 import type { Spot } from '../src/level/shapes';
 import { switchAt } from '../src/sim/tasks';
 import { IDLE, World, type Controls } from '../src/sim/world';
+import { lay } from './friend';
 
 export const DT = 1 / 60;
 type Place = { x: number; z: number };
@@ -27,12 +28,13 @@ export function setUp(id: Chapter['id']) {
     w.pickups.length = w.anomalies.length = 0;
     let t = 0, dose = 0;
     for (; t < 700 && w.status === 'playing'; t += DT) {
-      if (!more.fight) w.monsters = w.monsters.filter((m) => m.mood === 'calm');
+      if (!more.fight) w.monsters = w.monsters.filter((m) => m.mood === 'calm' || m.bond);
       dose = Math.max(dose, w.suit.rads);
       w.suit.health = 100;
       more.before?.(w);
       const near = w.distance(w.guide) < 0.5;
       w.update(DT, { ...IDLE, yaw: facing(w, w.guide), forward: near ? 0 : 1, use: w.usable === 'switch' || w.usable === 'out' });
+      lay(w);
       for (const e of w.events) { happened.add(e.type); if (e.type === 'switch') used.push(e.id); }
       for (const b of story.beats) if (!spoken.has(b.id) && b.when(w)) spoken.add(b.id);
       const goal = story.objective(w).replace(/:? ?\d.*/, '');

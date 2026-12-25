@@ -248,8 +248,8 @@ function foot(high: number): THREE.BufferGeometry {
   return g;
 }
 
-/** A person made of light: one of the night shift. The right arm is apart, so that it can point. */
-function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material): void {
+/** A person made of light, such as one of the night shift. The right arm is apart, so that it can point. */
+export function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material, cap = true): void {
   rod(g, m, v(-0.12, 0, 0), v(-0.1, 0.85, 0), 0.08, 0.1, 7);
   rod(g, m, v(0.12, 0, 0), v(0.1, 0.85, 0), 0.08, 0.1, 7);
   rod(g, m, v(0, 0.8, 0), v(0, 1.45, 0), 0.19, 0.23, 9);
@@ -262,7 +262,7 @@ function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material): void {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), m);
   head.position.y = 1.68;
   g.add(head);
-  rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
+  if (cap) rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
 }
 
 export interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }
@@ -515,7 +515,7 @@ function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
 }
 
 /** The people of the night shift, seen only while the night is there. */
-function ghostly(): THREE.ShaderMaterial {
+export function ghostly(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { power: { value: 0 }, time: { value: 0 } },
     vertexShader: `varying vec3 n; varying vec3 e; varying vec3 w; void main() { w = (modelMatrix * vec4(position, 1.0)).xyz;

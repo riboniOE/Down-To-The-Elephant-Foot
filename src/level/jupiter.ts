@@ -1,4 +1,5 @@
 import type { World } from '../sim/world';
+import { quietSince } from '../sim/friends';
 import { did, during, since, type TaskPlan } from '../sim/tasks';
 import type { LevelSource } from './city';
 import type { InsidePlan, Lamp, Prop, Room } from './rooms';
@@ -137,8 +138,10 @@ export const CLOUD: Spot[] = [L(24, 42), L(24, 66), L(8, 74), L(-24, 74), L(-44,
 const legs = CLOUD.slice(1).map((b, i) => Math.hypot(b[0] - CLOUD[i][0], b[1] - CLOUD[i][1]));
 /** How fast it comes, in metres per second, after a moment on the stairs. A walk is more than twice as fast. */
 const PACE = 2, PAUSE = 6;
+/** The shutters only give way once Pavel has found his rest, so that nothing else is on its way during that. */
+export const broken = (w: World): boolean => during(w, 'drain') && w.tasks!.clock > 0;
 /** How far the cloud has come along its way, or -1 before the shutters break. */
-export const cloudAt = (w: World): number => (during(w, 'drain') ? Math.max(0, w.tasks!.clock - PAUSE) * PACE + 0.01 : -1);
+export const cloudAt = (w: World): number => (broken(w) ? Math.max(0, w.tasks!.clock - PAUSE) * PACE + 0.01 : -1);
 /** How far along that way a place lies. */
 export function alongCloud(x: number, z: number): number {
   let best = Infinity, far = 0, sum = 0;
@@ -167,7 +170,7 @@ const TASKS: TaskPlan = {
   ],
   switches: [
     ...WINDOWS.map((w): TaskPlan['switches'][number] => ({ id: w.id, at: w.at, turn: w.turn, look: 'crank', prompt: 'Turn the crank', toast: 'Shutter closed' })),
-    { id: 'current', at: [-22, 82.9], turn: 0, look: 'board', prompt: 'Put the Everember to the switchboard', toast: 'The hall has current' },
+    { id: 'current', at: [-22, 82.9], turn: 0, look: 'board', prompt: 'Put the Omni-Charge to the switchboard', toast: 'The hall has current' },
     { id: 'breaker1', at: [-79.1, 50], turn: WEST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned' },
     { id: 'breaker2', at: [-12.9, 50], turn: EAST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned' },
     { id: 'lift', at: [34, 91.2], turn: BACK, look: 'lift', prompt: 'Go down to the laboratory', ride: 0 },
@@ -179,8 +182,10 @@ const TASKS: TaskPlan = {
     { id: 'wing', corner: [-17, 58], along: [-17, 60], high: 2.6, look: 'steel', open: (w) => did(w, 'wing') },
     { id: 'above', corner: [32, 88.2], along: [36, 88.2], thick: 0.2, high: 2.8, look: 'lift', open: (w) => !did(w, 'lift') },
     { id: 'below', corner: L(32, 87.8), along: L(36, 87.8), thick: 0.2, high: 2.8, look: 'lift', open: (w) => did(w, 'lift') && !w.ride },
-    { id: 'stairs', corner: L(22, 60), along: L(26, 60), high: 3, look: 'steel', open: (w) => during(w, 'drain') },
+    { id: 'stairs', corner: L(22, 60), along: L(26, 60), high: 3, look: 'steel', open: broken },
   ],
+  // Vera needs a moment, too.
+  holds: (w) => during(w, 'drain') && !quietSince(w, 4),
   hiders: [[-99.6, 97.6]],
   dose(w) {
     if (w.level.inside!.roomAt(w.x, w.z)?.storey !== 0) return w.ride ? 0 : Math.max(0, Math.min(1, (cloudAt(w) - alongCloud(w.x, w.z)) / 4 + 0.4)) * 13;
@@ -207,9 +212,12 @@ export const JUPITER: LevelSource = {
   button: true,
   carried: { power: 1.4, dose: 0.06 },
   station: { corner: [-13, 0], along: [-9, 0] },
-  anomalies: [[-48, 34], [-66, 76.5], [-84, 100.5], L(2, 73.4)],
+  anomalies: [[-48, 34]],
+  traps: { shock: [[-66, 76.5], L(2, 73.4)], flame: [[-84, 100.5]] },
   monsters: [[-82, 84], [-56, 94], [13, 81], L(12, 82)],
   ambush: [],
+  /** Pavel, with his face to the wall, where the corridor ends at the washroom. */
+  friend: { kind: 'pavel', at: L(-16.5, 73.2), yaw: 0, after: (w) => during(w, 'lab') },
   beasts: { kikimora: [[-25, 62], [20, 81]], anchutka: [L(37, 65), L(35, 71)] },
   carries: ['kuvalda', 'groza'],
   arms: { scrap: [[-6, 14], [-36, 101], [38, 84], L(38, 78)], charge: [[-42, 62.6], [23, 73.4], L(10, 84)], jars: [[-100, 86], L(38, 63.6)] },

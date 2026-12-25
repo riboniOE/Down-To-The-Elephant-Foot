@@ -113,7 +113,7 @@ export class Woods {
 
     const o = new THREE.Object3D();
     for (const kind of KINDS) {
-      const all = level.entities.filter((e) => e.kind === kind);
+      const all = [...level.entities, ...level.sprouts ?? []].filter((e) => e.kind === kind);
       shapes[kind].forEach((shape, n) => {
         const parts = freeze(shape).children as THREE.Mesh[], coarse = simple.has(shape) ? (freeze(simple.get(shape)!).children[0] as THREE.Mesh).geometry : null;
         const squares = new Map<string, Entity[]>();
@@ -125,7 +125,7 @@ export class Woods {
         for (const [key, list] of squares) for (const part of parts) {
           const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
           list.forEach((e, i) => {
-            o.position.set(e.x, level.ground.at(e.x, e.z), e.z);
+            o.position.set(e.x, e.y ?? level.ground.at(e.x, e.z), e.z);
             o.rotation.set(Math.sin(e.turn * 7) * 0.05, e.turn, Math.cos(e.turn * 5) * 0.05);
             o.scale.set(e.size, e.size * (0.9 + (e.turn % 1) * 0.25), e.size);
             o.updateMatrix();

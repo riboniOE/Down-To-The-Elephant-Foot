@@ -4,11 +4,11 @@ import type { Controls, Monster } from './world';
 
 export const RUN = {
   /** Seconds of warning before the wall splits. */
-  warning: 24,
+  warning: 29,
   pace: 7.6, burst: 12.6,
   /** The light behind: how far back it starts, and how fast it comes. It never falls far behind, and never quite gives up. */
   behind: 46, front: 6.3, chase: 8.6,
-  ember: { lasts: 3, rest: 9 }, hush: { lasts: 5, rest: 12 }, minute: { lasts: 3, rest: 20, jump: 9 },
+  omni: { lasts: 3, rest: 9 }, ringer: { lasts: 5, rest: 12 }, minute: { lasts: 3, rest: 20, jump: 9 },
   fall: { warn: 0.95, near: 1.35, hurt: 16 },
   film: 44,
 };
@@ -30,8 +30,8 @@ export class LastRun extends Act {
   /** Pieces of the building in the air, or just down. */
   falls: Fall[] = [];
   /** Seconds left of what each stone does. */
-  on = { ember: 0, hush: 0, minute: 0 };
-  private rest = { ember: 0, hush: 0, minute: 0 };
+  on = { omni: 0, ringer: 0, minute: 0 };
+  private rest = { omni: 0, ringer: 0, minute: 0 };
   /** Which herds have been seen. */
   private herds = 0;
   private readonly ways = new Map<number, number>();
@@ -45,8 +45,8 @@ export class LastRun extends Act {
     this.progress = GATES[Math.min(stage, GATES.length - 1)];
     this.front = this.progress - RUN.behind - (stage ? 6 : 0);
     this.falls = [];
-    this.on = { ember: 0, hush: 0, minute: 0 };
-    this.rest = { ember: 0, hush: 0, minute: 0 };
+    this.on = { omni: 0, ringer: 0, minute: 0 };
+    this.rest = { omni: 0, ringer: 0, minute: 0 };
     this.herds = HERDS.filter(([at]) => at < this.progress).length;
     this.ways.clear();
     this.outside = -1;
@@ -67,14 +67,14 @@ export class LastRun extends Act {
   }
   private aim = { x: 0, z: 0 };
 
-  pace(): number | null { return this.on.ember > 0 ? RUN.burst : this.open ? RUN.pace : null; }
+  pace(): number | null { return this.on.omni > 0 ? RUN.burst : this.open ? RUN.pace : null; }
   /** How near the light is, 0 to 1. */
   get heat(): number { return this.open ? Math.max(0, Math.min(1, 1 - (this.progress - this.front) / 34)) : 0; }
 
   get sign(): Act['sign'] {
     if (!this.open) return null;
     const left = 58 - Math.max(0, Math.min(18, (this.progress - this.front) / 3));
-    return { time: `01:23:${String(Math.floor(this.on.minute > 0 ? 58 : left)).padStart(2, '0')}`, text: this.on.minute > 0 ? 'Everything stands still' : this.on.hush > 0 ? 'No sound, no harm' : 'The light is behind you', hot: this.heat > 0.45 };
+    return { time: `01:23:${String(Math.floor(this.on.minute > 0 ? 58 : left)).padStart(2, '0')}`, text: this.on.minute > 0 ? 'Everything stands still' : this.on.ringer > 0 ? 'No sound, no harm' : 'The light is behind you', hot: this.heat > 0.45 };
   }
 
   /** Which year this place is in: 1986, now, or none. */
@@ -99,7 +99,7 @@ export class LastRun extends Act {
     if (stage > this.stage) this.stage = stage;
     if (!still) {
       const gap = this.progress - this.front, held = this.clock < 2.5 && this.stage > 0;
-      this.front += dt * (held ? 0 : gap > 52 ? RUN.chase : gap < 16 ? RUN.front * 0.92 : RUN.front) * (this.on.ember > 0 ? 1.25 : 1);
+      this.front += dt * (held ? 0 : gap > 52 ? RUN.chase : gap < 16 ? RUN.front * 0.92 : RUN.front) * (this.on.omni > 0 ? 1.25 : 1);
       this.collapse(dt);
     }
     while (this.herds < HERDS.length && this.progress > HERDS[this.herds][0]) this.stampede(HERDS[this.herds++]);
@@ -124,8 +124,8 @@ export class LastRun extends Act {
 
   private stones(dt: number, c: Controls): void {
     const { on, rest } = this;
-    const press = { ember: this.struck(c), hush: c.bolt, minute: c.reload };
-    for (const k of ['ember', 'hush', 'minute'] as const) {
+    const press = { omni: this.struck(c), ringer: c.bolt, minute: c.reload };
+    for (const k of ['omni', 'ringer', 'minute'] as const) {
       const was = on[k];
       on[k] = Math.max(0, on[k] - dt);
       rest[k] = Math.max(0, rest[k] - dt);
@@ -136,7 +136,7 @@ export class LastRun extends Act {
       rest[k] = RUN[k].rest;
       this.cue(k);
     }
-    this.powers = ([['fire', 'Everember', 'ember'], ['bolt', 'Hush', 'hush'], ['reload', 'Minute', 'minute']] as const).map(([key, name, k]) => ({ key, name, ready: 1 - rest[k] / RUN[k].rest, on: on[k] > 0 }));
+    this.powers = ([['fire', 'Omni-Charge', 'omni'], ['bolt', 'Deadringer', 'ringer'], ['reload', 'Minute', 'minute']] as const).map(([key, name, k]) => ({ key, name, ready: 1 - rest[k] / RUN[k].rest, on: on[k] > 0 }));
   }
 
   /** Pieces of the ceiling come down ahead of the player, never quite where there is no way round. */
@@ -157,8 +157,8 @@ export class LastRun extends Act {
       f.time += dt;
       if (before >= 0 || f.time < 0) continue;
       const at: Point = { x: f.x, y: f.y + 0.3, z: f.z };
-      this.cue(this.on.hush > 0 ? 'mute' : 'fall', at);
-      if (this.on.hush <= 0 && w.distance(f) < RUN.fall.near) w.hurtPlayer(RUN.fall.hurt);
+      this.cue(this.on.ringer > 0 ? 'mute' : 'fall', at);
+      if (this.on.ringer <= 0 && w.distance(f) < RUN.fall.near) w.hurtPlayer(RUN.fall.hurt);
     }
     this.falls = this.falls.filter((f) => f.time < 9);
   }

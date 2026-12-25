@@ -9,10 +9,14 @@ import { LANDING, buildCity, type Level } from './level/city';
 import { within } from './level/houses';
 import { nearestOn } from './level/shapes';
 import { beastActor, type BeastActor } from './render/beastActors';
-import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
+import { AnomalyField, CrushView } from './render/anomalies';
+import { RingView, RootView, WallView, friendActor, type FriendActor } from './render/friendActors';
+import { Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { SouthView } from './render/south';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { AlarmView } from './render/alarm';
+import { SlipView } from './render/slip';
+import { buildCrater } from './render/crater';
 import { TaskView } from './render/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
@@ -26,9 +30,16 @@ import { nearest } from './render/depth';
 import { Post } from './render/post';
 import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
+import { BodyView } from './render/armour';
+import { tread } from './sim/gait';
 import { WeaponView } from './render/weapon';
-import { BEAST_NOTES, POWER_NOTES, WEAPON_NOTES } from './bestiary';
+import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
+import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
+import { reply } from './story/talks';
+import { flashed, posing, unarmed } from './sim/talk';
+import { AidView } from './render/aid';
+import { friendOf, isFriend, type Friend } from './sim/friends';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
 import type { Belt } from './sim/weapons';
@@ -41,7 +52,7 @@ const PICKED = {
   kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower', skatert: 'Found: something that lies in the hand like a cloth', shield: 'Field coil: +100 protection, over your health',
 };
 
-type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort | Guard;
+type Creature = BeastActor | FriendActor | Likho | Leshy | Hag | Vodyanoy | Khort | Guard;
 
 /** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
 const SEEN = 130;
@@ -49,7 +60,7 @@ const SEEN = 130;
 const SMALL = 75;
 
 /** The colours of the way out: haze, sun and cloud. */
-const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GREEN = new THREE.Color(0x55661f);
+const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GREEN = new THREE.Color(0x55661f), NIGHT = new THREE.Color(0x140f12), MOONLIT = new THREE.Color(0x3a4a62);
 
 /** How thick the haze is on an ordinary day. It hides whatever is too far away to be drawn. */
 const HAZE = 0.0044;
@@ -85,6 +96,7 @@ export class Game {
   private readonly post: Post;
   private readonly camera = new THREE.PerspectiveCamera(74, 1, 0.08, 1200);
   private readonly weapon = new WeaponView();
+  private readonly body = new BodyView(this.weapon.paints);
   private scene!: THREE.Scene;
   private scenery!: Scenery;
   private effects!: Effects;
@@ -114,12 +126,33 @@ export class Game {
   /** Seconds since the player went down a manhole or up a ladder, out of the chapter. */
   private leaving = 0;
   private pickups: THREE.Group[] = [];
-  private anomalies: AnomalyView[] = [];
+  private anomalies!: AnomalyField;
+  /** Seconds until the nearest anomaly makes itself heard again. */
+  private hum = 0;
+  /** Seconds until the nearest creature is heard breathing again. */
+  private breath = 0;
   private creatures = new Map<number, Creature>();
   private bolts = new Map<number, THREE.Mesh>();
   /** Jars in the air and what has come out of them, and what the kikimoras spit. */
   private thrown = new Map<number, { root: THREE.Object3D; update?: (time: number, dt: number) => void; open?: boolean }>();
   private played = new Set<string>();
+  /** The kinds of anomalies that have caught the hero. The suit knows them for the rest of the game, whatever the chapter. */
+  readonly known = new Set<AnomalyKind>();
+  /** Called when there is a new one. */
+  onKnown: () => void = () => {};
+  /** Those of Vera's friends who have been laid to rest, in whatever chapter. The last chapters come back to them. */
+  laid = new Set<Friend>();
+  /** Those whom the player has helped. */
+  helped = new Set<Friend>();
+  private aid: AidView | null = null;
+  /** Called when that changes. */
+  onLaid: () => void = () => {};
+  /** The friend of this chapter, made ready before they come, and what stands or breaks out of the ground when they fight. */
+  private guest: FriendActor | null = null;
+  private hazards = new Map<number, { root: THREE.Object3D; update: () => void }>();
+  /** Seconds until something is heard again from a friend who only stands there, and how often it was heard. */
+  private hush = 0;
+  private heard = 0;
   private shake = 0;
   private hurt = 0;
   private time = 0;
@@ -130,6 +163,9 @@ export class Game {
   private shift: Shift | null = null;
   private guide: Guide | null = null;
   private alarm: AlarmView | null = null;
+  private slip: SlipView | null = null;
+  /** The hole in the road under the start. */
+  private crater: THREE.Object3D | null = null;
   /** Pictures of the last chapters. */
   private view: ActView | null = null;
   /** What moves in the chapters with ordered steps. */
@@ -144,6 +180,9 @@ export class Game {
   private ducked = 0;
   private trailUntil = 0;
   private stepSide = 1;
+  /** Seconds since a foot came down, and how hard it did. */
+  private trod = 9;
+  private weight = 0;
 
   constructor(canvas: HTMLCanvasElement, public chapter: Chapter) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
@@ -153,6 +192,8 @@ export class Game {
     this.renderer.autoClear = false;
     this.post = new Post(this.renderer);
     this.weapon.reflect(this.renderer);
+    this.body.scene.environment = this.weapon.scene.environment;
+    this.renderer.localClippingEnabled = true;
     this.input = new Input(canvas);
     this.hud.onLine = (line) => { if (!line.read) this.sound.radio(); return this.voices.say(line); };
     this.hud.onQuiet = () => this.voices.quiet();
@@ -200,11 +241,14 @@ export class Game {
     this.input.yaw = w.yaw;
     this.input.pitch = 0;
     this.input.clear();
+    if (saved) for (const { id, tells, lines } of this.chapter.story.beats) if (tells && this.hud.telling(lines)) this.played.delete(id);
     this.hud.reset(finish);
     if (!saved) this.played.clear();
     this.creatures.clear();
     this.bolts.clear();
     this.thrown.clear();
+    this.hazards.clear();
+    this.recall();
     this.shake = this.hurt = this.burst = 0;
     this.post.uniforms.dead.value = 0;
 
@@ -233,6 +277,10 @@ export class Game {
     this.trailUntil = 0;
     this.alarm = this.level.gate ? new AlarmView(this.level) : null;
     if (this.alarm) scene.add(this.alarm.root);
+    this.slip = this.level.source.slip ? new SlipView(this.level, (x, z) => w.terrain.floorAt(x, z)) : null;
+    if (this.slip) scene.add(this.slip.root);
+    this.crater = this.level.source.start.crater ? buildCrater(this.level) : null;
+    if (this.crater) scene.add(this.crater);
     this.yellow = w.sealed ? 1 : 0;
     this.sound.alarm(0);
     this.effects = new Effects(scene);
@@ -251,7 +299,7 @@ export class Game {
     this.door.position.set(w.door.x, w.level.door.base, w.door.z);
     this.door.rotation.y = w.level.door.turn;
     if (this.level.inside) this.door.scale.set(this.level.inside.plan.out ? 0.94 : 0.48, 0.83, 1);
-    const relic: Relic = this.level.source.night ? 'minute' : this.level.source.hush ? 'hush' : 'everember';
+    const relic: Relic = this.level.source.night ? 'minute' : this.level.source.ringer === 'here' ? 'deadringer' : 'omnicharge';
     const { button } = this.level.source;
     this.artefact = button ? new THREE.Group() : buildArtefact(relic);
     const hole = manholeOf(this.level.source);
@@ -270,11 +318,7 @@ export class Game {
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
     this.pickups = [];
     w.pickups.forEach((_, i) => this.pickup(i));
-    this.anomalies = w.anomalies.map((a) => {
-      const view = new AnomalyView(a, a.y);
-      scene.add(view.root);
-      return view;
-    });
+    this.anomalies = new AnomalyField(scene, w.anomalies);
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
     this.intro = !opening || !way ? null : way === 'flight' ? new Briefing((line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
     if (this.intro) scene.add(this.intro.root);
@@ -282,9 +326,15 @@ export class Game {
     if (this.intro instanceof Briefing) scene.add((this.flight = new Intro(w.level.start, floor, (cue) => this.cue(cue), (line) => this.voices.say(line))).root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.creature(m);
+    const { friend } = this.level.source;
+    this.guest = friend && !friendOf(w) ? friendActor(friend.kind) : null;
+    this.aid = friend ? new AidView(friend.kind) : null;
+    if (this.aid) scene.add(this.aid.root);
+    if (this.guest) { this.guest.root.visible = false; scene.add(this.guest.root); }
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.compile(scene, this.camera);
     this.renderer.compile(this.weapon.scene, this.weapon.camera);
+    this.body.compile(this.renderer);
     this.renderer.setRenderTarget(null);
   }
 
@@ -297,11 +347,25 @@ export class Game {
   private creature({ id, kind }: World['monsters'][number]): Creature {
     let view = this.creatures.get(id);
     if (!view) {
-      view = isBeast(kind) ? beastActor(kind) : kind === 'guard' ? new Guard() : kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
+      const ready = isFriend(kind) ? this.guest : null;
+      if (ready) this.guest = null;
+      view = ready ?? (isFriend(kind) ? friendActor(kind) : isBeast(kind) ? beastActor(kind) : kind === 'guard' ? new Guard() : kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho());
       this.creatures.set(id, view);
       this.scene.add(view.root);
     }
     return view;
+  }
+
+  /** Tells the new world which of the six are at rest. The one of this chapter only is if a checkpoint says so. */
+  private recall(): void {
+    const w = this.world, here = this.level.source.friend?.kind;
+    const m = friendOf(w);
+    if (here) { this.laid.delete(here); this.helped.delete(here); if (m?.state === 'dead') (m.bond!.freed ? this.helped : this.laid).add(here); }
+    // Whoever has not been spoken to in this run has not told a name either.
+    if (here && m?.state !== 'dead' && !m?.bond!.asked.length && !(m && m.bond!.aid >= 0) && this.hud.known.delete(here)) this.hud.onKnown();
+    w.laid = [...this.laid];
+    w.helped = [...this.helped];
+    this.onLaid();
   }
 
   private dispose(): void {
@@ -326,6 +390,7 @@ export class Game {
     if (!clientWidth || !clientHeight) return;
     // A phone has so many dots that twice the usual number looks sharp.
     const dots = Math.min(2, devicePixelRatio || 1);
+    this.hud.helmet.fit(clientWidth, clientHeight, this.touch);
     this.post.resize(clientWidth * dots, clientHeight * dots, !this.touch && !this.weak);
     for (const c of [this.camera, this.weapon.camera]) {
       c.aspect = clientWidth / clientHeight;
@@ -344,12 +409,19 @@ export class Game {
     else if (playing) {
       w.update(dt, this.input.read(dt));
       for (const e of w.events) this.react(e);
+      this.attend(dt);
+      w.listening = this.hud.telling();
+      w.voiced = this.hud.voiced;
       for (const beat of this.chapter.story.beats) {
-        if (this.played.has(beat.id) || !beat.when(w)) continue;
+        // What must be heard to its end lets the others wait, for as long as their moment lasts.
+        if (this.played.has(beat.id) || (w.listening && !beat.tells) || !beat.when(w)) continue;
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
+        if (beat.drops) this.hud.forget(...beat.drops);
+        if (beat.tells) { this.hud.keep(beat.lines); w.listening = true; }
         if (beat.burst) { this.burst = 3; this.shake = 1; }
-        if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start');
+        if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start' && !beat.waits);
+        if (beat.hint) this.hud.toast(beat.hint[+this.touch], 6);
         if (beat.lines[0].who === 'LOUDSPEAKER') this.announce();
       }
       if (!w.act) for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
@@ -360,8 +432,9 @@ export class Game {
       this.south?.play(w, dt);
       this.burst = Math.max(0, this.burst - dt);
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
+      this.sound.keen = w.ringing;
       this.sound.update(w, this.south?.dose(w) ?? w.dose, Math.max(w.interference, Math.min(1, this.burst), this.view?.noise ?? 0));
-      this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : 0);
+      this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : w.slip?.past ? 0.55 : 0);
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
       if (this.level.inside) this.indoors(dt);
@@ -375,6 +448,12 @@ export class Game {
     const to = this.view!.gaze;
     if (typeof to === 'number') this.input.pitch += (to - this.input.pitch) * Math.min(1, dt * 1.8);
   }
+
+  /** Nobody who starts farther on needs to hear about the fall. */
+  skipLanding(): void { for (const id of ['start', 'walks-on', 'charged']) this.played.add(id); }
+
+  /** Whoever starts in the middle does not hear everything that came before. */
+  skipTold(): void { for (const beat of this.chapter.story.beats) if (beat.when(this.world)) this.played.add(beat.id); }
 
   /** Puts the player in front of the last room under the reactor, with the stones and everything said before. */
   toFoot(): void {
@@ -390,6 +469,24 @@ export class Game {
     const w = this.world, horns = this.level.entities.filter((e) => e.kind === 'horn').sort((a, b) => w.distance(a) - w.distance(b));
     if (!this.voices.volume) for (const { x, z } of horns.slice(0, 2)) this.sound.murmur({ x, z });
   }
+
+  /** 1 at this place, and 0 from `reach` metres on. */
+  private near(at: { x: number; z: number }, reach: number): number { return Math.max(0, 1 - this.world.distance(at) / reach); }
+
+  /** An anomaly can be heard before it goes off, each kind in its own way. With the Deadringer, so can the nearest creature. */
+  private murmur(dt: number): void {
+    const w = this.world;
+    this.breath -= dt;
+    const [next] = this.breath > 0 || w.status !== 'playing' || this.intro ? [] : w.contacts;
+    if (next) { this.breath = 1.7 + Math.random() * 1.6; this.sound.cry('breath', next); }
+    this.hum -= dt;
+    if (this.hum > 0 || w.status !== 'playing' || this.intro) return;
+    const a = w.anomalies.filter((o) => o.state === 'armed' && Math.abs(o.y - w.y) < 4 && w.distance(o) < 14).sort((p, q) => w.distance(p) - w.distance(q))[0];
+    this.hum = a ? this.sound.murmurOf(a.kind, a) : 0.3;
+  }
+
+  /** Drops warnings that have not been spoken yet. */
+  private unwarn(): void { this.hud.forget(WARNING, ...Object.values(ANOMALY_NOTES).map((n) => n.name)); }
 
   /** The suit explains something new, once. */
   private log(id: string, text: string): void {
@@ -521,6 +618,10 @@ export class Game {
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
       case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
+      case 'slip':
+        if (e.past) { s.act('jump'); if (w.slip!.clock < 1 || (w.slip!.clock > 4 && w.slip!.clock < 5)) s.explosion(); this.shake = Math.max(this.shake, 0.7); this.scenery.flash(); }
+        else s.act('hush');
+        break;
       case 'powerLow':
         s.powerDown(0.5);
         if (this.played.has('power')) this.hud.say([{ who: 'SUIT', clear: true, text: POWER_NOTES.again }], true);
@@ -539,11 +640,12 @@ export class Game {
         this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 20));
         break;
       case 'clang': s.clink(e.at); fx.burst(e.at, 6, 0xffd080, 3, 0.03, 0.35); fx.burst(e.at, 5, 0x9a958a, 2, 0.08, 0.7); break;
-      case 'spit': s.spit(e.at); break;
+      case 'friend': this.befriend(e); break;
+      case 'spit': s.cry('spit', e.at); break;
       case 'splat': s.splat(e.at); fx.burst(e.at, 16, 0x9adf20, 3, 0.07, 0.6); break;
-      case 'chitter': if (!w.hushed) s.chitter(e.at); break;
-      case 'giggle': if (!w.hushed) s.giggle(e.at); break;
-      case 'fizz': s.fizz(e.at); break;
+      case 'chitter': s.cry('chitter', e.at); break;
+      case 'giggle': s.cry('giggle', e.at); break;
+      case 'fizz': s.cry('fizz', e.at); break;
       case 'burst':
         s.pop(e.at);
         fx.burst(e.at, 34, 0x9a9a30, 7, 0.1, 0.8);
@@ -551,10 +653,10 @@ export class Game {
         fx.flash(e.at, 0xd8e060, 50);
         this.shake = Math.max(this.shake, 0.8 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 10));
         break;
-      case 'screech': s.screech(e.at); break;
-      case 'flap': s.flap(e.at); fx.burst(e.at, 14, 0x9a8f78, 3, 0.08, 1, 3); break;
-      case 'stomp': s.stomp(e.at); fx.burst(e.at, 14, 0x9a8f78, 4, 0.12, 0.9); break;
-      case 'roar': if (!w.hushed) s.roarAt(e.at); break;
+      case 'screech': s.cry('screech', e.at); break;
+      case 'flap': s.cry('flap', e.at); fx.burst(e.at, 14, 0x9a8f78, 3, 0.08, 1, 3); break;
+      case 'stomp': s.cry('stomp', e.at); fx.burst(e.at, 14, 0x9a8f78, 4, 0.12, 0.9); break;
+      case 'roar': s.cry('roarAt', e.at); break;
       case 'sight': {
         const lines = this.chapter.story.sights?.[e.id];
         // What the player has stopped for is spoken at once; the rest waits for its turn.
@@ -580,29 +682,62 @@ export class Game {
         break;
       case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
       case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
-      case 'gurgle': s.gurgle(e.at); break;
-      case 'step': if (this.level.inside?.roomAt(w.x, w.z)?.water) s.wade(); else s.step(); this.second(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
+      case 'gurgle': s.cry('gurgle', e.at); break;
+      case 'step': this.stepped(); this.second(); break;
       case 'hurt': s.hurt(); this.hurt = 1; this.shake = 0.8; break;
       case 'clink': s.clink(e.at); fx.burst(e.at, 3, 0xffd080, 1.2, 0.03, 0.3); break;
-      case 'anomalyFire': s.anomalyFire(e.at); break;
+      case 'anomalyFire': s.anomalyFire(e.kind, e.at); break;
+      case 'discharge':
+        s.discharge(e.at);
+        fx.arc(e.struck.length ? [e.at, ...e.struck] : [e.at, { ...e.at, y: e.at.y + 3 }], this.camera.position);
+        fx.burst(e.at, 40, 0x9ad0ff, 8, 0.045, 0.6, 7);
+        fx.flash(e.at, 0x8ac4ff, 130);
+        this.shake = Math.max(this.shake, this.near(e.at, 14));
+        break;
+      case 'jet':
+        s.jet(e.at);
+        fx.burst(e.at, 40, 0xff8a30, 6, 0.06, 1, -2, { x: 0, y: 7, z: 0 });
+        this.shake = Math.max(this.shake, 0.7 * this.near(e.at, 12));
+        break;
+      case 'launch':
+        s.launch(e.at);
+        fx.burst(e.at, 50, 0x9a8f78, 4, 0.1, 1.2, 9, { x: 0, y: 9, z: 0 });
+        this.shake = Math.max(this.shake, e.player ? 1 : 0.6 * this.near(e.at, 12));
+        break;
+      case 'detected': {
+        const text = e.kind !== 'slip' && this.known.has(e.kind) ? ANOMALY_NOTES[e.kind].name : e.again ? '' : WARNING;
+        if (!e.again) s.warning();
+        if (text) this.hud.say([{ who: 'SUIT', clear: true, text }], true);
+        break;
+      }
+      // Nobody needs a warning of what lies behind them.
+      case 'undetected': this.unwarn(); break;
+      case 'caught':
+        // Whoever does not get out of it alive has nothing to tell.
+        if (this.known.has(e.kind) || w.status !== 'playing') break;
+        this.known.add(e.kind);
+        this.onKnown();
+        this.unwarn();
+        this.hud.say([{ who: 'SUIT', clear: true, text: ANOMALY_NOTES[e.kind].note }], true);
+        break;
       case 'anomalyCrush':
         s.anomalyCrush(e.at);
         fx.burst(e.at, 45, 0x9a8f78, 9, 0.1, 0.9, 7);
         this.shake = Math.max(this.shake, 0.9 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 16));
         break;
-      case 'alert': if (!w.hushed) s.alert(e.at); break;
-      case 'growl': if (!w.hushed) s.growl(e.at); break;
-      case 'howl': if (!w.hushed) s.howl(e.at); break;
-      case 'bark': if (!w.hushed) s.bark(e.at); break;
-      case 'yelp': s.yelp(e.at); break;
-      case 'wail': s.wail(e.at); break;
+      case 'alert': s.cry('alert', e.at); break;
+      case 'growl': s.cry('growl', e.at); break;
+      case 'howl': s.cry('howl', e.at); break;
+      case 'bark': s.cry('bark', e.at); break;
+      case 'yelp': s.cry('yelp', e.at); break;
+      case 'wail': s.cry('wail', e.at); break;
       case 'siren': s.siren(this.level.source.night!.siren); break;
       case 'flash': s.explosion(); this.shake = 0.5; this.scenery.flash(); break;
       case 'night': s.explosion(); this.shake = 1; this.scenery.flash(); break;
       case 'day': s.dawn(); break;
-      case 'creak': s.creak(e.at); break;
-      case 'monsterHurt': s.monsterHurt(e.at); break;
-      case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
+      case 'creak': s.cry('creak', e.at); break;
+      case 'monsterHurt': s.cry('monsterHurt', e.at); break;
+      case 'monsterDead': s.cry('monsterDead', e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); if (e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
       case 'note': {
         const note = this.level.notes[e.index];
@@ -659,6 +794,20 @@ export class Game {
     }
   }
 
+  /** Half a tonne of steel comes down on one foot. */
+  private stepped(): void {
+    const w = this.world, s = this.sound, room = this.level.inside?.roomAt(w.x, w.z), wet = !!room?.water, hard = w.sprinting ? 1 : 0.7;
+    this.stepSide *= -1;
+    if (wet) s.wade(); else s.step(hard, this.stepSide, !!this.level.inside);
+    this.trod = 0;
+    this.weight = hard;
+    this.shake = Math.max(this.shake, hard * 0.24);
+    if (wet || w.act) return;
+    // Dust jumps up around the boot.
+    const side = this.stepSide * 0.24, ahead = 0.5, sin = Math.sin(w.yaw), cos = Math.cos(w.yaw);
+    this.effects.burst({ x: w.x + cos * side - sin * ahead, y: w.y + 0.06, z: w.z - sin * side - cos * ahead }, w.sprinting ? 7 : 4, 0x8a7f6a, 1.5, 0.05, 0.55, 4);
+  }
+
   /** Behind the back of whoever walks down the long tunnel, somebody keeps in step. */
   private second(): void {
     const w = this.world, { echo } = this.level.source;
@@ -672,6 +821,66 @@ export class Game {
     if (monsters.length) this.creatures.get(monsters.reduce((a, b) => (far(a) < far(b) ? a : b)).id)?.hit();
   }
 
+  /** What one of the six does, heard and seen. */
+  private befriend({ who, what, at, n = 0, said: id }: Extract<GameEvent, { type: 'friend' }>): void {
+    const w = this.world, s = this.sound, fx = this.effects, near = Math.max(0, 1 - Math.hypot(at.x - w.x, at.z - w.z) / 18);
+    s.friend(what === 'looms' ? { oksana: 'roots', marko: 'pulse', taras: 'wall', nina: 'winder' }[who as string] ?? what : what === 'lit' ? 'flash' : what, at);
+    if (what === 'looms' && who === 'taras') fx.burst({ ...at, y: at.y + 0.6 }, 45, 0xa89a84, 2.2, 0.07, 1.4, 3);
+    if (what === 'looms') this.shake = Math.max(this.shake, who === 'marko' ? 0.7 : 0.35);
+    if (what === 'lit') fx.flash(at, 0xffffff, this.calm ? 25 : 120);
+    // Sapper taps on the steel, too.
+    if (id === 'M2b') s.friend('knocks', { x: w.x, z: w.z });
+    const said = reply(who, what, n, id);
+    if (said) this.hud.converse(said);
+    if (what === 'missed') { s.tap(0.4); this.hud.nudge(); }
+    if (what === 'weak') this.hud.toast('Not enough power. Stand still for a while');
+    else if (what === 'picture') { fx.flash({ x: w.x, y: w.y + 1.6, z: w.z }, 0xffffff, this.calm ? 40 : 220); w.blinded = 0.45; }
+    else if (what === 'power') fx.flash(at, 0x9ad0ff, 60);
+    else if (what === 'freed') { fx.flash(at, 0xfff0d0, 90); fx.burst(at, 70, 0xffe6b0, 2.4, 0.045, 2.4, -1.2); this.helped.add(who); this.onLaid(); }
+    if (what === 'root') { fx.burst(at, 16, 0x4a3524, 5, 0.09, 0.8); this.shake = Math.max(this.shake, 0.6 * near); }
+    else if (what === 'pulse') { fx.flash(at, 0x9ad0ff, 90); this.shake = Math.max(this.shake, 0.5 * near); }
+    else if (what === 'wall') { fx.burst({ ...at, y: at.y + 0.2 }, 40, 0x7a4a38, 6, 0.09, 0.9); this.shake = Math.max(this.shake, 0.5); }
+    else if (what === 'rubble') { fx.burst({ ...at, y: at.y + 0.5 }, 45, 0x6a3324, 7, 0.14, 1.1); this.shake = Math.max(this.shake, 0.7 * near); }
+    else if (what === 'flash') fx.flash(at, 0xffffff, this.calm ? 40 : 260);
+    else if (what === 'gone') fx.burst(at, 24, 0x9a9a92, 2, 0.1, 1, -1);
+    else if (what === 'tape') { fx.burst(at, 26, 0x4a3018, 4, 0.05, 1.2, 4); this.hud.toast('The voice has stopped'); }
+    else if (what === 'crackle') fx.burst(at, 5, 0xffd080, 2.5, 0.03, 0.3);
+    else if (what === 'spilt') fx.burst(at, 14, 0xb8d8c8, 3, 0.05, 0.7);
+    else if (what === 'dark') this.hud.toast('He has put out your lamp', 1.6);
+    else if (what === 'rest') { this.laid.add(who); this.onLaid(); }
+  }
+
+  /** How bright the headlamp is while somebody wants it dark. */
+  private dimmed = 1;
+  /** 1 while the weapon hangs at the side, because something else is in the hands. */
+  private stowed = 0;
+  /** As long as one of the six only stands there, they can be heard from afar. */
+  private attend(dt: number): void {
+    const w = this.world, m = friendOf(w);
+    if (!m || m.state === 'dead' || m.bond!.roused >= 0 || m.bond!.talks || (m.kind === 'marko' && (m.bond!.aid >= 0 || m.bond!.act !== '')) || w.distance(m) > 32 || (this.hush -= dt) > 0) return;
+    this.heard++;
+    const at = { x: m.x, y: m.y + 1.4, z: m.z };
+    if (m.kind === 'marko') { this.sound.friend('tap', at); this.hush = this.heard % 10 ? 0.42 : 2.4; }
+    else if (m.kind === 'doctor') { this.sound.friend('reel', at); if (this.heard % 3 === 0) this.sound.murmur(at); this.hush = 1.3; }
+    else if (m.kind === 'nina') { this.sound.friend('winder', at); this.hush = 3.4; }
+    else if (m.kind === 'taras') { this.sound.friend('grit', at); this.hush = 3; }
+    else if (m.kind === 'oksana') { this.sound.friend('watch', at); this.hush = 1; }
+    else { this.sound.friend('breath', at); this.hush = 3.6; }
+  }
+
+  /** Roots, waves and walls. */
+  private drawHazards(): void {
+    const w = this.world, seen = new Set<number>(), show = (id: number, make: () => { root: THREE.Object3D; update: () => void }) => {
+      seen.add(id);
+      let view = this.hazards.get(id);
+      if (!view) { this.hazards.set(id, (view = make())); this.scene.add(view.root); }
+      view.update();
+    };
+    for (const h of w.hazards) show(h.id, () => { const v = h.kind === 'root' ? new RootView() : new RingView(); return { root: v.root, update: () => v.update(h) }; });
+    for (const wall of w.walls) show(wall.id, () => { const v = new WallView(wall); return { root: v.root, update: () => v.update(wall) }; });
+    for (const [id, { root }] of this.hazards) if (!seen.has(id)) { this.scene.remove(root); this.hazards.delete(id); }
+  }
+
   /** Everything that flies, besides bolts. */
   private drawThrown(dt: number): void {
     const w = this.world, t = this.time, seen = new Set<number>();
@@ -681,9 +890,10 @@ export class Game {
       if (view && !!view.open !== j.open) { this.scene.remove(view.root); view = undefined; }
       if (!view) {
         if (j.open) {
-          const anomaly = { x: j.x, z: j.z, y: j.y, state: 'firing' as const, timer: 0.9 }, bent = new AnomalyView(anomaly, j.y - 1.6);
+          const { fuse } = ANOMALIES.crush, anomaly = { kind: 'crush' as const, x: j.x, z: j.z, y: j.y, state: 'firing' as const, timer: fuse }, bent = new CrushView();
+          bent.root.position.set(j.x, j.y - 1.6, j.z);
           bent.root.scale.setScalar(1.7);
-          view = { root: bent.root, open: true, update: (time, step) => { anomaly.timer = (j.timer / JAR.open) * 0.9; bent.update(anomaly, step, time); } };
+          view = { root: bent.root, open: true, update: (time, step) => { anomaly.timer = (j.timer / JAR.open) * fuse; bent.update(anomaly, step, time, this.camera.position.clone().sub(bent.root.position)); } };
         } else { const { root, update } = jarModel(); view = { root, update }; }
         this.thrown.set(j.id, view);
         this.scene.add(view.root);
@@ -779,6 +989,21 @@ export class Game {
     if (!open) { this.sun.intensity *= 1 - this.roofed * 0.88; this.sky.color.lerp(new THREE.Color(0x9fb0b4), this.roofed * 0.7); (this.scene.fog as THREE.FogExp2).color.lerp(new THREE.Color(0x1b1f1f), this.roofed); }
   }
 
+  /** On the bridge the day turns into that night for a few moments, and back. */
+  private displaced(dt: number): void {
+    const { slip, world: w } = this;
+    if (!slip) return;
+    slip.update(w, dt, this.time, this.camera.position, this.renderer.domElement.height, this.calm);
+    const k = slip.shown;
+    const fog = this.scene.fog as THREE.FogExp2;
+    this.scenery.dark = k;
+    fog.color.lerp(NIGHT, k);
+    this.sun.intensity *= 1 - k;
+    this.sky.color.lerp(MOONLIT, k);
+    this.sky.intensity = 1.5 - k * 0.5;
+    if (k > 0.5 && Math.random() < dt * 0.5) this.sound.murmur(slip.near(w));
+  }
+
   /** How far to bend down here, in metres: barriers hang lower than the helmet. */
   private stoop(): number {
     const { x, z } = this.world;
@@ -808,9 +1033,13 @@ export class Game {
     const w = this.world, t = this.time, cam = this.camera;
     this.nightfall(dt);
     this.weather(dt);
+    this.displaced(dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     const shake = this.calm ? 0 : this.shake * this.shake * 0.06;
+    // Every step presses the whole armour down, and it leans over the foot it stands on.
+    this.trod += dt;
+    const dip = this.calm || w.airborne ? 0 : -tread(this.trod, 0.08) * this.weight * 0.075, lean = this.calm ? 0 : Math.sin(w.gait * Math.PI) * Math.min(1, w.speed / 5);
     const dead = w.status === 'dead' ? 1 : 0;
     const deadMix = this.post.uniforms.dead;
     deadMix.value += (dead - deadMix.value) * Math.min(1, dt * 2);
@@ -822,11 +1051,11 @@ export class Game {
     // Behind the factory gate there is nothing to climb into; the picture only goes black.
     const [ex, ez] = w.escape || w.ending ? [w.x, w.z] : [w.exit.x, w.exit.z], sinks = w.escape || w.ending || this.level.inside?.plan.leads === 'on' ? 0 : gone * (this.level.inside?.plan.leads === 'down' ? -0.8 : 1);
     this.ducked += (this.stoop() - this.ducked) * Math.min(1, dt * 9);
-    if (!flying) cam.position.set(w.x + (ex - w.x) * over, w.y + RULES.eye - this.ducked - deadMix.value * 1.4 + sinks, w.z + (ez - w.z) * over);
+    if (!flying) cam.position.set(w.x + (ex - w.x) * over, w.y + RULES.eye - this.ducked - deadMix.value * 1.4 + sinks + dip, w.z + (ez - w.z) * over);
     if (!flying) cam.rotation.set(
-      w.pitch + Math.sign(sinks) * Math.min(0.7, this.leaving * 0.7) + (Math.random() - 0.5) * shake,
+      w.pitch + dip * 0.09 + Math.sign(sinks) * Math.min(0.7, this.leaving * 0.7) + (Math.random() - 0.5) * shake,
       w.yaw + (Math.random() - 0.5) * shake,
-      this.stepSide * Math.min(1, w.speed / 5) * 0.004 + deadMix.value * 0.6, 'YXZ',
+      -lean * 0.007 + deadMix.value * 0.6, 'YXZ',
     );
     cam.updateMatrixWorld();
 
@@ -836,7 +1065,11 @@ export class Game {
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
     // So close to the lid of a manhole the full beam would only show a white disc.
     const near = flying && this.lid ? 0.16 + 0.84 * (flying.lid ?? 1) : 1;
-    this.headlamp.intensity = w.lamp && !(this.view?.unlit && w.act?.film) && (!flying || flying.suitOn) ? 34 * flicker * near : 0;
+    // Nina takes her pictures in the dark: the lamp grows weak, and her flash is what one sees by.
+    const subject = posing(w) ? friendOf(w)! : null, lit = subject ? flashed(subject) : 0;
+    this.dimmed += ((subject ? 0.16 : 1) - this.dimmed) * Math.min(1, dt * (subject ? 3 : 9));
+    if (lit) this.effects.glare({ x: subject!.x - Math.sin(subject!.yaw) * 1.5, y: subject!.y + 1.2, z: subject!.z - Math.cos(subject!.yaw) * 1.5 }, 2 + 9 * lit);
+    this.headlamp.intensity = w.lamp && !(this.view?.unlit && w.act?.film) && (!flying || flying.suitOn) ? 34 * flicker * near * this.dimmed : 0;
 
     // Another floor of the plant is never in sight.
     const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
@@ -848,16 +1081,14 @@ export class Game {
       const view = this.creature(m);
       view.update(m, dt, t, m.kind === 'hag' && m.mood ? w.known > 0 && w.known < 6 : w.dark || !!w.act);
       // The opening brings its own creatures.
-      if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
-      else if (m.state !== 'dead') view.root.visible = true;
+      if (flying || w.distance(m) > SEEN || away(m) || !AidView.stays(m)) view.root.visible = false;
+      else if (m.state !== 'dead' || m.bond) view.root.visible = true;
       view.far(w.distance(m) > FINE);
     }
     this.guide?.update(t, dt, w.led && !!inside?.plan.ghosts.length, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
     this.shift?.update(t, dt, w, this.dark, away);
-    w.anomalies.forEach((a, i) => {
-      this.anomalies[i].update(a, dt, t);
-      this.anomalies[i].root.visible = w.distance(a) < SEEN && !away(a);
-    });
+    this.anomalies.update(w, dt, t, cam.position, (a) => w.distance(a) < SEEN && !away(a));
+    this.murmur(dt);
     w.pickups.forEach((p, i) => {
       const g = this.pickup(i);
       g.visible = !p.taken && w.distance(p) < SMALL && !away(p);
@@ -877,6 +1108,8 @@ export class Game {
       if (b.vx || b.vz) mesh.rotation.set(t * 14, t * 9, 0);
     }
     this.drawThrown(dt);
+    this.drawHazards();
+    this.aid?.update(w, t, cam.position);
     for (const [id, mesh] of this.bolts) if (!seen.has(id)) { this.scene.remove(mesh); this.bolts.delete(id); }
 
     this.artefact.position.set(w.artefact.x, w.terrain.floorAt(w.artefact.x, w.artefact.z) + 1.15 + Math.sin(t * 1.4) * 0.12, w.artefact.z);
@@ -912,6 +1145,8 @@ export class Game {
     const fog = this.scene.fog as THREE.FogExp2;
     if (this.alarm && this.intro instanceof Briefing) fog.density *= 0.42;
     this.scenery.still = this.intro instanceof Briefing;
+    // The road is whole until the suit hits it.
+    if (this.crater) this.crater.visible = !this.intro || (this.intro === this.flight && !!this.flight?.landed);
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
     this.view?.update(dt, t, cam);
@@ -921,18 +1156,27 @@ export class Game {
     // Through thinner haze more has to be drawn, or far buildings would come and go.
     this.city.update(cam.position.x, cam.position.z, t, cam.position.y, Math.min(this.touch ? REACH.phone : REACH.desk, Math.max(1, HAZE / fog.density)));
     this.moveSun(x, z);
-    this.weapon.scene.position.y = flying ? -flying.lowered * 0.7 : 0;
+    this.hud.helmet.sway(lean, dip);
+    this.hud.helmet.shine(Math.min(1, Math.max(0, (this.weapon.light - 0.7) / 1.5)));
+    this.stowed = Math.max(0, Math.min(1, this.stowed + (unarmed(w) ? 4 : -4) * dt));
+    this.weapon.scene.position.y = -(flying ? flying.lowered : this.stowed) * 0.7;
 
     const u = this.post.uniforms;
     u.time.value = t % 1000;
-    const noise = flying ? flying.noise : Math.max(w.interference, Math.min(0.9, this.burst), this.view?.noise ?? 0);
+    const noise = flying ? flying.noise : Math.max(w.interference, Math.min(0.9, this.burst), this.view?.noise ?? 0, this.slip?.noise ?? 0);
     u.noise.value = this.calm ? noise * 0.2 : noise;
     u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
+    this.post.bend(flying ? [] : this.anomalies.bends, cam);
     this.view?.before?.(this.renderer, cam);
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.clear();
     this.renderer.render(this.scene, cam);
     if (!dead && !this.leaving && !w.act && (!flying || flying.suitOn)) {
+      if (BodyView.seen(cam.rotation.x) && (!flying || flying.lowered === 0)) {
+        this.body.update(w, dt, cam, dip, this.weapon.light);
+        this.renderer.clearDepth();
+        this.body.render(this.renderer);
+      }
       this.renderer.clearDepth();
       this.renderer.render(this.weapon.scene, this.weapon.camera);
     }

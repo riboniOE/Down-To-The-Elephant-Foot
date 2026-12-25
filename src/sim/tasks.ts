@@ -47,6 +47,8 @@ export interface TaskPlan {
   steps: Step[];
   switches: Switch[];
   gates: Gate[];
+  /** While this is so, the clock of the step stands still, and nobody is called. */
+  holds?: (w: World) => boolean;
   /** Creatures that want nothing from anybody. */
   hiders?: Spot[];
   /** Radiation that comes and goes, per second, at the place of the player. */
@@ -129,7 +131,7 @@ export function setGates(w: World, quiet = false): void {
 
 export function runTasks(w: World, dt: number): void {
   const tasks = w.tasks!, { steps } = w.level.source.tasks!, step = steps[tasks.step];
-  tasks.clock += dt;
+  if (!w.level.source.tasks!.holds?.(w)) tasks.clock += dt;
   step.calls?.forEach(({ after, kind, at, up = 0 }, i) => {
     if (tasks.clock < after || tasks.called.includes(i)) return;
     tasks.called.push(i);

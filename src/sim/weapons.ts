@@ -45,7 +45,7 @@ export const JAR = { speed: 19, open: 1.15, pull: 7, strength: 8.5, crush: 3.4, 
 export const FOLD = { reach: 60, wide: 0.35, again: 6 };
 
 /** Something that flew, and where it ended. */
-type Point = { x: number; y: number; z: number };
+export type Point = { x: number; y: number; z: number };
 export interface Trace { to: Point; hit: 'wall' | 'monster' | 'none'; normal: Point }
 
 /** A jar in the air, or the anomaly that came out of it. */

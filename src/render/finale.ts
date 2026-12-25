@@ -1,6 +1,6 @@
 /** Pictures of the last chapters: whatever the rooms and the creatures do not show by themselves. */
 import * as THREE from 'three';
-import { CHARGES, LIGHT, MIRROR, ROPES } from '../level/defence';
+import { CHARGES, LIGHT, MIRROR, ON_STAIRS, ROPES, SIX } from '../level/defence';
 import { CRANE, LAST, ROOMS_OF_DOME, SLOTS, STACK, roofAt } from '../level/dome';
 import { MARKS, along } from '../level/end';
 import { floorOf } from '../level/rooms';
@@ -12,6 +12,7 @@ import type { Monster, World } from '../sim/world';
 import { Likho, halo } from './actors';
 import type { Effects } from './effects';
 import { figure } from './inside';
+import { buildSpirits } from './spirits';
 import { insideTexture } from './insideTextures';
 import { rigOf } from './creatures';
 import { buildMeadow, buildStork } from './meadow';
@@ -61,6 +62,8 @@ export class DefenceView implements ActView {
   gaze: number | null = null;
   private readonly act: Defence;
   private readonly charges: { root: THREE.Group; led: THREE.Mesh; shine: THREE.Sprite }[];
+  /** The six friends of Vera wait where the note is, and at the end on the stairs. */
+  private readonly six = buildSpirits();
   private readonly leaving = Array.from({ length: 5 }, (_, i) => ({ ...figure(), late: i * 1.5 }));
   private readonly mirror = { scene: new THREE.Scene(), likho: new Likho(), target: new THREE.WebGLRenderTarget(512, 288), sheet: new THREE.Mesh() as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>, trail: [] as { t: number; x: number; z: number; yaw: number; moving: boolean }[], on: false };
   private readonly ropes: THREE.Group[];
@@ -93,7 +96,7 @@ export class DefenceView implements ActView {
       scene.add(root);
       return { root, led, shine };
     });
-    for (const f of this.leaving) scene.add(f.root);
+    for (const f of [...this.leaving, ...this.six]) scene.add(f.root);
     // The holes that the team has blown into the ceilings, and what they come down on.
     this.ropes = ROPES.map(([x, z]) => {
       const root = new THREE.Group(), g = new THREE.Group(), y = w.terrain.floorAt(x, z, w.level.inside!.roomAt(x, z)!.y + 1), top = w.level.inside!.roomAt(x, z)!.top, edge = new THREE.Shape();
@@ -169,6 +172,15 @@ export class DefenceView implements ActView {
       power(k * 0.75 * rise(Math.hypot(root.position.x - w.x, z - w.z), 0.6, 2), time);
     });
 
+    this.six.forEach(({ root, reach, power }, i) => {
+      const last = act.stage > 5, [x, z] = (last ? ON_STAIRS : SIX)[i], far = Math.hypot(x - w.x, z - w.z), shown = last ? rise(act.opened, 1.5, 4) : act.stage < 2 ? rise(act.mirrored, 5, 7) : 0;
+      root.position.set(x, w.terrain.floorAt(x, z, 8) + Math.sin(time * 1.1 + i * 2) * 0.012, z);
+      // They look after whoever passes.
+      root.rotation.y = Math.atan2(x - w.x, z - w.z);
+      reach(last ? 0.5 * (1 - rise(far, 1.5, 4)) : 0);
+      power(shown * 0.85 * (0.35 + 0.65 * rise(far, 0.4, 1.8)), time + i);
+    });
+
     const [mx, mz] = MIRROR.at, d = Math.hypot(w.x - mx, w.z - mz);
     mirror.on = d < 15 && act.mirrored < 60 && w.y < 7;
     mirror.sheet.visible = mirror.on;
@@ -240,6 +252,7 @@ export class DomeView implements ActView {
   /** The new plates are cleaner than the rest, and lit from below. */
   private readonly metal = new THREE.MeshBasicMaterial({ map: insideTexture('steel').map });
   private readonly plates: THREE.Mesh[];
+  private readonly six = buildSpirits();
   private readonly outside: Outside;
   private readonly beams: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
   private readonly stream: Stream;
@@ -348,7 +361,7 @@ export class DomeView implements ActView {
     rope.name = 'rope';
     this.crane.add(rope, this.load);
     for (let i = 0; i < 2; i++) { const m = new THREE.Mesh(plateShape, metal); m.position.y = -0.3 * i; this.load.add(m); }
-    scene.add(this.crane);
+    scene.add(this.crane, ...this.six.map((s) => s.root));
     this.mark = new THREE.Mesh(new THREE.RingGeometry(1.6, 1.85, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, depthWrite: false, opacity: 0.7 }));
     scene.add(this.mark);
 
@@ -381,11 +394,24 @@ export class DomeView implements ActView {
     if (name === 'rivet') { fx.burst({ ...me, y: w.y + 4 }, 26, 0xffe0a0, 4, 0.035, 0.7); return 0.3; }
     if (name === 'bolt') { fx.burst({ ...me, y: w.y + 3 }, 16, 0xffe0a0, 3, 0.035, 0.6); return 0.3; }
     if (name === 'crane') { fx.burst(me, 26, 0x9ad0ff, 5, 0.04, 0.5); return 0.5; }
-    if (name === 'knock' || name === 'closed') return 0.5;
+    if (name === 'knock' || name === 'knockOnce' || name === 'closed') return 0.5;
     return 0;
   }
 
+  /** The six go by: Pavel first, as always, and the doctor last. */
+  private walkBy(time: number): void {
+    this.six.forEach(({ root, reach, power }, i) => {
+      const s = this.act.spirits[i];
+      if (!s) { root.visible = false; return; }
+      root.position.set(s.x, s.y + (s.moving ? Math.abs(Math.sin(time * 5 + i)) * 0.045 : 0), s.z);
+      root.rotation.y = s.yaw;
+      reach(s.reach);
+      power(s.power * 0.9, time + i);
+    });
+  }
+
   update(dt: number, time: number, camera: THREE.PerspectiveCamera): void {
+    this.walkBy(time);
     const { act, kit: { world: w, scene, sky, sun, city } } = this, open = 1 - act.plates / 12, fog = scene.fog as THREE.FogExp2;
     if (act.film) { this.film(act.film.time, time, camera); return; }
     // Between the static of the radio and the quiet after it.
@@ -428,7 +454,7 @@ export class DomeView implements ActView {
     this.load.position.y = -drop;
     this.load.rotation.y = Math.sin(time * 0.7) * 0.25;
     this.load.children[1].visible = act.carrying > 1;
-    const show = act.crane >= 1 && act.done < 0 && act.riveting < 0 && (act.homing < 0 || act.knocked >= 7), at = act.carrying ? SLOTS[Math.max(0, act.slot)] : STACK;
+    const show = act.crane >= 1 && act.done < 0 && act.riveting < 0 && (act.homing < 0 || act.answered), at = act.carrying ? SLOTS[Math.max(0, act.slot)] : STACK;
     this.mark.visible = show;
     this.mark.position.set(at[0], 78.05, at[1]);
     this.mark.material.opacity = 0.45 + 0.3 * Math.sin(time * 5);
@@ -623,8 +649,8 @@ export class RunView implements ActView {
     if (name === 'fall') { fx.burst(at!, 18, 0x8a8478, 4, 0.12, 0.9, 6, { x: 0, y: 1.6, z: 0 }); return 0.9 * Math.max(0, 1 - far / 16); }
     if (name === 'mute') { fx.burst(at!, 10, 0x9fc8d8, 2, 0.08, 0.9, 2); return 0; }
     if (name === 'crack') { fx.burst({ ...at!, y: at!.y - 0.2 }, 5, 0x9a9484, 1, 0.07, 1.2, 9); return 0; }
-    if (name === 'ember') { fx.burst(me, 30, 0xffb040, 7, 0.05, 0.6, 0); return 0.4; }
-    if (name === 'hush') { fx.burst(me, 30, 0x9fe8ff, 6, 0.05, 0.8, 0); return 0; }
+    if (name === 'omni') { fx.burst(me, 30, 0xffb040, 7, 0.05, 0.6, 0); return 0.4; }
+    if (name === 'ringer') { fx.burst(me, 30, 0x9fe8ff, 6, 0.05, 0.8, 0); return 0; }
     if (name === 'jump') return 1.4;
     return 0;
   }

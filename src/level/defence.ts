@@ -47,6 +47,9 @@ export const MIRROR = { from: D(2, -18), to: D(18, -6), at: D(10, -12) };
 export const EXPEDITION: { at: Spot; aside: Spot }[] = [
   { at: D(8, 21), aside: D(8, 25.4) }, { at: D(13, 20.4), aside: D(12, 25.4) }, { at: D(18.6, 24), aside: D(18.4, 20.6) },
 ];
+/** Where the six friends of Vera stand, made of light: on both sides of the corridor behind the flooded hall, and at the end on the stairs. */
+export const SIX: Spot[] = [24.4, 26.4, 28.4, 30.4, 32.4, 34.4].map((x, i) => D(x, i % 2 ? 25.55 : 24.45));
+export const ON_STAIRS: Spot[] = [32.8, 33.9, 35, 36.1, 37.2, 38.3].map((x, i) => D(x, i % 2 ? 11.65 : 10.35));
 export const LADDER = D(45, 27), HOLE = C(42, 24), LIGHT = D(39, 11);
 
 export const DEFENCE_PLAN: InsidePlan = {
@@ -67,7 +70,7 @@ export const DEFENCE: LevelSource = {
   anomalies: [], monsters: [], ambush: [], radiation: [], medkits: [], ammo: [], iodine: [], power: [],
   notes: [
     { at: C(28, 8.4), title: 'A lost pack of the team', text: 'Order: find the missing person. Second order: destroy the source. Signed: V.' },
-    { at: D(20.4, 26.6), title: 'Scratched into the wall', text: 'Six places to sleep. We kept yours.' },
+    { at: D(20.4, 26.6), title: 'Scratched into the wall', text: 'Seven places to sleep. We kept yours.' },
   ],
   signs: INSIDE.signs.filter((s) => here(s.at)),
 };

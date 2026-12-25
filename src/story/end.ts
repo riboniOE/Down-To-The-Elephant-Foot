@@ -18,6 +18,7 @@ export const END_STORY: Story = {
       { who: 'THE VOICE', clear: true, text: 'You stay? You really stay?' },
       { who: 'THE VOICE', clear: true, text: 'Wait. That is not right. That hurts. What did you do?' },
       { who: 'VERA', text: 'Sapper! What did you do? This breaks time as we know it. All the clocks out here have stopped!' },
+      { who: 'VERA', text: 'You did what I did. I told you how it starts!' },
       { who: 'VERA', text: 'RUN FOR YOUR LIFE! At least for the minutes you have left!' },
     ] },
     { id: 'split', when: (w) => act(w).open && act(w).stage === 0, hush: true, lines: [{ who: 'SUIT', clear: true, text: 'New opening. It is on no plan. Green lamps.' }] },

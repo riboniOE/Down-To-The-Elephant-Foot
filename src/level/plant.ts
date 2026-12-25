@@ -46,12 +46,13 @@ export const PLANT: LevelSource = {
     { at: [165, 300], radius: 14, rate: 2 },
   ],
   artefact: [165, 300],
-  carried: { power: 1.6, dose: 0.12 },
+  carried: { power: 1.6, dose: 0.12 }, ringer: 'carried',
   /** One minute of the night of the accident. The light comes from the open reactor. */
   night: { at: [10, 0], y: 112, first: 22, waits: 1, flashes: [1, 3], day: 38, siren: 8, dark: 10, rate: 5, held: 2.4 },
   anomalies: [
-    [560, -98], [452, -108], [338, -96], [214, -110], [84, -126], [-20, -94], [-58, -88], [-70, -30], [-98, 22], [-62, 66], [-99, 84], [4, 176], [58, 192], [118, 222], [84, 262], [-40, 214],
+    [560, -98], [338, -96], [84, -126], [-58, -88], [-70, -30], [-62, 66], [-99, 84], [58, 192], [84, 262],
   ],
+  traps: { shock: [[-20, -94], [4, 176], [-40, 214]], flame: [[214, -110], [-98, 22]], spring: [[452, -108], [118, 222]] },
   // Its front faces south, away from the turbine hall that it leans on.
   station: { corner: [104, 141.8], along: [88, 141.8] },
   monsters: [[508, -100], [402, -104], [268, -98], [96, -150], [30, -114], [-84, -106], [-101, -44], [-101, 112], [20, 158], [186, 206], [112, 280], [196, 268]],
@@ -59,7 +60,9 @@ export const PLANT: LevelSource = {
   khortAmbush: [[140, 226], [146, 230]],
   hags: [[8, -108], [-100, -76], [-64, 4], [-92, 60], [-60, 128], [40, 168], [100, 226], [120, 300], [192, 312]],
   ambush: [[126, 268], [200, 290]],
-  hagAmbush: [[118, 208], [70, 176], [150, 180]],
+  hagAmbush: [[70, 176], [150, 180]],
+  /** Nina comes with the night that does not end. */
+  friend: { kind: 'nina', at: [118, 172], yaw: Math.PI, after: (w) => w.artefact.taken },
   carries: ['kuvalda', 'groza', 'samovar'],
   beasts: {
     nav: [[70, -150], [74, -147], [66, -142], [-20, 180], [-26, 186], [-14, 188]],

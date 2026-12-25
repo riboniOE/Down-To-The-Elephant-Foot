@@ -1,3 +1,4 @@
+import type { SlipPlan } from '../sim/slip';
 import { seeded } from '../random';
 import { Ground, STREET, rolling, type Bank, type Box, type Heights } from './ground';
 import { buildBridge, buildSpan, type Bridge } from './bridge';
@@ -5,17 +6,20 @@ import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
 import type { ActKind } from '../sim/act';
 import type { Beast } from '../sim/beasts';
+import type { FriendPlan } from '../sim/friends';
 import type { Device, Lift } from '../sim/devices';
 import type { WeaponId } from '../sim/weapons';
 import type { Find, Track } from '../sim/trolley';
 import type { Refill } from '../sim/world';
 import { footprint, floorOn, placeHouse, solidsOf, within, type House, type HousePlan } from './houses';
+import { weather } from './roofs';
 import { buildInside, type Inside, type InsidePlan } from './rooms';
 import {
-  block, circle, distanceTo, inside, middle, nearestOn, pieces, project, square, strip, turning,
+  block, circle, distanceTo, inside, longest, middle, nearestOn, pieces, project, square, strip, turning,
   type Deck, type Hollow, type Prism, type Slope, type Spot,
 } from './shapes';
 
+import type { AnomalyKind } from '../sim/anomalies';
 import type { TaskPlan } from '../sim/tasks';
 export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
@@ -32,7 +36,9 @@ export type Wagon = 'boxcar' | 'tanker';
 export type StreetThing = 'phone' | 'bench' | 'bin' | 'letterbox' | 'signal' | 'fallen' | 'warning';
 /** What stands in the yards between the blocks of flats, and by the river. */
 export type YardThing = 'swing' | 'slide' | 'rocket' | 'sandpit' | 'roundabout' | 'washing' | 'carpetbar' | 'slogan' | 'boat' | 'pram' | 'kiosk' | 'garage' | 'goal' | 'mast' | 'kvass' | 'junk' | 'luggage' | 'bike';
-export interface Entity { kind: EntityKind; x: number; z: number; turn: number; size: number; /** Height of the floor it is on, in a building. */ y?: number }
+/** Anomalies that do something else than crush. */
+export type Trap = Exclude<AnomalyKind, 'crush'>;
+export interface Entity { kind: EntityKind; x: number; z: number; turn: number; size: number; /** Height of the floor it is on, in a building. */ y?: number; /** What kind of anomaly, if not a crushing one. */ trap?: Trap }
 export interface Sign {
   lines: string[]; at: Spot; y: number; width: number; height: number; turn: number;
   board?: boolean; dark?: boolean;
@@ -104,10 +110,12 @@ export interface MapData {
 /** What the game adds to the map; see pripyat.ts. */
 export interface LevelSource {
   name: string;
-  /** `y` is for a start on a roof: metres above the ground. */
-  start: { at: Spot; yaw: number; y?: number };
+  /** `y` is for a start on a roof: metres above the ground. `power` is what the battery still holds, if it is not full. */
+  start: { at: Spot; yaw: number; y?: number; power?: number; crater?: boolean };
   /** A stretch of the way with nothing to find: every door on it is open. */
   passage?: boolean;
+  /** A stretch of road on which that night shows through, once. */
+  slip?: SlipPlan;
   /** Outdoors: the chapter ends at this place, and there is no pump station. */
   arrive?: Spot;
   /** Things to use, and platforms that go up and down. */
@@ -204,11 +212,13 @@ export interface LevelSource {
   /** The chapter begins with the hero climbing out of the manhole behind the start. */
   climbs?: boolean;
   artefact: Spot;
-  /** The Hush swallows radiation, and with it every sound of warning. */
-  hush?: boolean;
-  /** An Everember in a lead box, brought along from an earlier chapter: what it gives and costs per second. */
+  /** The Deadringer makes creatures louder and shows them on the compass, and their blows harder. It lies here, or was brought along. */
+  ringer?: 'here' | 'carried';
+  /** An Omni-Charge in a lead box, brought along from an earlier chapter: what it gives and costs per second. */
   carried?: { power: number; dose: number };
   anomalies: Spot[];
+  /** Electric ones, jets of fire and springboards. They need a high ceiling, or none, if they throw. */
+  traps?: Partial<Record<Trap, Spot[]>>;
   /** Two corners of the wall that holds the pump station door. */
   station: { corner: Spot; along: Spot };
   /** The mouth of a railway tunnel behind the start: the middle of its face, and how wide and high the hole is. */
@@ -232,6 +242,8 @@ export interface LevelSource {
   hagAmbush?: Spot[];
   /** Blind creatures in the flooded corridors, which go after any loud noise. */
   vodyanoys?: Spot[];
+  /** One of the six who came in with Vera. Each of them stands in one chapter only. */
+  friend?: FriendPlan;
   /** Birds, spitters, imps and the armoured giant; see sim/beasts.ts. The second list joins the ambush. */
   beasts?: Partial<Record<Beast, Spot[]>>;
   beastAmbush?: Partial<Record<Beast, Spot[]>>;
@@ -280,7 +292,7 @@ export interface Level {
   signs: Sign[];
   ground: Ground;
   /** The start, with the height of the ground there. */
-  start: { at: Spot; yaw: number; y: number; floor: (x: number, z: number) => number };
+  start: { at: Spot; yaw: number; y: number; power?: number; floor: (x: number, z: number) => number };
   prisms: Prism[];
   slopes: Slope[];
   /** Pipes on high supports. */
@@ -298,6 +310,8 @@ export interface Level {
   crests: { x: number; y: number; z: number; turn: number }[];
   mosaics: { x: number; y: number; z: number; turn: number }[];
   entities: Entity[];
+  /** Young trees on the roofs, which only have to be drawn. */
+  sprouts?: Entity[];
   /** Large things far from the player, straight from the map. */
   marks: { kind: string; at: Spot }[];
   door: Prism & { x: number; z: number; turn: number };
@@ -353,8 +367,8 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   const buildings = map.buildings.filter((b) => !taken.has(b.id) && !WHEEL.test(b.name ?? '') && !inside(b.p as Spot[], ...stationAt));
   const long = Math.hypot(along[0] - corner[0], along[1] - corner[1]);
   const front: Spot = [(corner[0] + along[0]) / 2, (corner[1] + along[1]) / 2];
-  const busy: Spot[] = [source.start.at, source.artefact, front, ...source.drain ? [source.drain] : [], ...source.anomalies, ...source.monsters,
-    ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
+  const busy: Spot[] = [source.start.at, source.artefact, front, ...source.drain ? [source.drain] : [], ...source.anomalies, ...trapsOf(source).map(([, at]) => at), ...source.monsters,
+    ...source.friend ? [source.friend.at] : [], ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
     ...source.stele ? [source.stele.at, ...[-5, 5].map((d): Spot => [source.stele!.at[0] + Math.cos(source.stele!.turn) * d, source.stele!.at[1] - Math.sin(source.stele!.turn) * d])] : [],
     ...source.watchers ?? [], ...source.escape ? [source.escape.box.at, ...source.escape.medkits, ...source.escape.iodine, ...source.escape.onlookers.map((o) => o.at)] : [],
     ...source.notes.map((n) => n.at), ...source.khorts ?? [], ...source.khortAmbush ?? [], ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...extras(source).map(([, at]) => at), ...Object.values(source.beastAmbush ?? {}).flat(), ...(source.vehicles ?? []).map((v) => v.at)];
@@ -369,7 +383,8 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     heights: map.heights, bounds, roads: [...roads, ...rails.map((p) => ({ width: 4, p }))], paving, beds,
     buildings: buildings.filter((b) => b.kind !== 'roof' && b.name !== 'Colonnade').map((b) => b.p as Spot[]),
     ditches: details('ditch'), basins: [...details('basin'), ...source.pools ?? [], ...source.south ? details('channel').slice(1) : []], channel: details('channel')[0], sludge: source.sludge,
-    bowls: [...source.anomalies, ...ring],
+    bowls: [...source.anomalies, ...trapsOf(source).map(([, at]) => at), ...ring],
+    craters: source.start.crater ? [source.start.at] : [],
     pads: [{ at: front, r: 9 }, ...source.drain ? [{ at: source.drain, r: 4 }] : [], ...source.wheel ? [{ at: source.wheel.at, r: 8 }, { at: [CAROUSEL.x, CAROUSEL.z] as Spot, r: 8 }] : [], { at: source.start.at, r: 3 }, ...source.stele ? [{ at: source.stele.at, r: 6 }] : []],
     bank: source.bank, ridges: source.ridges, houses: source.houses?.map((h) => ({ outline: footprint(placeHouse(h, 0)), raise: h.raise ?? 0.2 })),
     // Far from the fence nobody sees the small bumps.
@@ -616,6 +631,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     return { ...s, at: [h.x, h.z] };
   });
   placeTrees(level, rnd, details('treerow'), clearOf);
+  if (source.growth) level.sprouts = weather(prisms, houses, source.perimeter);
   // Trunks outside the fence are only looked at.
   level.posts = posts.filter((p) => p.x > bounds.x0 - 2 && p.x < bounds.x1 + 2 && p.z > bounds.z0 - 2 && p.z < bounds.z1 + 2);
   return level;
@@ -646,10 +662,6 @@ function buildStand({ front, back, rise }: NonNullable<LevelSource['stands']>[nu
   for (const [p, q] of [...pieces([back[0], back[1]], 3), ...[0, 1].flatMap((i) => pieces([front[i], back[i]], 4))]) prisms.push(block(strip(p, q, 0.3), -1, rise + 1.2, 'concrete', [1.1, 1.1, 1.05], base));
 }
 
-function longest(p: Spot[]): [Spot, Spot] {
-  return p.map((a, i): [Spot, Spot] => [a, p[(i + 1) % p.length]])
-    .reduce((m, e) => (Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) > Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]) ? e : m));
-}
 
 /** A concrete shelter that is open towards the street. */
 function buildBusStop(p: Spot[], base: number, prisms: Prism[]): void {
@@ -671,6 +683,11 @@ function add(level: Level, kind: EntityKind, [x, z]: Spot, size: number, turn: n
   if (r) level.posts.push({ x, z, r: r * size });
 }
 
+/** The anomalies that are listed by kind. */
+export function trapsOf({ traps }: LevelSource): [Trap, Spot][] {
+  return Object.entries(traps ?? {}).flatMap(([kind, list]) => list.map((at): [Trap, Spot] => [kind as Trap, at]));
+}
+
 /** The creatures and weapons that are listed by kind. */
 export function extras({ beasts, arms }: LevelSource): [Beast | ArmKind, Spot][] {
   return Object.entries({ ...beasts, ...arms }).flatMap(([kind, list]) => list.map((at): [Beast | ArmKind, Spot] => [kind as Beast | ArmKind, at]));
@@ -680,7 +697,9 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   const { source, posts } = level;
   const put = (kind: EntityKind, list: Spot[]) => { for (const p of list) add(level, kind, p, 1, rnd() * 6.28); };
   put('monster', source.monsters);
-  put('anomaly', [...source.anomalies, ...ring]);
+  put('anomaly', source.anomalies);
+  for (const [trap, [x, z]] of trapsOf(source)) level.entities.push({ kind: 'anomaly', trap, x, z, turn: rnd() * 6.28, size: 1 });
+  put('anomaly', ring);
   put('medkit', source.medkits);
   put('ammo', source.ammo);
   put('iodine', source.iodine);

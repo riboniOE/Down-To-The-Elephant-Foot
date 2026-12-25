@@ -141,18 +141,26 @@ export class Blast {
 
 /** The gauntlets of the armour, held up against the light. The viewer sees their backs. */
 export function buildHands(): { root: THREE.Group; light: { value: number } } {
-  const root = new THREE.Group(), cloth: RGB = [58, 55, 50], seam: RGB = [34, 32, 30], olive: RGB = [74, 80, 54], light = { value: 0 };
+  const root = new THREE.Group(), cloth: RGB = [58, 55, 50], seam: RGB = [34, 32, 30], olive: RGB = [74, 80, 54], steel: RGB = [92, 94, 92], light = { value: 0 };
   const s = new Sculpt(63).bone('hand', null, [0, 0, 0]);
   const at = (x: number, y: number, z: number): P3 => [x, y, z];
-  s.piece(0.0068).limb('hand', at(0.002, -0.05, 0.008), at(0, 0.02, 0), 0.036, 0.042, cloth, { scale: [1.12, 1, 0.62], soft: 0.03, wet: 0.2 }).limb('hand', at(-0.03, 0.025, 0), at(0.032, 0.02, 0), 0.026, 0.024, cloth, { soft: 0.02, wet: 0.2 });
+  s.piece(0.0068).limb('hand', at(0.002, -0.05, 0.008), at(0, 0.02, 0), 0.041, 0.05, cloth, { scale: [1.2, 1, 0.66], soft: 0.03, wet: 0.2 }).limb('hand', at(-0.042, 0.025, 0), at(0.044, 0.02, 0), 0.028, 0.026, cloth, { soft: 0.02, wet: 0.2 });
   // Four fingers, spread and a little bent, and the thumb.
-  const finger = (joints: P3[], r: number) => { for (let i = 1; i < joints.length; i++) s.limb('hand', joints[i - 1], joints[i], r * (1.06 - i * 0.07), r * (1 - i * 0.07), cloth, { soft: 0.004, wet: 0.2 }); };
-  [[-0.04, -0.3, 1.2], [-0.014, -0.1, 1.38], [0.014, 0.1, 1.32], [0.04, 0.32, 1.08]].forEach(([x, lean, long]) => { const j = (k: number, z: number): P3 => [x + Math.sin(lean) * k * long, 0.03 + Math.cos(lean) * k * long, z]; finger([j(0, 0), j(0.042, -0.006), j(0.07, -0.02), j(0.092, -0.038)], 0.0125); });
-  finger([at(-0.03, -0.045, 0), at(-0.07, -0.014, -0.014), at(-0.096, 0.028, -0.028)], 0.0155);
+  const finger = (joints: P3[], r: number) => { for (let i = 1; i < joints.length; i++) s.limb('hand', joints[i - 1], joints[i], r * (1.04 - i * 0.05), r * (1 - i * 0.05), cloth, { soft: 0.004, wet: 0.2 }); };
+  const fingers: { joints: P3[]; r: number }[] = [[-0.057, -0.3, 1.2], [-0.02, -0.1, 1.36], [0.019, 0.1, 1.31], [0.056, 0.32, 1.1]].map(([x, lean, long]) => { const j = (k: number, z: number): P3 => [x + Math.sin(lean) * k * long, 0.034 + Math.cos(lean) * k * long, z]; return { joints: [j(0, 0), j(0.044, -0.006), j(0.074, -0.02), j(0.1, -0.038)], r: 0.0145 }; });
+  fingers.push({ joints: [at(-0.038, -0.045, 0), at(-0.086, -0.012, -0.014), at(-0.114, 0.034, -0.028)], r: 0.0175 });
+  for (const f of fingers) finger(f.joints, f.r);
   s.skin();
-  // The cuff, the plate on the back of the hand, and the arm that goes down out of the picture.
-  s.piece(0.013).limb('hand', at(0.004, -0.085, 0.014), at(0.006, -0.1, 0.02), 0.041, 0.044, seam, { soft: 0.01 }).limb('hand', at(0.01, -0.12, 0.028), at(0.09, -0.46, 0.2), 0.037, 0.047, olive, { soft: 0.02 }).limb('hand', at(0.014, -0.15, 0.036), at(0.02, -0.168, 0.044), 0.044, 0.045, seam, { soft: 0.01 }).skin();
-  s.piece(0.009).limb('hand', at(0, -0.02, 0.026), at(0, 0.012, 0.022), 0.024, 0.027, olive, { scale: [1.15, 1, 0.42], soft: 0.008 }).skin();
+  // Steel sleeves on the fingers, with a gap at every joint.
+  s.piece(0.0062);
+  const mix = (a: P3, b: P3, t: number): P3 => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t) as P3;
+  for (const { joints, r } of fingers) for (let i = 1; i < joints.length; i++) s.limb('hand', mix(joints[i - 1], joints[i], 0.36), mix(joints[i - 1], joints[i], 0.72), r * 1.24, r * 1.18, i === 1 ? olive : steel, { soft: 0 });
+  s.skin();
+  // The bar over the knuckles, the collar, the wide cuff, and the arm that goes down out of the picture.
+  s.piece(0.012).limb('hand', at(-0.05, 0.022, 0.026), at(0.05, 0.02, 0.026), 0.018, 0.018, steel, { soft: 0 }).limb('hand', at(0.004, -0.085, 0.014), at(0.006, -0.104, 0.02), 0.05, 0.052, seam, { soft: 0.01 })
+    .limb('hand', at(0.012, -0.15, 0.036), at(0.024, -0.2, 0.06), 0.07, 0.076, olive, { soft: 0.006 }).limb('hand', at(0.026, -0.225, 0.07), at(0.03, -0.24, 0.076), 0.07, 0.07, seam, { soft: 0 }).limb('hand', at(0.034, -0.27, 0.09), at(0.11, -0.52, 0.24), 0.076, 0.09, olive, { soft: 0.01 })
+    .limb('hand', at(0.085, -0.13, 0.03), at(0.12, -0.4, 0.15), 0.014, 0.018, steel, { soft: 0 }).skin();
+  s.piece(0.009).limb('hand', at(0, -0.03, 0.03), at(0, -0.002, 0.026), 0.034, 0.038, olive, { scale: [1.2, 1, 0.42], soft: 0.008 }).skin();
   const g = s.done().geometry, material = new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, uniforms: { light },
     vertexShader: 'varying vec3 c, n, e, p; void main() { c = color; p = position; vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * normal; e = -m.xyz; gl_Position = projectionMatrix * m; }', vertexColors: true,
@@ -162,6 +170,6 @@ export function buildHands(): { root: THREE.Group; light: { value: number } } {
         vec3 k = c * weave * (0.3 + 0.35 * max(m.y, 0.0)) + vec3(2.6, 1.15, 0.22) * light * pow(rim, 3.2) * 1.1 ;
         gl_FragColor = vec4(k, 1.0); }`,
   });
-  for (const k of [-1, 1]) { const h = new THREE.Mesh(g, material); h.scale.x = k; h.position.set(k * 0.155, 0, -0.5); h.rotation.set(-0.12, k * 0.12, k * -0.2); h.frustumCulled = false; root.add(h); }
+  for (const k of [-1, 1]) { const h = new THREE.Mesh(g, material); h.scale.x = k; h.position.set(k * 0.185, 0, -0.53); h.rotation.set(-0.12, k * 0.12, k * -0.2); h.frustumCulled = false; root.add(h); }
   return { root, light };
 }

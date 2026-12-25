@@ -1,6 +1,11 @@
+import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
+import { aidOf, framing, offer, offered, patience, talking } from './sim/talk';
+import { AIMS, options, TALKS } from './story/talks';
+import { speaker, told } from './story/names';
+import type { Friend } from './sim/friends';
 import type { Film } from './sim/act';
 import { Compass } from './sim/compass';
 import { switchAt } from './sim/tasks';
@@ -9,25 +14,42 @@ import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
-const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Everember to the switch box', switch: '' };
+const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Omni-Charge to the switch box', switch: '' };
 
 /** The readouts inside the helmet. */
 export class Hud {
+  readonly helmet = new Helmet();
   private readonly root = $('hud');
   private readonly marks: HTMLElement[];
   private readonly echo: HTMLElement[];
   private readonly belt: HTMLElement[];
   private readonly lines: Line[] = [];
   private current: Line | null = null;
+  private readonly kept = new Set<Line>();
   private shown = 0;
   private hold = 0;
   /** Letters that arrive in a second. */
   private pace = 42;
   private toastTime = 0;
   private hitTime = 0;
+  /** How badly an anomaly disturbs the readouts just now, and seconds until they look different again. */
+  private torn = 0;
+  private tick = 0;
+  /** Numbers that show nonsense for the moment. */
+  private lies: HTMLElement[] = [];
+  private readonly blocks = [...this.root.querySelectorAll<HTMLElement>('.panel, .top, .crosshair')];
+  private readonly numbers = ['healthNumber', 'shieldNumber', 'powerNumber', 'doseNumber', 'magazine'].map((id) => $(id));
   private readonly compass = new Compass();
+  /** Red dots for what the Deadringer hears. */
+  private readonly contacts: HTMLElement[];
   calm = false;
   story: Story = CITY_STORY;
+  /** Those of the six whose names have been told. */
+  readonly known = new Set<Friend>();
+  /** Called when that changes. */
+  onKnown: () => void = () => {};
+  /** What stands above the line on the screen. */
+  private above = '';
   /** Called when a line begins. Returns how many seconds it takes to say it, or 0 if nobody does. */
   onLine: (line: Line) => number = () => 0;
   /** Called when whoever is speaking has to stop. */
@@ -51,6 +73,7 @@ export class Hud {
       $('belt').append(b);
       return b;
     });
+    this.contacts = Array.from({ length: 12 }, () => { const i = document.createElement('i'); i.className = 'contact'; $('strip').after(i); return i; });
     this.echo = Array.from({ length: 8 }, () => {
       const i = document.createElement('i');
       $('echo').append(i);
@@ -77,17 +100,28 @@ export class Hud {
   }
   /** Says this now, or as soon as whoever is speaking has finished. */
   cut(lines: Line[]): void { this.lines.unshift(...lines); if (!this.spoken) this.current = null; }
+  /** The next thing in a talk. The player has asked for it, so whoever is speaking breaks off. */
+  converse(lines: Line[]): void {
+    if (this.current && this.spoken) this.onQuiet();
+    this.current = null;
+    this.spoken = false;
+    this.lines.splice(0, Infinity, ...lines);
+  }
   /** Drops lines still waiting, for when events have overtaken them. */
-  hush(): void { this.lines.length = 0; this.hurry(); }
+  hush(): void { this.lines.splice(0, Infinity, ...this.lines.filter((l) => this.kept.has(l))); if (!this.current || !this.kept.has(this.current)) this.hurry(); }
+  /** These lines are to be heard to the end, and not even events drop them. */
+  keep(lines: Line[]): void { for (const l of lines) this.kept.add(l); }
+  /** Whether some of these lines, or of all that are kept, have not been said to the end. */
+  telling(of?: Line[]): boolean { return [this.current, ...this.lines].some((l) => !!l && this.kept.has(l) && (!of || of.includes(l))); }
   /** Drops these lines if they are still waiting. */
   forget(...texts: string[]): void { for (let i = this.lines.length; i--;) if (texts.includes(this.lines[i].text)) this.lines.splice(i, 1); }
   /** A line that is only written makes room for the next one soon. */
   private hurry(): void { if (!this.spoken) this.hold = Math.min(this.hold, 0.8); }
-  toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
+  toast(text: string, seconds = 2.4): void { $('toast').textContent = text; this.toastTime = seconds; }
   hit(): void { this.hitTime = 0.12; }
 
   /** `finish` lets the last line of a chapter be said to its end. */
-  reset(finish = false): void { this.lines.length = 0; this.current = null; this.spoken = false; if (!finish) this.onQuiet(); this.toastTime = 0; this.film(null, 0); }
+  reset(finish = false): void { this.lines.length = 0; this.kept.clear(); this.current = null; this.spoken = false; if (!finish) this.onQuiet(); this.toastTime = 0; this.film(null, 0); }
 
   /** Colours and words over the whole picture. `tint` is the light that comes from behind. */
   film(f: Film | null, tint: number): void {
@@ -103,12 +137,12 @@ export class Hud {
   curtain(): void { this.film({ time: 0, white: 0, gold: 0, black: 1, text: '', big: '' }, 0); }
 
   /** Abilities in place of weapons. They use the same three buttons. */
-  private abilities({ act }: World): void {
-    const { body } = document, powers = act?.powers ?? [];
+  private abilities(w: World): void {
+    const { act } = w, { body } = document, powers = act?.powers ?? [];
     body.classList.toggle('acting', !!act);
     body.classList.toggle('bare', !!act && !powers.length);
     $('powers').hidden = !powers.length;
-    for (const [key, name] of [['fire', 'Fire'], ['bolt', 'Bolt'], ['reload', 'Reload']]) {
+    for (const [key, name] of [['fire', framing(w) ? 'Photo' : 'Fire'], ['bolt', 'Bolt'], ['reload', 'Reload']]) {
       const p = powers.find((o) => o.key === key), b = $(key), text = p?.name ?? name;
       if (b.textContent !== text) b.textContent = text;
       b.classList.toggle('on', !!p?.on);
@@ -122,22 +156,50 @@ export class Hud {
     });
   }
 
+  /** The picture cannot be taken like this, and the frame says why. */
+  nudge(): void { $('lens').animate([{ color: '#1a1208', background: '#ffb347' }, { color: '#1a1208', background: '#ffb347', offset: 0.6 }, {}], { duration: 1100, pseudoElement: '::before' }); }
+
+  /** What there is to do for one of the six. */
+  private aim(w: World): string | null { const a = aidOf(w); return a && AIMS[a.step](Math.ceil(a.left), framing(w)); }
+
+  /** Whether anybody is speaking, or about to. */
+  get voiced(): boolean { return !!this.current || this.lines.length > 0; }
+
+  /** What Sapper could say. The keys 1 to 3 choose, and a thumb does it too. */
+  private talk(w: World): void {
+    const m = talking(w), box = $('talk');
+    const can = m ? options(m.kind as Friend, offered(w, m)) : [];
+    box.hidden = !can.length;
+    box.style.setProperty('--left', String(m ? patience(m) : 0));
+    // Whoever has moved away from the birch has his hands free again.
+    document.body.classList.toggle('talking', can.length > 0);
+    if (!m) return;
+    [...box.children].forEach((el, i) => {
+      const b = el as HTMLElement, text = b.lastElementChild!, o = can[i];
+      b.hidden = !o;
+      if (!o) return;
+      if (text.textContent !== o.option) text.textContent = o.option;
+      b.classList.toggle('help', !!o.helps);
+      b.classList.toggle('fight', !!o.fights);
+    });
+  }
+
   update(w: World, dt: number): void {
     const bar = (id: string, value: number, low: boolean) => {
       const el = $(id);
       (el.firstElementChild as HTMLElement).style.width = `${value}%`;
       el.classList.toggle('low', low);
-      $(`${id}Number`).textContent = String(Math.ceil(value));
+      if (!this.lies.includes($(`${id}Number`))) $(`${id}Number`).textContent = String(Math.ceil(value));
     };
     bar('health', w.suit.health, w.suit.health < 30);
     ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
     $('shieldRow').hidden = w.suit.shield <= 0;
     bar('shield', w.suit.shield, false);
     bar('power', w.suit.power, w.suit.power < RULES.battery.low);
-    $('power').classList.toggle('charging', w.resting);
+    $('power').classList.toggle('charging', w.charging);
     $('power').classList.toggle('calm', this.calm);
     bar('dose', w.suit.rads, w.suit.rads > 70);
-    $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
+    if (!this.lies.includes($('magazine'))) $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = w.weapon === 'skatert' ? ' / ∞' : ` / ${w.reserve}`;
     $('gun').textContent = ARMS[w.weapon].name;
     const owned = WEAPONS.filter((id) => w.arms[id].owned), next = w.nextWeapon;
@@ -153,15 +215,22 @@ export class Hud {
     $('swap').hidden = !next;
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;
-    $('objective').textContent = this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
-    const prompt = w.usable === 'act' ? w.act!.prompt : w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' ? this.story.choice!.give : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable ? PROMPTS[w.usable] : '';
+    $('objective').textContent = this.aim(w) ?? this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
+    const aid = aidOf(w), prompt = w.usable === 'friend' ? (offer(w) === 'talk' ? 'Talk' : TALKS[aid!.kind].use[aid!.step] ?? '') : w.usable === 'act' ? w.act!.prompt : w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' ? this.story.choice!.give : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable ? PROMPTS[w.usable] : '';
     const other = w.usable === 'give' ? this.story.choice!.keep : '';
-    $('prompt').textContent = prompt && `E  ${prompt}${other && `      K  ${other}`}`;
+    const lens = framing(w);
+    $('prompt').textContent = lens ? '' : prompt && `E  ${prompt}${other && `      K  ${other}`}`;
     $('keep').textContent = other;
     $('keep').hidden = !other;
     $('use').textContent = prompt;
-    $('use').hidden = !prompt;
+    // The big button takes the picture, too.
+    $('use').hidden = !prompt || !!lens;
+    document.body.classList.toggle('snapping', !!lens);
 
+    $('lens').hidden = !lens;
+    $('lens').classList.toggle('good', lens === 'good');
+    if (lens) $('lens').dataset.hint = (lens === 'good' && !document.body.classList.contains('touch') ? 'Click: ' : '') + this.aim(w);
+    this.talk(w);
     $('height').hidden = !w.level.inside;
     if (w.level.inside) $('depth').textContent = `${w.mark < -0.05 ? '−' : '+'}${Math.abs(w.mark).toFixed(1)} m`;
 
@@ -174,6 +243,17 @@ export class Hud {
     const goal = along(this.compass.offset(w.yaw));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 
+    // Whatever is behind the player waits at the end of the strip.
+    const heard = w.contacts;
+    this.contacts.forEach((el, i) => {
+      const m = heard[i];
+      el.hidden = !m;
+      if (!m) return;
+      const at = Math.max(-width / 2 + 60, Math.min(width / 2 - 60, offset(Math.atan2(m.x - w.x, -(m.z - w.z)))));
+      el.style.transform = `translateX(${at}px) scale(${(1.25 - 0.65 * Math.min(1, w.distance(m) / RULES.hears)).toFixed(2)})`;
+      el.classList.toggle('awake', m.state !== 'idle' && !m.mood);
+    });
+
     // Outside the town, and while something is worth a look, the compass has nothing to say.
     $('goal').classList.toggle('asleep', !w.awake || w.gaze);
 
@@ -185,6 +265,7 @@ export class Hud {
     this.root.style.transform = n > 0.3 && Math.random() < n * 0.35
       ? `translate(${(Math.random() - 0.5) * 9 * n}px, ${(Math.random() - 0.5) * 6 * n}px)` : '';
     this.root.style.opacity = String(1 - (n > 0.5 && Math.random() < 0.08 ? 0.45 : 0));
+    this.disturb(w.unrest, dt);
 
     const { night } = w, dark = w.dark, alarm = $('alarm');
     alarm.classList.toggle('on', !!night && night.phase !== 'day');
@@ -206,6 +287,9 @@ export class Hud {
         alarm.lastElementChild!.textContent = 'Run to the factory gate';
       }
     }
+    const blind = $('blind');
+    blind.style.opacity = String(Math.min(this.calm ? 0.8 : 1, w.blinded / 1.1));
+    blind.classList.toggle('calm', this.calm);
     this.abilities(w);
     if (w.act) {
       const { sign } = w.act;
@@ -221,12 +305,38 @@ export class Hud {
     this.updateRadio(w, dt);
   }
 
+  /** Near an anomaly the readouts come apart: colours split, blocks slip sideways, numbers lie. `k` is 0 to 1. */
+  private disturb(k: number, dt: number): void {
+    // Quick to come, and a little slower to go.
+    this.torn += (k - this.torn) * Math.min(1, dt * (k > this.torn ? 6 : 3));
+    const t = this.torn < 0.04 ? 0 : this.torn, still = this.calm ? 0.25 : 1;
+    if (!t && !this.root.classList.contains('torn')) return;
+    this.root.classList.toggle('torn', t > 0);
+    this.root.style.setProperty('--torn', (t * still).toFixed(2));
+    if ((this.tick -= dt) > 0) return;
+    // Not on every frame, or it would only look blurred.
+    this.tick = 0.05 + Math.random() * 0.09;
+    this.root.style.setProperty('--slip', `${Math.round(Math.random() * 200)}px`);
+    for (const el of this.blocks) {
+      const off = t > 0 && Math.random() < t * 0.75 * still, by = (Math.random() - 0.5) * 46 * t;
+      el.style.translate = off ? `${by.toFixed(0)}px ${((Math.random() - 0.5) * 8 * t).toFixed(0)}px` : '';
+      const cut = Math.random() * 70;
+      // Now and then only a strip of a block is left.
+      el.style.clipPath = off && t > 0.45 && Math.random() < 0.3 ? `inset(${cut.toFixed(0)}% 0 ${(70 - cut).toFixed(0)}% 0)` : '';
+    }
+    this.lies = t > 0.2 && !this.calm ? this.numbers.filter(() => Math.random() < t * 0.6) : [];
+    for (const el of this.lies) el.textContent = String(Math.floor(Math.random() * 100));
+  }
+
   private updateRadio(w: World, dt: number): void {
     const box = $('radio');
     if (!this.current) {
       const next = this.lines.shift();
       if (!next) { box.classList.remove('on'); return; }
       this.current = next;
+      this.above = speaker(next, this.known);
+      const names = told(next).filter((kind) => !this.known.has(kind));
+      if (names.length) { for (const kind of names) this.known.add(kind); this.onKnown(); }
       this.shown = 0;
       this.pace = next.for ? Math.max(42, next.text.length / (next.for * 0.55)) : 42;
       this.hold = next.for ? next.for - next.text.length / this.pace : 1.8 + next.text.length * 0.035;
@@ -241,7 +351,7 @@ export class Hud {
     if (this.shown < text.length && w.interference > 0.25 && who === 'VERA' && !clear) {
       visible = visible.replace(/[a-z]/g, (c) => (Math.random() < w.interference * 0.25 ? '░' : c));
     }
-    box.firstElementChild!.textContent = who;
+    box.firstElementChild!.textContent = this.above;
     box.lastElementChild!.textContent = visible;
     box.classList.add('on');
     if (this.shown < text.length || (this.hold -= dt) > 0) return;

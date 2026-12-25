@@ -71,17 +71,20 @@ export const ROAD: LevelSource = {
     { at: [165, 70], radius: 14, rate: 3 },
   ],
   artefact: [165, 70],
-  hush: true,
+  ringer: 'here',
   carried: { power: 1.4, dose: 0.12 },
   anomalies: [
-    [-985, -12], [-884, 4], [-742, -30], [-596, -44], [-480, -40], [-372, -60],
-    road(RISE + 167, 3.8), road(RISE + 167, 0), road(RISE + 167, -3.8), [62, 146], [-30, 108], [214, 148], [132, 38], [100, 88],
+    [-985, -12], [-742, -30], [-480, -40],
+    road(RISE + 167, 3.8), road(RISE + 167, 0), road(RISE + 167, -3.8), [-30, 108], [132, 38],
   ],
+  traps: { shock: [[-372, -60], [100, 88]], flame: [[-596, -44], [62, 146]], spring: [[-884, 4], [214, 148]] },
   station: { corner: [215.3, 244], along: [230.7, 244] },
   monsters: [
     [-818, -34], [-520, -58], [-330, -46],
     road(176, 8), road(286, 5), road(railings[1] + 74, -5), [-70, 88], [112, 62], [192, 96], [198, 216], [246, 176],
   ],
+  /** Oksana stands among the birches on the way to the valve house. */
+  friend: { kind: 'oksana', at: [197, 160], yaw: 0.4, after: (w) => w.artefact.taken },
   ambush: [[118, 22], [256, 84]],
   khorts: [[-706, -8], [-700, -12], [-704, -18], road(222, -7), road(228, -9), road(railings[1] + 26, 6), road(railings[1] + 30, 9), [6, 46], [12, 50], [2, 52], [148, 164], [154, 160], [150, 156]],
   khortAmbush: [[108, 104], [112, 108], [104, 108]],

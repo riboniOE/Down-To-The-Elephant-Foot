@@ -5,7 +5,9 @@
  * A plan is drawn in metres. u runs along the front from left to right, seen from the street, and v runs from the
  * front into the building. Walls lie on whole metres, because path-finding looks at whole metres.
  */
+import { seeded } from '../random';
 import type { Sign } from './city';
+import { ragged } from './roofs';
 import { block, type Prism, type Spot, type Surface } from './shapes';
 
 type Box = [u0: number, v0: number, u1: number, v1: number];
@@ -64,6 +66,8 @@ export interface HousePlan {
   skin: Surface; tint: Prism['tint'];
   /** Parts without rooms. `low` lifts them off the ground. */
   mass?: { at: Box; high: number; low?: number; skin?: Surface; tint?: Prism['tint'] }[];
+  /** Holes in the roof, over a room without another one above it. Daylight falls in, and nobody can climb up there. */
+  breaks?: { floor: number; at: Spot; r: number }[];
   /** Height of the wall that runs around the roof. */
   parapet?: number;
   things?: Thing[];
@@ -103,7 +107,7 @@ export interface House {
   walls: WallPiece[];
   panes: Pane[];
   /** Ceilings and roofs between a lower and an upper face. */
-  slabs: { at: Box; y0: number; y1: number; floor: number; room: HouseRoom; roof: boolean }[];
+  slabs: { at: Box; y0: number; y1: number; floor: number; room: HouseRoom; roof: boolean; /** The torn edge of a hole in it, anywhere inside. */ hole?: Spot[] }[];
   rails: { a: Spot; b: Spot; y0: number; y1: number }[];
 }
 
@@ -186,6 +190,10 @@ export function placeHouse(plan: HousePlan, base: number): House {
     reach: Math.max(...corners.map((c) => Math.hypot(c[0] - centre[0], c[1] - centre[1]))), floors, walls: [], panes: [], slabs: [], rails: [],
   };
   plan.floors.forEach((_, i) => { buildWalls(h, i); buildSlabs(h, i); });
+  for (const b of plan.breaks ?? []) {
+    const slab = h.slabs.find((s) => s.roof && s.floor === b.floor && has(s.at, ...b.at, -b.r));
+    if (slab) slab.hole = ragged(b.at, b.r, seeded(Math.round(b.at[0] * 31 + b.at[1])));
+  }
   return h;
 }
 

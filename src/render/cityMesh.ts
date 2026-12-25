@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { rolling } from '../level/ground';
+import { SLAB, type Break } from '../level/roofs';
 import { distanceTo, inside, middle, turning, type Prism, type Spot, type Surface } from '../level/shapes';
 import { buildHouses } from './houses';
 import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh';
@@ -24,10 +25,11 @@ const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3
 /** End walls of flats up to this width have no windows. */
 const GABLE = 15;
 
-export function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: Surface, tint: number[], shade: number): void {
+export function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: Surface, tint: number[], shade: number, holes: Spot[][] = []): void {
   const [tw, th] = TILE[surface];
-  for (const face of THREE.ShapeUtils.triangulateShape(outline.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
-    const [a, b, c] = face.map((i) => outline[i]);
+  const plane = (ring: Spot[]) => ring.map(([x, z]) => new THREE.Vector2(x, z)), all = [outline, ...holes].flat();
+  for (const face of THREE.ShapeUtils.triangulateShape(plane(outline), holes.map(plane))) {
+    const [a, b, c] = face.map((i) => all[i]);
     const clockwise = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
     for (const [x, z] of clockwise === up ? [a, c, b] : [a, b, c]) {
       out.vertex([x, y, z], [0, up ? 1 : -1, 0], x / tw, z / th, tint, shade);
@@ -95,8 +97,14 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
     const [bx, bz] = ring[(i + 1) % ring.length], l = Math.hypot(bx - ax, bz - az);
     if (l < 1) return;
     const dx = (bx - ax) / l, dz = (bz - az) / l, nx = -dz, nz = dx;
-    // Parapet along the roof.
-    wall.box((ax + bx) / 2 - nx * 0.15, b.y1 - 0.1, (az + bz) / 2 - nz * 0.15, nx, nz, l + 0.3, 0.6, 0.3, 3, pale);
+    // Parapet along the roof. Where the roof fell in close by, a piece of it went too.
+    let from = -0.15;
+    const gaps = (b.breaks ?? []).map(({ at: [x, z], r }) => ({ s: (x - ax) * dx + (z - az) * dz, away: -((x - ax) * nx + (z - az) * nz), r })).filter((g) => g.away > 0 && g.away < g.r + 3.5 && g.s > g.r && g.s < l - g.r).sort((p, q) => p.s - q.s);
+    for (const [s0, s1] of [...gaps.map((g) => [g.s - g.r * 0.8, g.s + g.r * 0.7]), [l + 0.15, 0]]) {
+      const c = (from + s0) / 2;
+      if (s0 > from) wall.box(ax + dx * c - nx * 0.15, b.y1 - 0.1, az + dz * c - nz * 0.15, nx, nz, s0 - from, 0.6, 0.3, 3, pale);
+      from = Math.max(from, s1);
+    }
     if (l < GABLE) return;
     const bays = Math.round(l / 3), bay = l / bays;
     // Entrances are on one side only, as in the real courtyards.
@@ -132,9 +140,47 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
   const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l;
   for (let along = 5, i = 0; along < l; along += 8 + odd(i) * 5, i++) {
     const x = p[0] + nz * along - nx * 5, z = p[1] - nx * along - nz * 5;
-    if (!inside(b.outline, x, z)) continue;
+    if (!inside(b.outline, x, z) || b.breaks?.some((o) => Math.hypot(o.at[0] - x, o.at[1] - z) < o.r * 1.5 + 0.8)) continue;
     if (i % 3) wall.box(x, b.y1, z, nx, nz, 1.1, 1.2, 0.8, 3, pale);
     else metal.box(x, b.y1, z, nx, nz, 0.07, 3 + odd(i) * 2, 0.07, 1.5, [0.5, 0.45, 0.4]);
+  }
+}
+
+/** Paint and wallpaper of the rooms under the roofs. */
+const PAPERS = [[0.72, 0.9, 0.74], [0.66, 0.84, 0.95], [1, 0.86, 0.6], [0.98, 0.76, 0.7]];
+
+/** Around a hole the tar has come off the concrete. The line where it still holds. */
+const bared = ({ at: [x, z], ring }: Break): Spot[] => ring.map(([px, pz], i) => { const d = Math.hypot(px - x, pz - z) || 1, k = 1 + (0.04 + ((i * 7) % 5) * 0.2) / d; return [x + (px - x) * k, z + (pz - z) * k]; });
+
+/** The torn edge of a hole in a roof, and what is left of the room below. */
+function fallenIn(b: Prism, hole: Break, pick: (surface: Surface) => Triangles): void {
+  type P3 = [number, number, number];
+  const { at: [x, z], r, ring, room, depth } = hole;
+  const odd = (n: number) => Math.abs(Math.sin(n * 57.3 + x * 3.1 + z) * 9173.7) % 1;
+  const stone = pick('concrete'), metal = pick('metal'), low = b.y1 - depth, under = b.y1 - SLAB;
+  /** A wall from p to q that faces the middle of the hole. */
+  const inward = ([px, pz]: Spot, [qx, qz]: Spot, y0: number, y1: number, tint: number[], shade: number) => {
+    const turned = (qx - px) * (z - pz) - (qz - pz) * (x - px) > 0, [s, e] = turned ? [[qx, qz], [px, pz]] : [[px, pz], [qx, qz]];
+    stone.quad([s[0], y0, s[1]], [e[0], y0, e[1]], [e[0], y1, e[1]], [s[0], y1, s[1]], [0, 0, Math.hypot(qx - px, qz - pz) / 3, (y1 - y0) / 3], tint, shade);
+  };
+  ring.forEach((p, i) => inward(p, ring[(i + 1) % ring.length], under, b.y1, [1.1, 1.08, 1], 0.85));
+  flat(stone, bared(hole), b.y1, true, 'concrete', [1.05, 1.02, 0.92], 0.6, [ring]);
+  const paper = PAPERS[Math.floor(odd(1) * PAPERS.length)];
+  room.forEach((p, i) => inward(p, room[(i + 1) % 4], low, under, paper, 0.45));
+  flat(stone, room, low, true, 'concrete', [0.8, 0.74, 0.62], 0.5);
+  // A piece of the roof hangs from its edge and rests on the floor. Both of its faces can be seen.
+  const k = Math.floor(odd(2) * ring.length), [p, q] = [ring[k], ring[(k + 1) % ring.length]], l = Math.hypot(x - p[0], z - p[1]) || 1, ix = ((x - p[0]) / l) * r * 0.9, iz = ((z - p[1]) / l) * r * 0.9;
+  const slab: P3[] = [[p[0], under, p[1]], [q[0], under, q[1]], [q[0] + ix, low + 0.15, q[1] + iz], [p[0] + ix, low + 0.15, p[1] + iz]], uv: [number, number, number, number] = [0, 0, 0.6, 1];
+  stone.quad(slab[0], slab[1], slab[2], slab[3], uv, [0.95, 0.95, 0.9], 0.8);
+  stone.quad(slab[1], slab[0], slab[3], slab[2], uv, [0.95, 0.95, 0.9], 0.8);
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4 + odd(3) * 6, d = r * 0.75 * Math.sqrt(odd(i + 4)), t = odd(i + 11) * 6;
+    stone.box(x + Math.cos(a) * d, low, z + Math.sin(a) * d, Math.cos(t), Math.sin(t), 0.5 + odd(i + 17) * 1.1, 0.15 + odd(i + 23) * 0.45, 0.4 + odd(i + 29) * 0.7, 3, [0.8, 0.78, 0.7]);
+  }
+  // Bars that held the concrete together.
+  for (let i = 0; i < ring.length; i += 2) {
+    const [px, pz] = ring[i], d = Math.hypot(x - px, z - pz) || 1;
+    metal.box(px, under + 0.12, pz, (x - px) / d, (z - pz) / d, 0.05, 0.05, 0.4 + odd(i + 31) * 0.7, 1.5, [0.7, 0.45, 0.32]);
   }
 }
 
@@ -172,7 +218,8 @@ export function buildCityMesh(level: Level): CityView {
     sides(pick, b);
     flat(pick(b.side === 'metal' ? 'metal' : 'roof'), b.outline, b.y1, true, b.side === 'metal' ? 'metal' : 'roof',
       // Tar stays dark, however white the walls are.
-      b.side === 'metal' ? b.tint : b.tint.map((c, i) => Math.min(c, 0.9) * (source.growth ? MOSS[i] : 1)), 1);
+      b.side === 'metal' ? b.tint : b.tint.map((c, i) => Math.min(c, 0.9) * (source.growth ? MOSS[i] : 1)), 1, [...(b.breaks ?? []).map(bared), ...b.opened ?? []]);
+    for (const o of b.breaks ?? []) fallenIn(b, o, pick);
     if (b.y0 > b.base + 1) flat(pick('concrete'), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
     const near = source.regions ? distanceTo(source.perimeter, ...at) < DETAILED : at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
     if (b.floors && near) flatsDetails(b, pick, source.growth ? 0.15 : 0.05);
@@ -289,7 +336,7 @@ export class Grass {
       const weed = Math.abs(Math.sin(i * 57.3 + k * 113.9) * 9173.7) % 1;
       // Weeds stand in every crack of the paving, and even in the streets.
       yes = (street > 0.45 ? hard > 0.35 || weed < 0.12 : weed < 0.025)
-        && ground.distance('wall', x, z) > 0.2
+        && ground.distance('wall', x, z) > 0.2 && !ground.dug(x, z)
         && !ground.basins.some((s) => inside(s.outline, x, z))
         && !source.sludge.some((s) => distanceTo(s, x, z) < 0.4)
         && !this.level.hollows.some((h) => distanceTo(h.outline, x, z) < 1.8)

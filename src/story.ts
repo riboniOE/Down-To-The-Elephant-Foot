@@ -1,9 +1,13 @@
 import { inDome } from './level/blockFour';
+import type { Friend } from './sim/friends';
 import { WAKE, left } from './sim/escape';
-import type { World } from './sim/world';
+import { RULES, type World } from './sim/world';
+import { meeting, remembering } from './story/friends';
 
 export interface Line {
   who: string;
+  /** One of Vera's six friends says it. Their name only stands above it once it has been told. */
+  by?: Friend;
   text: string;
   /** Arrives without any static, however strong the interference. */
   clear?: boolean;
@@ -14,7 +18,7 @@ export interface Line {
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
-export interface Beat { id: string; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean }
+export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean; /** Has to be heard to its end: nothing else that belongs to the story begins before that, and whoever dies in the middle hears it again. */ tells?: boolean; /** Lines that make no sense any more once this has happened. */ drops?: string[] }
 
 /** Everything a chapter says. */
 export interface Story {
@@ -50,23 +54,23 @@ export interface Story {
  * she should have told: nothing here may give away the expedition or whose suit it is.
  */
 export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
-  { at: 1.2, for: 5, who: 'VERA', text: 'Sapper, it is Vera. You came. You did not even ask what it pays. You never do.' },
-  { at: 6.6, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
-  { at: 12.3, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
-  { at: 21.8, for: 7.4, who: 'VERA', text: 'Things grow in there now that should not exist. Stones that give current for ever. Animals that used to be something else.' },
-  { at: 30, for: 6.6, who: 'VERA', text: 'And something under the reactor hums. People call it the Elephant’s Foot. Go down there, and make it stop.' },
-  { at: 37.4, for: 7.2, who: 'VERA', text: 'I would go myself, but one of us has to hold the radio. The suit is old, and it seals. I looked after it for you.' },
-  { at: 45.4, for: 5, who: 'VERA', text: 'In and out, like always. Then dinner is on me. I would not ask anybody else.' },
+  { at: 1.2, for: 7.4, who: 'VERA', text: 'Sapper, it is Vera. I’m glad you accepted the mission. You did not even ask what it pays. You never do.' },
+  { at: 9.1, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
+  { at: 14.7, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
+  { at: 24.2, for: 7.9, who: 'VERA', text: 'Things grow in there now that should not exist. Animals that used to be something else, and even the flora is turning.' },
+  { at: 32.8, for: 6.8, who: 'VERA', text: 'Something under the reactor hums. People call it the Elephant’s Foot. Go down there, and make it stop.' },
+  { at: 40.4, for: 9.5, who: 'VERA', text: 'I would go myself, but one of us has to guide. The suit is old but will keep you alive. Please be careful, things are not what they look like there.' },
+  { at: 50.8, for: 6.6, who: 'VERA', text: 'In and out, like always. Then dinner is on me. You know I would not ask anybody else, my love.' },
 ];
 
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
-  { at: 0.2, for: 7, who: 'PILOT', text: 'Going down. That light behind us comes out of the dome. Do not look at it. I never do.' },
-  { at: 7.4, for: 4, who: 'PILOT', text: 'There is room beside the hotel. I will put you down like a tourist.' },
-  { at: 11.7, for: 5, who: 'PILOT', text: 'They have one eye each, and they’re all looking at us! I’m losing my instruments!' },
-  { at: 16.8, for: 5.2, who: 'PILOT', text: 'No, no, no! It has the tail! Hold on! Hold on!' },
-  { at: 22.6, for: 6.9, who: 'PILOT', text: 'I can’t climb, and I can’t stay! There, the crossroads, by the town sign! It’s the best I can do!' },
-  { at: 29.6, for: 4.6, who: 'PILOT', text: 'This is as low as I go! The suit will take the fall! Go! Go!' },
+  { at: 0.2, for: 8.9, who: 'PILOT', text: 'Approaching Pripyat square. That light behind us comes out of the dome. Do not look at it, it’s not natural. I never do. Never.' },
+  { at: 9.3, for: 4.8, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
+  { at: 14.3, for: 6.7, who: 'PILOT', text: 'What is that? Those aren’t supposed to be out here, and they’re all coming at us! I’m losing all instruments!' },
+  { at: 21.2, for: 6, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on! Hold on! We need to move now!' },
+  { at: 27.4, for: 7, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do!' },
+  { at: 34.6, for: 5.8, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
 
 /** Radio lines, each played once when its moment comes. Order is priority. */
@@ -75,8 +79,51 @@ const CITY_BEATS: Beat[] = [
     id: 'start',
     when: () => true,
     lines: [
-      { who: 'VERA', text: 'Sapper? Say something. The road has a new hole in it and your suit still answers, so I will call that a landing.' },
-      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. You will walk in by the front door, like everybody did.' },
+      { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. It is in the red. Please stop for a moment. While you stand still, I charge.' },
+      { who: 'VERA', text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
+      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. Better than nothing, you will walk in by the front door, like everybody did.' },
+    ],
+  },
+  // The road into the town teaches what power is for.
+  {
+    id: 'walks-on',
+    when: (w) => w.flat && !w.awake && w.time > 12 && w.speed > 1 && w.suit.power > 0,
+    lines: [{ who: 'SUIT', clear: true, text: 'You are still walking, and I cannot charge like that. Stand still, and watch the power bar.' }],
+  },
+  {
+    id: 'charged',
+    when: (w) => !w.flat && !w.awake,
+    hint: ['Hold Shift to run', 'Push the left thumb far up to run'],
+    lines: [{ who: 'SUIT', clear: true, text: 'That is enough. Now you can run. Running costs power, and walking does not. When it runs low, stop again.' }],
+  },
+  {
+    id: 'cell',
+    when: (w) => !w.awake && w.pickups.some((p) => p.kind === 'power' && !p.taken && w.distance(p) < 45),
+    lines: [{ who: 'SUIT', clear: true, text: 'The blue cans along this road are power cells. Walk over one, and I charge at once, without a stop.' }],
+  },
+  // On the bridge over the railway that night shows through, and then Vera explains what an anomaly is.
+  {
+    id: 'slip',
+    hush: true,
+    cut: true,
+    when: (w) => !!w.slip && w.slip.clock > 1,
+    lines: [
+      { who: 'SUIT', clear: true, text: 'My clock has jumped. 26 April 1986, half past one at night. The light is the power plant.' },
+      { who: 'CHILD ON THE BRIDGE', clear: true, text: 'Mama, look! It is snowing!' },
+      { who: 'WOMAN ON THE BRIDGE', clear: true, text: 'In April? Come here, to the railing. Look at the colours.' },
+      { who: 'SUIT', clear: true, text: 'It is not snow. It is ash. It falls through my hand.' },
+    ],
+  },
+  {
+    id: 'slipped',
+    hush: true,
+    cut: true,
+    when: (w) => 'slipped' in w.marks,
+    lines: [
+      { who: 'VERA', text: 'There you are! I lost you on the bridge, and then your suit sent me a date. 26 April 1986. You saw them, didn’t you?' },
+      { who: 'VERA', text: 'That was an anomaly. A place where one rule of the world has broken. Weight, heat, current. On that bridge it was time.' },
+      { who: 'VERA', text: 'There is no list of them. Anything can happen in there. But an anomaly stays where it is, and it shows itself, if you look.' },
+      { who: 'VERA', text: 'So when the air looks wrong, stop. Throw a bolt, see what it does, and then go around, or through while it rests.' },
     ],
   },
   {
@@ -179,7 +226,7 @@ const CITY_BEATS: Beat[] = [
   },
   {
     id: 'anomaly',
-    when: (w) => w.anomalies.some((a) => w.distance(a) < 13),
+    when: (w) => w.anomalies.some((a) => a.kind === 'crush' && w.distance(a) < 13),
     lines: [
       { who: 'VERA', text: 'Stop. See the grit turning in the air? That will fold you in half, armour and all.' },
       { who: 'VERA', text: 'Throw a bolt into it. Once it has fired it sleeps for five seconds. Then run.' },
@@ -188,7 +235,7 @@ const CITY_BEATS: Beat[] = [
   {
     id: 'ring',
     when: (w) => !w.artefact.taken && !w.hidden && w.distance(w.artefact) < 14,
-    lines: [{ who: 'VERA', text: 'There, inside the ring. An Everember. It gives current and never runs down. We need it for the lid under the wheel.' }],
+    lines: [{ who: 'VERA', text: 'There, inside the ring. An Omni-Charge. It gives current and never runs down. We need it for the lid under the wheel.' }],
   },
   {
     id: 'taken',
@@ -224,7 +271,7 @@ const CITY_BEATS: Beat[] = [
   at(6.6, { who: 'LOUDSPEAKER', clear: true, for: 3, text: '«Внимание! Опасный уровень радиации!»' }),
   at(9.7, { who: 'LOUDSPEAKER', clear: true, for: 2.5, text: 'Attention! Dangerous level of radiation!' }),
   at(12.3, { who: 'VERA', clear: true, for: 3.2, text: 'The factory has steel doors. It is right in front of you. Run!' }),
-  at(WAKE + 2, { who: 'SUIT', for: 3, text: 'Thirty seconds to a deadly dose.' }),
+  at(WAKE + 2, { who: 'SUIT', for: 3.6, text: 'Thirty seconds to a deadly radiation dose.' }),
   at(WAKE + 6, { who: 'LOUDSPEAKER', clear: true, for: 2.6, text: '«Немедленно в укрытие!»' }),
   at(WAKE + 9, { who: 'LOUDSPEAKER', clear: true, for: 2.8, text: 'To the shelter, at once!' }),
   at(WAKE + 13, { who: 'VERA', clear: true, for: 4, text: 'Do not shoot. Nothing out here is hunting you now. They are running too.' }),
@@ -237,8 +284,8 @@ const CITY_BEATS: Beat[] = [
     cut: true,
     when: (w) => !!w.escape && w.escape.home > 1.4,
     lines: [
-      { who: 'SUIT', for: 4.4, text: 'Door sealed. Dose received: deadly. Heartbeat: calm. These do not agree.' },
-      { who: 'VERA', clear: true, for: 3, text: 'You are in. Good. Good. Give me a moment.' },
+      { who: 'SUIT', for: 5.4, text: 'Door sealed. Radiation received: deadly. Heartbeat: normal. These do not agree.' },
+      { who: 'VERA', clear: true, for: 3.9, text: 'You are in. Good. Good. Give me a moment, my love.' },
       { who: 'VERA', clear: true, for: 3.8, text: 'I told you to put the stone there. That was me, Sapper. Not you.' },
       { who: 'VERA', clear: true, for: 7.8, text: 'You cannot go back into town. But the way out is still in there, under the laboratory. It goes down first. Do not ask me how I know.' },
     ],
@@ -254,14 +301,15 @@ function at(clock: number, line: Line): Beat {
 const CITY_SIGHTS: Record<string, Line[]> = {
   sign: [{ who: 'VERA', text: 'Founded in 1970. Everybody who comes here takes a picture of that sign. Go on, look at it.' }],
   plan: [
-    { who: 'VERA', text: 'Forty years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
-    { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need current.' },
-    { who: 'VERA', text: 'An Everember would do. One sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
+    { who: 'VERA', text: 'Forty years since the reactor opened up, and the Zone still hums one note. It comes from under Block Four. From the Foot. We left seven...' },
+    { who: 'VERA', text: 'Nobody can reach it from the surface. You need to go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need power.' },
+    { who: 'VERA', text: 'An Omni-Charge would do. It is one of the lost artifacts that escaped from the blast. This one sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
+    { who: 'VERA', text: 'We need two other artifacts, but we will talk about that when the time comes. Focus on this one, my love.' },
   ],
   bridge: [{ who: 'VERA', text: 'They say people stood on this bridge that night to watch the fire. Nobody ever proved it. I always walk a little faster here.' }],
   checkpoint: [{ who: 'VERA', text: 'You need a paper with a stamp to pass. The man with the stamp has gone home.' }],
   avenue: [{ who: 'VERA', text: 'They planted thirty-three thousand roses in this town. The average age was twenty-six. Think of that while you count the prams.' }],
-  silence: [{ who: 'SUIT', text: 'Birds: many. People: none. The last bus left forty years ago.' }],
+  silence: [{ who: 'VERA', text: 'Birds: many. People: none. The last bus left forty years ago.' }],
   houses: [{ who: 'VERA', text: 'Your compass points to the nearest post on the way. The first is on the top floor of the hospital. Any order will do.' }],
   hospital: [{ who: 'VERA', text: 'Medical unit 126. Four hundred and ten beds. That night they needed other things than beds.' }],
   cafe: [{ who: 'VERA', text: 'Sit down for a minute, if a chair will hold you. It was the best view in town, and it still is.' }],
@@ -278,16 +326,23 @@ const CITY_SIGHTS: Record<string, Line[]> = {
   box: [{ who: 'VERA', text: 'The gate hangs on that box. It has no current. Put the stone to it. Only the gate, nothing else. It should only be the gate.' }],
 };
 
+/** Which way to turn to see it. */
+function towards(w: World): string {
+  const [x, z] = w.level.source.reactor, to = Math.atan2(-(x - w.x), -(z - w.z)) - w.yaw, off = Math.atan2(Math.sin(to), Math.cos(to));
+  return Math.abs(off) < 0.5 ? '' : Math.abs(off) > 2.6 ? ', behind you' : off < 0 ? ', to your right' : ', to your left';
+}
+
 function cityObjective(w: World): string {
   if (w.escape) {
     const count = left(w.escape);
     return w.escape.home >= 0 ? 'Wait for Vera' : count === null ? 'Get to the factory gate' : 'Run to the factory gate';
   }
   if (w.sealed) return w.usable === 'box' ? 'Give the gate current' : 'Reach the way out, at the Jupiter factory';
-  if (!w.awake) return 'Follow the road into town';
+  if (w.slip) return `Look at the power plant${towards(w)}`;
+  if (!w.awake) return w.flat ? `Stand still to charge the suit: ${Math.floor(w.suit.power)} of ${RULES.ready}` : 'Follow the road into town';
   if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
-  if (!w.artefact.taken) return 'Take the Everember, by the big wheel in the park';
-  if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Everember';
+  if (!w.artefact.taken) return 'Take the Omni-Charge, by the big wheel in the park';
+  if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Omni-Charge';
   return `Hold out until the lid is open: ${Math.floor(w.door.open * 100)}%`;
 }
 
@@ -299,7 +354,7 @@ export const CITY_STORY: Story = {
   beats: CITY_BEATS,
   objective: cityObjective,
   ending: CITY_ENDING,
-  artefact: { prompt: 'Take the Everember', toast: 'Everember: power restored over time, radiation too' },
+  artefact: { prompt: 'Take the Omni-Charge', toast: 'Omni-Charge: power even while you move, and radiation too' },
   doorLocked: 'No current. The motor of the lid needs a power source',
   door: 'Give current to the lid',
   sights: CITY_SIGHTS,
@@ -313,7 +368,7 @@ const SEWER_BEATS: Beat[] = [
     when: () => true,
     lines: [
       { who: 'VERA', text: 'Sapper? I hardly hear you. This is the storm drain. It runs south-east, under the edge of town, to the railway. Stay with the…' },
-      { who: 'SUIT', text: 'Radio: no carrier. Everember sealed in lead. Height: minus six metres.' },
+      { who: 'SUIT', text: 'Radio: no carrier. Omni-Charge sealed in lead. Height: minus six metres.' },
     ],
   },
   {
@@ -326,7 +381,7 @@ const SEWER_BEATS: Beat[] = [
     when: (w) => w.visited.includes(0) || w.tuned > 0,
     lines: [
       { who: 'SUIT', text: 'Camp of the expedition. No bodies. Their log stands beside the bedroll.' },
-      { who: 'SUIT', text: 'Six places to sleep. Five have been used until the end. One is rolled up and tied, very neatly.' },
+      { who: 'SUIT', text: 'Seven places to sleep. Six have been used until the end. One is rolled up and tied, very neatly.' },
     ],
   },
   {
@@ -422,7 +477,7 @@ const ROAD_BEATS: Beat[] = [
     when: () => true,
     lines: [
       { who: 'SUIT', text: 'Surface. Yaniv station is behind you. Radio: no carrier.' },
-      { who: 'SUIT', text: 'Everember sealed in lead. It still charges you. The dose is lower now, but not gone.' },
+      { who: 'SUIT', text: 'Omni-Charge sealed in lead. It still charges you. The dose is lower now, but not gone.' },
     ],
   },
   {
@@ -448,7 +503,7 @@ const ROAD_BEATS: Beat[] = [
     id: 'forest',
     when: (w) => w.reached >= 4 && !w.artefact.taken,
     lines: [
-      { who: 'VERA', clear: true, text: 'Leave the road. Among the trees there is a second stone, the Hush. The valve house only opens for two.' },
+      { who: 'VERA', clear: true, text: 'Leave the road. Among the trees there is a second stone, the Deadringer. The valve house only opens for two.' },
       { who: 'SUIT', text: 'Warning: that signal has no source. Radio: no carrier.' },
     ],
   },
@@ -479,14 +534,14 @@ const ROAD_BEATS: Beat[] = [
   {
     id: 'ring',
     when: (w) => !w.artefact.taken && w.distance(w.artefact) < 14,
-    lines: [{ who: 'THE VOICE', clear: true, text: 'She is so loud. Take the stone out of the ring, and it will be quiet.' }],
+    lines: [{ who: 'THE VOICE', clear: true, text: 'She is so loud. Take the stone out of the ring, and you will hear who else is here.' }],
   },
   {
     id: 'taken',
     hush: true,
     when: (w) => w.artefact.taken,
     lines: [
-      { who: 'SUIT', text: 'The Hush swallows half of the dose. It swallows the static and their cries as well. You will get no warning.' },
+      { who: 'SUIT', text: 'The Deadringer makes every creature louder. Now I can hear where they are, and I mark them in red on your compass. But up close, they will hurt you more.' },
       { who: 'THE VOICE', clear: true, text: 'Better. Now the valve house, inside the wire. I am at the other end of the pipe.' },
     ],
   },
@@ -503,18 +558,32 @@ const ROAD_BEATS: Beat[] = [
       { who: 'THE VOICE', clear: true, text: 'Oh. That is the long way. Never mind. I have time.' },
     ],
   },
+  // Vera cannot hear any of this. She learns of it in the next chapter.
+  ...meeting('oksana', {
+    found: [
+      { who: 'SUIT', text: 'Red dot, twenty metres. I see only a birch. The birch is wearing a wristwatch.' },
+      { who: 'THE VOICE', clear: true, text: 'That one waited for Vera longer than the others. Look, she has grown roots.' },
+      { who: 'SUIT', text: 'There are labels on her branches. Names of plants, in neat writing. The last label says: me.' },
+    ],
+    fight: [{ who: 'SUIT', text: 'Roots under you. Do not stand still.' }],
+    end: [{ who: 'SUIT', text: 'The watch has stopped. I will tell Vera, when she can hear us.' }],
+    freed: [
+      { who: 'SUIT', text: 'It is only a birch now. The watch is still running.' },
+      { who: 'THE VOICE', clear: true, text: 'Where did she go? She was with me. Why did you do that?' },
+    ],
+  }),
 ];
 
 export const ROAD_STORY: Story = {
   opening: 'You come out of the ground at the station of Pripyat. The rails lead east, to the bridge that you have already crossed once. South of it stand the trees that were buried. Some of them did not stay down.',
   beats: ROAD_BEATS,
   objective: (w) => {
-    if (!w.artefact.taken) return w.reached < 2 ? 'Follow the rails to the bridge' : w.reached < 3 ? 'Climb the bank to the avenue' : 'Find the Hush among the dead trees of the Red Forest';
+    if (!w.artefact.taken) return w.reached < 2 ? 'Follow the rails to the bridge' : w.reached < 3 ? 'Climb the bank to the avenue' : 'Find the Deadringer among the dead trees of the Red Forest';
     return w.door.opening ? 'Go down into the heating main' : 'Take both stones to the valve house, inside the wire';
   },
   ending: 'The pipe is just wide enough for the armour. It does not run to Block Four. It runs south, away from everything, for almost ten kilometres. '
     + 'You cannot hear your own steps. You can hear the voice.',
-  artefact: { prompt: 'Take the Hush', toast: 'Hush: half the radiation, and no more warnings' },
+  artefact: { prompt: 'Take the Deadringer', toast: 'Deadringer: creatures show on your compass, but they hit harder up close' },
   doorLocked: 'Two sockets. You carry one stone',
 };
 
@@ -614,6 +683,7 @@ const PLANT_BEATS: Beat[] = [
     when: (w) => w.artefact.taken,
     lines: [
       { who: 'SUIT', text: 'Clock stopped at 01:23:58. The night is holding. The hags are up, and they will not lie down again.' },
+      { who: 'SUIT', text: 'Mark on the stone: the print of a glove. It fits yours.' },
       { who: 'THE VOICE', clear: true, text: 'Now the door remembers that it was open. Come in.' },
     ],
   },
@@ -622,6 +692,23 @@ const PLANT_BEATS: Beat[] = [
     when: (w) => w.door.opening,
     lines: [{ who: 'VERA', text: 'I can hear them on your radio, Sapper. The whole night shift. They are still trying to save it.' }, { who: 'VERA', text: 'I stood at that door once. In my time it was only a wall. I was so glad that it was a wall.' }],
   },
+  ...meeting('nina', {
+    found: [
+      { who: 'SUIT', text: 'One of the hags has a camera around her neck. The flash still works.' },
+      { who: 'VERA', text: 'I have seen that camera before.' },
+      { who: 'VERA', text: 'She was twenty-two. She took pictures of everything.' },
+      { who: 'VERA', text: 'Whatever you do, Sapper, do it quickly. She never liked to wait.' },
+    ],
+    fight: [{ who: 'SUIT', text: 'With every flash she is closer. Move when it flashes.' }],
+    end: [
+      { who: 'SUIT', text: 'One picture is left in the camera. Seven people around a fire. All of them are smiling.' },
+      { who: 'VERA', text: 'Leave it with her. Please.' },
+    ],
+    freed: [
+      { who: 'SUIT', text: 'Picture taken. It does not show a night hag. It shows a young woman, and she is laughing.' },
+      { who: 'VERA', text: 'Keep that picture, Sapper. Please. Do not let it get wet.' },
+    ],
+  }),
 ];
 
 export const PLANT_STORY: Story = {
@@ -642,6 +729,13 @@ export const PLANT_STORY: Story = {
 
 /** On which of the four floors inside Block Four the player is. */
 const under = (w: World) => w.reached >= 6;
+
+/** What only makes sense as long as the button has not been pressed. */
+const BEFORE = {
+  where: 'Control Room 4. The red button under its cover is AZ-5, the emergency stop.',
+  shout: 'Shut it down. Press it. Press it now.',
+  vera: 'Press it, Sapper. Then I will tell you.',
+};
 
 const INSIDE_BEATS: Beat[] = [
   {
@@ -668,19 +762,42 @@ const INSIDE_BEATS: Beat[] = [
   },
   {
     id: 'control',
+    tells: true,
     when: (w) => !w.artefact.taken && w.x < 3 && w.z < 58.5 && w.z > 43,
     lines: [
-      { who: 'VERA', text: 'Control Room 4. The red button under its cover is AZ-5, the emergency stop.' },
-      { who: 'NIGHT SHIFT', clear: true, text: 'Shut it down. Press it. Press it now.' },
+      { who: 'VERA', text: BEFORE.where },
+      { who: 'NIGHT SHIFT', clear: true, text: BEFORE.shout },
+    ],
+  },
+  // Vera's secret. The way on is said first, because the rest is told while the player walks.
+  {
+    id: 'button',
+    waits: true,
+    tells: true,
+    when: (w) => !w.artefact.taken && w.x < 3 && w.distance(w.artefact) < 5,
+    lines: [
+      { who: 'NIGHT SHIFT', clear: true, text: 'Suit seven. You came back. You pressed it the last time, too.' },
+      { who: 'VERA', text: '…' },
+      { who: 'VERA', text: BEFORE.vera },
     ],
   },
   {
     id: 'pressed',
     hush: true,
+    waits: true,
+    tells: true,
+    drops: Object.values(BEFORE),
     when: (w) => w.artefact.taken,
     lines: [
-      { who: 'VERA', text: 'They pressed it too. It was the right thing to do. The reactor was built so that it could not help them.' },
       { who: 'SUIT', text: 'The Minute has a crack. Night and day will change places. The west door is open, on your left.' },
+      { who: 'SUIT', text: 'This desk keeps a record. AZ-5 was pressed at 01:23:40, by a glove with a number on it. The number is seven.' },
+      { who: 'VERA', text: 'It was me.' },
+      { who: 'VERA', text: 'My friends were dying, and I had found the Minute. I thought: if this night never happens, nobody has to die. So I took the suit and walked in. That door was never a wall. I lied to you.' },
+      { who: 'VERA', text: 'They were so calm. I was the only one who was afraid. I pressed the button before anybody could stop me. It was meant to save them. It set the reactor off.' },
+      { who: 'VERA', text: 'I ran. I dropped the stone by the pump house, and I came home one minute before I had left.' },
+      { who: 'SUIT', text: 'She went back because it exploded. It exploded because she went back. I can find no beginning.' },
+      { who: 'VERA', text: 'The people in that room did nothing wrong. Not one of them. Remember that when you look at them.' },
+      { who: 'SUIT', text: 'This is the same explosion, not a second one. You did not cause it. You let it end.' },
     ],
   },
   {
@@ -728,21 +845,40 @@ const INSIDE_BEATS: Beat[] = [
       { who: 'SUIT', text: 'It goes to the loudest thing. Throw a bolt far away, let it pass, and walk.' },
     ],
   },
-  {
+  ...meeting('doctor', {
+    found: [
+      { who: 'SUIT', text: 'White coat. One heartbeat a minute. He is holding a tape recorder, and it is running.' },
+      { who: 'THE DOCTOR', by: 'doctor', clear: true, text: 'Day. Day. Suit seven. You are late, Vera. No. You are not her.' },
+    ],
+    fight: [{ who: 'SUIT', text: 'His voice is slowing you down. Shoot the recorder.' }],
+    end: [{ who: 'THE DOCTOR', by: 'doctor', clear: true, text: 'Good. That is good. Tell her we are not angry.' }],
+    freed: [{ who: 'SUIT', text: 'Recorder stopped. The tape is full. He has turned into light.' }],
+  }),
+  ...remembering('doctor', {
     id: 'foot',
     hush: true,
     when: (w) => w.reached >= 8,
     lines: [
       { who: 'THE VOICE', clear: true, text: 'Here I am. That night they wished for three things. Current that does not run down. An alarm that falls silent. One more minute.' },
-      { who: 'THE VOICE', clear: true, text: 'I made them all. An Everember, a Hush, a Minute. Nobody came to fetch them. Only you.' },
+      { who: 'THE VOICE', clear: true, text: 'I made them all. An Omni-Charge, a Deadringer, a Minute. She took one, and dropped it. You brought me all three.' },
       { who: 'SUIT', text: 'Weak signal, through the cable of the camera. With static.' },
       { who: 'VERA', text: 'Sapper, it is the Minute that holds them there. Give the stones back, and that night can end.' },
       { who: 'VERA', text: 'Then stay where you are. I am coming to get you. I am not doing it twice.' },
       { who: 'THE VOICE', clear: true, text: 'Or keep them, and stay. Then nobody has died yet. It is always one minute before.' },
+      { who: 'THE VOICE', clear: true, text: 'She had one stone and one try. You have three. You could go back, and hold her hand still.' },
+      { who: 'VERA', text: 'No! One more minute, and I will put it right. That is what I told myself. That is how it started.' },
       { who: 'THE VOICE', clear: true, text: 'Forty years I have talked to a wall. You are the first who came all the way. We could be two.' },
       { who: 'THE VOICE', clear: true, text: 'She will not take you home. She has not told you why.' },
     ],
-  },
+  }, 3, [
+    { who: 'SUIT', text: 'Vera, I have a message from a man in a white coat. He said: tell her we are not angry.' },
+    { who: 'VERA', text: '…' },
+    { who: 'VERA', text: 'He was always the last one to go to sleep. He wanted to be sure that we were all right. Let him sleep now.' },
+  ], [
+    { who: 'SUIT', text: 'Vera, I have a message from a man in a white coat. He would have given you the suit. You only had to ask.' },
+    { who: 'VERA', text: '…' },
+    { who: 'VERA', text: 'That is the kindest thing anybody could say. I do not know how to carry it.' },
+  ]),
 ];
 
 export const INSIDE_STORY: Story = {
@@ -755,7 +891,7 @@ export const INSIDE_STORY: Story = {
   },
   ending: '',
   endings: {
-    give: 'You put the stones where they came from: the Everember, the Hush and the Minute. The clock on the wall moves. 01:24. Above you, one after another, '
+    give: 'You put the stones where they came from: the Omni-Charge, the Deadringer and the Minute. The clock on the wall moves. 01:24. Above you, one after another, '
       + 'the people of the night shift put down what they are holding, and go home.',
     keep: 'You close your hand around the Minute. It is 01:23:58, and nobody has died yet. Then the clock moves. Not forward. In all directions.',
   },

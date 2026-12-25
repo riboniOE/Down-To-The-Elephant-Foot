@@ -7,7 +7,9 @@ import { rigOf } from './creatures';
 import { skinOf, type Rig } from './sculpt';
 
 /** What the newer creatures have in common: a place, a flinch, and lights that go out. */
-abstract class Actor {
+export abstract class Actor {
+  /** This one stays where it fell. */
+  protected stays = false;
   readonly root = new THREE.Group();
   protected flinch = 0;
   protected phase = Math.random() * 6;
@@ -39,7 +41,7 @@ abstract class Actor {
     this.root.rotation.y = m.yaw;
     this.flinch = Math.max(0, this.flinch - dt * 4);
     this.walk = ease(this.walk, m.moving ? 1 : 0, dt * 8);
-    if (m.state === 'dead') {
+    if (m.state === 'dead' && !this.stays) {
       // Bodies sink into the ground after a while.
       this.root.position.y -= Math.max(0, m.timer - 12) * 0.12;
       this.root.visible = m.timer < 18;

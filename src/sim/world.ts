@@ -6,9 +6,13 @@ import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
+import { updateAnomalies, type Anomaly, type AnomalyKind, type Sensed } from './anomalies';
+import { SLIP, updateSlip, type Slip } from './slip';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
+import { choose, errand, offer, snap, talking, unarmed, useFriend } from './talk';
+import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
 import { ARC, ARMS, FOLD, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
@@ -48,16 +52,30 @@ export type GameEvent =
   | { type: 'jarOpen' | 'jarCrush'; at: Point }
   | { type: 'spit' | 'splat' | 'chitter' | 'screech' | 'flap' | 'stomp' | 'roar' | 'slam' | 'fizz' | 'giggle' | 'burst' | 'clang'; at: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
-  | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
+  | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
   | { type: 'pickup'; kind: PickupKind }
+  | { type: 'anomalyFire'; kind: AnomalyKind; at: Point }
+  /** An electric anomaly lets go, at everything in reach. */
+  | { type: 'discharge'; at: Point; struck: Point[] }
+  /** A springboard throws up whatever is on it, `player` included or not. */
+  | { type: 'launch'; at: Point; player: boolean }
+  /** The suit notices an anomaly of a kind that was not near before. `again` if it has warned of another one just now. */
+  | { type: 'detected'; kind: Sensed; again: boolean }
+  | { type: 'undetected' }
+  /** An anomaly has caught the player. */
+  | { type: 'caught'; kind: AnomalyKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
   | { type: 'siren' | 'night' | 'day' | 'flash' }
   /** Off the ground, and back on it after a jump. A long fall ends with `landed` instead. */
   | { type: 'jump' | 'touchdown' }
+  /** The night of the accident shows through on the bridge, or is gone again. */
+  | { type: 'slip'; past: boolean }
   /** The battery of the suit is running down, or empty. */
   | { type: 'powerLow' | 'powerGone' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
+  /** One of the six who came in with Vera: `what` names a moment of the fight. */
+  | { type: 'friend'; who: Friend; what: string; at: Point; n?: number; /** What Sapper has said, by its number in the script. */ said?: string }
   /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
   | { type: 'switch' | 'task'; id: string }
   | { type: 'gate'; index: number; open: boolean }
@@ -97,7 +115,7 @@ export interface Monster {
    * A vodyanoy lies blind under the water and swims to whatever is loud.
    * A guard is no creature: a person of today, in a white suit.
    */
-  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'guard' | Beast;
+  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'guard' | Beast | Friend;
   /** A shy one watches from afar and runs from the player. A calm one has something else on its mind. */
   mood?: 'shy' | 'calm';
   /** The place a nav dives at. */
@@ -111,11 +129,12 @@ export interface Monster {
   timer: number;
   cooldown: number;
   moving: boolean;
+  /** Only for one of the six friends of Vera; see friends.ts. */
+  bond?: Bond;
   /** What a guard still carries, and for how long the lamp stays out. */
   gear?: { lamp: boolean; radio: boolean; out?: number; /** 1 on the way down a rope, -1 on the way up. */ rope?: number };
 }
 
-export interface Anomaly { x: number; z: number; y: number; state: 'armed' | 'firing' | 'dormant'; timer: number }
 export interface Bolt extends Point { id: number; vx: number; vy: number; vz: number; life: number }
 export interface Pickup { kind: PickupKind; x: number; z: number; y: number; taken: boolean }
 
@@ -125,6 +144,8 @@ export const RULES = {
   radius: 0.65,
   walk: 5.6,
   sprint: 8.8,
+  /** Metres from one footstep to the next. Long and slow, because the armour weighs as much as a car. */
+  stride: { walk: 3.4, sprint: 4.3 },
   /** With the whole town's current in the stone, on the way to the factory gate. */
   flee: 10.4,
   magazine: ARMS.gvozd.magazine,
@@ -170,11 +191,6 @@ export const RULES = {
   ashHeight: 0.8,
   /** Half the angle in which the player keeps an eye on things, in radians. */
   watch: 0.9,
-  anomalyTrigger: 1.5,
-  anomalyPull: 2.8,
-  anomalyFuse: 0.9,
-  anomalyRest: 5,
-  anomalyDamage: 70,
   useRange: 3.8,
   /** How near the night shift notices the player, and how near it can be asked. */
   hail: 5,
@@ -185,8 +201,15 @@ export const RULES = {
   /** Standing still charges the suit: after how many seconds, and how much in each one after that. */
   rest: 1.5,
   recharge: 5,
+  /** What sprinting costs in a second. */
+  run: 2.5,
+  /** How far the Deadringer hears creatures, in metres, and how much harder they hit whoever carries it. */
+  hears: 45,
+  harder: 1.4,
   /** The suit warns below `low`, and only warns again once it has been back above `fine`. */
   battery: { low: 20, fine: 40 },
+  /** After a start with an empty battery, this much is enough to go on. */
+  ready: 60,
   /** Seconds between two remarks about what the player looks at. */
   views: 9,
   /** How near a shy creature lets the player come, how far it runs, and how fast. */
@@ -196,7 +219,7 @@ export const RULES = {
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
+type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'flat' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
   & { shield: number; health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
@@ -208,6 +231,21 @@ export class World {
   readonly bolts: Bolt[] = [];
   readonly jars: Jar[] = [];
   spits: Spit[] = [];
+  /** What the friends of Vera do to the ground: roots, rings and low walls. */
+  hazards: Hazard[] = [];
+  walls: Wall[] = [];
+  private readonly standing = new Map<number, object>();
+  /** Seconds that the player still sees nothing but white, and the part of the usual speed that is left under the doctor's voice. */
+  blinded = 0;
+  burden = 1;
+  /** Which of the six have been laid to rest in a fight, in this chapter or an earlier one. */
+  laid: Friend[] = [];
+  /** Somebody is telling the player something that nobody should interrupt. */
+  listening = false;
+  /** Somebody is speaking, or about to. */
+  voiced = false;
+  /** Which of them the player has helped. */
+  helped: Friend[] = [];
   pickups: Pickup[] = [];
   notes: { x: number; z: number; y: number; read: boolean }[] = [];
   /** Listening posts that have to be switched on, in any order. */
@@ -226,6 +264,8 @@ export class World {
   still = 0;
   /** What the suit has said about its battery since that was last in order. */
   private warned: 'nothing' | 'low' | 'gone' = 'nothing';
+  /** The chapter began with the battery in the red, and it has not been charged since. */
+  flat = false;
   /** The night shift: who has spoken to the player already, and when each spoke last. */
   ghosts: { x: number; z: number; met: boolean; spoke: number }[] = [];
   readonly door: { x: number; z: number; open: number; opening: boolean };
@@ -256,6 +296,8 @@ export class World {
   sealed = false;
   /** From the moment the switch box of the factory gets its current. */
   escape: Escape | null = null;
+  /** While the player crosses the bridge where that night shows through. */
+  slip: Slip | null = null;
   /** How far the player has come in a list of tasks. */
   tasks: Tasks | null = null;
   /** What was faster than the player. */
@@ -300,16 +342,24 @@ export class World {
   dose = 0;
   /** 0 to 1, how badly the Zone disturbs the suit's electronics. */
   interference = 0;
+  /** 0 to 1, how close the nearest anomaly is and how wild. It shakes the readouts. */
+  unrest = 0;
+  /** The kinds the suit has warned of since the player was last clear of all of them. */
+  readonly warnedOf: Sensed[] = [];
   events: GameEvent[] = [];
 
   /** Thumbs aim less finely: shots may miss by this much per metre and still hit. */
   aimHelp = 0;
 
   private fireDelay = 0;
+  /** The button that fires is down, and what it did had nothing to do with the weapon. */
+  private held = false;
+  private spent = false;
   private boltDelay = 0;
   /** Seconds since the Skatert last laid itself. */
   private laying = 0;
-  private stride = 0;
+  /** Steps taken so far. The part behind the point says how far the next foot has come. */
+  gait = 0;
   private nextId = 1;
   private look = 0;
   private distances: Int16Array = new Int16Array(0);
@@ -327,6 +377,8 @@ export class World {
     if (night) this.night = night.stays ? { phase: 'dark', timer: Infinity, count: 0 } : { phase: 'day', timer: night.first, count: 0 };
     [this.x, this.z] = start.at;
     this.yaw = start.yaw;
+    // The story explains this one, so the usual warning stays out of it.
+    if (start.power !== undefined) { this.suit.power = start.power; this.flat = true; this.warned = 'low'; }
     this.y = this.terrain.floorAt(this.x, this.z, start.y === undefined ? undefined : level.ground.at(this.x, this.z) + start.y);
     this.artefact = { x: artefact[0], z: artefact[1], taken: false };
     this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
@@ -345,16 +397,17 @@ export class World {
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
     for (const [x, z] of level.source.still ?? []) this.spawn(x, z).mood = 'calm';
     if (level.source.knows) this.spawn(...level.source.knows, 'hag').mood = 'calm';
-    for (const { kind, x, z, y: at } of level.entities) {
+    for (const { kind, x, z, y: at, trap } of level.entities) {
       const y = at ?? this.terrain.floorAt(x, z);
       if (kind === 'monster') this.spawn(x, z, 'likho', y);
       else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort' || isBeast(kind as Beast)) this.spawn(x, z, kind as Monster['kind'], y);
-      else if (kind === 'anomaly') this.anomalies.push({ x, z, y, state: 'armed', timer: 0 });
+      else if (kind === 'anomaly') this.anomalies.push({ kind: trap ?? 'crush', x, z, y, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, y, read: false });
       else if (PICKUPS.includes(kind)) {
         this.pickups.push({ kind: kind as PickupKind, x, z, y, taken: false });
       }
     }
+    summon(this, true);
     // What walks out of the last room sees without it.
     this.lamp = !level.source.act || level.source.act === 'end';
     this.act = level.source.act ? actOf(level.source.act, this) : null;
@@ -387,9 +440,9 @@ export class World {
 
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks, trolley, suit } = this;
+    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley, suit } = this;
     this.saved = structuredClone({
-      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks, trolley,
+      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley,
       // A checkpoint in hopeless shape would be a trap.
       arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
@@ -427,8 +480,9 @@ export class World {
     if (this.sealed) this.openLid();
     if (this.tasks) setGates(this, true);
     for (const m of this.monsters) delete m.heard;
+    settleDown(this);
     // Give the player a moment before anything is close enough to strike.
-    this.monsters = this.monsters.filter((m) => m.state === 'dead' || m.mood === 'calm' || this.distance(m) > 12);
+    this.monsters = this.monsters.filter((m) => m.state === 'dead' || m.mood === 'calm' || m.bond || this.distance(m) > 12);
     this.saved = saved;
     this.act?.begin(this.reached);
   }
@@ -488,7 +542,7 @@ export class World {
   }
 
   /** Where the story wants the player to go next. */
-  get goal(): { x: number; z: number; y?: number } { return this.act ? this.act.goal : viaLift(this, this.target); }
+  get goal(): { x: number; z: number; y?: number } { return this.act ? this.act.goal : errand(this) ?? viaLift(this, this.target); }
 
   private get target(): { x: number; z: number; y?: number } {
     if (this.sealed) return this.refuge;
@@ -612,6 +666,8 @@ export class World {
   /** Notices a player who does not get any nearer to the goal. */
   private wander(dt: number): void {
     if ((!this.level.inside && !this.level.houses?.length && !this.level.source.south) || aloft(this) || !this.guide) return;
+    // Whoever has been asked to stop, or to look at something, is not lost.
+    if ((this.flat && !this.awake) || this.slip) { this.lost = 0; return; }
     const here = this.route[this.terrain.cellAt(this.x, this.z, this.y)] ?? -1;
     if (here >= 0 && here < this.closest - 1) { this.closest = here; this.lost = 0; return; }
     const before = this.lost;
@@ -620,12 +676,13 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'device' | 'act' | null {
-    if (this.ride || this.act?.film) return null;
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'device' | 'act' | 'friend' | null {
+    if (this.ride || this.act?.film || talking(this)) return null;
     if (this.trolley?.riding) return handy(this) && 'device';
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (this.act) return this.act.prompt ? 'act' : this.ladder ? 'climb' : this.notes.some((n) => !n.read && near(n)) ? 'note' : null;
     if (this.sealed && !this.escape) { const [x, z] = this.level.source.escape!.box.at; if (this.distance({ x, z }) < 2.6) return 'box'; }
+    if (offer(this)) return 'friend';
     if (switchAt(this)) return 'switch';
     if (!this.artefact.taken && !this.hidden && this.distance(this.artefact) < 2.2) return 'artefact';
     if (this.beacons.some((b) => !b.on && near(b))) return 'beacon';
@@ -635,7 +692,7 @@ export class World {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
       if (this.ladder) return 'climb';
       if (plan.finale && at(plan.finale.give, 1.9)) return 'give';
-      if (plan.out && (this.door.opening || finished(this)) && at(plan.out, 1.9)) return 'out';
+      if (plan.out && !this.level.source.tasks?.holds?.(this) && (this.door.opening || finished(this)) && at(plan.out, 1.9)) return 'out';
     }
     if (handy(this)) return 'device';
     if (this.notes.some((n) => !n.read && near(n))) return 'note';
@@ -656,7 +713,7 @@ export class World {
 
   /** The night shift speaks first, one at a time, and not in the middle of a fight. */
   private hail(): void {
-    if (!this.ghosts.length || this.ghosts.some((g) => this.time - g.spoke < 9)) return;
+    if (this.listening || !this.ghosts.length || this.ghosts.some((g) => this.time - g.spoke < 9)) return;
     const index = this.nearest(RULES.hail, (g) => !g.met && this.terrain.canSee(this.x, this.y + 1.6, this.z, g.x, this.terrain.floorAt(g.x, g.z) + 1.6, g.z));
     if (index < 0 || this.fighting) return;
     this.speak(index, false);
@@ -669,8 +726,16 @@ export class World {
     this.events.push({ type: 'talk', index, asked });
   }
 
-  /** Whether the player wears the Hush, which hides every warning. */
-  get hushed(): boolean { return this.artefact.taken && !!this.level.source.hush; }
+  /** Whether the player carries the Deadringer: creatures are louder, show on the compass and hit harder. */
+  get ringing(): boolean { const { ringer } = this.level.source; return ringer === 'carried' || (ringer === 'here' && this.artefact.taken); }
+
+  /** What the Deadringer hears: creatures nearby, the nearest first, even those that lie in wait. A heap of ash is no creature yet. */
+  get contacts(): Monster[] {
+    if (!this.ringing) return [];
+    const far = (m: Monster) => Math.hypot(m.x - this.x, m.y - this.y, m.z - this.z);
+    return this.monsters.filter((m) => m.state !== 'dead' && m.kind !== 'guard' && (m.kind !== 'hag' || this.dark) && (!this.level.inside || Math.abs(m.y - this.y) < 6) && far(m) < RULES.hears)
+      .sort((a, b) => far(a) - far(b));
+  }
 
   /** Whether it is the night of the accident. */
   get dark(): boolean { return this.night?.phase === 'dark'; }
@@ -699,7 +764,7 @@ export class World {
   spawn(x: number, z: number, kind: Monster['kind'] = 'likho', y = this.terrain.floorAt(x, z)): Monster {
     const m: Monster = {
       id: this.nextId++, kind, x, z, y, yaw: this.random() * 6.28,
-      hp: isBeast(kind) ? BODY[kind].hp : kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
+      hp: isFriend(kind) ? PERSON[kind].hp : isBeast(kind) ? BODY[kind].hp : kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
     return m;
@@ -726,14 +791,28 @@ export class World {
     this.fallIn();
     if (this.ride) return;
     this.updateNight(dt);
+    updateSlip(this, dt);
+    // With a camera in the hands, a click takes a picture. The weapon only fires again after the button has been let go.
+    const clicked = c.fire && !this.held;
+    this.held = c.fire;
+    if (unarmed(this)) {
+      if (clicked) snap(this);
+      this.spent = true;
+      c = { ...c, fire: false, bolt: false, reload: false, swap: false, pick: 0 };
+    } else if (this.spent) { this.spent = c.fire; c = { ...c, fire: false }; }
+    // The number keys choose what to say, and a shot is an answer too.
+    const partner = talking(this);
+    if (partner) { choose(this, c); c = { ...c, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);
     this.updateBolts(dt);
     this.updateJars(dt);
-    this.updateAnomalies(dt);
+    updateAnomalies(this, dt);
+    summon(this);
     this.updateMonsters(dt);
     updateSpits(this, dt);
+    updateHazards(this, dt);
     this.slide(dt);
     this.collect();
     this.hail();
@@ -774,8 +853,8 @@ export class World {
   private movePlayer(dt: number, c: Controls): void {
     const length = Math.max(1, Math.hypot(c.forward, c.strafe));
     const f = c.forward / length, s = c.strafe / length;
-    this.sprinting = c.sprint && f > 0 && this.suit.powered;
-    const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1);
+    this.sprinting = c.sprint && f > 0 && this.suit.powered && !this.slip;
+    const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1) * (this.slip ? SLIP.pace : 1) * this.burden;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
@@ -790,12 +869,12 @@ export class World {
     else { if (this.lit > 3) this.spared = true; this.lit = 0; }
     this.still = this.speed < 0.2 ? this.still + dt : 0;
     this.stand(dt);
-    // The long road into the town may be run without paying for it, and the town pays for the way out.
-    if (this.sprinting && moved > 0 && this.awake && !this.escape) this.suit.drain(2.5 * dt);
+    // The town pays for the way out.
+    if (this.sprinting && moved > 0 && !this.escape) this.suit.drain(RULES.run * dt);
     if (this.airborne) return;
-    this.stride += moved;
-    if (this.stride > 2.6) {
-      this.stride = 0;
+    const before = Math.floor(this.gait);
+    this.gait += moved / (this.sprinting ? RULES.stride.sprint : RULES.stride.walk);
+    if (Math.floor(this.gait) > before) {
       this.events.push({ type: 'step' });
       this.noise(this, this.sprinting ? RULES.loud.sprint : RULES.loud.walk);
     }
@@ -837,6 +916,17 @@ export class World {
     this.events.push({ type: 'jump' });
   }
 
+  /** Thrown up by something else, even out of a jump, and on in the direction of the last steps. */
+  launch(up: number, on: number): void {
+    if (this.trolley?.riding || this.ride) return;
+    if (!this.airborne && !this.perched) this.floor = this.terrain.floorAt(this.x, this.z, this.y);
+    this.airborne = true;
+    this.perched = false;
+    this.drop = -up;
+    const { x, z } = this.drift, v = Math.hypot(x, z);
+    if (v > 0.5) this.shove(x / v, z / v, on);
+  }
+
   private leap(dt: number, wanted: boolean): void {
     this.wish = wanted ? RULES.eager : Math.max(0, this.wish - dt);
     if (!this.wish || this.airborne) return;
@@ -852,7 +942,7 @@ export class World {
   private get aloft(): Aloft { return { y: this.y, last: this.floor, below: this.terrain.floorAt(this.x, this.z, this.y), most: this.terrain.ceilingAt(this.x, this.z, RULES.radius, this.footing) - HEAD }; }
 
   /** Where a step takes the player, on foot or in the air. */
-  private glide(dx: number, dz: number): { x: number; z: number } {
+  glide(dx: number, dz: number): { x: number; z: number } {
     const up = this.airborne || this.perched;
     return this.terrain.move(this.x, this.z, dx, dz, RULES.radius, up ? this.footing : this.y, up ? this.aloft : undefined);
   }
@@ -967,7 +1057,9 @@ export class World {
   }
 
   /** Tells the blind ones where something was loud. */
-  private noise(p: { x: number; z: number }, reach: number): void {
+  noise(p: { x: number; z: number }, reach: number): void {
+    // Nothing that lives in the water comes near the doctor.
+    if (friendAlive(this)) return;
     let dist: Int16Array | null = null;
     for (const m of this.monsters) {
       if (m.kind !== 'vodyanoy' || m.state === 'dead' || m.state === 'attack') continue;
@@ -1019,6 +1111,7 @@ export class World {
   private use(): void {
     const target = this.usable;
     if (target === 'act') this.act!.use();
+    else if (target === 'friend') useFriend(this);
     else if (target === 'switch') flip(this);
     else if (target === 'box') wakeTown(this);
     else if (target === 'artefact') {
@@ -1126,7 +1219,7 @@ export class World {
       this.events.push({ type: 'lob' });
     }
     this.noise(this, arm.loud);
-    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && m.state === 'idle' && !m.mood && this.near(m)) this.wake(m);
+    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && !m.bond && m.state === 'idle' && !m.mood && this.near(m)) this.wake(m);
   }
 
   /** Follows a shot to the first thing in its way. */
@@ -1141,12 +1234,12 @@ export class World {
         if (hit && hit.t < range) { range = hit.t; victim = m; head = hit.head; }
         continue;
       }
-      const t = rayCylinder(from, d, m, (isBeast(m.kind) ? BODY[m.kind].radius : m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
+      const t = rayCylinder(from, d, m, (isFriend(m.kind) ? PERSON[m.kind].radius : isBeast(m.kind) ? BODY[m.kind].radius : m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
     if (victim && victim.kind !== 'khort') {
-      const top = isBeast(victim.kind) ? BODY[victim.kind].head : victim.kind === 'hag' && !this.dark ? 0 : 0.55;
+      const top = isFriend(victim.kind) ? PERSON[victim.kind].head : isBeast(victim.kind) ? BODY[victim.kind].head : victim.kind === 'hag' && !this.dark ? 0 : 0.55;
       head = to.y - victim.y > heightOf(victim, this.dark) - top;
     }
     const normal = wall && !victim ? { x: wall.nx, y: wall.ny, z: wall.nz } : { x: -d.x, y: -d.y, z: -d.z };
@@ -1157,7 +1250,7 @@ export class World {
   private wound(m: Monster, amount: number, at: Point, stagger = true): void {
     const k = soften(m, this);
     if (k < 1) this.events.push({ type: 'clang', at });
-    this.damageMonster(m, amount * k, stagger);
+    this.damageMonster(m, amount * k, stagger, false, at);
   }
 
   private scatter(from: Point, d: Point): void {
@@ -1180,7 +1273,7 @@ export class World {
     for (const [m, { amount, at }] of hurt) {
       this.wound(m, amount, at);
       // The blow throws light creatures back.
-      const push = m.kind === 'volot' || m.kind === 'leshy' || m.kind === 'vodyanoy' ? 0 : Math.min(1.6, amount / 45), l = this.distance(m) || 1;
+      const push = m.kind === 'taras' || m.kind === 'oksana' || m.kind === 'volot' || m.kind === 'leshy' || m.kind === 'vodyanoy' ? 0 : Math.min(1.6, amount / 45), l = this.distance(m) || 1;
       const to = this.terrain.move(m.x, m.z, ((m.x - this.x) / l) * push, ((m.z - this.z) / l) * push, 0.5, m.y);
       if (push && !this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
     }
@@ -1248,7 +1341,7 @@ export class World {
       for (const m of this.monsters) {
         const d = reach(m);
         if (m.state === 'dead' || d > JAR.pull || d < 0.2) continue;
-        const step = Math.min(d, JAR.strength * (m.kind === 'volot' || m.kind === 'leshy' ? 0.35 : 1) * dt);
+        const step = Math.min(d, JAR.strength * (m.kind === 'volot' || m.kind === 'leshy' ? 0.35 : m.kind === 'taras' || m.kind === 'oksana' ? 0.15 : 1) * dt);
         const to = this.terrain.move(m.x, m.z, ((j.x - m.x) / d) * step, ((j.z - m.z) / d) * step, 0.4, m.y);
         if (!this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
         if (m.kind === 'nav') m.y += Math.max(-step, Math.min(step, j.y - m.y));
@@ -1267,6 +1360,7 @@ export class World {
   private near(m: Monster): boolean { return this.distance(m) < (this.level.inside ? 15 : 24) && Math.abs(m.y - this.y) < (this.level.inside ? 6 : 2.5); }
 
   wake(m: Monster): void {
+    if (m.bond) { rouse(this, m); return; }
     m.state = 'chase';
     if (m.kind === 'khort') {
       // One howls, and the whole pack comes.
@@ -1291,8 +1385,14 @@ export class World {
   }
 
   /** `steady` damage comes many times a second, so the creature cries out only now and then. */
-  damageMonster(m: Monster, amount: number, stagger: boolean, steady = false): void {
+  damageMonster(m: Monster, amount: number, stagger: boolean, steady = false, hit?: Point): void {
     if (m.state === 'dead') return;
+    if (m.bond) {
+      const left = bear(this, m, amount, hit);
+      if (hit && m.kind === 'taras' && left < amount * 0.8) this.events.push({ type: 'clang', at: hit });
+      amount = left;
+      stagger = false;
+    }
     m.hp -= amount;
     const at = { x: m.x, y: m.y + 1.4, z: m.z };
     if (m.hp <= 0) {
@@ -1300,7 +1400,14 @@ export class World {
       m.timer = 0;
       m.moving = false;
       this.kills++;
-      this.events.push({ type: 'monsterDead', at });
+      if (!isFriend(m.kind)) this.events.push({ type: 'monsterDead', at });
+      if (isFriend(m.kind)) {
+        const { kind } = m;
+        this.hazards = [];
+        for (const wall of [...this.walls]) this.raze(wall);
+        if (!this.laid.includes(kind)) this.laid.push(kind);
+        this.events.push({ type: 'friend', who: kind, what: 'rest', at });
+      }
       if (m.kind === 'anchutka') burst(this, m);
       // A volot has swallowed whatever lay in its way.
       if (m.kind === 'volot') (['ammo', 'scrap', 'medkit'] as const).forEach((kind, i) => {
@@ -1320,9 +1427,9 @@ export class World {
   }
 
   /** A blow from a creature. */
-  strike(m: Monster, damage: number): void {
-    this.hurtPlayer(damage);
-    this.events.push({ type: 'strike', at: { x: m.x, y: m.y + 1, z: m.z } });
+  strike(m: Monster, damage: number, up = 1): void {
+    this.hurtPlayer(damage * (this.ringing ? RULES.harder : 1));
+    this.events.push({ type: 'strike', at: { x: m.x, y: m.y + up, z: m.z } });
   }
 
   private push = { x: 0, z: 0 };
@@ -1335,6 +1442,19 @@ export class World {
     if (!this.level.inside?.isPit(to.x, to.z)) { this.x = to.x; this.z = to.z; }
     const k = Math.exp(-5 * dt);
     this.push = { x: push.x * k, z: push.z * k };
+  }
+
+  /** Taras puts up a low wall, and it falls down again. */
+  raise(wall: Wall): void {
+    this.walls.push(wall);
+    this.standing.set(wall.id, this.terrain.throwUp(wall.x, wall.z, wall.y, wall.turn, wall.long, TARAS.wall));
+  }
+  raze(wall: Wall): void {
+    const { thrown } = this.terrain, at = thrown.findIndex((s) => s === this.standing.get(wall.id));
+    if (at >= 0) thrown.splice(at, 1);
+    this.standing.delete(wall.id);
+    this.walls = this.walls.filter((o) => o !== wall);
+    this.events.push({ type: 'friend', who: 'taras', what: 'rubble', at: { x: wall.x, y: wall.y + 0.4, z: wall.z } });
   }
 
   /** The next place on a creature's way to the player. */
@@ -1360,50 +1480,13 @@ export class World {
     remove(this.bolts, (b) => b.life <= 0);
   }
 
-  private updateAnomalies(dt: number): void {
-    const near = (a: Anomaly, p: { x: number; z: number; y: number }, r: number) => Math.hypot(a.x - p.x, a.z - p.z) < r && Math.abs(a.y - p.y) < 3;
-    for (const a of this.anomalies) {
-      a.timer -= dt;
-      if (a.state === 'armed') {
-        // A bolt lying on the ground no longer counts: only movement wakes it.
-        const touched = near(a, this, RULES.anomalyTrigger)
-          || this.bolts.some((b) => (b.vx || b.vy || b.vz) && Math.abs(b.y - a.y) < 3 && near(a, b, RULES.anomalyTrigger))
-          || this.jars.some((j) => !j.open && Math.abs(j.y - a.y) < 3 && near(a, j, RULES.anomalyTrigger))
-          || this.monsters.some((m) => m.state !== 'dead' && !this.flies(m) && near(a, m, RULES.anomalyTrigger));
-        if (!touched) continue;
-        a.state = 'firing';
-        a.timer = RULES.anomalyFuse;
-        this.events.push({ type: 'anomalyFire', at: { x: a.x, y: a.y + 1, z: a.z } });
-      } else if (a.state === 'firing') {
-        const pull = (p: { x: number; z: number; y: number }, r: number, strength: number) => {
-          const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
-          if (d > RULES.anomalyPull || d < 0.1 || Math.abs(a.y - p.y) > 3) return;
-          const step = Math.min(d, strength * dt);
-          const to = p === this ? this.glide((dx / d) * step, (dz / d) * step) : this.terrain.move(p.x, p.z, (dx / d) * step, (dz / d) * step, r, p.y);
-          p.x = to.x; p.z = to.z;
-        };
-        pull(this, RULES.radius, 3.4);
-        for (const m of this.monsters) if (m.state !== 'dead' && !this.flies(m)) pull(m, 0.5, 5);
-        for (const b of this.bolts) if (near(a, b, RULES.anomalyPull)) { b.vx = b.vz = 0; b.vy = 3; b.x = a.x; b.z = a.z; }
-        if (a.timer > 0) continue;
-        a.state = 'dormant';
-        a.timer = RULES.anomalyRest;
-        this.events.push({ type: 'anomalyCrush', at: { x: a.x, y: a.y + 1.2, z: a.z } });
-        this.noise(a, RULES.loud.crush);
-        if (near(a, this, 2)) {
-          this.suit.hurt(RULES.anomalyDamage);
-          this.events.push({ type: 'hurt' });
-        }
-        for (const m of this.monsters) if (near(a, m, 2) && !this.flies(m)) this.damageMonster(m, 200, false);
-        remove(this.bolts, (b) => near(a, b, 2));
-      } else if (a.timer <= 0) a.state = 'armed';
-    }
-  }
-
   /** High enough to pass over an anomaly. */
-  private flies(m: Monster): boolean { return m.kind === 'nav' && m.y > this.terrain.floorAt(m.x, m.z, m.y) + 3; }
+  flies(m: Monster): boolean { return m.kind === 'nav' && m.y > this.terrain.floorAt(m.x, m.z, m.y) + 3; }
 
   private updateMonsters(dt: number): void {
+    this.burden = 1;
+    const parley = !!talking(this);
+    this.blinded = Math.max(0, this.blinded - dt);
     for (const m of this.monsters) {
       m.timer += m.state === 'dead' ? dt : -dt;
       if (m.state === 'dead') {
@@ -1414,6 +1497,9 @@ export class World {
       m.cooldown -= dt;
       const d = this.distance(m);
       if (this.act) { this.act.mind(m, d, dt); continue; }
+      if (m.bond) { mindFriend(this, m, d, dt); continue; }
+      // Everything else waits while two people talk.
+      if (parley) continue;
       if (m.mood) { this.linger(m, d, dt); continue; }
       if (m.kind === 'hag' && !this.dark) {
         if (m.state === 'attack') m.state = 'chase';
@@ -1443,11 +1529,7 @@ export class World {
         if (m.timer <= 0) {
           m.state = 'chase';
           m.cooldown = 0.8;
-          if (d < 2.7 && sees) {
-            this.suit.hurt(18);
-            this.events.push({ type: 'hurt' });
-            this.events.push({ type: 'strike', at: { x: m.x, y: eye, z: m.z } });
-          }
+          if (d < 2.7 && sees) this.strike(m, 18, eye - m.y);
         }
         continue;
       }
@@ -1536,10 +1618,7 @@ export class World {
       m.state = 'chase';
       m.cooldown = 1.3 + this.random() * 1.2;
       const off = Math.abs(Math.atan2(Math.sin(toPlayer - m.yaw), Math.cos(toPlayer - m.yaw)));
-      if (d < 1.9 && off < 0.8 && sees) {
-        this.suit.hurt(12);
-        this.events.push({ type: 'hurt' }, { type: 'strike', at: { x: m.x, y: m.y + 1, z: m.z } });
-      }
+      if (d < 1.9 && off < 0.8 && sees) this.strike(m, 12);
       return true;
     }
     if (!sees || d > RULES.khortRing + 2.5) return false;
@@ -1585,10 +1664,7 @@ export class World {
       m.state = 'chase';
       m.timer = 3;
       m.cooldown = 0.9;
-      if (d < 2.6 && touches) {
-        this.suit.hurt(24);
-        this.events.push({ type: 'hurt' }, { type: 'strike', at });
-      }
+      if (d < 2.6 && touches) this.strike(m, 24, at.y - m.y);
       return;
     }
     if (touches) {
@@ -1652,9 +1728,19 @@ export class World {
   /** Whether the suit gets its power back because the player stands still. */
   get resting(): boolean { return this.still > RULES.rest && this.suit.power < 100; }
 
+  /** Whether the Omni-Charge was taken in this very chapter, and is not in its lead box yet. */
+  private get stone(): boolean { return this.artefact.taken && !this.level.source.carried; }
+  /** What the Omni-Charge gives the suit in a second, standing or moving. */
+  private get stream(): number {
+    return this.level.source.carried?.power ?? (this.stone ? 2.5 : 0);
+  }
+  /** Whether the power goes up at the moment, for whatever reason. */
+  get charging(): boolean { return this.resting || (this.suit.power < 100 && this.stream > (this.sprinting ? RULES.run : 0)); }
+
   /** Notices when the battery runs down. */
   private watchBattery(): void {
     const { power } = this.suit;
+    if (power >= RULES.ready) this.flat = false;
     if (power >= RULES.battery.fine) this.warned = 'nothing';
     else if (power <= 0 && this.warned !== 'gone') { this.warned = 'gone'; this.events.push({ type: 'powerGone' }); }
     else if (power > 0 && power < RULES.battery.low && this.warned === 'nothing') { this.warned = 'low'; this.events.push({ type: 'powerLow' }); }
@@ -1665,36 +1751,26 @@ export class World {
     if (this.resting) this.suit.charge(RULES.recharge * dt);
     this.dose = this.doseAt(this.x, this.z) + cloud;
     // The artefact feeds the suit, and slowly poisons whoever wears it.
-    const { carried, hush, night } = this.level.source;
+    const { carried, night } = this.level.source;
     if (night && this.burning) this.dose += this.artefact.taken ? night.held : night.rate;
-    if (carried) {
-      this.suit.charge(carried.power * dt);
-      this.dose += carried.dose;
-    }
-    if (this.artefact.taken) {
-      if (hush) this.dose *= 0.5;
-      else if (!night && !this.level.source.button) {
-        this.suit.charge(2.5 * dt);
-        // Whoever has to carry it all the way to the factory gets no worse a day than somebody who climbs down at once.
-        this.dose += this.sealed ? 0.25 : 0.5;
-      }
-    }
+    this.suit.charge(this.stream * dt);
+    if (carried) this.dose += carried.dose;
+    // Whoever has to carry it all the way to the factory gets no worse a day than somebody who climbs down at once.
+    if (this.stone) this.dose += this.sealed ? 0.25 : 0.5;
     this.suit.irradiate(this.dose, dt);
 
-    let noise = this.hushed ? 0 : Math.min(0.75, this.dose / 8);
-    if (!this.hushed) for (const m of this.monsters) {
+    let noise = Math.max(this.slip?.past ? 0.45 : 0, Math.min(0.75, this.dose / 8));
+    for (const m of this.monsters) {
       if (m.state === 'dead' || m.mood || m.kind === 'leshy' || (m.kind === 'hag' && !this.dark) || Math.abs(m.y - this.y) > (this.level.inside ? 6 : 4)) continue;
       noise = Math.max(noise, 0.7 * (1 - this.distance(m) / 13));
     }
-    if (!this.hushed) for (const a of this.anomalies) if (Math.abs(a.y - this.y) < 6) {
-      noise = Math.max(noise, (a.state === 'firing' ? 0.9 : 0.35) * (1 - this.distance(a) / 7));
-    }
+    noise = Math.max(noise, this.unrest * 0.8);
     this.interference += (noise - this.interference) * Math.min(1, dt * 4);
   }
 }
 
 const heightOf = (m: Monster, dark: boolean) =>
-  (isBeast(m.kind) ? BODY[m.kind].height : m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
+  (isFriend(m.kind) ? PERSON[m.kind].height : isBeast(m.kind) ? BODY[m.kind].height : m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
 
 function remove<T>(list: T[], when: (item: T) => boolean): void {
   for (let i = list.length - 1; i >= 0; i--) if (when(list[i])) list.splice(i, 1);
