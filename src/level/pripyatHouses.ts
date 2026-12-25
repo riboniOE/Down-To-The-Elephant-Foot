@@ -375,7 +375,7 @@ const SCHOOL: HousePlan = {
       ].filter((o) => !(o.at[0] === 60 && o.at[1] === 29)),
       stairs: [{ at: [51, 20, 54, 26], up: 'v+' }],
       furniture: [
-        ...grid('desk', [2.4, 5, 7.6], [20, 22, 24], Math.PI / 2), ...grid('desk', [14.4, 17, 19.6], [20, 22, 24], Math.PI / 2), ...grid('desk', [38.6, 41.6, 44.6], [20, 22, 24], Math.PI / 2), put('board', 11.8, 22.5, Math.PI / 2, 1, { up: 0.9 }), put('board', 23.8, 22.5, Math.PI / 2, 1, { up: 0.9 }), put('board', 49.8, 22.5, Math.PI / 2, 1, { up: 0.9 }),
+        ...grid('desk', [2.4, 5, 7.6], [20, 22, 24], -Math.PI / 2), ...grid('desk', [14.4, 17, 19.6], [20, 22, 24], -Math.PI / 2), ...grid('desk', [38.6, 41.6, 44.6], [20, 22, 24], -Math.PI / 2), put('board', 11.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }), put('board', 23.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }), put('board', 49.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }),
         put('masks', 70, 10, 0, 1.3), put('masks', 76, 14, 1, 1.2), put('masks', 66.6, 16, 2, 1), ...grid('table', [64, 70, 76, 82], [4, 21], 0.1), put('counter', 80, 25, 0, 1.4), put('column', 68, 13), put('column', 77, 8), put('papers', 40, 29), put('papers', 20, 29), put('papers', 30, 23), put('globe', 1.2, 26),
         put('mural', 33, 30.8, 0, 3, { up: 0.5 }), put('lockers', 34.6, 26.4, 0), put('rubble', 58.8, 25.6, 0, 0.7), put('papers', 10, 29.4), put('exit', 55, 27.2, 0, 1, { up: 2.5, text: 'СХОДИ' }), put('notice', 60.2, 24.6, -Math.PI / 2, 1, { up: 2, text: 'ЇДАЛЬНЯ' }), put('tree', 83, 3, 0, 0.6),
       ],
@@ -386,7 +386,7 @@ const SCHOOL: HousePlan = {
       ],
       openings: [...row('v', 18, 2.5, 48, 3.6, 2.8), door(8, 27), door(24, 27), door(42, 27), gap(55, 27, 8, 2.8), ...row('v', 31, 14, 44, 4, 2.6), ...row('u', 60, 20, 24, 4, 2.2, 1.6, 2.8), ...row('u', 0, 21, 29, 4, 2.2)],
       furniture: [
-        ...grid('desk', [5, 8.2, 11.4], [20, 22, 24], Math.PI / 2), ...grid('desk', [19, 22, 25, 28], [20, 22, 24], Math.PI / 2), ...grid('desk', [36, 39, 42, 45], [20, 22, 24], Math.PI / 2), put('board', 15.8, 22.5, Math.PI / 2, 1, { up: 0.9 }), put('board', 32.8, 22.5, Math.PI / 2, 1, { up: 0.9 }), put('board', 49.8, 22.5, Math.PI / 2, 1, { up: 0.9 }),
+        ...grid('desk', [5, 8.2, 11.4], [20, 22, 24], -Math.PI / 2), ...grid('desk', [19, 22, 25, 28], [20, 22, 24], -Math.PI / 2), ...grid('desk', [36, 39, 42, 45], [20, 22, 24], -Math.PI / 2), put('board', 15.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }), put('board', 32.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }), put('board', 49.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }),
         put('cabinet', 0.6, 24, -Math.PI / 2), put('globe', 14, 26), put('masks', 20, 29, 0, 0.7), put('papers', 30, 29), put('papers', 8, 21), put('rubble', 1.6, 30, 0, 0.6), put('shelf', 36, 26.4, 0, 0.8), put('chair', 48, 29.8, 1),
       ],
     },
