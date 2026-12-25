@@ -154,7 +154,7 @@ export class Game {
     this.post = new Post(this.renderer);
     this.weapon.reflect(this.renderer);
     this.input = new Input(canvas);
-    this.hud.onLine = (line) => { this.sound.radio(); return this.voices.say(line); };
+    this.hud.onLine = (line) => { if (!line.read) this.sound.radio(); return this.voices.say(line); };
     this.hud.onQuiet = () => this.voices.quiet();
     this.hud.isSpeaking = () => this.voices.speaking;
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
@@ -607,7 +607,7 @@ export class Game {
       case 'note': {
         const note = this.level.notes[e.index];
         s.pickup();
-        this.hud.say([{ who: note.title.toUpperCase(), text: note.text }], true);
+        this.hud.say([{ who: note.title.toUpperCase(), text: note.text, read: true }], true);
         break;
       }
       case 'switch': case 'task': case 'gate': {

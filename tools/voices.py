@@ -9,7 +9,9 @@
   python tools/voices.py record MODEL lines.json CACHE 0 4     (0 of 4; start 1, 2 and 3 beside it)
   python tools/voices.py pack lines.json CACHE                 (writes public/voices and src/voices.json)
 
-CACHE keeps finished recordings, so that only changed lines are recorded again.
+CACHE keeps finished recordings, so that only changed lines are recorded again. To start from what the game has already:
+  python tools/voices.py unpack lines.json CACHE               (before the other two; recordings of unchanged lines are taken over)
+The pilot and the hero are recorded by tools/actors.py. Here their takes only get their effects.
 """
 import hashlib, json, os, re, subprocess, sys
 import numpy as np
@@ -23,7 +25,7 @@ CAST = {
     'VERA': ('bf_emma', .95, 'radio'),
     'SUIT': ('am_michael', .92, 'suit'),
     'THE VOICE': ('af_nicole', .95, 'near'),
-    'PILOT': ('am_fenrir', 1.05, 'pilot'),
+    'PILOT': ('actor', 1., 'pilot'),
     'THE DOCTOR': ('bm_lewis', .9, 'tape'),
     'LOUDSPEAKER': ('af_kore', .88, 'horn'),
     'NIGHT SHIFT': ('bm_daniel', .95, 'ghost'),
@@ -32,37 +34,11 @@ CAST = {
     'TEAM MEMBER': ('am_eric', 1.0, 'harsh'),
     'ALL TAPES': ('bm_lewis', .9, 'choir'),
 }
-# Whatever is found written down is read out by the suit.
-PAPER = CAST['SUIT']
+# Whatever is found written down is read out by the hero, inside his helmet.
+PAPER = ('actor', 1., 'helmet')
+TAKES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'takes')
 # Kokoro has no Russian. Those few lines are said by a woman of the model Supertonic 3.
 RUSSIAN = 2
-
-
-# Lines said in fear: how they are said, speed, how much higher, how much livelier, how much the voice shakes, and a gasp before them in seconds.
-FEAR = {
-    'One eye each,': ('One eye each… and all of them on us! My instruments are going!', 1.12, 1.10, 1.25, .006, 0),
-    'No. No, no.': ('No! No, no! Not here! Hold on to something!', 1.18, 1.32, 1.5, .014, .3),
-    'I cannot climb': ('I cannot climb, and I cannot stay! There is the crossroads, by the town sign! It is the best I can do!', 1.2, 1.24, 1.4, .012, .35),
-    'This is as low': ('This is as low as I go! The suit will take the fall! Go!', 1.18, 1.3, 1.45, .01, .25),
-}
-
-
-def fear(line): return next((f for start, f in FEAR.items() if line['who'] == 'PILOT' and line['text'].startswith(start)), None)
-
-
-def afraid(x, up, wide, shake, gasp):
-    """Raises the voice, lets it jump more and shake a little, and gives it a strained edge."""
-    import pyworld as pw
-    from scipy.signal import butter, sosfilt
-    x = np.asarray(x, float); f, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=500); sp = pw.cheaptrick(x, f, t, SR); ap = pw.d4c(x, f, t, SR)
-    v = f > 0; mid = np.exp(np.log(f[v]).mean()); g = f.copy(); n = np.flatnonzero(v) * .005
-    g[v] = mid * up * (f[v] / mid) ** wide * (1 + shake * np.sin(2 * np.pi * 7.3 * n))
-    hz = np.linspace(0, SR / 2, sp.shape[1]); k = (up - 1) / .25; q = 1 + .04 * k
-    sp = np.array([np.interp(hz / q, hz, s) for s in sp]) * (1 + np.clip((hz - 900) / 1600, 0, 1) * 1.6 * k)
-    y = pw.synthesize(np.ascontiguousarray(g), np.ascontiguousarray(sp), ap, SR)
-    if not gasp: return y
-    m = int(gasp * SR); e = np.linspace(0, 1, m); air = sosfilt(butter(2, [700, 3800], 'band', fs=SR, output='sos'), np.random.default_rng(3).standard_normal(m))
-    return np.concatenate([air * e ** 1.5 * np.minimum(1, (1 - e) * 8) * np.abs(y).max() * .16, np.zeros(int(.05 * SR)), y])
 
 
 def cast(line):
@@ -120,8 +96,21 @@ def effects():
         x = x + bp(noise(len(x)), 1200, 4200) * (.012 + .02 * np.clip(lp(noise(len(x)), 2) * 60, 0, 1)) * dirt
         b = int(.11 * SR); x[:b] += bp(noise(b), 1500, 3500) * .16 * np.hanning(b); return x
 
-    def pilot(x):
-        x = radio(x, 1.3); t = np.arange(len(x)) / SR; return x + lp(noise(len(x)), 260) * .55 * (.4 + .6 * ((t * 12.5) % 1))
+    def cockpit(x):
+        # Less dirt than the other radios, and no engine: the game has its own, and what he feels has to come through.
+        x = trim(x); y = np.tanh(bp(x, 260, 4300, 2) * 4.2) / 3.1 + .25 * bp(x, 1800, 5500, 2); b = int(.09 * SR)
+        y[:b] += bp(noise(b), 1500, 3500, 2) * .03 * np.hanning(b); return np.tanh((y + bp(noise(len(y)), 1500, 4200, 2) * .004) * 1.5) * 1.2
+
+    def breath(sec, out):
+        n = int(sec * SR); e = np.sin(np.pi * np.linspace(0, 1, n) ** (.6 if out else 1.3)) ** 1.5
+        b = bp(noise(n), *((250, 1500) if out else (500, 2600)), 2) * e; return b / np.abs(b).max()
+
+    def helmet(x):
+        # Heard from inside: close, a little muffled, the short ring of a shell around the head, and his breath.
+        a, b = rng.uniform(.45, .7), rng.uniform(.75, 1.); x = np.pad(norm(trim(x)), (int((a + .1) * SR), int((b + .1) * SR)))
+        i, o = breath(a, 0), breath(b, 1); x[:len(i)] += i * .1; x[-len(o):] += o * .085; y = x.copy()
+        for ms, g in ((1.7, .42), (3.1, -.28), (4.9, .22), (7.3, .15), (11, .09)): d = int(ms * SR / 1000); y[d:] += g * x[:-d]
+        y = lp(y, 3600, 1) + .35 * bp(y, 350, 900, 2); return np.tanh(sosfilt(butter(2, 95, 'high', fs=SR, output='sos'), y) * 1.1)
 
     def suit(x):
         x = norm(x); t = np.arange(len(x)) / SR; d = int(.006 * SR); y = x.copy(); y[d:] += .75 * x[:-d]; y[2 * d:] += .45 * x[:-2 * d]
@@ -147,7 +136,7 @@ def effects():
             v = v[:len(y) - s]; y[s:s + len(v)] += v
         return tape(y)
 
-    return dict(radio=radio, harsh=lambda x: radio(x, 1.7), pilot=pilot, suit=suit, near=near, horn=horn, tape=tape, choir=choir,
+    return dict(radio=radio, harsh=lambda x: radio(x, 1.7), pilot=cockpit, helmet=helmet, suit=suit, near=near, horn=horn, tape=tape, choir=choir,
                 ghost=lambda x: verb(bp(norm(x), 180, 4200, 2), 2., .42, 3200), dry=norm)
 
 
@@ -157,13 +146,20 @@ def level(x):
     return np.tanh(x / np.sqrt((loud ** 2).mean()) * .195)
 
 
+def trim(x):
+    l = np.flatnonzero(np.abs(x) > .015 * np.abs(x).max()); x = np.array(x[max(0, l[0] - 600):l[-1] + 1800], float); x[-900:] *= np.linspace(1, 0, len(x[-900:])); return x
+
+
+def take(line): return f"{TAKES}/{line['key']}.mp3"
+
+
 def spoken(line): return f"{line['chapter']}-{line['key']}"
 
 
 def stamp(line):
     said = line['text']
     for a, b in SAY: said = re.sub(a, b, said)
-    return hashlib.sha1(json.dumps([said, cast(line), line.get('room'), SOUNDS, RUSSIAN if re.search('[а-я]', said) else 0, *([fear(line)] if fear(line) else [])], ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha1(json.dumps([said, cast(line), line.get('room'), SOUNDS, RUSSIAN if re.search('[а-я]', said) else 0, *([hashlib.sha1(open(take(line), 'rb').read()).hexdigest() if os.path.exists(take(line)) else 'none'] if cast(line)[0] == 'actor' else [])], ensure_ascii=False).encode()).hexdigest()
 
 
 def russian(model, text, speed):
@@ -178,6 +174,23 @@ def russian(model, text, speed):
     return resample_poly(x[loud[0]:loud[-1] + 1], 80, 147) if a.sample_rate == 44100 else None
 
 
+def write(x, base, mark):
+    f = int(.03 * SR); x[-f:] *= np.linspace(1, 0, f)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', RATE, '-write_xing', '0', '-id3v2_version', '0', base + '.mp3'],
+                   input=(np.clip(x, -1, 1) * 32000).astype('<i2').tobytes(), check=True)
+    json.dump(round(len(x) / SR, 2), open(base + '.time', 'w')); open(base + '.mark', 'w').write(mark)
+
+
+def unpack(lines, cache):
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); index = json.load(open(f'{root}/src/voices.json')); os.makedirs(cache, exist_ok=True); n = 0
+    for line in lines:
+        chapter = index.get(line['chapter'], {'clips': {}}); clip = chapter['clips'].get(line['key']); base = f'{cache}/{spoken(line)}'
+        if not clip: continue
+        i, start, size, seconds = clip; data = open(f"{root}/public/voices/{chapter['packs'][i]}", 'rb').read()[start:start + size]
+        open(base + '.mp3', 'wb').write(data); json.dump(seconds, open(base + '.time', 'w')); open(base + '.mark', 'w').write(stamp(line)); n += 1
+    print(n, 'taken over')
+
+
 def record(model, lines, cache, part, of):
     import onnxruntime as ort
     from kokoro_onnx import Kokoro
@@ -188,26 +201,26 @@ def record(model, lines, cache, part, of):
         base = f'{cache}/{spoken(line)}'; mark = stamp(line)
         if os.path.exists(base + '.mark') and open(base + '.mark').read() == mark: continue
         voice, speed, effect = cast(line); foreign = re.search('[а-я]', line['text'])
+        if voice == 'actor':
+            if not os.path.exists(take(line)): print('NO TAKE', line['chapter'], line['text'][:60], flush=True); continue
+            raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', take(line), '-ar', str(SR), '-ac', '1', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+            x = fx[effect](np.frombuffer(raw, np.float32).astype(float))
+            # The pilot's takes are as loud as they should be: he starts low, and ends up shouting.
+            write(x if effect == 'pilot' else level(x), base, mark); continue
         if foreign: speed = 1.
-        scared = fear(line)
-        p = sounds(k.tokenizer, scared[0] if scared else line['text'], voice)
-        if scared: speed = scared[1]
+        p = sounds(k.tokenizer, line['text'], voice)
         say = lambda s: russian(model, line['text'], s) if foreign else k.create(p, voice=voice, speed=s, is_phonemes=True)[0]
         dry = say(speed); room = line.get('room')
-        if scared: dry = afraid(dry, *scared[2:])
         # A moment that does not wait: speak faster.
-        spare = .25 if effect in ('radio', 'pilot', 'harsh') else .05
-        if room and len(dry) / SR > room - spare and not scared:
+        spare = .25 if effect in ('radio', 'harsh') else .05
+        if room and len(dry) / SR > room - spare:
             dry = say(min(1.45, speed * len(dry) / SR / (room - spare)))
         x = level(fx[effect](np.asarray(dry, float)))
         if room and len(x) / SR > room:
             over = len(dry) / SR + spare - room
             if over > .02: print('TOO LONG', line['chapter'], round(over, 2), line['text'][:60], flush=True)
             x = x[:int(max(room, len(dry) / SR + spare) * SR)]
-        f = int(.03 * SR); x[-f:] *= np.linspace(1, 0, f)
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-b:a', RATE, '-write_xing', '0', '-id3v2_version', '0', base + '.mp3'],
-                       input=(np.clip(x, -1, 1) * 32000).astype('<i2').tobytes(), check=True)
-        json.dump(round(len(x) / SR, 2), open(base + '.time', 'w')); open(base + '.mark', 'w').write(mark)
+        write(x, base, mark)
     print('done', part, flush=True)
 
 
@@ -216,7 +229,8 @@ def pack(lines, cache):
     for f in os.listdir(out): os.remove(f'{out}/{f}')
     index = {}; total = 0
     for line in lines:
-        assert open(f'{cache}/{spoken(line)}.mark').read() == stamp(line), line['text']
+        mark = f'{cache}/{spoken(line)}.mark'
+        if not os.path.exists(mark) or open(mark).read() != stamp(line): print('LEFT OUT, not recorded:', line['text'][:70]); continue
         chapter = index.setdefault(line['chapter'], {'packs': [], 'clips': {}}); data = open(f'{cache}/{spoken(line)}.mp3', 'rb').read()
         if not chapter['packs'] or size + len(data) > PACK: chapter['packs'].append([]); size = 0
         chapter['clips'][line['key']] = [len(chapter['packs']) - 1, size, len(data), json.load(open(f'{cache}/{spoken(line)}.time'))]
@@ -233,4 +247,5 @@ def pack(lines, cache):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'record': record(sys.argv[2], json.load(open(sys.argv[3])), sys.argv[4], int(sys.argv[5]), int(sys.argv[6]))
+    elif sys.argv[1] == 'unpack': unpack(json.load(open(sys.argv[2])), sys.argv[3])
     else: pack(json.load(open(sys.argv[2])), sys.argv[3])
