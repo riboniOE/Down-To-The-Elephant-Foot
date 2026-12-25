@@ -54,23 +54,23 @@ export interface Story {
  * she should have told: nothing here may give away the expedition or whose suit it is.
  */
 export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
-  { at: 1.2, for: 5, who: 'VERA', text: 'Sapper, it is Vera. You came. You did not even ask what it pays. You never do.' },
-  { at: 6.6, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
-  { at: 12.3, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
-  { at: 21.8, for: 7.4, who: 'VERA', text: 'Things grow in there now that should not exist. Stones that give current for ever. Animals that used to be something else.' },
-  { at: 30, for: 6.6, who: 'VERA', text: 'And something under the reactor hums. People call it the Elephant’s Foot. Go down there, and make it stop.' },
-  { at: 37.4, for: 7.2, who: 'VERA', text: 'I would go myself, but one of us has to hold the radio. The suit is old, and it seals. I looked after it for you.' },
-  { at: 45.4, for: 5, who: 'VERA', text: 'In and out, like always. Then dinner is on me. I would not ask anybody else.' },
+  { at: 1.2, for: 7.4, who: 'VERA', text: 'Sapper, it is Vera. I’m glad you accepted the mission. You did not even ask what it pays. You never do.' },
+  { at: 9.1, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
+  { at: 14.7, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
+  { at: 24.2, for: 7.9, who: 'VERA', text: 'Things grow in there now that should not exist. Animals that used to be something else, and even the flora is turning.' },
+  { at: 32.8, for: 6.8, who: 'VERA', text: 'Something under the reactor hums. People call it the Elephant’s Foot. Go down there, and make it stop.' },
+  { at: 40.4, for: 9.5, who: 'VERA', text: 'I would go myself, but one of us has to guide. The suit is old but will keep you alive. Please be careful, things are not what they look like there.' },
+  { at: 50.8, for: 6.6, who: 'VERA', text: 'In and out, like always. Then dinner is on me. You know I would not ask anybody else, my love.' },
 ];
 
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
-  { at: 0.2, for: 7, who: 'PILOT', text: 'Going down. That light behind us comes out of the dome. Do not look at it. I never do.' },
-  { at: 7.4, for: 4, who: 'PILOT', text: 'There is room beside the hotel. I will put you down like a tourist.' },
-  { at: 11.7, for: 5, who: 'PILOT', text: 'They have one eye each, and they’re all looking at us! I’m losing my instruments!' },
-  { at: 16.8, for: 5.2, who: 'PILOT', text: 'No, no, no! It has the tail! Hold on! Hold on!' },
-  { at: 22.6, for: 6.9, who: 'PILOT', text: 'I can’t climb, and I can’t stay! There, the crossroads, by the town sign! It’s the best I can do!' },
-  { at: 29.6, for: 4.6, who: 'PILOT', text: 'This is as low as I go! The suit will take the fall! Go! Go!' },
+  { at: 0.2, for: 8.9, who: 'PILOT', text: 'Approaching Pripyat square. That light behind us comes out of the dome. Do not look at it, it’s not natural. I never do. Never.' },
+  { at: 9.3, for: 4.8, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
+  { at: 14.3, for: 6.7, who: 'PILOT', text: 'What is that? Those aren’t supposed to be out here, and they’re all coming at us! I’m losing all instruments!' },
+  { at: 21.2, for: 6, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on! Hold on! We need to move now!' },
+  { at: 27.4, for: 7, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do!' },
+  { at: 34.6, for: 5.8, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
 
 /** Radio lines, each played once when its moment comes. Order is priority. */
@@ -80,8 +80,8 @@ const CITY_BEATS: Beat[] = [
     when: () => true,
     lines: [
       { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. It is in the red. Please stop for a moment. While you stand still, I charge.' },
-      { who: 'VERA', text: 'Sapper? Say something. The road has a new hole in it and your suit still answers, so I will call that a landing.' },
-      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. You will walk in by the front door, like everybody did.' },
+      { who: 'VERA', text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
+      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. Better than nothing, you will walk in by the front door, like everybody did.' },
     ],
   },
   // The road into the town teaches what power is for.
@@ -301,14 +301,15 @@ function at(clock: number, line: Line): Beat {
 const CITY_SIGHTS: Record<string, Line[]> = {
   sign: [{ who: 'VERA', text: 'Founded in 1970. Everybody who comes here takes a picture of that sign. Go on, look at it.' }],
   plan: [
-    { who: 'VERA', text: 'Forty years since the reactor opened, and every artefact in the Zone still hums one note. It comes from under Block Four. From the Foot.' },
-    { who: 'VERA', text: 'Nobody has reached it on the surface. You go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need current.' },
-    { who: 'VERA', text: 'An Omni-Charge would do. One sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
+    { who: 'VERA', text: 'Forty years since the reactor opened up, and the Zone still hums one note. It comes from under Block Four. From the Foot. We left seven...' },
+    { who: 'VERA', text: 'Nobody can reach it from the surface. You need to go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need power.' },
+    { who: 'VERA', text: 'An Omni-Charge would do. It is one of the lost artifacts that escaped from the blast. This one sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
+    { who: 'VERA', text: 'We need two other artifacts, but we will talk about that when the time comes. Focus on this one, my love.' },
   ],
   bridge: [{ who: 'VERA', text: 'They say people stood on this bridge that night to watch the fire. Nobody ever proved it. I always walk a little faster here.' }],
   checkpoint: [{ who: 'VERA', text: 'You need a paper with a stamp to pass. The man with the stamp has gone home.' }],
   avenue: [{ who: 'VERA', text: 'They planted thirty-three thousand roses in this town. The average age was twenty-six. Think of that while you count the prams.' }],
-  silence: [{ who: 'SUIT', text: 'Birds: many. People: none. The last bus left forty years ago.' }],
+  silence: [{ who: 'VERA', text: 'Birds: many. People: none. The last bus left forty years ago.' }],
   houses: [{ who: 'VERA', text: 'Your compass points to the nearest post on the way. The first is on the top floor of the hospital. Any order will do.' }],
   hospital: [{ who: 'VERA', text: 'Medical unit 126. Four hundred and ten beds. That night they needed other things than beds.' }],
   cafe: [{ who: 'VERA', text: 'Sit down for a minute, if a chair will hold you. It was the best view in town, and it still is.' }],

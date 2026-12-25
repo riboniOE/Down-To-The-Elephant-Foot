@@ -12,7 +12,7 @@ export interface Eye extends Pose { fov: number }
 export interface Start { at: [number, number]; yaw: number; y: number; floor: (x: number, z: number) => number }
 
 /** When each part begins, in seconds. The picture cuts at most of them. */
-export const PART = { arrive: 0, descend: 6, ground: 10.4, touch: 12, roof: 14.4, hit: 16.6, lift: 17.2, flee: 20.6, bridge: 25, hover: 29.4, fall: 33.8, land: 38.2, end: 40.6 };
+export const PART = { arrive: 0, descend: 9.2, ground: 14.1, touch: 15.7, roof: 18.4, hit: 21, lift: 21.6, flee: 25.2, bridge: 29.9, hover: 34.5, fall: 40, land: 44.4, end: 46.8 };
 /** From the wheels to the point that the helicopter turns around. */
 export const WHEELS = 2.5;
 
@@ -53,7 +53,7 @@ export function helicopterAt(t: number, start: Start): Pose {
     const k = ease(part(PART.descend - 1.5, PART.touch, t)), back = 130 * (1 - k), shaken = t > PART.hit ? Math.exp(-(t - PART.hit) * 3) : 0;
     return {
       x: LANDING.x + AVENUE.x * back, y: pad + 44 * (1 - k * k), z: LANDING.z + AVENUE.z * back,
-      yaw: NOSE + (Math.PI / 2) * (1 - ease(part(8.6, PART.touch - 0.4, t))) + shaken * Math.sin(t * 30) * 0.05,
+      yaw: NOSE + (Math.PI / 2) * (1 - ease(part(PART.ground - 1.8, PART.touch - 0.4, t))) + shaken * Math.sin(t * 30) * 0.05,
       pitch: 0.05 * (1 - k), roll: Math.sin(t * 1.7) * 0.03 * (1 - k) + shaken * 0.09,
     };
   }
@@ -122,7 +122,7 @@ export function eyeAt(t: number, start: Start): Eye {
     return { ...from, ...towards(from, heli), roll: 0, fov: 50 };
   }
   if (t < PART.fall) {
-    const s = t - PART.hover, ahead = mix(-2.6, 0, ease((s - 3.4) / 0.9));
+    const s = t - PART.hover, ahead = mix(-2.6, 0, ease((s - (PART.fall - PART.hover) + 1) / 0.9));
     return {
       x: x - Math.sin(yaw) * ahead, y: heli.y + 0.35, z: z - Math.cos(yaw) * ahead,
       yaw, pitch: mix(-0.3, -0.95, ease((s - 1) / 2.2)), roll: 0, fov: 74,
