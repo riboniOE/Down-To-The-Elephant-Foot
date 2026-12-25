@@ -81,6 +81,8 @@ export const TALK = {
   beat: 0.8, beats: 10, cable: 3.2,
   /** From where Nina fits into the picture, and how exactly one has to look at her. */
   picture: [3, 8] as [number, number], frame: 0.2,
+  /** Further away than this, Sapper has the weapon in his hands again. */
+  sinks: 16,
   /** How long the doctor listens, and for how long his voice makes somebody slow who steps back. */
   listens: 10, numb: 6,
   /** Seconds in which a friend who has been helped still speaks, before the light. */
@@ -138,12 +140,21 @@ export function aidOf(w: World): { kind: Friend; step: Step; n: number; left: nu
   if (!b || !step) return null;
   return { kind, step, n: b.aid, left: step === 'wait' ? TALK.beats - b.n : step === 'listen' ? Math.max(0, TALK.listens - b.clock) : 0 };
 }
-/** Whether the player looks through Nina's camera, and whether she fits into the picture. */
+/** Whether the player looks through Nina's camera, and whether she fits into the picture. Whoever walks away from her lets it sink. */
 export function framing(w: World): 'far' | 'near' | 'off' | 'good' | null {
   const m = calm(w);
   if (!m || aidOf(w)?.step !== 'picture') return null;
   const d = w.distance(m), [least, most] = TALK.picture;
+  if (d > TALK.sinks) return null;
   return d < least ? 'near' : d > most ? 'far' : facing(w, m) > TALK.frame || !sees(w, m) ? 'off' : 'good';
+}
+
+/** The player holds Nina's camera, or she still says goodbye: no weapon is in the hands. */
+export const unarmed = (w: World): boolean => { const m = calm(w); return !!framing(w) || (m?.kind === 'nina' && parting(m)); };
+/** The first thing that anybody tries with a camera is the button that fires. */
+export function snap(w: World): void {
+  const m = calm(w);
+  if (framing(w) === 'good') useFriend(w); else if (m && framing(w)) tell(w, m, 'missed');
 }
 
 /** What the use button does with the friend of this chapter. */

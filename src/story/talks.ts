@@ -171,7 +171,7 @@ export const AIMS: Record<Step, (left: number, view: ReturnType<typeof framing>)
   wait: (left) => `Stay with him: ${TALK.beats - left} of ${TALK.beats} beats`,
   brick: () => 'Close the gap in his wall',
   camera: () => 'Take her camera',
-  picture: (_, view) => (view === 'near' ? 'Step back until all of her is in the picture' : view === 'far' ? 'Go closer' : view === 'off' ? 'Look at her' : 'Take the picture'),
+  picture: (_, view) => (view === 'near' ? 'Step back until all of her is in the picture' : view === 'far' || !view ? 'Go closer' : view === 'off' ? 'Look at her' : 'Take the picture'),
   listen: (left) => `Stand still beside him: ${left} s`,
   stop: () => 'Stop the recorder',
 };

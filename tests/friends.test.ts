@@ -444,6 +444,36 @@ describe('help', () => {
     run(w, DT, aim(w, m));
     expect(offer(w)).toBe('aid');
   });
+  it('takes the picture with the button that fires, and never shoots with the camera in the hands', () => {
+    const { w, m } = start('nina');
+    press(w, m, { use: true });
+    const click = () => { const seen = [...press(w, m, { fire: true }), ...press(w, m, {})]; return seen; }, { magazine } = w;
+    // Too near: the goal on the screen says what is wrong.
+    expect(click()).toEqual(['missed']);
+    expect(what(run(w, 2, () => ({ ...aim(w, m), fire: true }))).filter((e) => e === 'missed')).toHaveLength(1);
+    press(w, m, {});
+    stand(w, m, 5);
+    // Whoever keeps the button down, or clicks again and again, does not hit her as she says goodbye.
+    expect(press(w, m, { fire: true })).toContain('picture');
+    run(w, 0.5, () => ({ ...aim(w, m), fire: true }));
+    for (let i = 0; i < 6; i++) click();
+    run(w, 2, () => ({ ...aim(w, m), fire: true }));
+    expect(m.bond!.freed).toBe(true);
+    expect(w.magazine).toBe(magazine);
+    press(w, m, {});
+    press(w, m, { fire: true });
+    expect(w.magazine).toBe(magazine - 1);
+  });
+  it('gives the weapon back to whoever walks away from Nina with the camera', () => {
+    const { w, m } = start('nina');
+    press(w, m, { use: true });
+    stand(w, m, TALK.sinks + 1);
+    expect(framing(w)).toBe(null);
+    press(w, m, {});
+    const { magazine } = w;
+    run(w, 0.3, { yaw: aim(w, m).yaw + 2, fire: true });
+    expect(w.magazine).toBeLessThan(magazine);
+  });
   it('is over as soon as somebody shoots', () => {
     const { w, m } = start('doctor');
     run(w, 3, () => aim(w, m));

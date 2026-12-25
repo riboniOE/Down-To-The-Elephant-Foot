@@ -11,7 +11,7 @@ import { SLIP, updateSlip, type Slip } from './slip';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
-import { choose, errand, offer, talking, useFriend } from './talk';
+import { choose, errand, offer, snap, talking, unarmed, useFriend } from './talk';
 import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
@@ -352,6 +352,9 @@ export class World {
   aimHelp = 0;
 
   private fireDelay = 0;
+  /** The button that fires is down, and what it did had nothing to do with the weapon. */
+  private held = false;
+  private spent = false;
   private boltDelay = 0;
   /** Seconds since the Skatert last laid itself. */
   private laying = 0;
@@ -789,7 +792,15 @@ export class World {
     if (this.ride) return;
     this.updateNight(dt);
     updateSlip(this, dt);
-    // The number keys choose what to say. Where the talk goes step by step, a shot is an answer too; otherwise whoever talks does not shoot.
+    // With a camera in the hands, a click takes a picture. The weapon only fires again after the button has been let go.
+    const clicked = c.fire && !this.held;
+    this.held = c.fire;
+    if (unarmed(this)) {
+      if (clicked) snap(this);
+      this.spent = true;
+      c = { ...c, fire: false, bolt: false, reload: false, swap: false, pick: 0 };
+    } else if (this.spent) { this.spent = c.fire; c = { ...c, fire: false }; }
+    // The number keys choose what to say, and a shot is an answer too.
     const partner = talking(this);
     if (partner) { choose(this, c); c = { ...c, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
     if (c.use) this.use();

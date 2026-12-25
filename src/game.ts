@@ -37,7 +37,7 @@ import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from '
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
 import { reply } from './story/talks';
-import { flashed, posing } from './sim/talk';
+import { flashed, posing, unarmed } from './sim/talk';
 import { AidView } from './render/aid';
 import { friendOf, isFriend, type Friend } from './sim/friends';
 import { ARMS, JAR } from './sim/weapons';
@@ -832,6 +832,7 @@ export class Game {
     if (id === 'M2b') s.friend('knocks', { x: w.x, z: w.z });
     const said = reply(who, what, n, id);
     if (said) this.hud.converse(said);
+    if (what === 'missed') { s.tap(0.4); this.hud.nudge(); }
     if (what === 'weak') this.hud.toast('Not enough power. Stand still for a while');
     else if (what === 'picture') { fx.flash({ x: w.x, y: w.y + 1.6, z: w.z }, 0xffffff, this.calm ? 40 : 220); w.blinded = 0.45; }
     else if (what === 'power') fx.flash(at, 0x9ad0ff, 60);
@@ -851,6 +852,8 @@ export class Game {
 
   /** How bright the headlamp is while somebody wants it dark. */
   private dimmed = 1;
+  /** 1 while the weapon hangs at the side, because something else is in the hands. */
+  private stowed = 0;
   /** As long as one of the six only stands there, they can be heard from afar. */
   private attend(dt: number): void {
     const w = this.world, m = friendOf(w);
@@ -1155,7 +1158,8 @@ export class Game {
     this.moveSun(x, z);
     this.hud.helmet.sway(lean, dip);
     this.hud.helmet.shine(Math.min(1, Math.max(0, (this.weapon.light - 0.7) / 1.5)));
-    this.weapon.scene.position.y = flying ? -flying.lowered * 0.7 : 0;
+    this.stowed = Math.max(0, Math.min(1, this.stowed + (unarmed(w) ? 4 : -4) * dt));
+    this.weapon.scene.position.y = -(flying ? flying.lowered : this.stowed) * 0.7;
 
     const u = this.post.uniforms;
     u.time.value = t % 1000;

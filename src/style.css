@@ -44,10 +44,15 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #talk button.help b { color: #9fdcf4; } #talk button.fight b { color: #ff8a6a; }
 #talk button:active { background: rgba(255, 179, 71, .4); }
 .talking #touch button { visibility: hidden; }
+.snapping .right, .snapping #objective { visibility: hidden; }
+.snapping #touch :is(#bolt, #reload, #swap) { display: none; }
 /* What is seen through Nina's camera. */
 #lens { position: absolute; left: 50%; top: 50%; width: min(54vw, 84vh); height: min(36vw, 56vh); transform: translate(-50%, -50%); border: 2px solid rgba(255, 226, 180, .55); box-shadow: 0 0 0 200vmax rgba(8, 6, 4, .5); }
 #lens::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border: 2px solid rgba(255, 226, 180, .55); border-radius: 50%; }
+/* What is still wrong with the picture. */
+#lens::before { content: attr(data-hint); position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); width: max-content; max-width: 92%; padding: 5px 12px; text-align: center; font-size: 15px; color: #ffe2b4; background: rgba(15, 11, 6, .74); }
 #lens.good, #lens.good::after { border-color: #b8f0a0; }
+#lens.good::before { color: #d8ffc8; }
 /* After a flash into the eyes. A calm picture turns grey instead of white. */
 #blind { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 46%, #fff 30%, #e9f0ff 75%, #c9d6f2); }
 #blind.calm { background: #6b675e; }
@@ -247,7 +252,7 @@ input { accent-color: var(--amber); }
 .touch:has(#swap:not([hidden])) #radio { width: min(520px, calc(100vw - var(--l) - var(--r) - 470px)); margin-left: -62px; }
 .touch.playing.talking #talk { top: 74px; right: calc(var(--r) + 8px); width: min(360px, 44vw); gap: 5px; }
 .touch.playing.talking.talking.talking #fill, .touch.talking .right { display: none; }
-.touch.talking #alarm.safe { display: none; }
+.touch.talking #alarm.safe, .touch.snapping #alarm.safe { display: none; }
 .touch #talk button { min-height: 40px; padding: 6px 12px; font-size: 13px; line-height: 1.25; align-items: center; }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }

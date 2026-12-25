@@ -137,12 +137,12 @@ export class Hud {
   curtain(): void { this.film({ time: 0, white: 0, gold: 0, black: 1, text: '', big: '' }, 0); }
 
   /** Abilities in place of weapons. They use the same three buttons. */
-  private abilities({ act }: World): void {
-    const { body } = document, powers = act?.powers ?? [];
+  private abilities(w: World): void {
+    const { act } = w, { body } = document, powers = act?.powers ?? [];
     body.classList.toggle('acting', !!act);
     body.classList.toggle('bare', !!act && !powers.length);
     $('powers').hidden = !powers.length;
-    for (const [key, name] of [['fire', 'Fire'], ['bolt', 'Bolt'], ['reload', 'Reload']]) {
+    for (const [key, name] of [['fire', framing(w) ? 'Photo' : 'Fire'], ['bolt', 'Bolt'], ['reload', 'Reload']]) {
       const p = powers.find((o) => o.key === key), b = $(key), text = p?.name ?? name;
       if (b.textContent !== text) b.textContent = text;
       b.classList.toggle('on', !!p?.on);
@@ -156,6 +156,9 @@ export class Hud {
     });
   }
 
+  /** The picture cannot be taken like this, and the frame says why. */
+  nudge(): void { $('lens').animate([{ color: '#1a1208', background: '#ffb347' }, { color: '#1a1208', background: '#ffb347', offset: 0.6 }, {}], { duration: 1100, pseudoElement: '::before' }); }
+
   /** What there is to do for one of the six. */
   private aim(w: World): string | null { const a = aidOf(w); return a && AIMS[a.step](Math.ceil(a.left), framing(w)); }
 
@@ -165,8 +168,6 @@ export class Hud {
   /** What Sapper could say. The keys 1 to 3 choose, and a thumb does it too. */
   private talk(w: World): void {
     const m = talking(w), box = $('talk');
-    $('lens').hidden = !framing(w);
-    $('lens').classList.toggle('good', framing(w) === 'good');
     const can = m ? options(m.kind as Friend, offered(w, m)) : [];
     box.hidden = !can.length;
     box.style.setProperty('--left', String(m ? patience(m) : 0));
@@ -217,12 +218,18 @@ export class Hud {
     $('objective').textContent = this.aim(w) ?? this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
     const aid = aidOf(w), prompt = w.usable === 'friend' ? (offer(w) === 'talk' ? 'Talk' : TALKS[aid!.kind].use[aid!.step] ?? '') : w.usable === 'act' ? w.act!.prompt : w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' ? this.story.choice!.give : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable ? PROMPTS[w.usable] : '';
     const other = w.usable === 'give' ? this.story.choice!.keep : '';
-    $('prompt').textContent = prompt && `E  ${prompt}${other && `      K  ${other}`}`;
+    const lens = framing(w);
+    $('prompt').textContent = lens ? '' : prompt && `E  ${prompt}${other && `      K  ${other}`}`;
     $('keep').textContent = other;
     $('keep').hidden = !other;
     $('use').textContent = prompt;
-    $('use').hidden = !prompt;
+    // The big button takes the picture, too.
+    $('use').hidden = !prompt || !!lens;
+    document.body.classList.toggle('snapping', !!lens);
 
+    $('lens').hidden = !lens;
+    $('lens').classList.toggle('good', lens === 'good');
+    if (lens) $('lens').dataset.hint = (lens === 'good' && !document.body.classList.contains('touch') ? 'Click: ' : '') + this.aim(w);
     this.talk(w);
     $('height').hidden = !w.level.inside;
     if (w.level.inside) $('depth').textContent = `${w.mark < -0.05 ? '−' : '+'}${Math.abs(w.mark).toFixed(1)} m`;
