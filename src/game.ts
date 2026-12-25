@@ -136,7 +136,7 @@ export class Game {
   /** Jars in the air and what has come out of them, and what the kikimoras spit. */
   private thrown = new Map<number, { root: THREE.Object3D; update?: (time: number, dt: number) => void; open?: boolean }>();
   private played = new Set<string>();
-  /** The kinds of anomalies that have caught the hero. The suit knows them for the rest of the game, whatever the chapter. */
+  /** The kinds of anomalies that have caught the hero, or that a bolt has set off. The suit knows them for the rest of the game, whatever the chapter. */
   readonly known = new Set<AnomalyKind>();
   /** Called when there is a new one. */
   onKnown: () => void = () => {};
@@ -713,6 +713,7 @@ export class Game {
       // Nobody needs a warning of what lies behind them.
       case 'undetected': this.unwarn(); break;
       case 'caught':
+      case 'shown':
         // Whoever does not get out of it alive has nothing to tell.
         if (this.known.has(e.kind) || w.status !== 'playing') break;
         this.known.add(e.kind);

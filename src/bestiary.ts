@@ -9,8 +9,8 @@ export const BEAST_NOTES: Record<Beast, string> = {
   volot: 'Volot. Concrete in front, open sores behind. It runs in straight lines, so let it hit a wall. Then get behind it.',
   anchutka: 'Anchutkas. Small, quick and full of gas. They burst next to you. Shoot one early and it takes its friends along.',
 };
-/** What it says when an anomaly is near. It can tell that there is one, but not which, until the hero has been caught by one of that kind. */
-export const WARNING = 'Warning: anomaly detected.';
+/** What it says when an anomaly is near. It can tell that there is one, but not which, until the hero has been caught by one of that kind, or has set one off with a bolt. */
+export const WARNING = 'Warning: unknown anomaly detected.';
 /** `name` is what it says from then on, and `note` what it has learned, right after the first time. */
 export const ANOMALY_NOTES: Record<AnomalyKind, { name: string; note: string }> = {
   crush: { name: 'Warning: gravity anomaly.', note: 'Recorded: gravity anomaly. It pulls you in, and then it crushes you. A bolt sets it off. After that it sleeps for five seconds.' },

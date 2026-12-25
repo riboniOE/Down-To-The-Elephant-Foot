@@ -80,6 +80,23 @@ describe('anomalies', () => {
     }
   });
 
+  it('teach the suit their kind when a bolt sets them off, but not when a creature does or when it is far away', () => {
+    for (const kind of Object.keys(ANOMALIES) as AnomalyKind[]) {
+      const { w } = facing(kind, 7), other = facing(kind, 9), far = facing(kind, 40);
+      w.pitch = -0.1;
+      const seen = [...run(w, DT, { bolt: true }), ...run(w, 4)];
+      expect(seen.filter((e) => e === 'shown').length, kind).toBe(1);
+      other.w.spawn(other.a.x, other.a.z);
+      const walked = run(other.w, ANOMALIES[kind].fuse + 0.2);
+      expect(walked, kind).toContain('anomalyFire');
+      expect(walked, kind).not.toContain('shown');
+      far.w.bolts.push({ id: 1, x: far.a.x, y: far.a.y + 1, z: far.a.z, vx: 0, vy: -1, vz: 0, life: 6 });
+      const missed = run(far.w, ANOMALIES[kind].fuse + 0.2);
+      expect(missed, kind).toContain('anomalyFire');
+      expect(missed, kind).not.toContain('shown');
+    }
+  });
+
   it('catch creatures too', () => {
     for (const kind of ['shock', 'flame', 'spring'] as const) {
       const { w, a } = facing(kind, 9), m = w.spawn(a.x, a.z);
