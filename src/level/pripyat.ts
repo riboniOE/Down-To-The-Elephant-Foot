@@ -162,8 +162,8 @@ export const PRIPYAT: LevelSource = {
   watchers: [walk(190, 46), walk(196, 50), walk(480, -44), walk(620, 52), walk(626, 56), walk(633, 51), walk(1180, 52), walk(1330, -44), walk(1337, -48)],
   /** Loose anomalies. A ring of eight always surrounds the artefact. */
   anomalies: [[-58, -111.3], [-66, -158]],
-  // One of each kind on the road behind the bridge, far enough apart for the suit to explain them. The shock comes last, before a power cell.
-  traps: { shock: [walk(1490, 0.6), [24, -28]], flame: [walk(1300, -0.5), [-86, -135]], spring: [walk(1392), [52, 14]] },
+  // The road shows only one, behind the bridge and before a power cell. The other kinds are for the town to find.
+  traps: { shock: [walk(1400, 0.6), [24, -28]], flame: [[-86, -135]], spring: [[52, 14]] },
   station: { corner: [46.5, 189.8], along: [55.3, 202.6] },
   monsters: [
     [303, 246], [444, 208], [536, 176], [588, 96],
