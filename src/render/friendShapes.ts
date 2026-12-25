@@ -78,7 +78,7 @@ function hands(s: Sculpt, b: Build, skin: RGB, long = 1, size = 1, only?: number
 
 interface Face { skin: RGB; hair?: RGB; /** Holes instead of eyes, or lids that are shut. */ eyes: 'shut' | 'hollow' | 'wide'; mouth?: 'calm' | 'open' | 'smile'; old?: number; paint?: (p: P3, n: P3, c: RGB) => void }
 /** The face of a person, in the size of the build. Eyes can be hung into the sockets. */
-function face(s: Sculpt, b: Build, f: Face): void {
+export function face(s: Sculpt, b: Build, f: Face): void {
   const { r } = b, y = b.head, z = b.lean, at = (u: number, v: number, w: number): P3 => [u * r, y + v * r, z + w * r];
   const { skin, old = 0.4, mouth = 'calm' } = f, lip: RGB = [skin[0] * 0.72, skin[1] * 0.55, skin[2] * 0.55];
   s.piece(0.0112 * Math.max(1, r / 0.12), {
@@ -113,7 +113,7 @@ function face(s: Sculpt, b: Build, f: Face): void {
   s.skin();
 }
 /** Hair on the head: a cap that lies close, and loose strands on it. `line` is where it begins above the brow, `long` how far the strands reach. */
-function hair(s: Sculpt, b: Build, color: RGB, { count = 420, long = 0.05, more = 0.03, thin = 0.012, line = 0.55, nape = -0.5 } = {}): void {
+export function hair(s: Sculpt, b: Build, color: RGB, { count = 420, long = 0.05, more = 0.03, thin = 0.012, line = 0.55, nape = -0.5 } = {}): void {
   const { r } = b, at = (u: number, v: number, w: number): P3 => [u * r, b.head + v * r, b.lean + w * r];
   s.piece(0.0125, {
     bump: (x, y, z) => (noise3(x * 70, y * 14, z * 34) - 0.5) * 0.012,

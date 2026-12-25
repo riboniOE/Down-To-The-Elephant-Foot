@@ -4,26 +4,14 @@ import type { Level } from '../level/city';
 import { along } from '../level/shapes';
 import { seeded } from '../random';
 import type { World } from '../sim/world';
+import { PAST, Phantom } from './ghosts';
+import { carrier, child, onlooker, onlookerWoman, pram } from './ghostShapes';
 import { shaft } from './plant';
-import { HORIZON, box, freeze, rod, v } from './scenery';
+import { HORIZON, box, freeze } from './scenery';
 import { grain } from './textures';
 
-/** Light in the shape of somebody. It is brightest at the edges, and the feet are hardly there. */
-const spirit = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { power: { value: 0 }, time: { value: 0 }, foot: { value: 0 }, fire: { value: new THREE.Vector3() } },
-  vertexShader: `uniform float time; uniform float foot; varying vec3 n; varying vec3 e; varying vec3 w; varying vec3 wn; void main() { vec4 p = modelMatrix * vec4(position, 1.0);
-    p.x += sin(p.y * 9.0 + time * 2.2) * 0.012; w = p.xyz; wn = normalize(mat3(modelMatrix) * normal);
-    vec4 m = viewMatrix * p; n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
-  fragmentShader: `varying vec3 n; varying vec3 e; varying vec3 w; varying vec3 wn; uniform float power; uniform float time; uniform float foot; uniform vec3 fire;
-    void main() { float up = w.y - foot, rim = 0.09 + 0.75 * pow(1.0 - abs(dot(normalize(n), normalize(e))), 1.9);
-    float wave = 0.8 + 0.2 * sin(w.y * 34.0 - time * 3.0) * sin(w.y * 7.0 + time * 1.3), warm = max(0.0, dot(normalize(wn), fire));
-    vec3 c = vec3(0.62, 0.78, 0.95) * rim + vec3(1.0, 0.45, 0.16) * warm * 0.4;
-    gl_FragColor = vec4(c * wave * power * smoothstep(-0.05, 0.75, up), 1.0); }`,
-});
-/** Drawn first and not seen, so that no arm shines through a body. */
-const solid = () => new THREE.ShaderMaterial({ colorWrite: false, uniforms: {}, vertexShader: spirit().vertexShader, fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' });
-
-type Kind = 'man' | 'woman' | 'child' | 'carried' | 'pram';
+const SHAPES = { man: onlooker, woman: onlookerWoman, child, carried: carrier, pram };
+type Kind = keyof typeof SHAPES;
 /** Metres along the bridge, metres to the right of the middle of the road, and what they do. */
 const PEOPLE: { s: number; side: number; kind: Kind; points?: boolean; plays?: boolean }[] = [
   { s: 13, side: 5, kind: 'man' }, { s: 14.2, side: 5.1, kind: 'woman' }, { s: 23, side: 5, kind: 'woman' }, { s: 23.8, side: 5.1, kind: 'child' },
@@ -31,48 +19,6 @@ const PEOPLE: { s: number; side: number; kind: Kind; points?: boolean; plays?: b
   { s: 47, side: 5, kind: 'carried' }, { s: 48.1, side: 5, kind: 'woman' }, { s: 55, side: 4.6, kind: 'woman' }, { s: 55.9, side: 4.4, kind: 'pram' }, { s: 57, side: 5.1, kind: 'man' },
   { s: 66, side: 5, kind: 'man' }, { s: 66.9, side: 5.1, kind: 'man', points: true }, { s: 73, side: 2.4, kind: 'child', plays: true }, { s: 77, side: 5, kind: 'woman' }, { s: 78, side: 5, kind: 'child' }, { s: 88, side: 5, kind: 'man' },
 ];
-
-/** Somebody who stands and looks towards minus z. */
-function body(kind: Kind, points: boolean, m: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const ball = (r: number, x: number, y: number, z: number, high = 1.15) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14).scale(1, high, 1), m); o.position.set(x, y, z); g.add(o); };
-  if (kind === 'pram') {
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 10, 0, Math.PI, 0, Math.PI).rotateX(-Math.PI / 2), m);
-    hood.position.set(0, 0.78, 0.16);
-    g.add(hood);
-    box(g, m, [0.46, 0.26, 0.86], [0, 0.66, 0]);
-    for (const x of [-0.25, 0.25]) for (const z of [-0.3, 0.3]) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 6, 20).rotateY(Math.PI / 2), m); o.position.set(x, 0.18, z); g.add(o); }
-    rod(g, m, v(-0.2, 0.75, 0.4), v(-0.2, 1.02, 0.72), 0.014); rod(g, m, v(0.2, 0.75, 0.4), v(0.2, 1.02, 0.72), 0.014); rod(g, m, v(-0.2, 1.02, 0.72), v(0.2, 1.02, 0.72), 0.018);
-    return g;
-  }
-  // A child is all head and coat; it is only made smaller, with a bigger head.
-  const small = kind === 'child', skirt = kind === 'woman';
-  for (const k of [-1, 1]) { rod(g, m, v(k * 0.1, 0.06, 0), v(k * 0.09, 0.9, 0), 0.055, 0.085, 12); ball(0.075, k * 0.1, 0.06, -0.06, 0.7); }
-  if (skirt || small) rod(g, m, v(0, small ? 0.62 : 0.46, 0), v(0, 1.05, 0), small ? 0.25 : 0.27, 0.15, 18);
-  rod(g, m, v(0, 0.86, 0), v(0, 1.16, 0), 0.165, 0.15, 16);
-  rod(g, m, v(0, 1.16, 0), v(0, 1.42, 0), 0.15, skirt ? 0.17 : 0.2, 16);
-  rod(g, m, v(0, 1.42, 0), v(0, 1.54, 0), skirt ? 0.17 : 0.2, 0.055, 16);
-  ball(small ? 0.14 : 0.1, 0, small ? 1.68 : 1.66, 0, 1.2);
-  if (skirt) ball(0.108, 0, 1.68, 0.04, 1.2);
-  if (kind === 'man') { rod(g, m, v(0, 1.71, 0), v(0, 1.78, 0), 0.112, 0.1, 16); rod(g, m, v(0, 1.71, -0.03), v(0, 1.722, -0.03), 0.125, 0.125, 16); }
-  for (const k of [-1, 1]) {
-    const shoulder = v(k * (skirt ? 0.19 : 0.22), 1.42, 0), lifted = points && k > 0, holds = kind === 'carried';
-    const elbow = lifted ? v(0.24, 1.44, -0.3) : v(k * 0.27, holds ? 1.5 : 1.15, holds ? -0.18 : 0.02), hand = lifted ? v(0.2, 1.53, -0.6) : holds ? v(k * 0.13, 1.42, -0.2) : v(k * (skirt ? 0.08 : 0.25), skirt ? 1.12 : 0.92, skirt ? -0.2 : -0.08);
-    rod(g, m, elbow, shoulder, 0.046, 0.058, 10);
-    rod(g, m, hand, elbow, 0.036, 0.046, 10);
-    ball(0.042, hand.x, hand.y, hand.z);
-    ball(0.046, elbow.x, elbow.y, elbow.z, 1);
-    ball(0.06, shoulder.x, shoulder.y - 0.01, 0, 1);
-  }
-  if (kind === 'carried') {
-    // Up on the shoulders one sees more.
-    rod(g, m, v(0, 1.62, 0.1), v(0, 2.02, 0.08), 0.14, 0.11, 14);
-    ball(0.13, 0, 2.18, 0.06);
-    for (const k of [-1, 1]) { rod(g, m, v(k * 0.1, 1.66, 0.06), v(k * 0.13, 1.4, -0.17), 0.055, 0.045, 10); rod(g, m, v(k * 0.12, 1.96, 0.06), v(k * 0.1, 1.82, -0.1), 0.035, 0.03, 8); }
-  }
-  if (small) g.scale.setScalar(0.66);
-  return g;
-}
 
 /** The plant on that night, in metres, seen from the town: x to the east, z to the south, and the reactor in the middle. */
 function burning(): { root: THREE.Group; beams: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]; embers: THREE.MeshBasicMaterial } {
@@ -118,7 +64,7 @@ export class SlipView {
   /** From where the light of the fire comes. It is always there, so that no material has to change for it. */
   private readonly fire = new THREE.DirectionalLight(0xff8a4a, 0);
   private readonly plant = burning();
-  private readonly people: { root: THREE.Group; x: number; y: number; z: number; yaw: number; phase: number; plays: boolean; m: THREE.ShaderMaterial }[] = [];
+  private readonly people: { ghost: Phantom; x: number; y: number; z: number; yaw: number; phase: number; plays: boolean }[] = [];
   private readonly flakes: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly cover: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private readonly reactor: [number, number];
@@ -127,14 +73,13 @@ export class SlipView {
     const { line, from, to } = level.source.slip!, rnd = seeded(26);
     this.reactor = level.source.reactor;
     for (const { s, side, kind, points = false, plays = false } of PEOPLE) {
-      const [x, z] = along(line, from + s, -side), m = spirit(), hide = solid(), root = new THREE.Group();
-      hide.uniforms = m.uniforms;
-      for (const [material, order] of [[hide, 6], [m, 7]] as const) { const one = freeze(new THREE.Group().add(body(kind, points, material))); one.traverse((o) => { o.renderOrder = order; o.castShadow = o.receiveShadow = false; }); root.add(one); }
+      const [x, z] = along(line, from + s, -side), phase = rnd() * 9, ghost = new Phantom(SHAPES[kind], PAST, phase), { root } = ghost;
+      if (kind !== 'pram') ghost.arm(points ? 0.12 : -0.9);
+      if (kind === 'child') root.scale.setScalar(0.66);
       root.position.set(x, floor(x, z), z);
       const yaw = Math.atan2(-(this.reactor[0] - x), -(this.reactor[1] - z)) + (rnd() - 0.5) * 0.35;
-      m.uniforms.foot.value = root.position.y;
-      m.uniforms.fire.value.set(this.reactor[0] - x, 300, this.reactor[1] - z).normalize();
-      this.people.push({ root, x, y: root.position.y, z, yaw, phase: rnd() * 9, plays, m });
+      ghost.uniforms.fire.value.set(this.reactor[0] - x, 300, this.reactor[1] - z).normalize();
+      this.people.push({ ghost, x, y: root.position.y, z, yaw, phase, plays });
       this.root.add(root);
     }
     const seeds = new Float32Array(FLAKES * 4).map(() => rnd()), g = new THREE.BufferGeometry();
@@ -189,9 +134,8 @@ export class SlipView {
     const k = this.shown, open = k > 0.5;
     this.plant.root.visible = open;
     for (const o of [this.flakes, this.cover]) o.visible = k > 0.01;
-    for (const p of this.people) p.root.visible = k > 0.01;
     this.fire.intensity = 2.1 * k * (0.86 + 0.14 * Math.sin(time * 7.3) * Math.sin(time * 3.1));
-    if (k <= 0.01) return;
+    if (k <= 0.01) { for (const p of this.people) p.ghost.power(0, time); return; }
 
     const [rx, rz] = this.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz), at = HORIZON / far;
     this.fire.position.set(dx / far, 0.16, dz / far).multiplyScalar(100).add(this.fire.target.position);
@@ -205,13 +149,12 @@ export class SlipView {
     u.time.value = time % 1000; u.power.value = k * 0.9; u.size.value = height;
     this.cover.material.opacity = k * 0.95;
     for (const p of this.people) {
-      const { root, phase } = p, hop = p.plays ? Math.abs(Math.sin(time * 2.6 + phase)) : 0;
+      const { phase, ghost } = p, { root } = ghost, hop = p.plays ? 0.5 + 0.5 * Math.sin(time * 1.6 + phase) : 0;
       root.position.set(p.x + (p.plays ? Math.cos(time * 0.9 + phase) * 0.7 : 0), p.y + hop * 0.16, p.z + (p.plays ? Math.sin(time * 0.9 + phase) * 0.7 : 0));
       root.rotation.set(Math.sin(time * 0.7 + phase) * 0.012, p.plays ? time * 1.1 + phase : p.yaw + Math.sin(time * 0.4 + phase) * 0.06, 0);
       // Nobody can come close to them.
       const d = Math.hypot(root.position.x - camera.x, root.position.z - camera.z);
-      p.m.uniforms.power.value = k * 1.5 * Math.min(1, Math.max(0, (d - 0.9) / 1.8));
-      p.m.uniforms.time.value = time % 1000;
+      ghost.power(k * 1.3 * Math.min(1, Math.max(0, (d - 0.9) / 1.8)), time, camera);
     }
   }
 }

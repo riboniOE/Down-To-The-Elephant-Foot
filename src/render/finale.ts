@@ -11,7 +11,8 @@ import { RUN, type LastRun } from '../sim/lastRun';
 import type { Monster, World } from '../sim/world';
 import { Likho, halo } from './actors';
 import type { Effects } from './effects';
-import { figure } from './inside';
+import { Phantom, SHIFT } from './ghosts';
+import { operator, operatorWoman } from './ghostShapes';
 import { buildSpirits } from './spirits';
 import { insideTexture } from './insideTextures';
 import { rigOf } from './creatures';
@@ -64,7 +65,7 @@ export class DefenceView implements ActView {
   private readonly charges: { root: THREE.Group; led: THREE.Mesh; shine: THREE.Sprite }[];
   /** The six friends of Vera wait where the note is, and at the end on the stairs. */
   private readonly six = buildSpirits();
-  private readonly leaving = Array.from({ length: 5 }, (_, i) => ({ ...figure(), late: i * 1.5 }));
+  private readonly leaving = Array.from({ length: 5 }, (_, i) => ({ ghost: new Phantom(i % 3 === 1 ? operatorWoman : operator, SHIFT, i * 2.1), late: i * 1.5 }));
   private readonly mirror = { scene: new THREE.Scene(), likho: new Likho(), target: new THREE.WebGLRenderTarget(512, 288), sheet: new THREE.Mesh() as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>, trail: [] as { t: number; x: number; z: number; yaw: number; moving: boolean }[], on: false };
   private readonly ropes: THREE.Group[];
   private readonly day = new THREE.Group();
@@ -96,7 +97,7 @@ export class DefenceView implements ActView {
       scene.add(root);
       return { root, led, shine };
     });
-    for (const f of [...this.leaving, ...this.six]) scene.add(f.root);
+    for (const f of [...this.leaving.map((l) => l.ghost), ...this.six]) scene.add(f.root);
     // The holes that the team has blown into the ceilings, and what they come down on.
     this.ropes = ROPES.map(([x, z]) => {
       const root = new THREE.Group(), g = new THREE.Group(), y = w.terrain.floorAt(x, z, w.level.inside!.roomAt(x, z)!.y + 1), top = w.level.inside!.roomAt(x, z)!.top, edge = new THREE.Shape();
@@ -162,23 +163,25 @@ export class DefenceView implements ActView {
     // A rope hangs from the moment the wave comes.
     this.ropes.forEach((r, i) => { r.visible = act.torn > i || (act.wave === i && act.set); });
     // The shift goes home, up the corridor and past the player.
-    this.leaving.forEach(({ root, power, late }) => {
-      const t = w.time - late, k = act.stage === 0 && t > 0 ? rise(t, 0, 1) * (1 - rise(t, 8, 11)) : 0;
-      root.visible = k > 0.01;
-      if (!root.visible) return;
+    this.leaving.forEach(({ ghost, late }) => {
+      const { root } = ghost, t = w.time - late, k = act.stage === 0 && t > 0 ? rise(t, 0, 1) * (1 - rise(t, 8, 11)) : 0;
+      if (k <= 0.01) { ghost.power(0, time); return; }
       const z = 12.4 - t * 1.7;
-      root.position.set(MIRROR.from[0] + 20 + (late % 3 ? 0.55 : -0.55), w.terrain.floorAt(89, z, 6.4) + Math.abs(Math.sin(t * 5)) * 0.04, z);
+      root.position.set(MIRROR.from[0] + 20 + (late % 3 ? 0.55 : -0.55), w.terrain.floorAt(89, z, 6.4), z);
       root.rotation.y = 0;
-      power(k * 0.75 * rise(Math.hypot(root.position.x - w.x, z - w.z), 0.6, 2), time);
+      ghost.arm(-1.1);
+      ghost.power(k * 0.75 * rise(Math.hypot(root.position.x - w.x, z - w.z), 0.6, 2), time, w);
     });
 
-    this.six.forEach(({ root, reach, power }, i) => {
-      const last = act.stage > 5, [x, z] = (last ? ON_STAIRS : SIX)[i], far = Math.hypot(x - w.x, z - w.z), shown = last ? rise(act.opened, 1.5, 4) : act.stage < 2 ? rise(act.mirrored, 5, 7) : 0;
-      root.position.set(x, w.terrain.floorAt(x, z, 8) + Math.sin(time * 1.1 + i * 2) * 0.012, z);
+    this.six.forEach((ghost, i) => {
+      const { root } = ghost, last = act.stage > 5, [x, z] = (last ? ON_STAIRS : SIX)[i], far = Math.hypot(x - w.x, z - w.z), shown = last ? rise(act.opened, 1.5, 4) : act.stage < 2 ? rise(act.mirrored, 5, 7) : 0;
+      root.position.set(x, w.terrain.floorAt(x, z, 8), z);
       // They look after whoever passes.
       root.rotation.y = Math.atan2(x - w.x, z - w.z);
-      reach(last ? 0.5 * (1 - rise(far, 1.5, 4)) : 0);
-      power(shown * 0.85 * (0.35 + 0.65 * rise(far, 0.4, 1.8)), time + i);
+      // On a step there is no level place for a shine.
+      ghost.uniforms.pool.value = last ? 0 : 1;
+      ghost.reach(last ? 0.5 * (1 - rise(far, 1.5, 4)) : 0);
+      ghost.power(shown * 0.85 * (0.35 + 0.65 * rise(far, 0.4, 1.8)), time, w);
     });
 
     const [mx, mz] = MIRROR.at, d = Math.hypot(w.x - mx, w.z - mz);
@@ -400,13 +403,13 @@ export class DomeView implements ActView {
 
   /** The six go by: Pavel first, as always, and the doctor last. */
   private walkBy(time: number): void {
-    this.six.forEach(({ root, reach, power }, i) => {
-      const s = this.act.spirits[i];
-      if (!s) { root.visible = false; return; }
-      root.position.set(s.x, s.y + (s.moving ? Math.abs(Math.sin(time * 5 + i)) * 0.045 : 0), s.z);
+    this.six.forEach((ghost, i) => {
+      const { root } = ghost, s = this.act.spirits[i];
+      if (!s) { ghost.power(0, time); return; }
+      root.position.set(s.x, s.y, s.z);
       root.rotation.y = s.yaw;
-      reach(s.reach);
-      power(s.power * 0.9, time + i);
+      ghost.reach(s.reach);
+      ghost.power(s.power * 0.9, time, this.kit.world);
     });
   }
 

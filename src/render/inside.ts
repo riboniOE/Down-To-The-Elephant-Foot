@@ -7,6 +7,8 @@ import type { CityView } from './cityMesh';
 import { insideTexture, type InsideSurface } from './insideTextures';
 import { drawWorks } from './works';
 import { drawBuilders } from './five';
+import { Phantom, SHIFT } from './ghosts';
+import { leader, operator, operatorWoman } from './ghostShapes';
 import { MAT, box, freeze, glow, rod, v, type Scenery } from './scenery';
 import { grain, signTexture } from './textures';
 
@@ -246,23 +248,6 @@ function foot(high: number): THREE.BufferGeometry {
   g.setIndex([...g.index!.array].reverse());
   g.computeVertexNormals();
   return g;
-}
-
-/** A person made of light, such as one of the night shift. The right arm is apart, so that it can point. */
-export function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material, cap = true): void {
-  rod(g, m, v(-0.12, 0, 0), v(-0.1, 0.85, 0), 0.08, 0.1, 7);
-  rod(g, m, v(0.12, 0, 0), v(0.1, 0.85, 0), 0.08, 0.1, 7);
-  rod(g, m, v(0, 0.8, 0), v(0, 1.45, 0), 0.19, 0.23, 9);
-  rod(g, m, v(0, 1.45, 0), v(0, 1.55, 0), 0.22, 0.07, 9);
-  // Hands on the work in front of them.
-  rod(g, m, v(-0.24, 1.45, 0), v(-0.3, 1.12, -0.12), 0.07, 0.06, 6);
-  rod(g, m, v(-0.3, 1.12, -0.12), v(-0.2, 1.1, -0.46), 0.06, 0.045, 6);
-  rod(arm, m, v(0, 0, 0), v(0, 0, -0.34), 0.07, 0.06, 6);
-  rod(arm, m, v(0, 0, -0.34), v(0, 0, -0.72), 0.06, 0.04, 6);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), m);
-  head.position.y = 1.68;
-  g.add(head);
-  if (cap) rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
 }
 
 export interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }
@@ -512,29 +497,6 @@ function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
       break;
     }
   }
-}
-
-/** The people of the night shift, seen only while the night is there. */
-export function ghostly(): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { power: { value: 0 }, time: { value: 0 } },
-    vertexShader: `varying vec3 n; varying vec3 e; varying vec3 w; void main() { w = (modelMatrix * vec4(position, 1.0)).xyz;
-      vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
-    fragmentShader: `varying vec3 n; varying vec3 e; varying vec3 w; uniform float power; uniform float time;
-      void main() { float rim = 0.2 + 0.8 * pow(1.0 - abs(dot(n, e)), 1.6); float wave = 0.82 + 0.18 * sin(w.y * 22.0 - time * 3.0);
-      gl_FragColor = vec4(vec3(1.0, 0.93, 0.76) * rim * wave * power * 0.75, 1.0); }`,
-  });
-}
-
-/** One figure of light that somebody else moves. */
-export function figure(): { root: THREE.Group; power(k: number, time: number): void } {
-  const body = new THREE.Group(), arm = new THREE.Group(), material = ghostly(), root = new THREE.Group();
-  person(body, arm, material);
-  arm.position.set(0.24, 1.45, 0);
-  arm.rotation.x = -0.85;
-  body.add(arm);
-  root.add(freeze(body));
-  return { root, power(k, time) { material.uniforms.power.value = k; material.uniforms.time.value = time % 1000; } };
 }
 
 /** Builds everything indoors that does not change when the chapter starts over. */
@@ -840,19 +802,15 @@ export function buildInsideScenery(level: Level, scene: THREE.Scene, floor: (x: 
 
 /** The figures of the night shift. They turn to the player, and point the way while they speak of it. */
 export class Shift {
-  private readonly all: { root: THREE.Group; arm: THREE.Group; material: ReturnType<typeof ghostly>; to: Spot | null; until: number }[];
+  private readonly all: { ghost: Phantom; to: Spot | null; until: number; lift: number; aim: number; look: number }[];
 
-  constructor(private readonly ghosts: Ghost[], scene: THREE.Scene, private readonly floor: (x: number, z: number) => number) {
-    this.all = ghosts.map(({ at: [x, z], turn }) => {
-      const root = new THREE.Group(), body = new THREE.Group(), arm = new THREE.Group(), limb = new THREE.Group(), material = ghostly();
-      person(body, limb, material);
-      arm.add(freeze(limb));
-      arm.position.set(0.24, 1.45, 0);
-      root.add(freeze(body), arm);
-      root.position.set(x, floor(x, z), z);
-      root.rotation.y = turn;
-      scene.add(root);
-      return { root, arm, material, to: null, until: 0 };
+  constructor(private readonly ghosts: Ghost[], scene: THREE.Scene, floor: (x: number, z: number) => number) {
+    this.all = ghosts.map(({ at: [x, z], turn }, i) => {
+      const ghost = new Phantom(i % 3 === 1 ? operatorWoman : operator, SHIFT, i * 2.1);
+      ghost.root.position.set(x, floor(x, z), z);
+      ghost.root.rotation.y = turn;
+      scene.add(ghost.root);
+      return { ghost, to: null, until: 0, lift: -0.85, aim: 0, look: 0 };
     });
   }
 
@@ -860,21 +818,23 @@ export class Shift {
   point(index: number, to: Spot, until: number): void { Object.assign(this.all[index], { to, until }); }
 
   update(time: number, dt: number, player: { x: number; z: number }, dark: number, away: (p: { x: number; z: number }) => boolean): void {
-    const ease = Math.min(1, dt * 4), near = (from: number, to: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * ease;
+    const ease = Math.min(1, dt * 4), round = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (a: number, from: number, to: number) => Math.max(from, Math.min(to, a));
     this.all.forEach((g, i) => {
-      const { root, arm, material } = g, { at: [x, z], turn } = this.ghosts[i], d = Math.hypot(player.x - x, player.z - z);
-      root.visible = d < 90 && !away({ x, z });
-      if (!root.visible) return;
-      const pointing = g.to && time < g.until, bearing = (px: number, pz: number) => Math.atan2(-(px - x), -(pz - z));
-      root.rotation.y = near(root.rotation.y, d < 7 ? bearing(player.x, player.z) : turn);
-      root.position.y = this.floor(x, z) + 0.03 * Math.sin(time * 1.6 + i);
+      const { ghost } = g, { root } = ghost, { at: [x, z], turn } = this.ghosts[i], d = Math.hypot(player.x - x, player.z - z);
+      if (d > 90 || away({ x, z })) { ghost.power(0, time); return; }
+      const pointing = g.to && time < g.until, bearing = (px: number, pz: number) => Math.atan2(-(px - x), -(pz - z)), toPlayer = bearing(player.x, player.z);
+      let face = d < 7 ? toPlayer : turn;
+      // An arm reaches only so far around, and the body turns by the rest.
+      if (pointing) { const side = round(bearing(...g.to!) - face); face += side - clamp(side, -1.3, 0.5); }
+      root.rotation.y += round(face - root.rotation.y) * ease;
       // Bent over the work, or stretched out towards the way.
-      arm.rotation.order = 'YXZ';
-      arm.rotation.x = near(arm.rotation.x, pointing ? 0.05 : -0.85);
-      arm.rotation.y = near(arm.rotation.y, pointing ? bearing(g.to![0], g.to![1]) - root.rotation.y : 0);
+      g.lift += ((pointing ? 0.05 : -0.85) - g.lift) * ease;
+      g.aim += ((pointing ? clamp(round(bearing(...g.to!) - root.rotation.y), -1.5, 0.7) : 0) - g.aim) * ease;
+      g.look += ((d < 9 ? clamp(round(toPlayer - root.rotation.y), -1, 1) : 0) - g.look) * ease;
+      ghost.arm(g.lift, g.aim);
+      ghost.look(g.look, d < 9 ? 0 : -0.25);
       // By day they are fainter, but they never leave.
-      material.uniforms.power.value = 0.5 + dark * 0.5 + (time < g.until ? 0.25 : 0);
-      material.uniforms.time.value = time % 1000;
+      ghost.power(0.5 + dark * 0.5 + (time < g.until ? 0.25 : 0), time, player);
     });
   }
 }
@@ -884,8 +844,7 @@ type Path = [x: number, z: number, y?: number][];
 
 /** One of the night shift walks ahead of the player. Small lights run along the way too, for a player who asked or got lost. */
 export class Guide {
-  private readonly walker = new THREE.Group();
-  private readonly body = ghostly();
+  private readonly ghost = new Phantom(leader, SHIFT);
   private shown = 0;
   private readonly beads: THREE.InstancedMesh;
   private readonly material = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -895,13 +854,9 @@ export class Guide {
   constructor(scene: THREE.Scene, private readonly floor: (x: number, z: number, y?: number) => number) {
     this.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), this.material, 24);
     this.beads.frustumCulled = false;
-    const figure = new THREE.Group(), arm = new THREE.Group();
-    person(figure, arm, this.body);
-    arm.position.set(0.24, 1.45, 0);
     // The arm stays stretched out ahead.
-    figure.add(arm);
-    this.walker.add(freeze(figure));
-    scene.add(this.walker);
+    this.ghost.arm(0);
+    scene.add(this.ghost.root);
     scene.add(this.beads);
   }
 
@@ -925,7 +880,7 @@ export class Guide {
   }
 
   private walk(time: number, dt: number, leads: boolean): void {
-    const { walker, path, body } = this, end = path[path.length - 1], to = along(path, 7) ?? end;
+    const { path, ghost } = this, walker = ghost.root, end = path[path.length - 1], to = along(path, 7) ?? end;
     if (to) {
       const { position: p, rotation: r } = walker, dx = to[0] - p.x, dz = to[1] - p.z, d = Math.hypot(dx, dz);
       // Too far to walk there unseen: it goes out, and lights up again ahead.
@@ -937,11 +892,9 @@ export class Guide {
         r.y += Math.atan2(Math.sin(face - r.y), Math.cos(face - r.y)) * Math.min(1, dt * 5);
         this.shown = Math.max(0, Math.min(1, this.shown + (leads ? dt : -dt) * 1.6));
       }
-      p.y = this.floor(p.x, p.z) + 0.05 + Math.abs(Math.sin(time * 6)) * Math.min(1, d) * 0.06;
+      p.y = this.floor(p.x, p.z) ;
     }
-    walker.visible = this.shown > 0.02;
-    body.uniforms.power.value = this.shown * 0.9;
-    body.uniforms.time.value = time % 1000;
+    ghost.power(this.shown > 0.02 ? this.shown * 1.1 : 0, time);
   }
 }
 

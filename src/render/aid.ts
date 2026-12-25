@@ -5,7 +5,7 @@ import { aidOf } from '../sim/talk';
 import type { World } from '../sim/world';
 import { halo } from './actors';
 import { label } from './friendActors';
-import { spirit, type Spirit } from './spirits';
+import { Spirit } from './spirits';
 
 const smooth = (t: number, a: number, b: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 /** Seconds after which the body is gone and only the light is left. */
@@ -21,7 +21,7 @@ export class AidView {
   private away: number | null = null;
 
   constructor(kind: Friend) {
-    this.soul = spirit(kind);
+    this.soul = new Spirit(kind);
     this.soul.power(0, 0);
     if (kind === 'oksana') { const paper = label(5); paper.scale.setScalar(2.2); paper.position.y = 0.72; this.item.add(paper); }
     if (kind === 'taras') { const brick = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.36), new THREE.MeshStandardMaterial({ color: 0x8a3a24, roughness: 0.95 })); brick.scale.setScalar(1.25); brick.position.y = 0.26; brick.rotation.set(0.25, 0, 0.3); brick.castShadow = true; this.item.add(brick); }
@@ -64,7 +64,7 @@ export class AidView {
     const ahead = tree ? 0.9 * smooth(t, 0.5, 2) : 0, out = this.away + Math.PI, off = Math.atan2(Math.sin(out - face), Math.cos(out - face));
     // They look at Sapper once more, lift a hand, and go.
     this.soul.root.rotation.y = face + off * turn;
-    this.soul.root.position.set(m.x - Math.sin(face) * ahead + Math.sin(this.away) * gone * 0.9, m.y + gone * 0.32 + Math.sin(time * 1.4) * 0.015, m.z - Math.cos(face) * ahead + Math.cos(this.away) * gone * 0.9);
+    this.soul.root.position.set(m.x - Math.sin(face) * ahead + Math.sin(this.away) * gone * 0.9, m.y + gone * 0.32, m.z - Math.cos(face) * ahead + Math.cos(this.away) * gone * 0.9);
     this.soul.reach(smooth(t, 1.9, 2.6) * (1 - smooth(t, 3.2, 3.8)));
     this.soul.power(1.25 * smooth(t, 0.5, TURNS) * (1 - smooth(t, 5.4, 8.6)), time);
   }
