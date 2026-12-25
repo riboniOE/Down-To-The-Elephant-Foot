@@ -218,8 +218,8 @@ export class WayView {
         root.rotation.y = 0.5;
         root.add(a, b, coil);
         return { root, tick: (w, _dt, time) => {
-          const p = w.pickups.find((q) => q.kind === 'shield');
-          coil.visible = !!p && !p.taken && Math.sin(time * 31) > -0.92;
+          const p = w.stashes.find((s) => s.kind === 'armour');
+          coil.visible = !!p && p.loot?.length !== 0 && Math.sin(time * 31) > -0.92;
           coil.children.forEach((o, i) => { o.rotation.x = Math.sin(time * 0.8 + i) * 0.09; o.rotation.z = Math.cos(time * 0.7 + i * 2) * 0.09; });
         } };
       });

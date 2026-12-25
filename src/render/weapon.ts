@@ -3,7 +3,7 @@ import { tread } from '../sim/gait';
 import type { World } from '../sim/world';
 import { ARMS, type WeaponId } from '../sim/weapons';
 import { armourPaints, finger, forearm, type Arm, type Paints } from './armour';
-import { groza, kuvalda, samovar, skatert, type Gun } from './arsenal';
+import { eagle, groza, kuvalda, samovar, skatert, type Gun } from './arsenal';
 import { Bench, V, worn } from './bench';
 import { glow } from './scenery';
 import { Sculpt, skinOf } from './sculpt';
@@ -157,7 +157,7 @@ export class WeaponView {
     for (const [y, z] of [[-0.085, -0.385], [-0.125, -0.335]]) leftArmour.tube(paints.brass, [-0.138, y, z], [-0.155, y + 0.009, z - 0.004], 0.008, 6);
     this.holding.add(leftArmour.done());
     this.gun.add(armour.done(), this.holding);
-    this.others = { kuvalda: kuvalda(), groza: groza(), samovar: samovar(), skatert: skatert() };
+    this.others = { eagle: eagle(), kuvalda: kuvalda(), groza: groza(), samovar: samovar(), skatert: skatert() };
     for (const other of Object.values(this.others)) { other.root.visible = false; this.gun.add(other.root); }
     this.flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 2), glow(0xbfe4ff, 3));
     this.flash.position.set(0, 0.03, -1.22);
@@ -214,11 +214,14 @@ export class WeaponView {
   private pose(): void {
     const t = 1 - this.throwing, { smoothstep, lerp } = THREE.MathUtils;
     this.hand.visible = this.throwing > 0;
-    this.holding.visible = !this.hand.visible;
+    const free = this.shown === 'eagle';
+    this.holding.visible = !this.hand.visible && !free;
     if (!this.hand.visible) return;
     this.gun.updateMatrix();
     const away = smoothstep(t, 0, 0.3) * (1 - smoothstep(t, 0.5, 1)), flick = smoothstep(t, 0.12, 0.5);
     const from = GRIP.at.clone().applyMatrix4(this.gun.matrix), turn = this.gun.quaternion.clone().multiply(GRIP.turn);
+    // With the pistol the left arm hangs at the side, and comes up from there.
+    if (free) from.y -= 0.35;
     this.hand.position.copy(from).lerp(new THREE.Vector3(-0.2, lerp(-0.1, -0.17, flick), lerp(-0.95, -1.12, flick)), away);
     this.hand.quaternion.copy(turn).slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(lerp(1, 0.42, flick), -0.2, 0)), away);
   }
@@ -246,9 +249,10 @@ export class WeaponView {
     const move = Math.min(1, w.speed / 5);
     const kick = this.recoil * this.recoil;
     const reload = w.reloading > 0 ? Math.sin((1 - w.reloading / ARMS[w.weapon].reload) * Math.PI) : 0;
+    const [aside, up] = other?.held ?? [0, 0];
     this.gun.position.set(
-      0.3 + Math.sin(w.gait * Math.PI) * 0.03 * move,
-      -0.215 + Math.abs(Math.sin(w.gait * Math.PI)) * 0.012 * move - jerk - reload * 0.16 - this.lowered * 0.62 + (w.sprinting ? -0.07 : 0),
+      0.3 + aside + Math.sin(w.gait * Math.PI) * 0.03 * move,
+      -0.215 + up + Math.abs(Math.sin(w.gait * Math.PI)) * 0.012 * move - jerk - reload * 0.16 - this.lowered * 0.62 + (w.sprinting ? -0.07 : 0),
       -0.82 + kick * 0.13 * heavy,
     );
     this.gun.rotation.set(-jerk * 0.7 + kick * 0.13 * heavy + reload * 0.5 - this.lowered * 0.7 - (w.sprinting ? 0.18 : 0), 0.09 + (w.sprinting ? 0.35 : 0), -reload * 0.45);

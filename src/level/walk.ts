@@ -47,7 +47,7 @@ export const WALK: LevelSource = {
   friend: { kind: 'taras', at: [508, 212], yaw: Math.PI, reach: 24 },
   ambush: [],
   khorts: [[146, -230], [150, -236], [142, -238], [20, -550], [14, -546]],
-  carries: ['kuvalda', 'groza'],
+  carries: ['gvozd', 'kuvalda', 'groza'],
   beasts: { nav: [[150, -350], [144, -356], [152, -360]], anchutka: [[60, -549], [66, -546], [72, -551]] },
   arms: { scrap: [[380, 14]], charge: [[134, -480]] },
   medkits: [[490, 300], [20, -100], [134, -380]],

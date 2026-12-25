@@ -47,11 +47,15 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Right click, or Q | Throw a bolt |
 | Shift | Sprint (uses power) |
 | Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
-| 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
-| R / E | Reload / take, read, open |
+| 1 to 6, or F, or the wheel | Choose a weapon, once you have found it |
+| R / E | Reload / open, search, read, take |
 | L | Lamp on or off, in every chapter |
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
+
+Nothing lies about in the open. Medkits, ammunition and power cells are in crates, chests, cupboards, lockers, toolboxes, drawers, fridges, wardrobes and suitcases, in every vehicle, and on bodies, those of
+creatures too. E opens or searches, E once more takes all of it, and the number keys take single things. What you have no use for stays inside.
+What is in there is decided by chance, but the weapons that the story needs always wait in their cases, and the coil rifle in the first car on the road.
 
 There are four kinds of anomalies. A funnel of turning dirt crushes whatever steps in. Floating scrap with sparks between it empties
 the battery. Ground with glowing cracks sends up a jet of fire. Dust and stones that fall upwards throw you into the air.
@@ -59,7 +63,7 @@ A bolt sets each of them off, and then it rests for a few seconds. The suit warn
 It cannot tell which kind it is until you have been caught by one, or have set one off with a bolt. After that it calls that kind by its name for the rest of the game.
 
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
-Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
+Sprinting and hits use it up. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
 With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
 The jump from the helicopter leaves it in the red, and on the road into town the suit explains all this.
 
@@ -125,6 +129,11 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | To change | Edit |
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
+| How likely each item is in each kind of box or body | `LOOT` in `src/sim/loot.ts`. The [loot chart](https://claude.ai/artifact/3ZDN5KmbprGZaVzsutCa7x) shows the same table |
+| How much one box of ammunition holds | `box` and `found` in `src/sim/weapons.ts` |
+| Which kind of box stands where | `holderOf` in `src/sim/loot.ts`. The lists of items in each chapter say where there is something to open |
+| What boxes, cabinets and fallen people look like | `src/render/stash.ts`. The cars are in `src/render/car.ts` |
+| Which furniture stands along the walls of which building, and where vehicles open | `src/sim/fittings.ts` |
 | Where anomalies lie | `anomalies` (crushing) and `traps` (`shock`, `flame`, `spring`) in the file of each chapter. Springboards need open sky or a high ceiling |
 | What anomalies do: reach, damage, rest, how early the suit warns | `src/sim/anomalies.ts` |
 | What anomalies look like, and how they bend the picture | `src/render/anomalies.ts`, `lens` in `src/render/post.ts` |
@@ -203,7 +212,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Vera's secret, told at the red button of Control Room 4, and which lines nothing may interrupt | `INSIDE_BEATS` in `src/story.ts`, and `tells` on a beat |
 | Her last question on the dome, and the knock that answers it | `src/sim/domeWork.ts` |
 | The same for the bird, the spitter, the giant and the imp | `src/render/beastActors.ts` (movement), `src/render/beastShapes.ts` (shape) |
-| What the weapons look like | `src/render/weapon.ts` (rifle and gauntlets), `src/render/arsenal.ts` (the others) |
+| What the weapons look like | `src/render/weapon.ts` (coil rifle and gauntlets), `src/render/arsenal.ts` (the others) |
 | The clay all creatures are made of | `src/render/sculpt.ts` |
 | Sounds | `src/audio.ts` |
 | Voices: who sounds like what, pronunciation, radio and other effects | `tools/voices.py`, which also says how to record, and `tools/actors.py` for the pilot, the hero and the six friends. `src/voices.ts` plays them |

@@ -199,6 +199,7 @@ const TASKS: TaskPlan = {
 
 export const JUPITER: LevelSource = {
   name: 'Jupiter Factory',
+  lockers: true,
   start: { at: [-11, 5], yaw: BACK - 0.5 },
   reactor: [2930, 1890],
   haze: 0x090b08,
@@ -219,7 +220,7 @@ export const JUPITER: LevelSource = {
   /** Pavel, with his face to the wall, where the corridor ends at the washroom. */
   friend: { kind: 'pavel', at: L(-16.5, 73.2), yaw: 0, after: (w) => during(w, 'lab') },
   beasts: { kikimora: [[-25, 62], [20, 81]], anchutka: [L(37, 65), L(35, 71)] },
-  carries: ['kuvalda', 'groza'],
+  carries: ['gvozd', 'kuvalda', 'groza'],
   arms: { scrap: [[-6, 14], [-36, 101], [38, 84], L(38, 78)], charge: [[-42, 62.6], [23, 73.4], L(10, 84)], jars: [[-100, 86], L(38, 63.6)] },
   medkits: [[-20, 18], [-43, 55.4], [-52, 102], [-18, 90.6], [24.6, 89], L(38, 85), L(-26, 67.4)],
   ammo: [[-27, 9], [-68, 50], [-32, 76], [-74, 102], [-100, 94], [-14.6, 56], [39, 87], L(10, 70), L(-10, 74.6)],

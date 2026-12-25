@@ -24,7 +24,8 @@ export const POWER_NOTES = {
   again: 'Power is low. Stand still for a while.',
   gone: 'Power is gone. You can walk, but not run, and I cannot protect you. Stand still, and it comes back.',
 };
-export const WEAPON_NOTES: Record<Exclude<WeaponId, 'gvozd'>, string> = {
+export const WEAPON_NOTES: Record<Exclude<WeaponId, 'eagle'>, string> = {
+  gvozd: 'Gvozd, a coil rifle. Magnets drive a nail as far as you can see, and this country is full of nails. Keep the pistol for bad days.',
   kuvalda: 'Kuvalda, a scatter gun made of water pipe. Terrible within ten steps, a waste of scrap beyond that.',
   groza: 'Groza, an arc thrower. Hold the trigger. The lightning finds its own way and jumps to whatever stands near.',
   skatert: 'Unknown object. Nobody made this for a hand. It folds away whatever stands in one line, and after a while it is whole again. Name: Skatert, after the cloth that lays its own table.',

@@ -15,6 +15,8 @@ export interface Gun {
   /** Colour of its flash, and how hard it kicks compared with the rifle. */
   light: number;
   kick: number;
+  /** How much farther right and higher than the rifle it is held. */
+  held?: [number, number];
   update(w: World, dt: number, kick: number, reload: number): void;
 }
 
@@ -49,6 +51,75 @@ function flash(color: number, size: number): THREE.Mesh<THREE.BufferGeometry, TH
   m.add(new THREE.Mesh(new THREE.SphereGeometry(size * 0.26, 20, 14).scale(1, 1, 1.9), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0c8).multiplyScalar(1.8), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
   m.visible = false;
   return m;
+}
+
+/**
+ * The Desert Eagle, the hero's own. It is the only thing here that came out of a factory and was looked after: bright nickel, a barrel with
+ * flat sides, and a slide that runs back with every shot. It is held in one hand.
+ */
+export function eagle(): Gun {
+  const root = new THREE.Group(), m = paints(), b = new Bench(), slide = new Bench(), clip = new Bench();
+  const nickel = new THREE.MeshStandardMaterial({ color: 0x74767a, metalness: 0.95, roughness: 0.36 }), black = worn(0x101112, { rough: 0.45, rust: 0 });
+  /** A bar with slanted shoulders, from `z0` forward to `z1`: half as wide below, half as wide on top, and how high. */
+  const bar = (at: Bench, metal: THREE.Material, z0: number, z1: number, low: number, top: number, y0: number, y1: number) => {
+    const edge = y0 + (y1 - y0) * 0.52, shape = new THREE.Shape([[-low, y0], [low, y0], [low, edge], [top, y1], [-top, y1], [-low, edge]].map(([x, y]) => new THREE.Vector2(x, y)));
+    at.add(metal, new THREE.ExtrudeGeometry(shape, { depth: z0 - z1 - 0.008, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: 2 }), [0, 0, z1 + 0.004]);
+  };
+  // Frame, with the dust cover under the barrel, and the grip.
+  b.plate(nickel, [[-0.25, -0.022], [-0.262, -0.036], [-0.24, -0.05], [-0.06, -0.06], [-0.03, -0.082], [0.14, -0.084], [0.235, -0.075], [0.275, -0.045], [0.27, -0.022]], 0.066, 0, 0.006);
+  handle(b, m);
+  b.plate(nickel, [[0.118, -0.06], [0.136, -0.06], [0.206, -0.258], [0.19, -0.258]], 0.05, 0, 0.004);
+  // The barrel stays where it is. A rail runs along the top, with a groove for every sight there ever was.
+  bar(b, nickel, 0.03, -0.315, 0.034, 0.017, -0.018, 0.074);
+  b.block(nickel, [0.024, 0.012, 0.3], [0, 0.078, -0.145], undefined, 0.003);
+  for (let i = 0; i < 9; i++) b.block(black, [0.026, 0.006, 0.009], [0, 0.0835, -0.03 - i * 0.026], undefined, 0.001);
+  b.lathe(black, [0, 0.03, -0.31], [0, 0.03, -0.322], [[0, 0], [0, 0.021], [1, 0.021], [1, 0.015], [0.2, 0.014], [0.2, 0]], 28);
+  b.tube(black, [0, -0.004, -0.31], [0, -0.004, -0.32], 0.008, 14);
+  b.plate(black, [[-0.262, 0.08], [-0.27, 0.106], [-0.284, 0.106], [-0.302, 0.08]], 0.01, 0, 0.002);
+  for (const k of [-1, 1]) {
+    for (const [y, z] of [[-0.05, 0.02], [-0.052, 0.2]]) b.tube(black, [k * 0.032, y, z], [k * 0.0355, y, z], 0.007, 14);
+    b.plate(black, [[0.02, -0.03], [0.09, -0.032], [0.1, -0.042], [0.02, -0.04]], 0.006, k * 0.036, 0.002);
+  }
+  root.add(b.done());
+
+  // The slide: the breech at the back, and two arms along the barrel.
+  bar(slide, nickel, 0.268, 0.036, 0.0365, 0.019, -0.02, 0.079);
+  for (const k of [-1, 1]) {
+    slide.block(nickel, [0.006, 0.026, 0.23], [k * 0.0375, -0.004, -0.075], undefined, 0.002);
+    for (let i = 0; i < 8; i++) slide.block(black, [0.004, 0.044, 0.0045], [k * 0.0385, 0.003, 0.165 + i * 0.0115], [0.22, 0, 0], 0.001);
+    slide.plate(black, [[0.225, 0.03], [0.25, 0.034], [0.262, 0.026], [0.245, 0.018], [0.225, 0.022]], 0.008, k * 0.03, 0.002);
+  }
+  slide.block(black, [0.03, 0.012, 0.075], [0.018, 0.064, 0.07], [0, 0, -0.55], 0.003);
+  slide.plate(black, [[0.2, 0.078], [0.205, 0.1], [0.24, 0.1], [0.255, 0.078]], 0.046, 0, 0.002);
+  slide.block(nickel, [0.013, 0.013, 0.05], [0, 0.099, 0.225], undefined, 0.001);
+  const back = slide.done();
+  root.add(back);
+
+  const hammer = new Bench();
+  hammer.plate(black, [[0.262, -0.012], [0.272, 0.032], [0.3, 0.046], [0.306, 0.034], [0.288, 0.016], [0.282, -0.014]], 0.02, 0, 0.003);
+  root.add(hammer.done());
+  // The magazine, of which mostly the floor can be seen, until it falls out.
+  clip.plate(nickel, [[0.15, -0.09], [0.205, -0.09], [0.262, -0.25], [0.212, -0.25]], 0.04, 0, 0.004);
+  clip.plate(black, [[0.198, -0.252], [0.268, -0.262], [0.274, -0.282], [0.196, -0.272]], 0.064, 0, 0.005);
+  for (let i = 0; i < 5; i++) clip.tube(m.brass, [-0.0205, -0.12 - i * 0.026, 0.184 + i * 0.0095], [-0.0225, -0.12 - i * 0.026, 0.184 + i * 0.0095], 0.007, 10);
+  const magazine = clip.done();
+  root.add(magazine);
+
+  const star = flash(0xffa850, 0.26);
+  star.position.set(0, 0.03, -0.4);
+  root.add(star);
+  return {
+    root, muzzle: [0, 0.03, -0.36], light: 0xffb060, kick: 2, held: [-0.1, 0.055],
+    update(w, _dt, kick, reload) {
+      // It stays open when the last round is gone, and closes on a new magazine.
+      const { magazine: left } = w.arms.eagle, open = !left && (w.reloading <= 0 || w.reloading > 0.3);
+      back.position.z = Math.max(open ? 0.085 : 0, kick > 0.35 ? 0.1 * Math.min(1, (kick - 0.35) * 2.2) : 0);
+      const out = w.reloading > 0 ? Math.min(1, reload * 1.7) : 0;
+      magazine.position.set(0, -out * 0.6, out * 0.22);
+      if (kick > 0.95) star.rotation.z = w.time * 37;
+      star.visible = kick > 0.66;
+    },
+  };
 }
 
 /** The Kuvalda, a sledgehammer: a drum of four fat shells behind a piece of water main. */

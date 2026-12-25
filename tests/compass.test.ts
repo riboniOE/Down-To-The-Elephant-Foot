@@ -9,7 +9,7 @@ const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math
 
 function makeWorld(x: number, z: number): World {
   const w = new World(city, () => 0.5);
-  w.pickups.length = w.anomalies.length = w.monsters.length = 0;
+  w.stashes.length = w.anomalies.length = w.monsters.length = 0;
   [w.x, w.z] = [x, z];
   w.y = w.terrain.floorAt(x, z);
   return w;

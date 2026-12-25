@@ -32,7 +32,7 @@ describe('the inside of the plant', () => {
     // Each floor is reached from where the ladder or the hole ends.
     const ways = [at(source.start.at), ...PLAN.links.map((l) => at(l.to))].map((p) => w.terrain.distancesTo(p.x, p.z));
     const spots = [...INSIDE.hagAmbush!, ...INSIDE.way!, ...PLAN.links.map((l) => l.to), PLAN.finale!.give, PLAN.deeper[1]].map(at);
-    for (const p of [...w.pickups, ...w.notes, ...w.ghosts, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
+    for (const p of [...w.stashes, ...w.notes, ...w.ghosts, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
       const name = `${(p as { kind?: string }).kind ?? ''} ${p.x}, ${p.z}`;
       if (!level.inside!.roomAt(p.x, p.z)) bad.push(`${name} is in no room`);
       if (w.terrain.isBlocked(p.x, p.z) || level.posts.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.2)) bad.push(`${name} is in a wall`);
@@ -238,7 +238,7 @@ describe('every room', () => {
 describe('the fifth chapter', () => {
   const play = (ending: 'give' | 'keep') => {
     const w = makeWorld();
-    w.monsters.length = w.pickups.length = w.anomalies.length = 0;
+    w.monsters.length = w.stashes.length = w.anomalies.length = 0;
     const spoken = new Set<string>(), happened = new Set<string>();
     const tick = (c: Partial<Controls>) => {
       w.monsters.length = 0;

@@ -112,7 +112,7 @@ export const PIPE: LevelSource = {
   monsters: [near(1300), near(3080), near(5450), near(6600), near(8000), near(8060)],
   ambush: [],
   khorts: [near(2700, 1), near(2706, 3), near(2712, 2), near(5900, 1), near(5906, 3)],
-  carries: ['kuvalda', 'groza'],
+  carries: ['gvozd', 'kuvalda', 'groza'],
   beasts: { kikimora: [near(3900), near(7500)], anchutka: [near(4300, 1), near(4306, 3), near(4312, 2), near(8700, 1), near(8706, 3), near(8712, 2)] },
   arms: { scrap: [[8, 966 + 1], [2, 4846], [8, 6786]], charge: [[2, 2906], [2, 6786]], samovar: [near(7050 - 2.6, 1)], jars: [near(7050 + 2.6, 1)] },
   medkits: [near(2352.6, 0.9), [2, 3876 - 2], near(6100), near(7053, 2), [2, LONG + 3]],

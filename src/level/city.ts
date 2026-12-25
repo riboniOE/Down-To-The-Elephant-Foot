@@ -10,7 +10,7 @@ import type { FriendPlan } from '../sim/friends';
 import type { Device, Lift } from '../sim/devices';
 import type { WeaponId } from '../sim/weapons';
 import type { Find, Track } from '../sim/trolley';
-import type { Refill } from '../sim/world';
+import type { Refill } from '../sim/loot';
 import { footprint, floorOn, placeHouse, solidsOf, within, type House, type HousePlan } from './houses';
 import { weather } from './roofs';
 import { buildInside, type Inside, type InsidePlan } from './rooms';
@@ -25,7 +25,7 @@ export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
   | Tree | StreetThing | YardThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'horn' | Beast | ArmKind;
 /** Weapons that lie about, and what they shoot. */
-export type ArmKind = Exclude<WeaponId, 'gvozd'> | Refill;
+export type ArmKind = Exclude<WeaponId, 'eagle' | 'gvozd'> | Refill;
 /** What grows in the city after forty years without people. */
 export type Tree = 'bare' | 'birch' | 'poplar' | 'pine' | 'bush' | 'dead' | 'snag';
 /** `engine` is a fire engine, `wagon` a goods wagon that stands within reach. */
@@ -38,7 +38,7 @@ export type StreetThing = 'phone' | 'bench' | 'bin' | 'letterbox' | 'signal' | '
 export type YardThing = 'swing' | 'slide' | 'rocket' | 'sandpit' | 'roundabout' | 'washing' | 'carpetbar' | 'slogan' | 'boat' | 'pram' | 'kiosk' | 'garage' | 'goal' | 'mast' | 'kvass' | 'junk' | 'luggage' | 'bike';
 /** Anomalies that do something else than crush. */
 export type Trap = Exclude<AnomalyKind, 'crush'>;
-export interface Entity { kind: EntityKind; x: number; z: number; turn: number; size: number; /** Height of the floor it is on, in a building. */ y?: number; /** What kind of anomaly, if not a crushing one. */ trap?: Trap }
+export interface Entity { kind: EntityKind; x: number; z: number; turn: number; size: number; /** Height of the floor it is on, in a building. */ y?: number; /** What kind of anomaly, if not a crushing one. */ trap?: Trap; /** For things to find: it is certain that they are there. */ sure?: boolean; /** The weapon in the boot of this car. */ gives?: 'gvozd' }
 export interface Sign {
   lines: string[]; at: Spot; y: number; width: number; height: number; turn: number;
   board?: boolean; dark?: boolean;
@@ -247,10 +247,16 @@ export interface LevelSource {
   /** Birds, spitters, imps and the armoured giant; see sim/beasts.ts. The second list joins the ambush. */
   beasts?: Partial<Record<Beast, Spot[]>>;
   beastAmbush?: Partial<Record<Beast, Spot[]>>;
+  /** Offices and workshops, where people had lockers. */
+  lockers?: boolean;
+  /** So many of the first power cells are certainly where the list says. */
+  sure?: number;
   /** Weapons and ammunition to find, besides nails. */
   arms?: Partial<Record<ArmKind, Spot[]>>;
   /** Weapons the player brings along from earlier chapters. */
   carries?: WeaponId[];
+  /** What is certainly in the boot of the first car in the list. */
+  firstCar?: Entity['gives'];
   bank?: Bank;
   bridge?: Bridge;
   ridges?: Spot[][];
@@ -703,15 +709,16 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   put('medkit', source.medkits);
   put('ammo', source.ammo);
   put('iodine', source.iodine);
-  put('power', source.power);
+  source.power.forEach(([x, z], i) => level.entities.push({ kind: 'power', x, z, turn: rnd() * 6.28, size: 1, sure: i < (source.sure ?? 0) }));
   for (const { at: [x, z], up } of source.notes) level.entities.push({ kind: 'note', x, z, turn: rnd() * 6.28, size: 1, ...up !== undefined && { y: level.ground.at(...source.lifts![0].at) + up } });
   put('barrel', source.barrels);
   for (const at of source.cars) park(level, 'car', at, rnd() * 6.28);
+  if (source.firstCar) level.entities.find((e) => e.kind === 'car')!.gives = source.firstCar;
   put('flagpole', source.flagpoles ?? []);
   put('leshy', source.leshies ?? []);
   put('hag', source.hags ?? []);
   put('khort', source.khorts ?? []);
-  for (const kind of ['medkit', 'iodine'] as const) put(kind, source.escape?.[kind === 'medkit' ? 'medkits' : 'iodine'] ?? []);
+  for (const kind of ['medkit', 'iodine'] as const) for (const [x, z] of source.escape?.[kind === 'medkit' ? 'medkits' : 'iodine'] ?? []) level.entities.push({ kind, x, z, turn: rnd() * 6.28, size: 1, sure: true });
   if (source.escape) { const [x, z] = source.escape.box.at; posts.push({ x, z, r: 0.45 }); }
   if (source.stele) { const { at: [x, z], turn } = source.stele; level.prisms.push({ ...block(strip([x - Math.cos(turn) * 4.6, z + Math.sin(turn) * 4.6], [x + Math.cos(turn) * 4.6, z - Math.sin(turn) * 4.6], 2.2), -0.5, 1.9, 'concrete', [1, 1, 1], level.ground.at(x, z)), unseen: true }); }
   for (const [kind, at] of extras(source)) add(level, kind, at, 1, 0);
@@ -787,7 +794,7 @@ export const CAR = { scale: 1.25, bonnet: 1.1, cabin: [-0.8, 1.45, 2.35], cabinW
 export const isEstate = (x: number, z: number): boolean => Math.abs(Math.round(x * 7 + z * 13)) % 10 < 3;
 
 /** Length, width and height of what stands on the road, in metres. All but the car have the sizes of the real ones. */
-const SIZE: Record<Vehicle | 'car', { long: number; wide: number; high: number }> = { car: { long: 5.12, wide: 2.02, high: 1.73 }, bus: { long: 9.2, wide: 2.5, high: 2.95 }, truck: { long: 7, wide: 2.5, high: 2.6 },
+export const SIZE: Record<Vehicle | 'car', { long: number; wide: number; high: number }> = { car: { long: 5.12, wide: 2.02, high: 1.73 }, bus: { long: 9.2, wide: 2.5, high: 2.95 }, truck: { long: 7, wide: 2.5, high: 2.6 },
   engine: { long: 7.6, wide: 2.5, high: 2.95 }, wagon: { long: 13.9, wide: 3.2, high: 4.7 }, transformer: { long: 7, wide: 4, high: 4.4 },
 };
 

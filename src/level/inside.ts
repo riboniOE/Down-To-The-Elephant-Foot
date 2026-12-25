@@ -214,6 +214,7 @@ export const NO_MAP: MapData = { source: 'none', buildings: [], roads: [], pavin
 
 export const INSIDE: LevelSource = {
   name: 'The Foot',
+  lockers: true,
   start: { at: A(96, 132), yaw: 0.3 },
   reactor: [10, 0],
   haze: 0x0b0c0d,
@@ -246,7 +247,7 @@ export const INSIDE: LevelSource = {
     { at: A(6, 104), radius: 18, rate: 2.4 }, { at: A(21, 62), radius: 6, rate: 1.6 }, { at: PIT, radius: 20, rate: 1.5 },
     { at: C(10, 2), radius: 13, rate: 1.7 }, { at: C(25, 5), radius: 8, rate: 1.4 }, { at: C(41, 18), radius: 9, rate: 1 }, { at: D(18.6, 11.4), radius: 17, rate: 3.4 },
   ],
-  carries: ['kuvalda', 'groza', 'samovar'],
+  carries: ['gvozd', 'kuvalda', 'groza', 'samovar'],
   beasts: {
     nav: [A(60, 112), A(64, 116), A(56, 114.6), B(18, 22), B(22, 18)],
     kikimora: [A(76, 90), A(-16, 82), A(28, 54), A(-20, 50), C(26, 7), D(35, 25)],

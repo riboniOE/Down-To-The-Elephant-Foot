@@ -41,7 +41,7 @@ describe('road level', () => {
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(w.x, w.z);
     const spots = [...ROAD.ambush, ...ROAD.khortAmbush!, ...ROAD.leshyAmbush!].map(([x, z]) => ({ x, z }));
-    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
+    for (const p of [...w.stashes.filter((s) => !s.car && !s.fixed), ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
       expect(w.terrain.isBlocked(p.x, p.z), `${JSON.stringify(p)} is in a wall`).toBe(false);
       expect(w.terrain.nextStep(p.x, p.z, dist), `${JSON.stringify(p)} is out of reach`).not.toBeNull();
     }
@@ -164,7 +164,7 @@ describe('the third chapter', () => {
 
   it('can be finished from start to exit, and every line is spoken', () => {
     const w = makeWorld();
-    w.monsters.length = w.pickups.length = 0;
+    w.monsters.length = w.stashes.length = 0;
     const spoken = new Set<string>();
     const listen = () => { for (const b of story.beats) if (b.when(w)) spoken.add(b.id); };
     const steer = (to: Place) => {

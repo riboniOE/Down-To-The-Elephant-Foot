@@ -44,6 +44,17 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #talk button.help b { color: #9fdcf4; } #talk button.fight b { color: #ff8a6a; }
 #talk button:active { background: rgba(255, 179, 71, .4); }
 .talking #touch button { visibility: hidden; }
+#loot { display: none; }
+.playing.looting #loot { display: block; position: fixed; z-index: 2; left: calc(50% + 70px); top: 30%; width: min(330px, 34vw); padding: 10px; color: #ffe2b4; background: rgba(15, 11, 6, .84); border: 1px solid #6b4d22; border-radius: 3px; }
+#loot h3 { margin: 0 2px 8px; font-size: 14px; font-weight: 600; color: var(--amber); }
+#loot div { display: grid; gap: 5px; }
+#loot button { display: flex; gap: 12px; align-items: baseline; margin: 0; padding: 7px 11px; font-weight: 400; font-size: 15px; text-align: left; color: #ffe2b4; background: rgba(255, 179, 71, .08); border: 1px solid #4a3618; border-radius: 3px; touch-action: none; }
+#loot p { margin: 9px 2px 0; font-size: 14px; color: #fff3cf; }
+#loot button[hidden] { display: none; }
+#loot button b { color: var(--amber); } #loot button small { margin-left: auto; font-size: 12px; color: #d9b07a; }
+#loot button.useless { opacity: .5; }
+#loot button:active { background: rgba(255, 179, 71, .4); }
+.looting #touch button:not(#use) { visibility: hidden; }
 .snapping .right, .snapping #objective { visibility: hidden; }
 .snapping #touch :is(#bolt, #reload, #swap) { display: none; }
 /* What is seen through Nina's camera. */
@@ -255,6 +266,14 @@ input { accent-color: var(--amber); }
 .touch.playing.talking #talk { top: 74px; right: calc(var(--r) + 8px); width: min(360px, 44vw); gap: 5px; }
 .touch.playing.talking.talking.talking #fill, .touch.talking .right { display: none; }
 .touch.talking #alarm.safe, .touch.snapping #alarm.safe { display: none; }
+.touch.playing.looting #loot { top: 70px; left: auto; right: calc(var(--r) + 8px); width: min(320px, 42vw); }
+.touch.playing.looting.looting.looting #fill, .touch.looting .right { display: none; }
+.touch #loot div { gap: 4px; } .touch #loot button { min-height: 40px; padding: 4px 11px; font-size: 13px; align-items: center; }
+.touch.playing.looting #touch #use { right: calc(var(--r) + min(320px, 42vw) + 20px); bottom: calc(var(--b) + 14px); min-width: 96px; }
+/* What does not fit below each other goes side by side. */
+.touch.playing.looting #loot:has(button:nth-child(6):not([hidden])) { width: 56vw; }
+.touch #loot div:has(button:nth-child(6):not([hidden])) { grid-template-columns: 1fr 1fr; }
+.touch.playing.looting:has(#loot button:nth-child(6):not([hidden])) #touch #use { right: calc(var(--r) + 56vw - 96px); }
 .touch #talk button { min-height: 40px; padding: 6px 12px; font-size: 13px; line-height: 1.25; align-items: center; }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }

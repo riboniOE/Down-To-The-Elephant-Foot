@@ -1,6 +1,7 @@
 /** The rail trolley on the two long ways underground, what stops it, and what only those who walk will find. */
 import type { Beast } from './beasts';
 import type { Spot } from '../level/shapes';
+import { lay } from './loot';
 import { mark, type Use } from './devices';
 import type { Controls, World } from './world';
 
@@ -132,6 +133,6 @@ export function updateFinds(w: World): void {
       continue;
     }
     mark(w, id);
-    if (gives) { const [gx, gz] = gives[1]; w.pickups.push({ kind: gives[0], x: gx, z: gz, y: w.terrain.floorAt(gx, gz), taken: false }); }
+    if (gives) lay(w, id as 'armour' | 'picnic', gives[0], ...gives[1]);
   }
 }

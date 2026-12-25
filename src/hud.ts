@@ -2,6 +2,7 @@ import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
+import { stashAt, wanted, type Holder, type Item } from './sim/loot';
 import { aidOf, framing, offer, offered, patience, talking } from './sim/talk';
 import { AIMS, options, TALKS } from './story/talks';
 import { speaker, told } from './story/names';
@@ -15,6 +16,23 @@ import { ARMS, WEAPONS } from './sim/weapons';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const MARKS = ['N', '', 'NE', '', 'E', '', 'SE', '', 'S', '', 'SW', '', 'W', '', 'NW', ''];
 const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder', talk: 'Talk', out: 'Climb out', beacon: 'Switch on the listening post', box: 'Put the Omni-Charge to the switch box', switch: '' };
+
+/** What can be searched: its name, and what the use key does with it. */
+const HOLDERS: Record<Holder, [name: string, use: string]> = {
+  chest: ['Medicine chest', 'Open the medicine chest'], crate: ['Ammo crate', 'Open the crate'], toolbox: ['Toolbox', 'Open the toolbox'],
+  cupboard: ['Cupboard', 'Open the cupboard'], locker: ['Locker', 'Open the locker'], case: ['Weapon case', 'Open the weapon case'],
+  person: ['Bag of the dead', 'Search the body'], creature: ['Dead creature', 'Search the creature'], volot: ['Dead Volot', 'Search the Volot'],
+  drawers: ['Chest of drawers', 'Open the drawers'], fridge: ['Fridge', 'Open the fridge'], wardrobe: ['Wardrobe', 'Open the wardrobe'], suitcase: ['Suitcase', 'Open the suitcase'],
+  car: ['Car', 'Search the car'], bus: ['Bus', 'Search the bus'], truck: ['Truck', 'Search the truck'], engine: ['Fire engine', 'Search the fire engine'], wagon: ['Goods wagon', 'Search the wagon'], boat: ['Tackle box', 'Search the boat'],
+  armour: ['Broken armour', 'Search the broken armour'], picnic: ['What was left behind', 'Search the picnic'],
+};
+/** What can be in there: its name, and what it does. */
+const CONTENTS: Record<Item, [name: string, effect: string]> = {
+  medkit: ['Medkit', 'Treats wounds'], iodine: ['Iodine', 'Lowers radiation'], power: ['Power cell', '+60 power'],
+  rounds: ['Pistol magazine', `+${ARMS.eagle.box}`], ammo: ['Nails', `+${ARMS.gvozd.box}`], scrap: ['Scrap shells', `+${ARMS.kuvalda.box}`], charge: ['Charge', `+${ARMS.groza.box}`], jars: ['Jars', `+${ARMS.samovar.box}`],
+  gvozd: [ARMS.gvozd.name, 'Weapon'], kuvalda: [ARMS.kuvalda.name, 'Weapon'], groza: [ARMS.groza.name, 'Weapon'], samovar: [ARMS.samovar.name, 'Weapon'], skatert: ['Something like a cloth', 'Weapon'],
+  shield: ['Field coil', '+100 protection'],
+};
 
 /** The readouts inside the helmet. */
 export class Hud {
@@ -81,8 +99,8 @@ export class Hud {
     });
   }
 
-  /** First words of the weapons, for places with little room. */
-  private static short(id: (typeof WEAPONS)[number]): string { return ARMS[id].name.split(' ')[0]; }
+  /** One word for each weapon, for places with little room. */
+  private static short(id: (typeof WEAPONS)[number]): string { return id === 'eagle' ? 'Eagle' : ARMS[id].name.split(' ')[0]; }
 
   show(on: boolean): void { this.root.hidden = !on; }
   /** Urgent lines, such as warnings, go ahead of whatever is still waiting. */
@@ -166,6 +184,32 @@ export class Hud {
   /** Whether anybody is speaking, or about to. */
   get voiced(): boolean { return !!this.current || this.lines.length > 0; }
 
+  /** What is in the thing that is open. The number keys take one, and a thumb does it too. */
+  private loot(w: World): void {
+    const box = $('loot'), open = w.open, [title, list, all] = box.children;
+    box.hidden = !open;
+    document.body.classList.toggle('looting', !!open);
+    if (!open) return;
+    title.textContent = HOLDERS[open.kind][0];
+    all.textContent = `E  ${$('use').textContent}`;
+    while (list.children.length < open.loot!.length) {
+      const b = document.createElement('button');
+      b.dataset.key = `Digit${list.children.length + 1}`;
+      b.append(...['b', 'span', 'small'].map((tag) => document.createElement(tag)));
+      b.firstElementChild!.textContent = String(list.children.length + 1);
+      list.append(b);
+    }
+    [...list.children].forEach((el, i) => {
+      const b = el as HTMLElement, item = open.loot![i];
+      b.hidden = !item;
+      if (!item) return;
+      const use = wanted(w, item), [name, effect] = CONTENTS[item];
+      b.classList.toggle('useless', !use);
+      b.children[1].textContent = name;
+      b.children[2].textContent = use ? effect : 'Not needed now';
+    });
+  }
+
   /** What Sapper could say. The keys 1 to 3 choose, and a thumb does it too. */
   private talk(w: World): void {
     const m = talking(w), box = $('talk');
@@ -217,10 +261,10 @@ export class Hud {
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;
     $('objective').textContent = this.aim(w) ?? this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
-    const aid = aidOf(w), prompt = w.usable === 'friend' ? (offer(w) === 'talk' ? 'Talk' : TALKS[aid!.kind].use[aid!.step] ?? '') : w.usable === 'act' ? w.act!.prompt : w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' ? this.story.choice!.give : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable ? PROMPTS[w.usable] : '';
+    const aid = aidOf(w), prompt = w.usable === 'friend' ? (offer(w) === 'talk' ? 'Talk' : TALKS[aid!.kind].use[aid!.step] ?? '') : w.usable === 'act' ? w.act!.prompt : w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' ? this.story.choice!.give : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable === 'stash' ? (w.open ? (w.open.loot!.some((item) => wanted(w, item)) ? 'Take all' : 'Close') : HOLDERS[stashAt(w)!.kind][1]) : w.usable ? PROMPTS[w.usable] : '';
     const other = w.usable === 'give' ? this.story.choice!.keep : '';
     const lens = framing(w);
-    $('prompt').textContent = lens ? '' : prompt && `E  ${prompt}${other && `      K  ${other}`}`;
+    $('prompt').textContent = lens || w.open ? '' : prompt && `E  ${prompt}${other && `      K  ${other}`}`;
     $('keep').textContent = other;
     $('keep').hidden = !other;
     $('use').textContent = prompt;
@@ -232,6 +276,7 @@ export class Hud {
     $('lens').classList.toggle('good', lens === 'good');
     if (lens) $('lens').dataset.hint = (lens === 'good' && !document.body.classList.contains('touch') ? 'Click: ' : '') + this.aim(w);
     this.talk(w);
+    this.loot(w);
     $('height').hidden = !w.level.inside;
     if (w.level.inside) $('depth').textContent = `${w.mark < -0.05 ? '−' : '+'}${Math.abs(w.mark).toFixed(1)} m`;
 

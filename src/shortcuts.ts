@@ -8,6 +8,7 @@ import type { Spot } from './level/shapes';
 import { seal } from './sim/escape';
 import { mark } from './sim/devices';
 import { friendOf, type Friend } from './sim/friends';
+import { ARMS } from './sim/weapons';
 import type { World } from './sim/world';
 
 /** The last classrooms of the school, upstairs: the first with real 3D models, the second with the furniture made by code. */
@@ -21,6 +22,7 @@ export function sitDown(game: Game, name: string): void {
   Object.assign(w, { x, z, y: h.floors[1].y, yaw: Math.atan2(x - fx, z - fz) });
   game.input.yaw = w.yaw;
   w.suit.power = 100;
+  armed(w);
   w.monsters = w.monsters.filter((m) => Math.hypot(m.x - x, m.z - z) > 45);
   game.skipLanding();
 }
@@ -34,6 +36,8 @@ const STARTS: { name: string; at: Spot; set?: (w: World) => void }[] = [
   { name: 'Wheel, all posts on', at: [-70, -150], set: tuned },
   { name: 'Factory box, siren', at: [-790, 178], set: (w) => { tuned(w); w.artefact.taken = true; w.sealed = true; w.door.open = 1; seal(w); } },
 ];
+/** What the player would have by then: the rifle from the first car. */
+function armed(w: World): void { w.arms.gvozd = { owned: true, magazine: ARMS.gvozd.magazine, reserve: ARMS.gvozd.found }; w.weapon = 'gvozd'; for (const s of w.stashes) if (s.only === 'gvozd') s.loot = []; }
 function tuned(w: World): void { for (const b of w.beacons) b.on = true; }
 
 const IN_CONTROL = INSIDE.artefact;
@@ -99,6 +103,7 @@ export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter
       w.suit.power = 100;
       w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z);
       game().skipLanding();
+      armed(w);
       set?.(w);
     });
     box.append(b);

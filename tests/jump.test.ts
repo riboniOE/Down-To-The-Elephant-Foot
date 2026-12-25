@@ -8,7 +8,7 @@ const DT = 1 / 60;
 const levels = new Map(CHAPTERS.map((c) => [c.id, buildCity(c.map, c.source)]));
 /** The same numbers every time, so that a failure can be repeated. */
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const quiet = (id: string) => { const w = new World(levels.get(id as 'city')!, dice(3)); w.monsters.length = w.anomalies.length = w.pickups.length = 0; return w; };
+const quiet = (id: string) => { const w = new World(levels.get(id as 'city')!, dice(3)); w.monsters.length = w.anomalies.length = w.stashes.length = 0; return w; };
 const put = (w: World, x: number, z: number, y?: number) => { w.x = x; w.z = z; w.y = w.terrain.floorAt(x, z, y); };
 const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
   const seen: string[] = [];

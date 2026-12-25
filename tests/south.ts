@@ -10,7 +10,7 @@ export function setUp(id: Chapter['id']) {
   /** `watch` may change the world after each step. */
   const play = (limit: number, watch: (w: World) => void = () => {}, dt = 1 / 30) => {
     const w = makeWorld(), spoken = new Set<string>(), goals: string[] = [], happened = new Set<string>(), track: [number, number][] = [];
-    w.pickups.length = w.anomalies.length = 0;
+    w.stashes.length = w.anomalies.length = 0;
     let t = 0, still = 0, metres = 0, px = w.x, pz = w.z;
     for (; t < limit && still < 60 && w.status === 'playing'; t += dt) {
       w.monsters = w.monsters.filter((m) => m.mood === 'calm' || m.bond);
@@ -38,7 +38,7 @@ export function setUp(id: Chapter['id']) {
   const misplaced = () => {
     const w = makeWorld(), bad: string[] = [], [x, z] = source.start.at;
     const from = source.lifts && source.start.y ? source.lifts[0].at : [x, z], dist = w.terrain.distancesTo(from[0], from[1]);
-    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, ...(source.tour ?? []).map(([a, b]) => ({ kind: 'stop', x: a, z: b, y: undefined }))]) {
+    for (const p of [...w.stashes.filter((s) => !s.car && !s.fixed), ...w.notes, ...w.monsters, ...w.anomalies, ...(source.tour ?? []).map(([a, b]) => ({ kind: 'stop', x: a, z: b, y: undefined }))]) {
       // What lies on a platform is reached with the lift.
       if (p.y !== undefined && p.y > level.ground.at(p.x, p.z) + 6) continue;
       const name = `${'kind' in p ? p.kind : 'note'} ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`;

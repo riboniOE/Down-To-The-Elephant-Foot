@@ -148,6 +148,7 @@ const TASKS: TaskPlan = {
 
 export const YANIV: LevelSource = {
   name: 'Yaniv Station',
+  lockers: true,
   start: { at: [-166, 0], yaw: WEST },
   climbs: true,
   reactor: [2930, 1890],
@@ -167,7 +168,7 @@ export const YANIV: LevelSource = {
   ambush: [],
   khorts: [[-76, -1], [-72, -1], [-64, -1]],
   beasts: { kikimora: [[-14, 1], [152, -10]] },
-  carries: ['kuvalda', 'groza'],
+  carries: ['gvozd', 'kuvalda', 'groza'],
   arms: { scrap: [[-156, -4.6], [-28, -1], [24.6, 23], [68, 2.6]], charge: [[-60, -1], [64.6, 15], [140, 3]], jars: [[84.6, -12.6]] },
   medkits: [[-154, 4.4], [-54, -1], [25, 17], [53.4, 19.4], [83, 3], [142, -10.6]],
   ammo: [[-150, -3], [-98, -1], [-84.6, 1], [-16, -1], [3.4, 13], [48, 12.8], [54, 15], [72, 3], [138, 3]],
