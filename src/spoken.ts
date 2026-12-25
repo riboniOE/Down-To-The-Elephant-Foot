@@ -1,0 +1,38 @@
+/** Lists everything that is said aloud, chapter by chapter. Used by `npm run voice-lines` and the tests, never by the game itself. */
+import { BEAST_NOTES, WEAPON_NOTES } from './bestiary';
+import { CHAPTERS } from './chapters';
+import { buildCity } from './level/city';
+import { INTRO_LINES, type Line } from './story';
+import { voiceKey } from './voiceKey';
+
+export interface Spoken { key: string; chapter: string; who: string; text: string; clear: boolean; /** Seconds there are for it, if its moment is fixed. */ room?: number }
+
+/** What the acts of the last chapters say is written inside their code, so it is read from there. */
+const ACTS: Record<string, string[]> = { defence: ['defence'], dome: ['domeWork'], end: ['lastRun'] };
+
+export function spoken(sources: Record<string, string>): Spoken[] {
+  const all: Spoken[] = [];
+  for (const { id, story, source, map } of CHAPTERS) {
+    const found = new Map<string, Spoken>();
+    const add = (line: Line, room = line.for) => {
+      if (!/\p{L}/u.test(line.text) || line.text.startsWith('(')) return;
+      const key = voiceKey(line.who, line.text), old = found.get(key);
+      const least = Math.min(room ?? Infinity, old?.room ?? Infinity);
+      found.set(key, { key, chapter: id, who: line.who, text: line.text, clear: !!line.clear, ...Number.isFinite(least) && { room: +least.toFixed(2) } });
+    };
+    if (id === 'city') INTRO_LINES.forEach((l, i) => add(l, (INTRO_LINES[i + 1]?.at ?? l.at + l.for + 0.6) - l.at - 0.1));
+    for (const l of story.ladder ?? []) add(l, 3.3);
+    for (const b of story.beats) b.lines.forEach((l) => add(l));
+    for (const lines of Object.values(story.sights ?? {})) lines.forEach((l) => add(l));
+    const level = buildCity(map, source);
+    for (const n of level.notes) add({ who: n.title.toUpperCase(), text: n.text });
+    for (const g of level.inside?.plan.ghosts ?? []) for (const text of [g.hail, g.hint, g.after?.hint]) if (text) add({ who: 'NIGHT SHIFT', clear: true, text });
+    for (const file of ACTS[id] ?? []) {
+      for (const [, who, rest, text] of sources[file].matchAll(/\{ who: '([^']+)',([^}`]*?) text: '((?:[^'\\]|\\.)*)'/g)) add({ who, clear: rest.includes('clear'), text });
+    }
+    if (id === 'defence') add({ who: 'SUIT', text: 'Three of three.' });
+    all.push(...found.values());
+  }
+  for (const text of [...Object.values(BEAST_NOTES), ...Object.values(WEAPON_NOTES)]) all.push({ key: voiceKey('SUIT', text), chapter: 'common', who: 'SUIT', text, clear: true });
+  return all;
+}

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LANDING } from '../level/city';
 import { CUES, PART, ROOF, eyeAt, helicopterAt, tailAt, type Cue, type Start } from '../sim/flight';
 import type { Monster } from '../sim/world';
-import { INTRO_LINES } from '../story';
+import { INTRO_LINES, type Line } from '../story';
 import { Khort, Likho, halo } from './actors';
 import { beastActor, type BeastActor } from './beastActors';
 import { Helicopter } from './helicopter';
@@ -46,8 +46,9 @@ export class Intro implements Opening {
   private readonly birds: Guest[] = [];
   private readonly smoke: { puff: THREE.Sprite; born: number }[] = [];
   private jolt = 0;
+  private said: Line | null = null;
 
-  constructor(private readonly start: Start, private readonly floor: (x: number, z: number) => number, private readonly onCue: (cue: Cue) => void) {
+  constructor(private readonly start: Start, private readonly floor: (x: number, z: number) => number, private readonly onCue: (cue: Cue) => void, private readonly say: (line: Line) => void) {
     this.root.add(this.heli.root);
     const guest = (id: number, kind: 'likho' | 'khort' | 'nav', from: [number, number], to: [number, number]): Guest => {
       const view = kind === 'nav' ? beastActor('nav') : kind === 'khort' ? new Khort(id) : new Likho();
@@ -185,6 +186,7 @@ export class Intro implements Opening {
 
   private overlay(t: number): void {
     const line = INTRO_LINES.find((l) => t >= l.at && t < l.at + l.for);
+    if (line && line !== this.said) this.say(this.said = line);
     $('introWho').textContent = line?.who ?? '';
     $('introText').textContent = line?.text ?? '';
     $('introTitle').classList.toggle('on', t >= PART.fall + 0.6 && t < PART.land - 0.25);

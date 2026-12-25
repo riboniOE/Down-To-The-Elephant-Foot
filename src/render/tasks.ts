@@ -355,9 +355,9 @@ export class TaskView {
   }
 
   /** The two loudspeakers nearest to the player. */
-  announce(w: World): void {
+  announce(w: World, murmur: boolean): void {
     const all = w.level.source.inside!.props.filter((p) => p.kind === 'speaker').map(({ at: [x, z] }) => ({ x, z })).sort((a, b) => w.distance(a) - w.distance(b));
-    all.slice(0, 2).forEach((at, i) => { if (!i) this.sound.chime(at); this.sound.murmur(at); });
+    all.slice(0, 2).forEach((at, i) => { if (!i) this.sound.chime(at); if (murmur) this.sound.murmur(at); });
   }
 
   /** What only happens while the game runs, and not while it is paused. */

@@ -26,7 +26,12 @@ export class Hud {
   private hitTime = 0;
   calm = false;
   story: Story = CITY_STORY;
-  onLine: () => void = () => {};
+  /** Called when a line begins. Returns how many seconds it takes to say it, or 0 if nobody does. */
+  onLine: (line: Line) => number = () => 0;
+  /** Called when whoever is speaking has to stop. */
+  onQuiet: () => void = () => {};
+  /** How long a line stays at most once something more urgent waits: a spoken one may finish its sentence. */
+  private patience = 0.8;
 
   constructor() {
     this.marks = MARKS.map((m) => {
@@ -55,7 +60,7 @@ export class Hud {
   show(on: boolean): void { this.root.hidden = !on; }
   /** Urgent lines, such as warnings, go ahead of whatever is still waiting. */
   say(lines: Line[], urgent = false): void {
-    if (urgent) { this.lines.unshift(...lines); this.hold = Math.min(this.hold, 0.8); }
+    if (urgent) { this.lines.unshift(...lines); this.hold = Math.min(this.hold, this.patience); }
     else this.lines.push(...lines);
   }
   /** Says one thing at once, and drops it if it is being said already. */
@@ -67,11 +72,11 @@ export class Hud {
   /** Says this now, whoever is speaking. */
   cut(lines: Line[]): void { this.lines.unshift(...lines); this.current = null; }
   /** Drops lines still waiting, for when events have overtaken them. */
-  hush(): void { this.lines.length = 0; this.hold = Math.min(this.hold, 0.8); }
+  hush(): void { this.lines.length = 0; this.hold = Math.min(this.hold, this.patience); }
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
   hit(): void { this.hitTime = 0.12; }
 
-  reset(): void { this.lines.length = 0; this.current = null; this.toastTime = 0; this.film(null, 0); }
+  reset(): void { this.lines.length = 0; this.current = null; this.onQuiet(); this.toastTime = 0; this.film(null, 0); }
 
   /** Colours and words over the whole picture. `tint` is the light that comes from behind. */
   film(f: Film | null, tint: number): void {
@@ -213,7 +218,9 @@ export class Hud {
       this.shown = 0;
       this.pace = next.for ? Math.max(42, next.text.length / (next.for * 0.55)) : 42;
       this.hold = next.for ? next.for - next.text.length / this.pace : 1.8 + next.text.length * 0.035;
-      this.onLine();
+      const spoken = this.onLine(next);
+      this.patience = spoken ? 2.5 : 0.8;
+      if (spoken) this.hold = Math.max(next.for ?? 0, spoken + 0.45) - next.text.length / this.pace;
     }
     const { who, text, clear } = this.current;
     this.shown = Math.min(text.length, this.shown + dt * this.pace);
