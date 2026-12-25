@@ -44,7 +44,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Left click | Fire |
 | Right click, or Q | Throw a bolt |
 | Shift | Sprint (uses power, except on the road into town) |
-| Space | Jump, over low walls and onto cars |
+| Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
 | 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
 | L | Lamp on or off, in every chapter |
@@ -132,7 +132,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The open reactor, the stack and the pipes | `src/render/plant.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
 | Trees | `src/render/trees.ts` |
-| The car | `src/render/car.ts` |
+| The car | `src/render/car.ts` (shape), `CAR` and `SIZE` in `src/level/city.ts` (size) |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
 | What can be jumped over or onto | `hop` on the block, in `src/level/`. Without it a block stops every jump, however low it is |

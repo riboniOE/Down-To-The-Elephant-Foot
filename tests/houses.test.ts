@@ -53,10 +53,20 @@ describe('the buildings of Pripyat', () => {
 describe('cars and lorries', () => {
   it('cannot be walked through from end to end', () => {
     const [x, z] = level.source.cars[0], { turn } = level.entities.find((e) => e.kind === 'car' && e.x === x && e.z === z)!;
-    // The nose of the car is 2 metres from its middle.
-    for (const along of [-1.9, 0, 1.9]) {
+    // The nose of the car is 2.5 metres from its middle.
+    for (const along of [-2.4, 0, 2.4]) {
       const px = x + Math.sin(turn) * along, pz = z + Math.cos(turn) * along, y = world.terrain.floorAt(px, pz) + 1;
       expect(level.prisms.some((p) => p.unseen && inside(p.outline, px, pz) && p.y1 > y)).toBe(true);
+    }
+  });
+  it('stand in the open and not in a wall', () => {
+    for (const c of CHAPTERS.filter((c) => c.source.cars.length)) {
+      const { prisms, source } = buildCity(c.map, c.source);
+      for (const [x, z] of source.cars) {
+        const [body] = prisms.filter((p) => p.hop && p.unseen && inside(p.outline, x, z));
+        const others = prisms.filter((p) => !(p.hop && p.unseen) && (p.outline.some((o) => inside(body.outline, ...o)) || body.outline.some((o) => inside(p.outline, ...o))));
+        expect(others.map((p) => p.side), `${c.id}: ${x}, ${z}`).toEqual([]);
+      }
     }
   });
 });

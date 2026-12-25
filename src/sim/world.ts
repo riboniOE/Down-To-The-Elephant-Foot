@@ -157,7 +157,7 @@ export const RULES = {
   lid: 11,
   gravity: 15,
   /** How high a jump lifts the feet. */
-  jump: 1.2,
+  jump: 1,
   /** A jump counts even if it is asked for this many seconds before the feet are down. */
   eager: 0.15,
   /** How fast the player slips off the edge of something low. */
