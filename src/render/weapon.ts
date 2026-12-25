@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { tread } from '../sim/gait';
 import type { World } from '../sim/world';
 import { ARMS, type WeaponId } from '../sim/weapons';
+import { armourPaints, finger, forearm, type Arm, type Paints } from './armour';
 import { groza, kuvalda, samovar, skatert, type Gun } from './arsenal';
 import { Bench, V, worn } from './bench';
 import { glow } from './scenery';
-import { Sculpt, skinOf, type P3 } from './sculpt';
+import { Sculpt, skinOf } from './sculpt';
 import type { RGB } from './textures';
 
-const RUBBER: RGB = [50, 48, 45], SEAM: RGB = [30, 29, 28];
+const RUBBER: RGB = [38, 37, 36];
 
 /** The left forearm: as it holds a weapon, and as the open hand is modelled. */
-const HOLD: Arm = { wrist: [-0.11, -0.16, -0.31], elbow: [-0.4, -0.56, 0.34] }, OPEN: Arm = { wrist: [0, -0.005, 0.1], elbow: [0, -0.2, 1] };
-interface Arm { wrist: P3; elbow: P3 }
+const HOLD: Arm = { wrist: [-0.11, -0.16, -0.31], elbow: [-0.74, -0.38, 0.12] }, OPEN: Arm = { wrist: [0, -0.005, 0.1], elbow: [0, -0.2, 1] };
 
 /** Where the open hand has to be, seen from the weapon, for its forearm to lie where the holding one does, with the palm up. */
 const GRIP = (() => {
@@ -23,15 +23,6 @@ const GRIP = (() => {
   const turn = basis(HOLD, new THREE.Vector3(-0.8, -0.6, 0)).multiply(basis(OPEN, new THREE.Vector3(0, 1, 0)).invert());
   return { turn, at: V(HOLD.wrist).sub(V(OPEN.wrist).applyQuaternion(turn)) };
 })();
-
-/** One finger: three joints from the knuckle, bent as given. */
-function finger(s: Sculpt, joints: P3[], r: number): void {
-  for (let i = 0; i < joints.length - 1; i++) {
-    s.limb('hand', joints[i], joints[i + 1], r * (1 - i * 0.07), r * (0.95 - i * 0.07), RUBBER, { soft: 0.012, wet: 0.25 });
-    // A ring of padding at every joint.
-    s.limb('hand', joints[i], joints[i], r * 1.13, r * 1.13, SEAM, { soft: 0.008, wet: 0.35 });
-  }
-}
 
 /** The gun and gauntlets, drawn in their own small scene on top of the world. */
 export class WeaponView {
@@ -53,12 +44,16 @@ export class WeaponView {
   private readonly ambient = new THREE.HemisphereLight(0xc9b994, 0x3a3830, 2.2);
   private recoil = 0;
   private throwing = 0;
-  private bob = 0;
+  /** Paint and metal of the armour, for the rest of it. */
+  readonly paints: Paints;
+  /** The step the hero is on, and seconds since that foot came down. */
+  private foot = 0;
+  private trod = 9;
 
   constructor() {
     const steel = worn(0x34383b), dark = worn(0x17181a, { rough: 0.5, rust: 0.12 }), copper = worn(0xa85a2c, { metal: 1, rough: 0.34, under: 0xe0965c, rust: 0.1 });
     const brass = worn(0x5e4822, { metal: 1, rough: 0.42, under: 0x8a7040, rust: 0.25 }), wood = worn(0x6e3a1c, { metal: 0, rough: 0.5, under: 0x9c6a3e, wear: 0.6, rust: 0, grain: 1 });
-    const olive = worn(0x2c301d, { metal: 0.1, rough: 0.62, rust: 0.3 }), rubber = worn(0x131313, { metal: 0, rough: 0.75, under: 0x2c2a28, wear: 0.4, rust: 0 });
+    const rubber = worn(0x131313, { metal: 0, rough: 0.75, under: 0x2c2a28, wear: 0.4, rust: 0 });
     const red = worn(0x7a1d14, { metal: 0, rough: 0.55, under: 0x3a1a14, wear: 0.4, rust: 0 }), cream = worn(0x4a412b, { metal: 0.05, rough: 0.7, rust: 0.4 });
     const g = this.rifle, b = new Bench();
     this.gun.add(g);
@@ -134,31 +129,32 @@ export class WeaponView {
     m.add(clip.done());
     g.add(m);
 
-    // The right glove holds the grip, the left one carries the handguard.
-    const cloth = skinOf(0xffffff, 190, 0.0012), right = new Sculpt(61).bone('hand', null, [0, 0, 0]).piece(0.0095);
-    right.limb('hand', [0.036, -0.1, 0.235], [0.042, -0.19, 0.27], 0.045, 0.042, RUBBER, { wet: 0.2, soft: 0.03 })
-      .limb('hand', [0.03, -0.14, 0.27], [0.06, -0.21, 0.37], 0.05, 0.05, RUBBER, { wet: 0.2, soft: 0.03 })
-      .limb('hand', [0.01, -0.085, 0.265], [-0.02, -0.09, 0.27], 0.035, 0.03, RUBBER, { wet: 0.2, soft: 0.03 });
-    finger(right, [[-0.018, -0.095, 0.265], [-0.052, -0.098, 0.215], [-0.054, -0.108, 0.155]], 0.021);
-    finger(right, [[0.062, -0.1, 0.2], [0.05, -0.092, 0.12], [0.022, -0.098, 0.066]], 0.02);
-    for (let i = 0; i < 3; i++) finger(right, [[0.066, -0.14 - i * 0.04, 0.215 + i * 0.014], [0.055, -0.142 - i * 0.04, 0.135 + i * 0.016], [-0.005, -0.144 - i * 0.04, 0.118 + i * 0.016], [-0.046, -0.146 - i * 0.038, 0.15 + i * 0.016]], 0.0205);
+    // The right gauntlet holds the grip, the left one carries the handguard.
+    const cloth = skinOf(0xffffff, 190, 0.0012), paints = this.paints = armourPaints(), armour = new Bench(), leftArmour = new Bench();
+    const right = new Sculpt(61).bone('hand', null, [0, 0, 0]).piece(0.0095);
+    right.limb('hand', [0.036, -0.1, 0.235], [0.042, -0.19, 0.27], 0.047, 0.045, RUBBER, { wet: 0.2, soft: 0.03 })
+      .limb('hand', [0.03, -0.14, 0.27], [0.06, -0.21, 0.37], 0.053, 0.055, RUBBER, { wet: 0.2, soft: 0.03 })
+      .limb('hand', [0.01, -0.085, 0.265], [-0.02, -0.09, 0.27], 0.036, 0.031, RUBBER, { wet: 0.2, soft: 0.03 });
+    finger(right, armour, paints, [[-0.018, -0.095, 0.265], [-0.055, -0.098, 0.215], [-0.058, -0.108, 0.155]], 0.022);
+    finger(right, armour, paints, [[0.066, -0.098, 0.2], [0.054, -0.09, 0.12], [0.024, -0.096, 0.066]], 0.021);
+    for (let i = 0; i < 3; i++) finger(right, armour, paints, [[0.07, -0.145 - i * 0.047, 0.215 + i * 0.016], [0.059, -0.147 - i * 0.047, 0.132 + i * 0.018], [-0.005, -0.149 - i * 0.047, 0.112 + i * 0.018], [-0.05, -0.151 - i * 0.045, 0.148 + i * 0.018]], 0.0215);
     this.gun.add(new THREE.Mesh(right.skin().done().geometry, cloth));
 
     const left = new Sculpt(62).bone('hand', null, [0, 0, 0]).piece(0.0095);
-    left.limb('hand', [-0.035, -0.105, -0.37], [-0.03, -0.108, -0.5], 0.042, 0.038, RUBBER, { wet: 0.2, soft: 0.03 })
-      .limb('hand', [-0.06, -0.11, -0.4], [-0.115, -0.165, -0.3], 0.047, 0.05, RUBBER, { wet: 0.2, soft: 0.03 });
-    finger(left, [[-0.08, -0.09, -0.375], [-0.092, -0.035, -0.425], [-0.082, 0.004, -0.475]], 0.022);
-    for (let i = 0; i < 4; i++) finger(left, [[-0.03, -0.112, -0.375 - i * 0.043], [0.04, -0.105, -0.385 - i * 0.043], [0.086, -0.05, -0.39 - i * 0.043], [0.076, 0.004, -0.392 - i * 0.043]], 0.0205);
+    left.limb('hand', [-0.035, -0.11, -0.36], [-0.03, -0.113, -0.51], 0.045, 0.041, RUBBER, { wet: 0.2, soft: 0.03 })
+      .limb('hand', [-0.06, -0.115, -0.4], [-0.115, -0.165, -0.3], 0.053, 0.058, RUBBER, { wet: 0.2, soft: 0.03 });
+    finger(left, leftArmour, paints, [[-0.08, -0.09, -0.365], [-0.1, -0.035, -0.42], [-0.092, 0.012, -0.475]], 0.0245);
+    for (let i = 0; i < 4; i++) finger(left, leftArmour, paints, [[-0.03, -0.12, -0.355 - i * 0.053], [0.042, -0.113, -0.365 - i * 0.053], [0.094, -0.052, -0.37 - i * 0.053], [0.084, 0.008, -0.372 - i * 0.053]], 0.0225);
     this.holding.add(new THREE.Mesh(left.skin().done().geometry, cloth));
 
-    const armour = new Bench(), leftArmour = new Bench();
-    this.sleeve(armour, { olive, steel, rubber, brass }, [0.055, -0.2, 0.36], [0.2, -0.46, 0.98]);
-    this.sleeve(leftArmour, { olive, steel, rubber, brass }, HOLD.wrist, HOLD.elbow);
-    // Plates on the backs of the hands and the knuckles.
-    armour.block(olive, [0.03, 0.085, 0.09], [0.088, -0.16, 0.265], [-0.25, 0.15, -0.1], 0.012);
-    leftArmour.block(olive, [0.022, 0.05, 0.1], [-0.108, -0.115, -0.37], [0.2, -0.45, 0.5], 0.01);
-    leftArmour.block(olive, [0.018, 0.034, 0.04], [-0.112, -0.055, -0.41], [0.55, 0, 0.25], 0.008);
-    for (let i = 0; i < 3; i++) armour.block(olive, [0.016, 0.03, 0.05], [0.084, -0.14 - i * 0.04, 0.175 + i * 0.015], undefined, 0.008);
+    this.gun.add(forearm(armour, paints, { wrist: [0.055, -0.2, 0.36], elbow: [0.2, -0.46, 0.98] }, undefined, -1));
+    this.holding.add(forearm(leftArmour, paints, HOLD));
+    // Plates on the backs of the hands, and a bar over the knuckles.
+    armour.block(paints.olive, [0.045, 0.12, 0.11], [0.098, -0.17, 0.275], [-0.25, 0.15, -0.1], 0.014);
+    armour.block(paints.steel, [0.03, 0.15, 0.035], [0.098, -0.185, 0.205], [-0.32, 0.1, 0], 0.01);
+    leftArmour.block(paints.dark, [0.03, 0.09, 0.13], [-0.112, -0.115, -0.36], [0.2, -0.45, 0.5], 0.01);
+    leftArmour.block(paints.olive, [0.03, 0.078, 0.115], [-0.128, -0.107, -0.355], [0.2, -0.45, 0.5], 0.012);
+    for (const [y, z] of [[-0.085, -0.385], [-0.125, -0.335]]) leftArmour.tube(paints.brass, [-0.138, y, z], [-0.155, y + 0.009, z - 0.004], 0.008, 6);
     this.holding.add(leftArmour.done());
     this.gun.add(armour.done(), this.holding);
     this.others = { kuvalda: kuvalda(), groza: groza(), samovar: samovar(), skatert: skatert() };
@@ -170,11 +166,12 @@ export class WeaponView {
 
     // The left hand again, open, for throwing bolts. It takes the place of the one that holds the weapon.
     const open = new Sculpt(63).bone('hand', null, [0, 0, 0]).piece(0.0095), shell = new Bench();
-    open.limb('hand', [0, 0, 0.07], [0, 0, -0.03], 0.05, 0.05, RUBBER, { wet: 0.2, soft: 0.03, scale: [1.25, 0.75, 1] });
-    for (let i = 0; i < 4; i++) finger(open, [[-0.054 + i * 0.036, 0.004, -0.06], [-0.058 + i * 0.038, 0.01, -0.125], [-0.054 + i * 0.036, -0.03, -0.165], [-0.05 + i * 0.034, -0.07, -0.16]], 0.0205);
-    finger(open, [[0.06, -0.01, 0.03], [0.085, -0.04, -0.03], [0.06, -0.07, -0.08]], 0.022);
-    this.sleeve(shell, { olive, steel, rubber, brass }, OPEN.wrist, OPEN.elbow);
-    shell.block(olive, [0.11, 0.022, 0.1], [0, 0.042, 0.01], [0.08, 0, 0], 0.01);
+    open.limb('hand', [0, 0, 0.07], [0, 0, -0.03], 0.055, 0.055, RUBBER, { wet: 0.2, soft: 0.03, scale: [1.4, 0.75, 1] });
+    for (let i = 0; i < 4; i++) finger(open, shell, paints, [[-0.069 + i * 0.046, 0.004, -0.06], [-0.075 + i * 0.049, 0.01, -0.13], [-0.07 + i * 0.046, -0.03, -0.175], [-0.064 + i * 0.043, -0.075, -0.17]], 0.0225);
+    finger(open, shell, paints, [[0.07, -0.01, 0.03], [0.1, -0.04, -0.03], [0.075, -0.075, -0.08]], 0.0245);
+    this.hand.add(forearm(shell, paints, OPEN, new THREE.Vector3(0, 1, 0)));
+    shell.block(paints.olive, [0.15, 0.035, 0.12], [0, 0.05, 0.02], [0.08, 0, 0], 0.012);
+    shell.block(paints.steel, [0.19, 0.028, 0.035], [0, 0.04, -0.055], [0.08, 0, 0], 0.01);
     this.hand.add(new THREE.Mesh(open.skin().done().geometry, cloth), shell.done());
 
     const key = new THREE.DirectionalLight(0xffc890, 2);
@@ -184,27 +181,6 @@ export class WeaponView {
     this.hand.scale.setScalar(0.62);
     this.scene.add(this.gun, this.hand, this.ambient, key, this.flashLight);
     this.scene.traverse((o) => { o.castShadow = o.receiveShadow = false; });
-  }
-
-  /** An armoured forearm, from the wrist to the elbow. */
-  private sleeve(b: Bench, m: Record<'olive' | 'steel' | 'rubber' | 'brass', THREE.Material>, wrist: P3, elbow: P3): void {
-    const at = (t: number): P3 => [0, 1, 2].map((i) => wrist[i] + (elbow[i] - wrist[i]) * t) as P3;
-    // Rubber folds at the wrist, then two shells that slide into each other.
-    const folds: [number, number][] = [[0, 0.03]];
-    for (let i = 0; i <= 24; i++) folds.push([i / 24, 0.054 + i * 0.0006 + 0.007 * Math.abs(Math.sin((i / 24) * Math.PI * 4))]);
-    b.lathe(m.rubber, at(-0.03), at(0.18), folds, 32);
-    b.lathe(m.steel, at(0.15), at(0.2), [[0, 0.055], [0, 0.074], [0.2, 0.079], [0.8, 0.079], [1, 0.074]], 36);
-    b.lathe(m.olive, at(0.19), at(0.58), [[0, 0.06], [0, 0.078], [0.04, 0.084], [0.5, 0.093], [0.9, 0.1], [0.94, 0.106], [1, 0.106], [1, 0.09]], 36);
-    b.lathe(m.olive, at(0.56), at(1), [[0, 0.08], [0, 0.094], [0.1, 0.1], [1, 0.118]], 36);
-    // A raised rib with screws, on the side that shows.
-    const dir = V(elbow).sub(V(wrist)).normalize(), up = new THREE.Vector3(-0.35, 1, 0).addScaledVector(dir, -new THREE.Vector3(-0.35, 1, 0).dot(dir)).normalize(), side = dir.clone().cross(up);
-    const rib = new RoundedBoxGeometry(0.05, 0.03, V(wrist).distanceTo(V(elbow)) * 0.3, 3, 0.011), mid = V(at(0.38)).addScaledVector(up, 0.088);
-    const turn = new THREE.Matrix4().makeBasis(side.negate(), up, dir);
-    b.add(m.olive, rib, mid.toArray()).quaternion.setFromRotationMatrix(turn);
-    for (const t of [0.27, 0.49]) {
-      const p = V(at(t)).addScaledVector(up, 0.1);
-      b.tube(m.brass, p.toArray(), p.clone().addScaledVector(up, 0.008).toArray(), 0.011, 6);
-    }
   }
 
   /** Something for the metal to reflect: a dull bright sky, a dark ground and a low sun. */
@@ -247,6 +223,9 @@ export class WeaponView {
     this.hand.quaternion.copy(turn).slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(lerp(1, 0.42, flick), -0.2, 0)), away);
   }
 
+  /** How bright it is around the hero. */
+  get light(): number { return this.ambient.intensity; }
+
   update(w: World, dt: number, indoors: boolean): void {
     // The old weapon goes down, and the new one comes up.
     const away = w.weapon !== this.shown;
@@ -260,16 +239,19 @@ export class WeaponView {
     const other = this.shown === 'gvozd' ? null : this.others[this.shown], heavy = other?.kick ?? 1;
     this.recoil = Math.max(0, this.recoil - (dt * 5) / Math.max(1, heavy * 0.7));
     this.throwing = Math.max(0, this.throwing - dt * 2.2);
-    this.bob += w.speed * dt * 1.25;
+    // The arms are heavy too: every step jerks them down, a moment after the feet.
+    this.trod += dt;
+    if (Math.floor(w.gait) !== this.foot) { this.foot = Math.floor(w.gait); this.trod = 0; }
+    const jerk = w.airborne ? 0 : tread(this.trod, 0.105) * (w.sprinting ? 0.05 : 0.034);
     const move = Math.min(1, w.speed / 5);
     const kick = this.recoil * this.recoil;
     const reload = w.reloading > 0 ? Math.sin((1 - w.reloading / ARMS[w.weapon].reload) * Math.PI) : 0;
     this.gun.position.set(
-      0.3 + Math.sin(this.bob) * 0.022 * move,
-      -0.25 - Math.abs(Math.cos(this.bob)) * 0.025 * move - reload * 0.16 - this.lowered * 0.62 + (w.sprinting ? -0.07 : 0),
+      0.3 + Math.sin(w.gait * Math.PI) * 0.03 * move,
+      -0.215 + Math.abs(Math.sin(w.gait * Math.PI)) * 0.012 * move - jerk - reload * 0.16 - this.lowered * 0.62 + (w.sprinting ? -0.07 : 0),
       -0.82 + kick * 0.13 * heavy,
     );
-    this.gun.rotation.set(kick * 0.13 * heavy + reload * 0.5 - this.lowered * 0.7 - (w.sprinting ? 0.18 : 0), 0.09 + (w.sprinting ? 0.35 : 0), -reload * 0.45);
+    this.gun.rotation.set(-jerk * 0.7 + kick * 0.13 * heavy + reload * 0.5 - this.lowered * 0.7 - (w.sprinting ? 0.18 : 0), 0.09 + (w.sprinting ? 0.35 : 0), -reload * 0.45);
     this.magazine.position.y = -0.15 - (w.reloading > 0 ? Math.max(0, reload - 0.4) * 0.9 : 0);
     this.pose();
     if (other) other.update(w, dt, kick, reload);

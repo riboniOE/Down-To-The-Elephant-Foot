@@ -24,9 +24,9 @@ void main() {
   vec3 ray = where - cameraPosition;
   float k = (2.0 * where.z - who.z - cameraPosition.z) / ray.z;
   vec2 p = cameraPosition.xy + ray.xy * k - who.xy;
-  p.y += abs(sin(walk)) * 0.04;
-  float body = max(ball(p, vec2(0.0, 1.74), vec2(0.2, 0.23)), max(ball(p, vec2(0.0, 1.16), vec2(0.38, 0.48)), max(ball(p, vec2(-0.36, 1.36), vec2(0.19, 0.2)), ball(p, vec2(0.36, 1.36), vec2(0.19, 0.2)))));
-  body = max(body, max(ball(p, vec2(-0.43, 0.98 + sin(walk) * 0.05), vec2(0.12, 0.4)), ball(p, vec2(0.43, 0.98 - sin(walk) * 0.05), vec2(0.12, 0.4))));
+  p.y += abs(sin(walk)) * 0.05;
+  float body = max(ball(p, vec2(0.0, 1.72), vec2(0.21, 0.24)), max(ball(p, vec2(0.0, 1.2), vec2(0.46, 0.42)), max(ball(p, vec2(-0.55, 1.46), vec2(0.29, 0.21)), ball(p, vec2(0.55, 1.46), vec2(0.29, 0.21)))));
+  body = max(body, max(ball(p, vec2(-0.62, 1.0 + sin(walk) * 0.05), vec2(0.17, 0.42)), ball(p, vec2(0.62, 1.0 - sin(walk) * 0.05), vec2(0.17, 0.42))));
   float visor = ball(p, vec2(0.0, 1.76), vec2(0.13, 0.055));
   float light = exp(-length(p - vec2(0.19, 1.84)) * 9.0) * lamp;
   float edge = body * smoothstep(0.1, 0.5, abs(p.x) + 0.12);
@@ -294,7 +294,7 @@ export class TaskView {
       trail.push({ t: time, x: w.x, y: w.y, z: w.z });
       while (trail.length > 1 && trail[1].t <= time - LATE) trail.shift();
       const [p] = trail, { who, walk, lamp } = glass.uniforms;
-      steps += Math.hypot(p.x - who.value.x, p.z - who.value.z) > 1 ? 0 : Math.hypot(p.x - who.value.x, p.z - who.value.z) * 2.2;
+      steps += Math.hypot(p.x - who.value.x, p.z - who.value.z) > 1 ? 0 : Math.hypot(p.x - who.value.x, p.z - who.value.z) * Math.PI / RULES.stride.walk;
       who.value.set(p.x, p.y, p.z);
       walk.value = steps;
       lamp.value = +w.lamp;

@@ -138,6 +138,8 @@ export const RULES = {
   radius: 0.65,
   walk: 5.6,
   sprint: 8.8,
+  /** Metres from one footstep to the next. Long and slow, because the armour weighs as much as a car. */
+  stride: { walk: 3.4, sprint: 4.3 },
   /** With the whole town's current in the stone, on the way to the factory gate. */
   flee: 10.4,
   magazine: ARMS.gvozd.magazine,
@@ -327,7 +329,8 @@ export class World {
   private boltDelay = 0;
   /** Seconds since the Skatert last laid itself. */
   private laying = 0;
-  private stride = 0;
+  /** Steps taken so far. The part behind the point says how far the next foot has come. */
+  gait = 0;
   private nextId = 1;
   private look = 0;
   private distances: Int16Array = new Int16Array(0);
@@ -816,9 +819,9 @@ export class World {
     // The town pays for the way out.
     if (this.sprinting && moved > 0 && !this.escape) this.suit.drain(2.5 * dt);
     if (this.airborne) return;
-    this.stride += moved;
-    if (this.stride > 2.6) {
-      this.stride = 0;
+    const before = Math.floor(this.gait);
+    this.gait += moved / (this.sprinting ? RULES.stride.sprint : RULES.stride.walk);
+    if (Math.floor(this.gait) > before) {
       this.events.push({ type: 'step' });
       this.noise(this, this.sprinting ? RULES.loud.sprint : RULES.loud.walk);
     }

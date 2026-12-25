@@ -114,6 +114,9 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The town sign, the barrier, the loudspeakers, the switch box and today's arch on the horizon | `src/render/visit.ts` |
 | How those plans become walls, floors and stairs | `src/level/houses.ts` |
 | What the rooms look like: daylight, broken glass, wall paint | `src/render/houses.ts`, `src/render/linings.ts` |
+| The hero's power armour: gauntlets, forearms, and the body you see when you look down | `src/render/armour.ts`; how the hands hold a weapon is in `src/render/weapon.ts` |
+| The rim of the helmet around the view | `src/helmet.ts` |
+| How heavy a step is | `stride` in `RULES` in `src/sim/world.ts` (how far apart), `step` in `src/audio.ts` (sound), `stepped` in `src/game.ts` (shake and dust) |
 | Furniture | `src/render/furniture.ts` |
 | Playgrounds, kiosks, boats, floodlights and what lies about in the yards | `src/render/yard.ts` |
 | Rooms, switches, doors, goals, creatures and notes of the Jupiter factory, chapter two | `src/level/jupiter.ts` (places are metres from the front corner of its gatehouse) |
