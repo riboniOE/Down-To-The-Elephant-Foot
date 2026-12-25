@@ -1,5 +1,6 @@
 /** Air, light and sky of the last pictures. Everything out there shares them: whatever is far away melts into the same morning. */
 import * as THREE from 'three';
+import { FARTHEST } from './depth';
 
 export interface Air {
   sun: { value: THREE.Vector3 }; light: { value: THREE.Color };
@@ -99,7 +100,7 @@ export function setOut(root: THREE.Object3D, air: Air): THREE.Object3D {
 export function buildSky(air: Air): THREE.Mesh {
   const vault = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: air as unknown as Record<string, THREE.IUniform>,
-    vertexShader: 'varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }',
+    vertexShader: `varying vec3 d; void main() { d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); ${FARTHEST} }`,
     fragmentShader: `varying vec3 d; ${AIR}
       void main() {
         vec3 n = normalize(d); float up = max(n.y, 0.0), s = max(dot(n, sun), 0.0);

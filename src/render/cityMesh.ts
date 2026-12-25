@@ -7,6 +7,7 @@ import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh'
 import { TILE, grassBlades, surfaceMaterials } from './textures';
 import { Triangles } from './triangles';
 import { Woods } from './trees';
+import { PROUD, grown, stepsOut } from '../level/walls';
 
 /** Side of the squares the city is cut into, so that what is out of view is not drawn. */
 const CHUNK = 120;
@@ -139,8 +140,8 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
 
 export interface CityView {
   root: THREE.Group;
-  /** Chooses what to draw around a place. */
-  update(x: number, z: number, time: number, y?: number): void;
+  /** Chooses what to draw around a place. In thinner haze things are seen `reach` times as far away as usual. */
+  update(x: number, z: number, time: number, y?: number, reach?: number): void;
   /** Hides the shelter over reactor four on the night of the accident. Its shadow stays. */
   uncover(open: boolean): void;
   /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. */
@@ -161,7 +162,9 @@ export function buildCityMesh(level: Level): CityView {
     return t;
   };
   const { bounds: box, source } = level;
-  for (const b of level.prisms) {
+  const steps = stepsOut(level.prisms.filter((b) => !b.unseen && !b.open));
+  for (const whole of level.prisms) {
+    const step = steps.get(whole), b = step ? { ...whole, outline: grown(whole.outline, step * PROUD) } : whole;
     const at = middle(b.outline), pick = (surface: Surface) => chunk(b.shelter ? `${surface}+` : surface, at);
     if (b.unseen) continue;
     if (b.open && b.y1 - b.y0 > 2) { wire(b, chunk('metal', at)); continue; }
@@ -197,7 +200,7 @@ export function buildCityMesh(level: Level): CityView {
   const paint = materials.concrete.clone();
   paint.polygonOffset = true;
   paint.polygonOffsetFactor = paint.polygonOffsetUnits = -2;
-  const shelter: THREE.Mesh[] = [], squares: { x: number; z: number; far: number; m: THREE.Mesh }[] = [];
+  const shelter: THREE.Mesh[] = [], squares: { x: number; z: number; radius: number; m: THREE.Mesh }[] = [];
   for (const [key, t] of chunks) {
     if (t.empty) continue;
     const name = key.split('/')[0], kind = name.replace('+', '');
@@ -207,7 +210,7 @@ export function buildCityMesh(level: Level): CityView {
     if (name.endsWith('+')) { shelter.push(m); continue; }
     m.geometry.computeBoundingSphere();
     const { center, radius } = m.geometry.boundingSphere!;
-    squares.push({ x: center.x, z: center.z, far: LOST + radius, m });
+    squares.push({ x: center.x, z: center.z, radius, m });
   }
   // Draws nothing, but still throws a shadow.
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), solid = shelter.map((m) => m.material);
@@ -217,11 +220,11 @@ export function buildCityMesh(level: Level): CityView {
   root.add(ground.root, water.mesh, woods.root, rubble(level));
   return {
     root,
-    update(x, z, time, y = 0) {
-      for (const s of squares) s.m.visible = Math.hypot(s.x - x, s.z - z) < s.far;
-      houses?.update(x, y, z);
-      ground.update(x, z, y);
-      woods.update(x, z);
+    update(x, z, time, y = 0, reach = 1) {
+      for (const s of squares) s.m.visible = Math.hypot(s.x - x, s.z - z) < LOST * reach + s.radius;
+      houses?.update(x, y, z, reach);
+      ground.update(x, z, y, reach);
+      woods.update(x, z, reach);
       water.update(time % 1000);
     },
     uncover(open) { shelter.forEach((m, i) => { m.material = open ? ghost : solid[i]; }); },

@@ -116,13 +116,13 @@ const cut = (from: number, to: number, step: number): number[] => { const n = Ma
 
 export interface HousesView {
   root: THREE.Group;
-  update(x: number, y: number, z: number): void;
+  update(x: number, y: number, z: number, reach?: number): void;
 }
 
 export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.MeshLambertMaterial>): HousesView {
   const root = new THREE.Group(), lined = linings(), shop = workshop();
   const broken = daylit(new THREE.MeshLambertMaterial({ map: shards(), color: 0x6a7470, alphaTest: 0.5, side: THREE.DoubleSide }));
-  const blind = new THREE.MeshLambertMaterial({ color: 0x171b1c, vertexColors: true }), wood = shop.materials.pale;
+  const blind = new THREE.MeshLambertMaterial({ color: 0x171b1c, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), wood = shop.materials.pale;
   // One invisible scrap of every material, so that all of them are ready before the game begins.
   const scrap = new THREE.Group();
   for (const m of [...Object.values(lined).map((l) => l.material), ...Object.values(shop.materials), broken]) {
@@ -140,12 +140,12 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
   });
   return {
     root,
-    update(x, y, z) {
+    update(x, y, z, reach = 1) {
       // One floor at a time, so that nobody notices.
       let busy = false;
       for (const w of views) {
         const { h } = w, d = Math.hypot(h.middle[0] - x, h.middle[1] - z) - h.reach, all = w.floors.length === h.floors.length;
-        w.shell.visible = d < LOST;
+        w.shell.visible = d < LOST * reach;
         if (!all && !busy && d < READY) {
           busy = true;
           const g = drawFloor(h, w.floors.length, w.light, lined, broken, shop.build);
@@ -154,7 +154,7 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
         }
         const near = d < NEAR && all;
         w.rooms.visible = near;
-        w.dark.visible = !near && d < LOST;
+        w.dark.visible = !near && d < LOST * reach;
         if (!near) continue;
         // From inside, only the floors that can be seen through the stairwell are drawn.
         const [u, v] = h.local(x, z), home = within(h, u, v) ? storeyOf(h, y - 1.5, u, v) : -1, lowest = -(h.plan.lowest ?? 0);
@@ -218,7 +218,7 @@ function drawShell(h: House, surfaces: Record<Surface, THREE.MeshLambertMaterial
   return g;
 }
 
-/** Black windows, for as long as the rooms behind them are not drawn. */
+/** Black windows, for as long as the rooms behind them are not drawn. They fill the same plane as the frames, so their material sets them back a little. */
 function drawBlinds(h: House, material: THREE.Material): THREE.Group {
   const t = new Lit(), g = new THREE.Group();
   h.panes.forEach(({ a, b, y0, y1, outside }, i) => {

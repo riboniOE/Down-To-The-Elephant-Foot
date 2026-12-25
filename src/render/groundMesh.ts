@@ -159,7 +159,7 @@ function tileTriangles(cells: number, under?: (c: number, r: number) => boolean)
   return out;
 }
 
-export interface GroundView { root: THREE.Group; update(x: number, z: number, y?: number): void }
+export interface GroundView { root: THREE.Group; update(x: number, z: number, y?: number, reach?: number): void }
 
 interface Tile { tx: number; tz: number; x: number; z: number; far: THREE.Mesh; near: THREE.Mesh | null; used: number }
 
@@ -266,17 +266,17 @@ export function buildGround(level: Level): GroundView {
 
   return {
     root,
-    update(x, z, y = 0) {
+    update(x, z, y = 0, reach = 1) {
       haze.visible = y > 14;
       haze.position.set(x, -9, z);
-      for (const f of fields) f.m.visible = Math.hypot(f.x - x, f.z - z) < LOST + FIELD * 0.7;
+      for (const f of fields) f.m.visible = Math.hypot(f.x - x, f.z - z) < LOST * reach + FIELD * 0.7;
       let early: Tile | null = null, best = NEAR + 30;
       now++;
       for (const t of tiles) {
         const d = Math.max(Math.abs(t.x - x), Math.abs(t.z - z)), near = d < NEAR;
         if (near) { t.near ??= build(t.tx, t.tz, 1); t.used = now; } else if (!t.near && d < best) { best = d; early = t; }
         if (t.near) t.near.visible = near;
-        t.far.visible = !near && Math.hypot(t.x - x, t.z - z) < LOST;
+        t.far.visible = !near && Math.hypot(t.x - x, t.z - z) < LOST * reach;
       }
       // The next tile is made a little early, one at a time, and the one that was left longest ago makes room.
       if (!early) return;
