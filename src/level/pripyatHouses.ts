@@ -126,7 +126,7 @@ const HOSPITAL: HousePlan = {
 
 /** Café Pripyat above the river port, known for its wall of coloured glass. */
 const CAFE: HousePlan = {
-  name: 'Café Pripyat', ...frame([545.2, -149.8], [0.9498, 0.313]), instead: [209878496], storey: 4.4, ceiling: 4, skin: 'ribs', tint: [1.3, 1.24, 1.12], raise: 0.35,
+  name: 'Café Pripyat', ...frame([545.2, -149.8], [0.9498, 0.313]), instead: [209878496], storey: 4.4, ceiling: 4, skin: 'ribs', tint: [1.3, 1.24, 1.12], raise: 0.35, breaks: [{ floor: 0, at: [10, 8], r: 1.9 }],
   mass: [{ at: [0, 10, 3, 18], high: 3.4, skin: 'brick' }],
   signs: [
     { lines: ['КАФЕ ПРИП’ЯТЬ'], at: [10.5, -0.3], y: 4.9, width: 10, height: 1, turn: 0, dark: true, italic: true },
@@ -261,7 +261,7 @@ const HOTEL: HousePlan = {
 
 /** The Palace of Culture "Energetik": foyer, theatre, dance hall and gym. */
 const PALACE: HousePlan = {
-  name: 'Palace of Culture', ...frame([-66.9, 28.3], [0.8244, -0.566]), instead: [9198635, 9198641, 9198640, 776370760, 779158615, 775740239], storey: 4.2, ceiling: 3.8, skin: 'ribs', tint: WHITE, raise: 0.75,
+  name: 'Palace of Culture', ...frame([-66.9, 28.3], [0.8244, -0.566]), instead: [9198635, 9198641, 9198640, 776370760, 779158615, 775740239], storey: 4.2, ceiling: 3.8, skin: 'ribs', tint: WHITE, raise: 0.75, breaks: [{ floor: 0, at: [59, 59.4], r: 2.9 }],
   mass: [
     { at: [30, 4, 85, 13], low: 8.35, high: 9.45, skin: 'concrete' }, { at: [52, 13, 85, 33], low: 8.35, high: 9.45, skin: 'concrete' }, { at: [30, 13, 52, 33], low: 8.95, high: 9.45, skin: 'concrete' },
     { at: [29.2, 0, 85.8, 33], low: 9.45, high: 12.25 },
@@ -355,7 +355,7 @@ const POOL: HousePlan = {
 
 /** School number three. The gas masks on the floor of its canteen are in every photograph of the city. */
 const SCHOOL: HousePlan = {
-  name: 'School No. 3', ...frame([-441.1, 29.4], [0.8266, -0.5628]), instead: [2815251], storey: 3.6, ceiling: 3.2, skin: 'concrete', tint: [1.3, 1.28, 1.2], raise: 0.2, parapet: 0.8,
+  name: 'School No. 3', ...frame([-441.1, 29.4], [0.8266, -0.5628]), instead: [2815251], storey: 3.6, ceiling: 3.2, skin: 'concrete', tint: [1.3, 1.28, 1.2], raise: 0.2, parapet: 0.8, breaks: [{ floor: 0, at: [72.5, 9], r: 2.5 }, { floor: 1, at: [24.5, 22.4], r: 1.8 }],
   mass: [
     { at: [0, 31, 10, 79], high: 7.2, skin: 'office', tint: [1.15, 1.13, 1.05] }, { at: [10, 69, 52, 79], high: 7.2, skin: 'office', tint: [1.15, 1.13, 1.05] }, { at: [47, 31, 60, 69], high: 7.2, skin: 'office', tint: [1.15, 1.13, 1.05] },
     { at: [52, 69, 97, 113], high: 7.6, skin: 'office', tint: [1.15, 1.13, 1.05] },

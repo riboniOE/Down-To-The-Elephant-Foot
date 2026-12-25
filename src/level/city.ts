@@ -12,9 +12,10 @@ import type { WeaponId } from '../sim/weapons';
 import type { Find, Track } from '../sim/trolley';
 import type { Refill } from '../sim/world';
 import { footprint, floorOn, placeHouse, solidsOf, within, type House, type HousePlan } from './houses';
+import { weather } from './roofs';
 import { buildInside, type Inside, type InsidePlan } from './rooms';
 import {
-  block, circle, distanceTo, inside, middle, nearestOn, pieces, project, square, strip, turning,
+  block, circle, distanceTo, inside, longest, middle, nearestOn, pieces, project, square, strip, turning,
   type Deck, type Hollow, type Prism, type Slope, type Spot,
 } from './shapes';
 
@@ -309,6 +310,8 @@ export interface Level {
   crests: { x: number; y: number; z: number; turn: number }[];
   mosaics: { x: number; y: number; z: number; turn: number }[];
   entities: Entity[];
+  /** Young trees on the roofs, which only have to be drawn. */
+  sprouts?: Entity[];
   /** Large things far from the player, straight from the map. */
   marks: { kind: string; at: Spot }[];
   door: Prism & { x: number; z: number; turn: number };
@@ -628,6 +631,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     return { ...s, at: [h.x, h.z] };
   });
   placeTrees(level, rnd, details('treerow'), clearOf);
+  if (source.growth) level.sprouts = weather(prisms, houses, source.perimeter);
   // Trunks outside the fence are only looked at.
   level.posts = posts.filter((p) => p.x > bounds.x0 - 2 && p.x < bounds.x1 + 2 && p.z > bounds.z0 - 2 && p.z < bounds.z1 + 2);
   return level;
@@ -658,10 +662,6 @@ function buildStand({ front, back, rise }: NonNullable<LevelSource['stands']>[nu
   for (const [p, q] of [...pieces([back[0], back[1]], 3), ...[0, 1].flatMap((i) => pieces([front[i], back[i]], 4))]) prisms.push(block(strip(p, q, 0.3), -1, rise + 1.2, 'concrete', [1.1, 1.1, 1.05], base));
 }
 
-function longest(p: Spot[]): [Spot, Spot] {
-  return p.map((a, i): [Spot, Spot] => [a, p[(i + 1) % p.length]])
-    .reduce((m, e) => (Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) > Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]) ? e : m));
-}
 
 /** A concrete shelter that is open towards the street. */
 function buildBusStop(p: Spot[], base: number, prisms: Prism[]): void {
