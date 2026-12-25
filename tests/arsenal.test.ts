@@ -18,7 +18,7 @@ const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
 /** An open stretch of the central square of Pripyat, with one of each weapon in the pouches. */
 const arena = (weapon: WeaponId = 'gvozd') => {
   const w = new World(levels[0], () => 0.5);
-  w.monsters.length = w.anomalies.length = w.pickups.length = 0;
+  w.monsters.length = w.anomalies.length = w.stashes.length = 0;
   w.x = 30; w.z = 60; w.yaw = 0;
   for (const id of WEAPONS) w.arms[id] = { owned: true, magazine: ARMS[id].magazine, reserve: ARMS[id].found };
   w.weapon = weapon;
@@ -72,9 +72,10 @@ describe('weapons', () => {
     const w = new World(levels[0], () => 0.5);
     w.monsters.length = w.anomalies.length = 0;
     expect(w.nextWeapon).toBeNull();
-    const p = w.pickups.find((o) => o.kind === 'kuvalda')!;
-    w.x = p.x; w.z = p.z;
-    expect(run(w, 0.1)).toEqual(expect.arrayContaining(['pickup', 'swap']));
+    const p = w.stashes.find((o) => o.only === 'kuvalda')!;
+    w.x = p.x; w.z = p.z; w.y = p.y;
+    expect(run(w, DT, { use: true })).toContain('search');
+    expect(run(w, DT, { use: true })).toEqual(expect.arrayContaining(['pickup', 'swap']));
     expect(w.weapon).toBe('kuvalda');
     expect(w.magazine).toBe(ARMS.kuvalda.magazine);
     w.x = 30; w.z = 60;
@@ -194,7 +195,10 @@ describe('volot', () => {
   it('leaves ammunition and a medkit behind', () => {
     const w = arena(), m = ahead(w, 'volot', 10);
     w.damageMonster(m, 999, false);
-    expect(w.pickups.map((p) => p.kind).sort()).toEqual(['ammo', 'medkit', 'scrap']);
+    w.x = m.x; w.z = m.z + 1;
+    run(w, DT, { use: true });
+    expect(w.open!.kind).toBe('volot');
+    expect(w.open!.loot).toEqual(expect.arrayContaining(['ammo', 'medkit', 'scrap']));
   });
 
   it('runs down someone who stands still, and past someone who steps aside', () => {

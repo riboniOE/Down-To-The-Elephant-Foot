@@ -15,7 +15,7 @@ const run = (w: World, seconds: number, c: Partial<Controls> = {}) => {
 /** One anomaly on an open stretch of the central square, `away` metres ahead of the player. */
 const facing = (kind: AnomalyKind, away: number) => {
   const w = new World(city, () => 0.5), x = 30, z = 60 - away;
-  w.monsters.length = w.pickups.length = w.anomalies.length = 0;
+  w.monsters.length = w.stashes.length = w.anomalies.length = 0;
   Object.assign(w, { x, z: 60, y: w.terrain.floorAt(x, 60), yaw: 0 });
   const a: Anomaly = { kind, x, z, y: w.terrain.floorAt(x, z), state: 'armed', timer: 0 };
   w.anomalies.push(a);

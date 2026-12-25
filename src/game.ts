@@ -28,7 +28,7 @@ import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { nearest } from './render/depth';
 import { Post } from './render/post';
-import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
+import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
 import { BodyView } from './render/armour';
 import { tread } from './sim/gait';
@@ -40,6 +40,8 @@ import { reply } from './story/talks';
 import { flashed, posing, unarmed } from './sim/talk';
 import { AidView } from './render/aid';
 import { friendOf, isFriend, type Friend } from './sim/friends';
+import { StashView } from './render/stash';
+import type { Stash } from './sim/loot';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
 import type { Belt } from './sim/weapons';
@@ -56,7 +58,7 @@ type Creature = BeastActor | FriendActor | Likho | Leshy | Hag | Vodyanoy | Khor
 
 /** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
 const SEEN = 130;
-/** Things to pick up are too small to notice beyond this. */
+/** Boxes and bodies are too small to notice beyond this. */
 const SMALL = 75;
 
 /** The colours of the way out: haze, sun and cloud. */
@@ -125,7 +127,7 @@ export class Game {
   private drained = 0;
   /** Seconds since the player went down a manhole or up a ladder, out of the chapter. */
   private leaving = 0;
-  private pickups: THREE.Group[] = [];
+  private readonly stashes = new Map<Stash, StashView>();
   private anomalies!: AnomalyField;
   /** Seconds until the nearest anomaly makes itself heard again. */
   private hum = 0;
@@ -316,8 +318,9 @@ export class Game {
     this.artefactLight = new THREE.PointLight(button ? 0xff3a20 : RELIC[relic][2], 6, 12);
     scene.add(this.door, this.artefact, this.artefactLight);
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
-    this.pickups = [];
-    w.pickups.forEach((_, i) => this.pickup(i));
+    this.stashes.clear();
+    for (const s of w.stashes) this.stash(s);
+    if (this.grass) this.grass.bare = w.stashes;
     this.anomalies = new AnomalyField(scene, w.anomalies);
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
     this.intro = !opening || !way ? null : way === 'flight' ? new Briefing((line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
@@ -338,10 +341,14 @@ export class Game {
     this.renderer.setRenderTarget(null);
   }
 
-  /** Things to pick up can also turn up later, where something big has died. */
-  private pickup(i: number): THREE.Group {
-    if (!this.pickups[i]) this.scene.add((this.pickups[i] = buildPickup(this.world.pickups[i].kind)));
-    return this.pickups[i];
+  /** Some things to search only turn up later. */
+  private stash(s: Stash): StashView {
+    let view = this.stashes.get(s);
+    if (!view) {
+      this.stashes.set(s, (view = new StashView(s, this.stashes.size)));
+      this.scene.add(view.root);
+    }
+    return view;
   }
 
   private creature({ id, kind }: World['monsters'][number]): Creature {
@@ -743,7 +750,8 @@ export class Game {
       case 'creak': s.cry('creak', e.at); break;
       case 'monsterHurt': s.cry('monsterHurt', e.at); break;
       case 'monsterDead': s.cry('monsterDead', e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
-      case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); if (e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
+      case 'pickup': s.pickup(); this.hud.toast(w.events.flatMap((o) => o.type === 'pickup' ? [PICKED[o.kind]] : []).join('   ')); if (e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
+      case 'search': s.search(e.empty); if (e.empty) this.hud.toast('Nothing left in here'); break;
       case 'note': {
         const note = this.level.notes[e.index];
         s.pickup();
@@ -1096,12 +1104,13 @@ export class Game {
     this.shift?.update(t, dt, w, this.dark, away);
     this.anomalies.update(w, dt, t, cam.position, (a) => w.distance(a) < SEEN && !away(a));
     this.murmur(dt);
-    w.pickups.forEach((p, i) => {
-      const g = this.pickup(i);
-      g.visible = !p.taken && w.distance(p) < SMALL && !away(p);
-      g.position.set(p.x, p.y + 1 + Math.sin(t * 2 + i) * 0.08, p.z);
-      g.rotation.y = t * 1.2;
-    });
+    for (const s of w.stashes) {
+      // The body of a creature is there already.
+      if (s.body !== undefined) continue;
+      const view = this.stash(s);
+      view.root.visible = w.distance(s) < SMALL && !away(s);
+      if (view.root.visible) view.update(s, dt);
+    }
     const seen = new Set<number>();
     for (const b of w.bolts) {
       let mesh = this.bolts.get(b.id);

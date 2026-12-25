@@ -25,7 +25,7 @@ export function setUp(id: Chapter['id']) {
   /** Follows the compass to the end. Keeps the world of every step for the tests that want to start in the middle. */
   const play = (more: { fight?: boolean; before?: (w: World) => void } = {}) => {
     const w = makeWorld(), spoken = new Set<string>(), happened = new Set<string>(), goals: string[] = [], used: string[] = [];
-    w.pickups.length = w.anomalies.length = 0;
+    w.stashes.length = w.anomalies.length = 0;
     let t = 0, dose = 0;
     for (; t < 700 && w.status === 'playing'; t += DT) {
       if (!more.fight) w.monsters = w.monsters.filter((m) => m.mood === 'calm' || m.bond);
@@ -50,7 +50,7 @@ export function setUp(id: Chapter['id']) {
     // Whatever lies beyond a lift is measured from there.
     const from = [source.start.at, ...plan.links.map((l) => l.to)].map((at) => w.terrain.distancesTo(...at));
     const spots: Place[] = [...(source.camps ?? []), plan.out!, ...extra, ...tasks!.steps.flatMap((s) => [...(s.calls ?? []).flatMap((c) => c.at), ...(s.reach ? [s.reach.at] : [])])].map(([x, z]) => ({ x, z }));
-    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, ...spots]) {
+    for (const p of [...w.stashes, ...w.notes, ...w.monsters, ...w.anomalies, ...spots]) {
       const name = `${(p as { kind?: string }).kind ?? (p as { title?: string }).title ?? ''} ${p.x}, ${p.z}`;
       if (!level.inside!.roomAt(p.x, p.z)) bad.push(`${name} is in no room`);
       if (w.terrain.isBlocked(p.x, p.z) || level.posts.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.2)) bad.push(`${name} is in a wall`);

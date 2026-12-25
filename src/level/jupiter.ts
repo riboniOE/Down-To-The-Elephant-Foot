@@ -199,6 +199,7 @@ const TASKS: TaskPlan = {
 
 export const JUPITER: LevelSource = {
   name: 'Jupiter Factory',
+  lockers: true,
   start: { at: [-11, 5], yaw: BACK - 0.5 },
   reactor: [2930, 1890],
   haze: 0x090b08,

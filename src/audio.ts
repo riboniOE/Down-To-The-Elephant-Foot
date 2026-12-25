@@ -465,6 +465,13 @@ export class Sound {
   warning(): void { [0, 0.16].forEach((d) => this.tone('square', 1240, 1240, 0.09, 0.07, undefined, d)); }
   anomalyCrush(at: P): void { this.tone('sine', 160, 24, 0.8, 1.2, at); this.burst('lowpass', 3000, 70, 0.6, 1, at); }
   pickup(): void { this.tone('square', 520, 520, 0.07, 0.1); this.tone('square', 780, 780, 0.1, 0.1, undefined, 0.07); }
+  /** A lid or a door of thin metal, and what is behind it. */
+  search(empty: boolean): void {
+    this.burst('bandpass', 900, 2100, 0.09, 0.5, undefined, 0, 4);
+    this.tone('sawtooth', 130, 210, 0.2, 0.07, undefined, 0.05);
+    this.burst('lowpass', 700, 200, 0.12, 0.6, undefined, 0.22);
+    if (!empty) this.burst('highpass', 3200, 2200, 0.05, 0.25, undefined, 0.3);
+  }
   denied(): void { this.tone('square', 160, 150, 0.12, 0.2); this.tone('square', 130, 120, 0.18, 0.2, undefined, 0.14); }
   /** The suit runs out of breath: a hum that sinks. */
   powerDown(loud: number): void { this.tone('triangle', 620, 180, 0.5, 0.3 * loud); this.tone('sawtooth', 150, 45, 0.8, 0.22 * loud, undefined, 0.08); }

@@ -112,10 +112,10 @@ describe('the long road, which teaches this', () => {
     const w = landed();
     w.monsters.length = 0;
     run(w, 13);
-    const before = w.suit.power, cells = w.pickups.filter((p) => p.kind === 'power' && Array.from({ length: LONG }, (_, s) => walk(s)).some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 6));
+    const before = w.suit.power, cells = w.stashes.filter((p) => p.only === 'power' && Array.from({ length: LONG }, (_, s) => walk(s)).some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 6));
     expect(cells.length).toBe(8);
     let ran = 0, all = 0;
-    // From can to can. What is seen from one of them is the next.
+    // From box to box. What is seen from one of them is the next.
     for (const c of cells) {
       while (w.distance(c) > 1.2 && all < 60 * 400) {
         w.update(1 / 60, { ...IDLE, yaw: Math.atan2(-(c.x - w.x), -(c.z - w.z)), forward: 1, sprint: true });
@@ -123,8 +123,9 @@ describe('the long road, which teaches this', () => {
         if (!w.slip) { all++; if (w.sprinting) ran++; }
         if (all === 120) expect(w.suit.power).toBeLessThan(before - 4);
       }
-      run(w, 0.1);
-      expect(c.taken).toBe(true);
+      w.update(1 / 60, { ...IDLE, yaw: w.yaw, use: true });
+      w.update(1 / 60, { ...IDLE, yaw: w.yaw, use: true });
+      expect(c.loot).toEqual([]);
     }
     expect(ran / all).toBeGreaterThan(0.8);
   });

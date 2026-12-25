@@ -8,6 +8,7 @@ import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
 import { updateAnomalies, type Anomaly, type AnomalyKind, type Sensed } from './anomalies';
 import { SLIP, updateSlip, type Slip } from './slip';
+import { bury, isItem, rummage, search, stashAt, stashFor, updateBodies, type Holder, type Item, type Stash } from './loot';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
@@ -53,7 +54,9 @@ export type GameEvent =
   | { type: 'spit' | 'splat' | 'chitter' | 'screech' | 'flap' | 'stomp' | 'roar' | 'slam' | 'fizz' | 'giggle' | 'burst' | 'clang'; at: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
   | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
-  | { type: 'pickup'; kind: PickupKind }
+  | { type: 'pickup'; kind: Item }
+  /** Something was opened for the first time or once more, and whether nothing is in it. */
+  | { type: 'search'; holder: Holder; empty: boolean }
   | { type: 'anomalyFire'; kind: AnomalyKind; at: Point }
   /** An electric anomaly lets go, at everything in reach. */
   | { type: 'discharge'; at: Point; struck: Point[] }
@@ -102,12 +105,6 @@ export type GameEvent =
   /** One of the night shift speaks, for the first time or because the player asked. */
   | { type: 'talk'; index: number; asked: boolean };
 
-/** Boxes of ammunition for the weapons that do not shoot nails. */
-export type Refill = 'scrap' | 'charge' | 'jars';
-export type PickupKind = 'medkit' | 'ammo' | 'iodine' | 'power' | Refill | 'shield' | Exclude<WeaponId, 'gvozd'>;
-const FILLS: Record<'ammo' | Refill, WeaponId> = { ammo: 'gvozd', scrap: 'kuvalda', charge: 'groza', jars: 'samovar' };
-const PICKUPS: string[] = ['medkit', 'iodine', 'power', ...Object.keys(FILLS), ...WEAPONS.slice(1)];
-
 export interface Monster {
   id: number;
   /**
@@ -138,7 +135,6 @@ export interface Monster {
 }
 
 export interface Bolt extends Point { id: number; vx: number; vy: number; vz: number; life: number }
-export interface Pickup { kind: PickupKind; x: number; z: number; y: number; taken: boolean }
 
 export const RULES = {
   /** The hero is about 1.9 metres tall in the armour. Any higher, and cars and doors look like toys. */
@@ -221,7 +217,7 @@ export const RULES = {
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'flat' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
+type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'stashes' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'flat' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
   & { shield: number; health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
@@ -248,7 +244,9 @@ export class World {
   voiced = false;
   /** Which of them the player has helped. */
   helped: Friend[] = [];
-  pickups: Pickup[] = [];
+  /** Everything that can be searched, and the one that is open. */
+  stashes: Stash[] = [];
+  open: Stash | null = null;
   notes: { x: number; z: number; y: number; read: boolean }[] = [];
   /** Listening posts that have to be switched on, in any order. */
   beacons: { x: number; z: number; y: number; on: boolean }[] = [];
@@ -399,15 +397,13 @@ export class World {
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
     for (const [x, z] of level.source.still ?? []) this.spawn(x, z).mood = 'calm';
     if (level.source.knows) this.spawn(...level.source.knows, 'hag').mood = 'calm';
-    for (const { kind, x, z, y: at, trap } of level.entities) {
+    for (const { kind, x, z, y: at, trap, sure } of level.entities) {
       const y = at ?? this.terrain.floorAt(x, z);
       if (kind === 'monster') this.spawn(x, z, 'likho', y);
       else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort' || isBeast(kind as Beast)) this.spawn(x, z, kind as Monster['kind'], y);
       else if (kind === 'anomaly') this.anomalies.push({ kind: trap ?? 'crush', x, z, y, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, y, read: false });
-      else if (PICKUPS.includes(kind)) {
-        this.pickups.push({ kind: kind as PickupKind, x, z, y, taken: false });
-      }
+      else if (isItem(kind)) this.stashes.push(stashFor(this, kind, { x, z, y, housed: at !== undefined, sure }, this.stashes.length));
     }
     summon(this, true);
     // What walks out of the last room sees without it.
@@ -442,9 +438,9 @@ export class World {
 
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley, suit } = this;
+    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, stashes, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley, suit } = this;
     this.saved = structuredClone({
-      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley,
+      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, stashes, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley,
       // A checkpoint in hopeless shape would be a trap.
       arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
@@ -462,6 +458,7 @@ export class World {
   /** Puts a fresh world in the state of an earlier checkpoint. */
   load(saved: Saved): void {
     const { health, power, rads, shield, ...rest } = structuredClone(saved);
+    this.open = null;
     Object.assign(this, rest);
     this.y = this.terrain.floorAt(this.x, this.z, this.y);
     Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads, shield });
@@ -678,8 +675,9 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'device' | 'act' | 'friend' | null {
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'device' | 'act' | 'friend' | 'stash' | null {
     if (this.ride || this.act?.film || talking(this)) return null;
+    if (this.open) return 'stash';
     if (this.trolley?.riding) return handy(this) && 'device';
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (this.act) return this.act.prompt ? 'act' : this.ladder ? 'climb' : this.notes.some((n) => !n.read && near(n)) ? 'note' : null;
@@ -697,7 +695,10 @@ export class World {
       if (plan.out && !this.level.source.tasks?.holds?.(this) && (this.door.opening || finished(this)) && at(plan.out, 1.9)) return 'out';
     }
     if (handy(this)) return 'device';
-    if (this.notes.some((n) => !n.read && near(n))) return 'note';
+    // A note beside a box: whatever is nearer comes first.
+    const stash = stashAt(this), beside = stash ? this.distance(stash) : Infinity;
+    if (this.notes.some((n) => !n.read && near(n) && this.distance(n) <= beside)) return 'note';
+    if (stash) return 'stash';
     if (this.asked >= 0) return 'talk';
     return null;
   }
@@ -804,7 +805,8 @@ export class World {
     } else if (this.spent) { this.spent = c.fire; c = { ...c, fire: false }; }
     // The number keys choose what to say, and a shot is an answer too.
     const partner = talking(this);
-    if (partner) { choose(this, c); c = { ...c, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
+    if (partner) { this.open = null; choose(this, c); c = { ...c, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
+    c = rummage(this, c);
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);
@@ -816,7 +818,7 @@ export class World {
     updateSpits(this, dt);
     updateHazards(this, dt);
     this.slide(dt);
-    this.collect();
+    updateBodies(this);
     this.hail();
     this.lookAround(dt);
     this.wander(dt);
@@ -1114,6 +1116,7 @@ export class World {
     const target = this.usable;
     if (target === 'act') this.act!.use();
     else if (target === 'friend') useFriend(this);
+    else if (target === 'stash') search(this);
     else if (target === 'switch') flip(this);
     else if (target === 'box') wakeTown(this);
     else if (target === 'artefact') {
@@ -1411,11 +1414,7 @@ export class World {
         this.events.push({ type: 'friend', who: kind, what: 'rest', at });
       }
       if (m.kind === 'anchutka') burst(this, m);
-      // A volot has swallowed whatever lay in its way.
-      if (m.kind === 'volot') (['ammo', 'scrap', 'medkit'] as const).forEach((kind, i) => {
-        const { x, z } = this.terrain.move(m.x, m.z, Math.cos(i * 2.1) * 1.6, Math.sin(i * 2.1) * 1.6, 0.5, m.y);
-        this.pickups.push({ kind, x, z, y: this.terrain.floorAt(x, z, m.y), taken: false });
-      });
+      bury(this, m);
     } else {
       if (stagger && m.kind !== 'leshy' && m.kind !== 'volot' && !(m.kind === 'anchutka' && m.state === 'attack')) { m.state = 'stagger'; m.timer = 0.28; }
       if (!steady || this.random() < 0.12) this.events.push({ type: m.kind === 'khort' ? 'yelp' : 'monsterHurt', at });
@@ -1701,30 +1700,6 @@ export class World {
     // Anything this close fills the view, wherever its middle is.
     if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > RULES.watch + 0.5 / Math.max(1, d)) return false;
     return [1, 2.8].some((h) => this.terrain.canSee(this.x, this.y + RULES.eye, this.z, m.x, m.y + h, m.z));
-  }
-
-  private collect(): void {
-    for (const p of this.pickups) {
-      if (p.taken || this.distance(p) > 1.5 || !this.sameFloor(p)) continue;
-      // Leave things on the ground while they would be wasted.
-      if (p.kind === 'medkit' && this.suit.health >= this.suit.maxHealth - 1) continue;
-      if (p.kind === 'iodine' && this.suit.rads < 5) continue;
-      if (p.kind === 'power' && this.suit.power > 95) continue;
-      const fills = p.kind in FILLS ? FILLS[p.kind as keyof typeof FILLS] : null, gun = WEAPONS.find((id) => id === p.kind);
-      if (fills && this.arms[fills].reserve >= ARMS[fills].most) continue;
-      p.taken = true;
-      if (p.kind === 'medkit') this.suit.heal(50);
-      if (p.kind === 'iodine') this.suit.decontaminate(45);
-      if (p.kind === 'power') this.suit.charge(60);
-      if (p.kind === 'shield') this.suit.shield = 100;
-      if (fills) this.arms[fills].reserve = Math.min(ARMS[fills].most, this.arms[fills].reserve + ARMS[fills].box);
-      if (gun) {
-        const mine = this.arms[gun], { magazine, found, most } = ARMS[gun];
-        mine.reserve = Math.min(most, mine.reserve + found);
-        if (!mine.owned) { mine.owned = true; mine.magazine = magazine; this.take(gun); }
-      }
-      this.events.push({ type: 'pickup', kind: p.kind });
-    }
   }
 
   /** Whether the suit gets its power back because the player stands still. */

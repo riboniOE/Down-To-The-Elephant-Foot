@@ -69,7 +69,7 @@ describe('city', () => {
     const w = makeWorld();
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(w.x, w.z, [], 60000);
-    const things = [...w.pickups, ...w.notes, ...w.monsters.filter((m) => m.mood !== 'shy'), ...w.anomalies, ...w.beacons, w.artefact, w.exit,
+    const things = [...w.stashes, ...w.notes, ...w.monsters.filter((m) => m.mood !== 'shy'), ...w.anomalies, ...w.beacons, w.artefact, w.exit,
       ...[...PRIPYAT.ambush, ...PRIPYAT.khortAmbush!].map(([x, z]) => ({ x, z }))];
     for (const p of things as { x: number; z: number; y?: number }[]) {
       expect(w.terrain.isBlocked(p.x, p.z, p.y), `${JSON.stringify(p)} is in a wall`).toBe(false);
@@ -252,7 +252,7 @@ describe('ground', () => {
 
   it('carries everything that lies on it', () => {
     const w = makeWorld();
-    for (const p of [...w.pickups, ...w.monsters]) {
+    for (const p of [...w.stashes, ...w.monsters]) {
       expect(p.y).toBeCloseTo(w.terrain.floorAt(p.x, p.z, p.y));
       const hit = w.terrain.raycast(p.x, p.y + 1.8, p.z, 0, -1, 0, 5);
       expect(hit!.y).toBeCloseTo(p.y, 1);
@@ -433,20 +433,20 @@ describe('story', () => {
   it('continues from a checkpoint with everything as it was', () => {
     const w = arena();
     w.kills = 3;
-    w.pickups[0].taken = true;
+    w.stashes[0].loot = [];
     expect(run(w, 0.1)).toContain('checkpoint');
     const again = makeWorld();
     again.load(w.saved!);
     expect(again.distance(w)).toBeLessThan(0.1);
     expect(again.kills).toBe(3);
-    expect(again.pickups[0].taken).toBe(true);
+    expect(again.stashes[0].loot).toEqual([]);
     expect(again.status).toBe('playing');
   });
 
   it('can be finished from start to exit, on foot and with bolts', () => {
     const w = makeWorld();
     w.monsters.length = 0;
-    w.pickups.length = 0;
+    w.stashes.length = 0;
     const steer = (to: { x: number; z: number }) => {
       w.monsters.length = 0;
       w.update(DT, { ...IDLE, yaw: facing(w, to), forward: 1 });

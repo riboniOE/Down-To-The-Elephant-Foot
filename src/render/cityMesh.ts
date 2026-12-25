@@ -308,6 +308,8 @@ export class Grass {
   private at: Spot = [1e9, 1e9];
   /** What grows on each square metre or so, worked out once. */
   private readonly known = new Map<number, boolean>();
+  /** Boxes and bodies, which would be hard to see under it. */
+  bare: { x: number; z: number }[] = [];
   private readonly dry = new THREE.Color(0xb0a884);
   private readonly green = new THREE.Color(0x86b070);
 
@@ -340,7 +342,8 @@ export class Grass {
         && !ground.basins.some((s) => inside(s.outline, x, z))
         && !source.sludge.some((s) => distanceTo(s, x, z) < 0.4)
         && !this.level.hollows.some((h) => distanceTo(h.outline, x, z) < 1.8)
-        && !decks.some((d) => inside(d.outline, x, z));
+        && !decks.some((d) => inside(d.outline, x, z))
+        && !this.bare.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5);
       this.known.set(key, yes);
     }
     return yes;

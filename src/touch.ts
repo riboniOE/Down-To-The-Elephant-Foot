@@ -41,8 +41,8 @@ export class Touch {
         this.knob.classList.add('held');
       } else this.looking.set(e.pointerId, { x: e.clientX, y: e.clientY });
     });
-    // What to say is chosen with a finger, or with the mouse where it is not captured.
-    $('talk').addEventListener('pointerdown', (e) => {
+    // What to say, and what to take, is chosen with a finger, or with the mouse where it is not captured.
+    for (const id of ['talk', 'loot']) $(id).addEventListener('pointerdown', (e) => {
       const key = (e.target as HTMLElement).closest('button')?.dataset.key;
       e.preventDefault();
       if (key && input.enabled) input.press(key);

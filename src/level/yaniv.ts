@@ -148,6 +148,7 @@ const TASKS: TaskPlan = {
 
 export const YANIV: LevelSource = {
   name: 'Yaniv Station',
+  lockers: true,
   start: { at: [-166, 0], yaw: WEST },
   climbs: true,
   reactor: [2930, 1890],

@@ -98,8 +98,8 @@ const CITY_BEATS: Beat[] = [
   },
   {
     id: 'cell',
-    when: (w) => !w.awake && w.pickups.some((p) => p.kind === 'power' && !p.taken && w.distance(p) < 45),
-    lines: [{ who: 'SUIT', clear: true, text: 'The blue cans along this road are power cells. Walk over one, and I charge at once, without a stop.' }],
+    when: (w) => !w.awake && w.stashes.some((s) => s.kind === 'toolbox' && !s.loot && w.distance(s) < 45),
+    lines: [{ who: 'SUIT', clear: true, text: 'The blue boxes along this road hold power cells. Open one and take it, and I charge at once, without a stop.' }],
   },
   // On the bridge over the railway that night shows through, and then Vera explains what an anomaly is.
   {

@@ -214,6 +214,7 @@ export const NO_MAP: MapData = { source: 'none', buildings: [], roads: [], pavin
 
 export const INSIDE: LevelSource = {
   name: 'The Foot',
+  lockers: true,
   start: { at: A(96, 132), yaw: 0.3 },
   reactor: [10, 0],
   haze: 0x0b0c0d,

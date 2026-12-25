@@ -1,11 +1,9 @@
 import type { Spot } from '../level/shapes';
 import * as THREE from 'three';
-import { groza, jarModel, kuvalda, samovar, skatert } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAROUSEL, SWINGS, isEstate, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
 import { manhole } from '../sim/climb';
-import type { PickupKind } from '../sim/world';
 import { car } from './car';
 import { FARTHEST } from './depth';
 import { buildPlant } from './plant';
@@ -813,67 +811,6 @@ export function buildDoor(): THREE.Group {
   box(g, MAT.steel, [4.2, 3.4, 0.3], [0, 1.7, 0]);
   for (const y of [0.4, 1.8, 3.1]) box(g, MAT.rust, [4.2, 0.22, 0.42], [0, y, 0]);
   for (let i = 0; i < 5; i++) box(g, MAT.yellow, [0.3, 0.7, 0.4], [-1.5 + i * 0.75, 1.1, 0.02], [0, 0, 0.5]);
-  return g;
-}
-
-export function buildPickup(kind: PickupKind): THREE.Group {
-  const g = new THREE.Group();
-  if (kind === 'medkit') {
-    box(g, MAT.white, [0.6, 0.35, 0.42], [0, 0, 0]);
-    box(g, glow(0xe03a2a, 1.2), [0.3, 0.37, 0.1], [0, 0, 0]);
-    box(g, glow(0xe03a2a, 1.2), [0.1, 0.37, 0.3], [0, 0, 0]);
-  } else if (kind === 'ammo') {
-    box(g, MAT.olive, [0.62, 0.34, 0.36], [0, 0, 0]);
-    for (let i = 0; i < 4; i++) box(g, glow(0xffb84a, 0.9), [0.06, 0.2, 0.06], [-0.2 + i * 0.13, 0.25, 0]);
-  } else if (kind === 'iodine') {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.42, 8), glow(0x7a4bd0, 1.1));
-    g.add(b);
-    box(g, MAT.white, [0.26, 0.12, 0.26], [0, 0.27, 0]);
-  } else if (kind === 'kuvalda' || kind === 'groza' || kind === 'samovar' || kind === 'skatert') {
-    const gun = { kuvalda, groza, samovar, skatert }[kind]().root;
-    gun.position.z = 0.35;
-    gun.scale.setScalar(1.15);
-    gun.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = false; });
-    g.add(gun);
-    // A lamp of its own would cost too much, so a ring on the ground shows the place.
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.018, 6, 48).rotateX(Math.PI / 2), glow(0xffb84a, 1.2));
-    ring.position.y = -0.85;
-    g.add(ring);
-  } else if (kind === 'shield') {
-    // A coil in a cage, humming.
-    for (const y of [-0.16, 0.16]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 26).rotateX(Math.PI / 2), MAT.steel); ring.position.y = y; g.add(ring); }
-    for (let i = 0; i < 4; i++) { const a = i * 1.571; rod(g, MAT.dark, v(Math.cos(a) * 0.2, -0.16, Math.sin(a) * 0.2), v(Math.cos(a) * 0.2, 0.16, Math.sin(a) * 0.2), 0.016); }
-    for (let i = 0; i < 5; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.014, 6, 22).rotateX(Math.PI / 2), glow(0xc8dcff, 1.5)); ring.position.y = -0.1 + i * 0.05; g.add(ring); }
-  } else if (kind === 'scrap') {
-    const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 24), MAT.rust);
-    g.add(tin);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 6) * Math.PI * 2, r = i < 6 ? 0.15 : 0;
-      const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.2, 12), glow(0xd8402a, 0.8)), cap = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.06, 12), glow(0xffb84a, 0.8));
-      shell.position.set(Math.cos(a) * r, 0.18, Math.sin(a) * r);
-      cap.position.set(Math.cos(a) * r, 0.29, Math.sin(a) * r);
-      g.add(shell, cap);
-    }
-  } else if (kind === 'charge') {
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 20), MAT.white);
-    g.add(body);
-    for (const y of [-0.13, 0, 0.13]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.028, 8, 28).rotateX(Math.PI / 2), glow(0x5aa8ff, 1.5)); ring.position.y = y; g.add(ring); }
-    const pole = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), MAT.steel);
-    pole.position.y = 0.28;
-    g.add(pole);
-  } else if (kind === 'jars') {
-    for (const [x, z] of [[-0.13, 0.05], [0.13, 0.08], [0, -0.13]]) {
-      const { root } = jarModel();
-      root.position.set(x, 0, z);
-      root.scale.setScalar(1.5);
-      g.add(root);
-    }
-  } else {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 8), MAT.steel);
-    g.add(b);
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.22, 8), glow(0x4ad8ff, 1.4));
-    g.add(core);
-  }
   return g;
 }
 

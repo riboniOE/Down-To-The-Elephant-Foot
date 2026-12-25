@@ -25,7 +25,7 @@ const what = (list: GameEvent[]) => list.flatMap((e) => (e.type === 'friend' ? [
 const arena = (kind: Friend, far = 12, weapon: WeaponId = 'gvozd') => {
   let seed = 7;
   const w = new World(levels[0], () => (seed = (seed * 16807) % 2147483647) / 2147483647);
-  w.monsters.length = w.anomalies.length = w.pickups.length = 0;
+  w.monsters.length = w.anomalies.length = w.stashes.length = 0;
   w.x = 30; w.z = 60; w.yaw = 0;
   for (const id of WEAPONS) w.arms[id] = { owned: true, magazine: ARMS[id].magazine, reserve: ARMS[id].found * 4 };
   w.weapon = weapon;

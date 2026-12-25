@@ -58,7 +58,7 @@ describe('plant level', () => {
     const dist = w.terrain.distancesTo(w.x, w.z);
     const spots = [...PLANT.ambush, ...PLANT.khortAmbush!, ...PLANT.hagAmbush!, ...PLANT.way!].map(([x, z]) => ({ x, z }));
     const bad: string[] = [];
-    for (const p of [...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
+    for (const p of [...w.stashes, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
       if (w.terrain.isBlocked(p.x, p.z)) bad.push(`${JSON.stringify(p)} is in a wall`);
       if (!w.terrain.nextStep(p.x, p.z, dist)) bad.push(`${JSON.stringify(p)} is out of reach`);
     }
@@ -180,7 +180,7 @@ describe('the returning night', () => {
 describe('the fourth chapter', () => {
   it('can be finished from start to exit, and every line is spoken', () => {
     const w = makeWorld();
-    w.monsters.length = w.pickups.length = 0;
+    w.monsters.length = w.stashes.length = 0;
     const spoken = new Set<string>();
     const listen = () => { for (const b of story.beats) if (b.when(w)) spoken.add(b.id); };
     const steer = (to: Place) => {

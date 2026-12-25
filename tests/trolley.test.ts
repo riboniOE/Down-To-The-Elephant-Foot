@@ -37,7 +37,7 @@ describe.each(['pipe', 'five'] as const)('the trolley: %s', (id) => {
     expect(kills).toBeGreaterThan(5);
     // Whoever rides finds none of what those on foot find.
     for (const f of s.source.finds!) { expect(f.id in w.marks).toBe(false); expect(said).toContain(`${f.id}Gone`); }
-    expect(w.pickups.some((p) => p.kind === 'skatert' || p.kind === 'shield')).toBe(false);
+    expect(w.stashes.some((p) => p.kind === 'picnic' || p.kind === 'armour')).toBe(false);
   }, 60_000);
   it('brakes, waits, and lets the player get off and on again anywhere', () => {
     const w = s.makeWorld();
@@ -76,7 +76,7 @@ describe.each(['pipe', 'five'] as const)('the trolley: %s', (id) => {
       const w = s.makeWorld();
       w.monsters.length = w.anomalies.length = 0;
       put(w, s.source.track!.line[0][0], f.at[1] - 60 * dir);
-      expect(w.pickups.some((p) => p.kind === 'skatert' || p.kind === 'shield')).toBe(false);
+      expect(w.stashes.some((p) => p.kind === 'picnic' || p.kind === 'armour')).toBe(false);
       put(w, f.at[0], f.at[1] - 3);
       run(w, 0.2);
       expect(f.id in w.marks).toBe(true);
@@ -84,7 +84,7 @@ describe.each(['pipe', 'five'] as const)('the trolley: %s', (id) => {
       // The room can be walked into from the way.
       const line = s.source.track!.line.find((p) => (p[1] - f.at[1]) * dir > -400)!, dist = w.terrain.distancesTo(line[0], f.at[1] - 20 * dir);
       expect(w.terrain.nextStep(f.at[0], f.at[1], dist)).not.toBeNull();
-      if (f.gives) { put(w, ...f.gives[1]); run(w, 0.1); expect(w.pickups.find((p) => p.kind === f.gives![0])!.taken).toBe(true); }
+      if (f.gives) { put(w, ...f.gives[1]); run(w, 1 / 60, { use: true }); run(w, 1 / 60, { use: true }); expect(w.stashes.find((p) => p.only === f.gives![0])!.loot).toEqual([]); }
     }
   });
 });

@@ -196,6 +196,7 @@ export const PRIPYAT: LevelSource = {
   ],
   iodine: [[84, 172], [-52, -170], [30, 186], [-90, -330]],
   // Along the road they lie where people walk, and so that whoever runs from one to the next hardly has to stop.
+  sure: 8,
   power: [walk(130), walk(300, 0.8), walk(560, -0.8), walk(780, 0.6), walk(RISE + 226), walk(1240, -0.6), walk(1440, 0.6), walk(LONG - 14, 5), [300, 452], [-20, 40], [-98, -122], [446, 218], [-500, 8], [-148, -350]],
   cars: [
     walk(96, 5.5), walk(410, -6), walk(690, 5), walk(1262, -5), walk(1452, 5.6), [452, 690], [424, 636], [372, 575], [335, 505], [300, 470], [262, 398], [246, 372], [214, 338],

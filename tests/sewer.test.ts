@@ -29,7 +29,7 @@ describe('the sewers', () => {
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(...source.start.at);
     const spots = [...SEWER.camps!, ...PLAN.deeper, PLAN.out!, ...SEWER.ambush, ...SEWER.beastAmbush!.anchutka!].map(at);
-    for (const p of [...w.beacons, ...w.pickups, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
+    for (const p of [...w.beacons, ...w.stashes, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, ...spots]) {
       const name = `${(p as { kind?: string }).kind ?? ''} ${p.x}, ${p.z}`;
       if (!level.inside!.roomAt(p.x, p.z)) bad.push(`${name} is in no room`);
       if (w.terrain.isBlocked(p.x, p.z) || level.posts.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 0.2)) bad.push(`${name} is in a wall`);
@@ -77,7 +77,7 @@ describe('the sewers', () => {
 
   it('can be finished by following the compass, and every line is spoken', () => {
     const w = makeWorld(), spoken = new Set<string>(), happened = new Set<string>(), goals = new Set<string>();
-    w.pickups.length = w.anomalies.length = 0;
+    w.stashes.length = w.anomalies.length = 0;
     let t = 0;
     for (; t < 900 && w.status === 'playing'; t += DT) {
       w.monsters.length = 0;
