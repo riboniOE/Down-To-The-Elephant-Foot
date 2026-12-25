@@ -22,6 +22,7 @@ import { Briefing } from './render/briefing';
 import { Intro, type Opening } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
+import { nearest } from './render/depth';
 import { Post } from './render/post';
 import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
@@ -49,6 +50,11 @@ const SMALL = 75;
 
 /** The colours of the way out: haze, sun and cloud. */
 const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GREEN = new THREE.Color(0x55661f);
+
+/** How thick the haze is on an ordinary day. It hides whatever is too far away to be drawn. */
+const HAZE = 0.0044;
+/** In thinner haze the town is drawn up to this many times as far. Beyond that it is nearly all haze even from the helicopter. Phones cannot draw as much. */
+const REACH = { desk: 1.7, phone: 1.3 };
 
 /** Beyond this many metres a creature is drawn with a rougher shape. */
 const FINE = 20;
@@ -140,7 +146,7 @@ export class Game {
   private stepSide = 1;
 
   constructor(canvas: HTMLCanvasElement, public chapter: Chapter) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
@@ -203,7 +209,7 @@ export class Game {
     this.post.uniforms.dead.value = 0;
 
     const scene = (this.scene = new THREE.Scene());
-    scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, this.level.inside ? 0.0135 : 0.0044);
+    scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, this.level.inside ? 0.0135 : HAZE);
     this.sky = new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5);
     scene.add(this.sky);
     this.dark = w.dark || this.level.source.tasks?.lit?.(w) ? 1 : 0;
@@ -231,7 +237,7 @@ export class Game {
     this.sound.alarm(0);
     this.effects = new Effects(scene);
     // The closing film uses other lenses.
-    Object.assign(this.camera, { fov: 74, near: 0.08, far: 1200 }).updateProjectionMatrix();
+    Object.assign(this.camera, { fov: 74, near: nearest(this.renderer.capabilities.reversedDepthBuffer), far: 1200 }).updateProjectionMatrix();
     this.view = w.act ? viewOf({ scene, world: w, effects: this.effects, sky: this.sky, sun, city: this.city.root }) : null;
     if (w.act) { this.dark = w.act.dark; this.city.night!(this.dark); this.city.root.visible = true; }
     this.works = w.tasks ? new TaskView(w, this.sound, this.effects) : null;
@@ -704,6 +710,13 @@ export class Game {
     if (night) {
       const from = new THREE.Vector3(plan.at[0] - x, plan.y, plan.at[1] - z).normalize().multiplyScalar(230);
       position.set(x + from.x, from.y, z + from.z);
+    } else {
+      // Moving by whole dots of the shadow picture keeps every edge where it was, so shadows do not jump on the walls.
+      const dot = (this.sun.shadow.camera.right * 2) / this.sun.shadow.mapSize.x, back = position.clone().sub(target.position).normalize();
+      const aside = new THREE.Vector3(0, 1, 0).cross(back).normalize(), shift = new THREE.Vector3();
+      for (const way of [aside, back.clone().cross(aside)]) { const d = target.position.dot(way); shift.addScaledVector(way, Math.round(d / dot) * dot - d); }
+      target.position.add(shift);
+      position.add(shift);
     }
     this.sun.updateMatrixWorld();
     target.updateMatrixWorld();
@@ -775,7 +788,7 @@ export class Game {
     const deep = alarm.depth, k = this.yellow, fog = this.scene.fog as THREE.FogExp2;
     this.scenery.yellow = k;
     fog.color.setHex(this.level.source.haze ?? 0x5a472a).lerp(YELLOW, k * 0.8).lerp(GREEN, deep);
-    fog.density = 0.0044 + k * 0.0008 + deep * 0.05;
+    fog.density = HAZE + k * 0.0008 + deep * 0.05;
     this.sun.color.setHex(0xffa860).lerp(SUNLIT, k);
     this.sun.intensity = 3 * (1 - deep * 0.7);
     this.sky.color.setHex(0xa99a78).lerp(YELLOW, k * 0.45).lerp(GREEN, deep * 0.6);
@@ -876,7 +889,7 @@ export class Game {
     if (this.south) {
       this.south.update(w, dt, t, cam.position);
       // High above the ground there is less dust in the air.
-      if (this.level.source.south === 'duga') (this.scene.fog as THREE.FogExp2).density = 0.0044 - 0.0019 * Math.min(1, Math.max(0, w.y - this.level.ground.at(w.x, w.z)) / 120);
+      if (this.level.source.south === 'duga') (this.scene.fog as THREE.FogExp2).density = HAZE - 0.0019 * Math.min(1, Math.max(0, w.y - this.level.ground.at(w.x, w.z)) / 120);
       // Out of a hatch the daylight reaches the player.
       if (inside) { const out = this.south.outside; this.sun.intensity = out ? 3 : 0; this.sun.position.set(w.x - 62, 120, w.z + 150); this.sun.target.position.set(w.x, 0, w.z); this.sun.target.updateMatrixWorld(); this.sky.intensity = out ? 1.5 : 0.32; (this.scene.fog as THREE.FogExp2).density = out ? 0.0044 : this.level.source.south === 'five' && w.z < 30 ? 0.0055 : 0.0135; }
     }
@@ -886,7 +899,8 @@ export class Game {
     this.city.drain?.(this.drained * this.drained * (3 - 2 * this.drained));
 
     // From high above, the haze would hide the town.
-    if (this.alarm && this.intro instanceof Briefing) (this.scene.fog as THREE.FogExp2).density *= 0.42;
+    const fog = this.scene.fog as THREE.FogExp2;
+    if (this.alarm && this.intro instanceof Briefing) fog.density *= 0.42;
     this.scenery.still = this.intro instanceof Briefing;
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
@@ -894,7 +908,8 @@ export class Game {
     this.weapon.update(w, dt, !!this.level.inside || w.terrain.inStairwell(w.x, w.z));
     const { x, z } = flying ? flying.focus : w;
     this.grass?.update(x, z);
-    this.city.update(cam.position.x, cam.position.z, t, cam.position.y);
+    // Through thinner haze more has to be drawn, or far buildings would come and go.
+    this.city.update(cam.position.x, cam.position.z, t, cam.position.y, Math.min(this.touch ? REACH.phone : REACH.desk, Math.max(1, HAZE / fog.density)));
     this.moveSun(x, z);
     this.weapon.scene.position.y = flying ? -flying.lowered * 0.7 : 0;
 
