@@ -515,7 +515,7 @@ function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
 }
 
 /** The people of the night shift, seen only while the night is there. */
-function ghostly(): THREE.ShaderMaterial {
+export function ghostly(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { power: { value: 0 }, time: { value: 0 } },
     vertexShader: `varying vec3 n; varying vec3 e; varying vec3 w; void main() { w = (modelMatrix * vec4(position, 1.0)).xyz;

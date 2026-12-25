@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity, trapsOf } from '../src/level/city';
+import { walk } from '../src/level/roadIn';
 import { ANOMALIES, FLAME, SHOCK, SPRING, type Anomaly, type AnomalyKind } from '../src/sim/anomalies';
 import { IDLE, World, type Controls } from '../src/sim/world';
 
@@ -94,6 +95,18 @@ describe('anomalies', () => {
     run(w, 5, { forward: -1 });
     expect(w.unrest).toBe(0);
     expect(warnings(run(w, 5, { forward: 1 }))).toBeGreaterThan(0);
+  });
+
+  it('are announced before the bridge where time has slipped, but not once that is over', () => {
+    const { from } = city.source.slip!, near = (slipped: boolean) => {
+      const w = new World(city, () => 0.5), [x, z] = walk(from - 25), [ax, az] = walk(from);
+      w.monsters.length = 0;
+      if (slipped) w.marks.slipped = 0;
+      Object.assign(w, { x, z, y: w.terrain.floorAt(x, z), yaw: Math.atan2(x - ax, z - az) });
+      return run(w, 4, { forward: 1 }).filter((e) => e === 'detected').length;
+    };
+    expect(near(false)).toBe(1);
+    expect(near(true)).toBe(0);
   });
 
   it('that throw have room above them, and never throw anybody to where there is no way back', () => {

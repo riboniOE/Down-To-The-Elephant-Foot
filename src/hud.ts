@@ -90,7 +90,7 @@ export class Hud {
   forget(...texts: string[]): void { for (let i = this.lines.length; i--;) if (texts.includes(this.lines[i].text)) this.lines.splice(i, 1); }
   /** A line that is only written makes room for the next one soon. */
   private hurry(): void { if (!this.spoken) this.hold = Math.min(this.hold, 0.8); }
-  toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
+  toast(text: string, seconds = 2.4): void { $('toast').textContent = text; this.toastTime = seconds; }
   hit(): void { this.hitTime = 0.12; }
 
   /** `finish` lets the last line of a chapter be said to its end. */

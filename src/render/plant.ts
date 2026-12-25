@@ -88,7 +88,7 @@ function windows(): THREE.Group {
 }
 
 /** A soft column or cloud of light, from dark at the edges to bright in the middle. */
-function shaft(color: number, r0: number, r1: number, high: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+export function shaft(color: number, r0: number, r1: number, high: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, high, 24, 1, true), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { time: { value: 0 }, power: { value: 0 }, color: { value: new THREE.Color(color) } },

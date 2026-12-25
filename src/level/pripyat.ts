@@ -1,6 +1,6 @@
 import type { LevelSource } from './city';
 import { HOUSES } from './pripyatHouses';
-import { BANK, LONG, RAILINGS, RISE, walk } from './roadIn';
+import { BANK, LONG, RAILINGS, RISE, ROAD_IN, walk } from './roadIn';
 import { along, strip, type Spot } from './shapes';
 
 /** The central square and the park, which the map does not outline. */
@@ -36,7 +36,8 @@ const lampsAlong = (from: number, to: number, step: number, side: number): Spot[
  */
 export const PRIPYAT: LevelSource = {
   name: 'The Dead City',
-  start: { at: walk(4, -1), yaw: 0.52 },
+  // The fall from the helicopter leaves the battery in the red.
+  start: { at: walk(4, -1), yaw: 0.52, power: 8 },
   /** Going round this fence is the edge of the playable area. */
   perimeter: [
     // Down Lenin Avenue, and out through the checkpoint.
@@ -130,11 +131,13 @@ export const PRIPYAT: LevelSource = {
     ],
     medkits: [[-520, -74], [-742, 74]], iodine: [[-560, -66], [-790, 104], [-812, 201]],
   },
+  slip: { line: ROAD_IN, from: RAILINGS[0], to: RAILINGS[1] },
   sights: [
     // On the way in. These need nobody to stop.
     { id: 'sign', at: walk(20), reach: 16 },
     { id: 'plan', at: walk(100), reach: 45 },
-    { id: 'bridge', at: walk(RISE + 150), reach: 12 },
+    // Early enough to be heard to the end before the first railing.
+    { id: 'bridge', at: walk(RISE + 45), reach: 14 },
     { id: 'checkpoint', at: walk(LONG - 34), reach: 16 },
     { id: 'avenue', at: [400, 640], reach: 50 },
     { id: 'silence', at: [318, 500], reach: 45 },
@@ -191,7 +194,8 @@ export const PRIPYAT: LevelSource = {
     [30, 120], [36, -44], [-50, -136], [-112, -205], [-60, -150], [50, 178], [-136, 8], [-272, -66], [-410, 4], [-340, -86], [-214, -166], [-154, -300], [-106, -462], [18, 58],
   ],
   iodine: [[84, 172], [-52, -170], [30, 186], [-90, -330]],
-  power: [walk(300, 4), walk(RISE + 226, -4), walk(LONG - 14, 5), [300, 452], [-20, 40], [-98, -122], [446, 218], [-500, 8], [-148, -350]],
+  // Along the road they lie where people walk, and so that whoever runs from one to the next hardly has to stop.
+  power: [walk(130), walk(300, 0.8), walk(560, -0.8), walk(780, 0.6), walk(RISE + 226), walk(1240, -0.6), walk(LONG - 14, 5), [300, 452], [-20, 40], [-98, -122], [446, 218], [-500, 8], [-148, -350]],
   cars: [
     walk(96, 5.5), walk(410, -6), walk(690, 5), walk(1262, -5), walk(1452, 5.6), [452, 690], [424, 636], [372, 575], [335, 505], [300, 470], [262, 398], [246, 372], [214, 338],
     [182, 268], [140, 232], [128, 226], [82, 128], [58, 98], [34, 140], [-14, 172], [84, 44], [104, 4], [124, -22], [92, 78], [66, 146],

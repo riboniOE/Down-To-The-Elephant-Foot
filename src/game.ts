@@ -14,6 +14,7 @@ import { Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { SouthView } from './render/south';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { AlarmView } from './render/alarm';
+import { SlipView } from './render/slip';
 import { TaskView } from './render/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
@@ -51,7 +52,7 @@ const SEEN = 130;
 const SMALL = 75;
 
 /** The colours of the way out: haze, sun and cloud. */
-const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GREEN = new THREE.Color(0x55661f);
+const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GREEN = new THREE.Color(0x55661f), NIGHT = new THREE.Color(0x140f12), MOONLIT = new THREE.Color(0x3a4a62);
 
 /** How thick the haze is on an ordinary day. It hides whatever is too far away to be drawn. */
 const HAZE = 0.0044;
@@ -134,6 +135,7 @@ export class Game {
   private shift: Shift | null = null;
   private guide: Guide | null = null;
   private alarm: AlarmView | null = null;
+  private slip: SlipView | null = null;
   /** Pictures of the last chapters. */
   private view: ActView | null = null;
   /** What moves in the chapters with ordered steps. */
@@ -237,6 +239,8 @@ export class Game {
     this.trailUntil = 0;
     this.alarm = this.level.gate ? new AlarmView(this.level) : null;
     if (this.alarm) scene.add(this.alarm.root);
+    this.slip = this.level.source.slip ? new SlipView(this.level, (x, z) => w.terrain.floorAt(x, z)) : null;
+    if (this.slip) scene.add(this.slip.root);
     this.yellow = w.sealed ? 1 : 0;
     this.sound.alarm(0);
     this.effects = new Effects(scene);
@@ -350,6 +354,7 @@ export class Game {
         if (beat.hush) this.hud.hush();
         if (beat.burst) { this.burst = 3; this.shake = 1; }
         if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start');
+        if (beat.hint) this.hud.toast(beat.hint[+this.touch], 6);
         if (beat.lines[0].who === 'LOUDSPEAKER') this.announce();
       }
       if (!w.act) for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
@@ -361,7 +366,7 @@ export class Game {
       this.burst = Math.max(0, this.burst - dt);
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
       this.sound.update(w, this.south?.dose(w) ?? w.dose, Math.max(w.interference, Math.min(1, this.burst), this.view?.noise ?? 0));
-      this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : 0);
+      this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : w.slip?.past ? 0.55 : 0);
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
       if (this.level.inside) this.indoors(dt);
@@ -375,6 +380,9 @@ export class Game {
     const to = this.view!.gaze;
     if (typeof to === 'number') this.input.pitch += (to - this.input.pitch) * Math.min(1, dt * 1.8);
   }
+
+  /** Nobody who starts farther on needs to hear about the fall. */
+  skipLanding(): void { for (const id of ['start', 'walks-on', 'charged']) this.played.add(id); }
 
   /** Puts the player in front of the last room under the reactor, with the stones and everything said before. */
   toFoot(): void {
@@ -533,6 +541,10 @@ export class Game {
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
       case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
+      case 'slip':
+        if (e.past) { s.act('jump'); if (w.slip!.clock < 1 || (w.slip!.clock > 4 && w.slip!.clock < 5)) s.explosion(); this.shake = Math.max(this.shake, 0.7); this.scenery.flash(); }
+        else s.act('hush');
+        break;
       case 'powerLow':
         s.powerDown(0.5);
         if (this.played.has('power')) this.hud.say([{ who: 'SUIT', clear: true, text: POWER_NOTES.again }], true);
@@ -615,7 +627,7 @@ export class Game {
         this.shake = Math.max(this.shake, e.player ? 1 : 0.6 * this.near(e.at, 12));
         break;
       case 'detected': {
-        const note = e.kind === 'crush' || w.escape || this.played.has(e.kind) ? null : ANOMALY_NOTES[e.kind];
+        const note = e.kind === 'crush' || e.kind === 'slip' || w.escape || this.played.has(e.kind) ? null : ANOMALY_NOTES[e.kind];
         if (!e.again) s.warning();
         if (note) this.played.add(e.kind);
         this.hud.say([...e.again ? [] : [WARNING], ...note ? [note] : []].map((text) => ({ who: 'SUIT', clear: true, text })), true);
@@ -818,6 +830,21 @@ export class Game {
     if (!open) { this.sun.intensity *= 1 - this.roofed * 0.88; this.sky.color.lerp(new THREE.Color(0x9fb0b4), this.roofed * 0.7); (this.scene.fog as THREE.FogExp2).color.lerp(new THREE.Color(0x1b1f1f), this.roofed); }
   }
 
+  /** On the bridge the day turns into that night for a few moments, and back. */
+  private displaced(dt: number): void {
+    const { slip, world: w } = this;
+    if (!slip) return;
+    slip.update(w, dt, this.time, this.camera.position, this.renderer.domElement.height, this.calm);
+    const k = slip.shown;
+    const fog = this.scene.fog as THREE.FogExp2;
+    this.scenery.dark = k;
+    fog.color.lerp(NIGHT, k);
+    this.sun.intensity *= 1 - k;
+    this.sky.color.lerp(MOONLIT, k);
+    this.sky.intensity = 1.5 - k * 0.5;
+    if (k > 0.5 && Math.random() < dt * 0.5) this.sound.murmur(slip.near(w));
+  }
+
   /** How far to bend down here, in metres: barriers hang lower than the helmet. */
   private stoop(): number {
     const { x, z } = this.world;
@@ -847,6 +874,7 @@ export class Game {
     const w = this.world, t = this.time, cam = this.camera;
     this.nightfall(dt);
     this.weather(dt);
+    this.displaced(dt);
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     const shake = this.calm ? 0 : this.shake * this.shake * 0.06;
@@ -962,7 +990,7 @@ export class Game {
 
     const u = this.post.uniforms;
     u.time.value = t % 1000;
-    const noise = flying ? flying.noise : Math.max(w.interference, Math.min(0.9, this.burst), this.view?.noise ?? 0);
+    const noise = flying ? flying.noise : Math.max(w.interference, Math.min(0.9, this.burst), this.view?.noise ?? 0, this.slip?.noise ?? 0);
     u.noise.value = this.calm ? noise * 0.2 : noise;
     u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
     this.post.bend(flying ? [] : this.anomalies.bends, cam);

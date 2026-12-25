@@ -29,6 +29,8 @@ CAST = {
     'THE DOCTOR': ('bm_lewis', .9, 'tape'),
     'LOUDSPEAKER': ('af_kore', .88, 'horn'),
     'NIGHT SHIFT': ('bm_daniel', .95, 'ghost'),
+    'CHILD ON THE BRIDGE': ('af_sky', 1.0, 'small'),
+    'WOMAN ON THE BRIDGE': ('af_heart', .95, 'ghost'),
     'TEAM LEADER': ('am_adam', 1.1, 'harsh'),
     'TEAM': ('am_adam', 1.1, 'harsh'),
     'TEAM MEMBER': ('am_eric', 1.0, 'harsh'),
@@ -136,8 +138,17 @@ def effects():
             v = v[:len(y) - s]; y[s:s + len(v)] += v
         return tape(y)
 
+    def ghost(x): return verb(bp(norm(x), 180, 4200, 2), 2., .42, 3200)
+
+    def higher(x):
+        # A grown-up voice becomes a child's: the notes go up more than the size of the throat. There is no model of a child's voice.
+        import pyworld as pw
+        f0, t = pw.harvest(np.ascontiguousarray(x, float), SR); sp, ap = pw.cheaptrick(x, f0, t, SR), pw.d4c(x, f0, t, SR); n = sp.shape[1]
+        i = np.minimum(np.arange(n) / 1.2, n - 1); at = i.astype(int)
+        return pw.synthesize(f0 * 1.42, np.ascontiguousarray(sp[:, at]), np.ascontiguousarray(ap[:, at]), SR)
+
     return dict(radio=radio, harsh=lambda x: radio(x, 1.7), pilot=cockpit, helmet=helmet, suit=suit, near=near, horn=horn, tape=tape, choir=choir,
-                ghost=lambda x: verb(bp(norm(x), 180, 4200, 2), 2., .42, 3200), dry=norm)
+                ghost=ghost, small=lambda x: ghost(higher(x)), dry=norm)
 
 
 def level(x):

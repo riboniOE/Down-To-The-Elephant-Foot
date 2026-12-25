@@ -1,3 +1,4 @@
+import type { SlipPlan } from '../sim/slip';
 import { seeded } from '../random';
 import { Ground, STREET, rolling, type Bank, type Box, type Heights } from './ground';
 import { buildBridge, buildSpan, type Bridge } from './bridge';
@@ -107,10 +108,12 @@ export interface MapData {
 /** What the game adds to the map; see pripyat.ts. */
 export interface LevelSource {
   name: string;
-  /** `y` is for a start on a roof: metres above the ground. */
-  start: { at: Spot; yaw: number; y?: number };
+  /** `y` is for a start on a roof: metres above the ground. `power` is what the battery still holds, if it is not full. */
+  start: { at: Spot; yaw: number; y?: number; power?: number };
   /** A stretch of the way with nothing to find: every door on it is open. */
   passage?: boolean;
+  /** A stretch of road on which that night shows through, once. */
+  slip?: SlipPlan;
   /** Outdoors: the chapter ends at this place, and there is no pump station. */
   arrive?: Spot;
   /** Things to use, and platforms that go up and down. */
@@ -285,7 +288,7 @@ export interface Level {
   signs: Sign[];
   ground: Ground;
   /** The start, with the height of the ground there. */
-  start: { at: Spot; yaw: number; y: number; floor: (x: number, z: number) => number };
+  start: { at: Spot; yaw: number; y: number; power?: number; floor: (x: number, z: number) => number };
   prisms: Prism[];
   slopes: Slope[];
   /** Pipes on high supports. */

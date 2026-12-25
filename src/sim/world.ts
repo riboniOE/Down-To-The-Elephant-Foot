@@ -6,7 +6,8 @@ import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
-import { updateAnomalies, type Anomaly, type AnomalyKind } from './anomalies';
+import { updateAnomalies, type Anomaly, type AnomalyKind, type Sensed } from './anomalies';
+import { SLIP, updateSlip, type Slip } from './slip';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
@@ -57,13 +58,15 @@ export type GameEvent =
   /** A springboard throws up whatever is on it, `player` included or not. */
   | { type: 'launch'; at: Point; player: boolean }
   /** The suit notices an anomaly of a kind that was not near before. `again` if it has warned of another one just now. */
-  | { type: 'detected'; kind: AnomalyKind; again: boolean }
+  | { type: 'detected'; kind: Sensed; again: boolean }
   | { type: 'undetected' }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
   | { type: 'siren' | 'night' | 'day' | 'flash' }
   /** Off the ground, and back on it after a jump. A long fall ends with `landed` instead. */
   | { type: 'jump' | 'touchdown' }
+  /** The night of the accident shows through on the bridge, or is gone again. */
+  | { type: 'slip'; past: boolean }
   /** The battery of the suit is running down, or empty. */
   | { type: 'powerLow' | 'powerGone' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
@@ -190,6 +193,8 @@ export const RULES = {
   recharge: 5,
   /** The suit warns below `low`, and only warns again once it has been back above `fine`. */
   battery: { low: 20, fine: 40 },
+  /** After a start with an empty battery, this much is enough to go on. */
+  ready: 60,
   /** Seconds between two remarks about what the player looks at. */
   views: 9,
   /** How near a shy creature lets the player come, how far it runs, and how fast. */
@@ -199,7 +204,7 @@ export const RULES = {
 };
 
 /** What a checkpoint remembers. */
-type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
+type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'pickups' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'flat' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
   & { shield: number; health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
@@ -229,6 +234,8 @@ export class World {
   still = 0;
   /** What the suit has said about its battery since that was last in order. */
   private warned: 'nothing' | 'low' | 'gone' = 'nothing';
+  /** The chapter began with the battery in the red, and it has not been charged since. */
+  flat = false;
   /** The night shift: who has spoken to the player already, and when each spoke last. */
   ghosts: { x: number; z: number; met: boolean; spoke: number }[] = [];
   readonly door: { x: number; z: number; open: number; opening: boolean };
@@ -259,6 +266,8 @@ export class World {
   sealed = false;
   /** From the moment the switch box of the factory gets its current. */
   escape: Escape | null = null;
+  /** While the player crosses the bridge where that night shows through. */
+  slip: Slip | null = null;
   /** How far the player has come in a list of tasks. */
   tasks: Tasks | null = null;
   /** What was faster than the player. */
@@ -306,7 +315,7 @@ export class World {
   /** 0 to 1, how close the nearest anomaly is and how wild. It shakes the readouts. */
   unrest = 0;
   /** The kinds the suit has warned of since the player was last clear of all of them. */
-  readonly warnedOf: AnomalyKind[] = [];
+  readonly warnedOf: Sensed[] = [];
   events: GameEvent[] = [];
 
   /** Thumbs aim less finely: shots may miss by this much per metre and still hit. */
@@ -334,6 +343,8 @@ export class World {
     if (night) this.night = night.stays ? { phase: 'dark', timer: Infinity, count: 0 } : { phase: 'day', timer: night.first, count: 0 };
     [this.x, this.z] = start.at;
     this.yaw = start.yaw;
+    // The story explains this one, so the usual warning stays out of it.
+    if (start.power !== undefined) { this.suit.power = start.power; this.flat = true; this.warned = 'low'; }
     this.y = this.terrain.floorAt(this.x, this.z, start.y === undefined ? undefined : level.ground.at(this.x, this.z) + start.y);
     this.artefact = { x: artefact[0], z: artefact[1], taken: false };
     this.door = { x: level.door.x, z: level.door.z, open: 0, opening: false };
@@ -394,9 +405,9 @@ export class World {
 
   /** Remembers this moment, so that dying does not mean starting over. */
   private save(): void {
-    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks, trolley, suit } = this;
+    const { x, z, y, beacons, visited, yaw, arms, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley, suit } = this;
     this.saved = structuredClone({
-      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, sealed, tasks, marks, trolley,
+      x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, pickups, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley,
       // A checkpoint in hopeless shape would be a trap.
       arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
@@ -619,6 +630,8 @@ export class World {
   /** Notices a player who does not get any nearer to the goal. */
   private wander(dt: number): void {
     if ((!this.level.inside && !this.level.houses?.length && !this.level.source.south) || aloft(this) || !this.guide) return;
+    // Whoever has been asked to stop, or to look at something, is not lost.
+    if ((this.flat && !this.awake) || this.slip) { this.lost = 0; return; }
     const here = this.route[this.terrain.cellAt(this.x, this.z, this.y)] ?? -1;
     if (here >= 0 && here < this.closest - 1) { this.closest = here; this.lost = 0; return; }
     const before = this.lost;
@@ -733,6 +746,7 @@ export class World {
     this.fallIn();
     if (this.ride) return;
     this.updateNight(dt);
+    updateSlip(this, dt);
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);
@@ -781,8 +795,8 @@ export class World {
   private movePlayer(dt: number, c: Controls): void {
     const length = Math.max(1, Math.hypot(c.forward, c.strafe));
     const f = c.forward / length, s = c.strafe / length;
-    this.sprinting = c.sprint && f > 0 && this.suit.powered;
-    const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1);
+    this.sprinting = c.sprint && f > 0 && this.suit.powered && !this.slip;
+    const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1) * (this.slip ? SLIP.pace : 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
@@ -797,8 +811,8 @@ export class World {
     else { if (this.lit > 3) this.spared = true; this.lit = 0; }
     this.still = this.speed < 0.2 ? this.still + dt : 0;
     this.stand(dt);
-    // The long road into the town may be run without paying for it, and the town pays for the way out.
-    if (this.sprinting && moved > 0 && this.awake && !this.escape) this.suit.drain(2.5 * dt);
+    // The town pays for the way out.
+    if (this.sprinting && moved > 0 && !this.escape) this.suit.drain(2.5 * dt);
     if (this.airborne) return;
     this.stride += moved;
     if (this.stride > 2.6) {
@@ -1633,6 +1647,7 @@ export class World {
   /** Notices when the battery runs down. */
   private watchBattery(): void {
     const { power } = this.suit;
+    if (power >= RULES.ready) this.flat = false;
     if (power >= RULES.battery.fine) this.warned = 'nothing';
     else if (power <= 0 && this.warned !== 'gone') { this.warned = 'gone'; this.events.push({ type: 'powerGone' }); }
     else if (power > 0 && power < RULES.battery.low && this.warned === 'nothing') { this.warned = 'low'; this.events.push({ type: 'powerLow' }); }
@@ -1659,7 +1674,7 @@ export class World {
     }
     this.suit.irradiate(this.dose, dt);
 
-    let noise = this.hushed ? 0 : Math.min(0.75, this.dose / 8);
+    let noise = this.hushed ? 0 : Math.max(this.slip?.past ? 0.45 : 0, Math.min(0.75, this.dose / 8));
     if (!this.hushed) for (const m of this.monsters) {
       if (m.state === 'dead' || m.mood || m.kind === 'leshy' || (m.kind === 'hag' && !this.dark) || Math.abs(m.y - this.y) > (this.level.inside ? 6 : 4)) continue;
       noise = Math.max(noise, 0.7 * (1 - this.distance(m) / 13));

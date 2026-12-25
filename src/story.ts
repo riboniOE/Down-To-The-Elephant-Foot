@@ -1,6 +1,6 @@
 import { inDome } from './level/blockFour';
 import { WAKE, left } from './sim/escape';
-import type { World } from './sim/world';
+import { RULES, type World } from './sim/world';
 
 export interface Line {
   who: string;
@@ -14,7 +14,7 @@ export interface Line {
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
-export interface Beat { id: string; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean }
+export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean }
 
 /** Everything a chapter says. */
 export interface Story {
@@ -75,8 +75,51 @@ const CITY_BEATS: Beat[] = [
     id: 'start',
     when: () => true,
     lines: [
+      { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. It is in the red. Please stop for a moment. While you stand still, I charge.' },
       { who: 'VERA', text: 'Sapper? Say something. The road has a new hole in it and your suit still answers, so I will call that a landing.' },
       { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. You will walk in by the front door, like everybody did.' },
+    ],
+  },
+  // The road into the town teaches what power is for.
+  {
+    id: 'walks-on',
+    when: (w) => w.flat && !w.awake && w.time > 12 && w.speed > 1 && w.suit.power > 0,
+    lines: [{ who: 'SUIT', clear: true, text: 'You are still walking, and I cannot charge like that. Stand still, and watch the power bar.' }],
+  },
+  {
+    id: 'charged',
+    when: (w) => !w.flat && !w.awake,
+    hint: ['Hold Shift to run', 'Push the left thumb far up to run'],
+    lines: [{ who: 'SUIT', clear: true, text: 'That is enough. Now you can run. Running costs power, and walking does not. When it runs low, stop again.' }],
+  },
+  {
+    id: 'cell',
+    when: (w) => !w.awake && w.pickups.some((p) => p.kind === 'power' && !p.taken && w.distance(p) < 45),
+    lines: [{ who: 'SUIT', clear: true, text: 'The blue cans along this road are power cells. Walk over one, and I charge at once, without a stop.' }],
+  },
+  // On the bridge over the railway that night shows through, and then Vera explains what an anomaly is.
+  {
+    id: 'slip',
+    hush: true,
+    cut: true,
+    when: (w) => !!w.slip && w.slip.clock > 1,
+    lines: [
+      { who: 'SUIT', clear: true, text: 'My clock has jumped. 26 April 1986, half past one at night. The light is the power plant.' },
+      { who: 'CHILD ON THE BRIDGE', clear: true, text: 'Mama, look! It is snowing!' },
+      { who: 'WOMAN ON THE BRIDGE', clear: true, text: 'In April? Come here, to the railing. Look at the colours.' },
+      { who: 'SUIT', clear: true, text: 'It is not snow. It is ash. It falls through my hand.' },
+    ],
+  },
+  {
+    id: 'slipped',
+    hush: true,
+    cut: true,
+    when: (w) => 'slipped' in w.marks,
+    lines: [
+      { who: 'VERA', text: 'There you are! I lost you on the bridge, and then your suit sent me a date. 26 April 1986. You saw them, didn’t you?' },
+      { who: 'VERA', text: 'That was an anomaly. A place where one rule of the world has broken. Weight, heat, current. On that bridge it was time.' },
+      { who: 'VERA', text: 'There is no list of them. Anything can happen in there. But an anomaly stays where it is, and it shows itself, if you look.' },
+      { who: 'VERA', text: 'So when the air looks wrong, stop. Throw a bolt, see what it does, and then go around, or through while it rests.' },
     ],
   },
   {
@@ -278,13 +321,20 @@ const CITY_SIGHTS: Record<string, Line[]> = {
   box: [{ who: 'VERA', text: 'The gate hangs on that box. It has no current. Put the stone to it. Only the gate, nothing else. It should only be the gate.' }],
 };
 
+/** Which way to turn to see it. */
+function towards(w: World): string {
+  const [x, z] = w.level.source.reactor, to = Math.atan2(-(x - w.x), -(z - w.z)) - w.yaw, off = Math.atan2(Math.sin(to), Math.cos(to));
+  return Math.abs(off) < 0.5 ? '' : Math.abs(off) > 2.6 ? ', behind you' : off < 0 ? ', to your right' : ', to your left';
+}
+
 function cityObjective(w: World): string {
   if (w.escape) {
     const count = left(w.escape);
     return w.escape.home >= 0 ? 'Wait for Vera' : count === null ? 'Get to the factory gate' : 'Run to the factory gate';
   }
   if (w.sealed) return w.usable === 'box' ? 'Give the gate current' : 'Reach the way out, at the Jupiter factory';
-  if (!w.awake) return 'Follow the road into town';
+  if (w.slip) return `Look at the power plant${towards(w)}`;
+  if (!w.awake) return w.flat ? `Stand still to charge the suit: ${Math.floor(w.suit.power)} of ${RULES.ready}` : 'Follow the road into town';
   if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
   if (!w.artefact.taken) return 'Take the Everember, by the big wheel in the park';
   if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Everember';

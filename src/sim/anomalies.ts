@@ -1,8 +1,11 @@
+import { slipAhead } from './slip';
 import type { Point } from './weapons';
 import type { Monster, World } from './world';
 
 /** What an anomaly does to whoever steps in: crushes, empties the battery, burns, or throws into the air. */
 export type AnomalyKind = 'crush' | 'shock' | 'flame' | 'spring';
+/** The suit also notices the place where time has slipped; see slip.ts. */
+export type Sensed = AnomalyKind | 'slip';
 /** `burning` is only for a jet of fire, which goes on for a while. */
 export interface Anomaly { kind: AnomalyKind; x: number; z: number; y: number; state: 'armed' | 'firing' | 'burning' | 'dormant'; timer: number }
 
@@ -108,21 +111,22 @@ function pull(w: World, a: Anomaly, dt: number): void {
 
 /** What the suit notices of them. */
 function sense(w: World): void {
-  let best: Anomaly | null = null, far = Infinity;
+  let kind: Sensed | null = null, far = Infinity, loud = 0;
   for (const a of w.anomalies) {
     const d = Math.abs(a.y - w.y) < SENSE.height ? w.distance(a) : Infinity;
-    if (d < far) { far = d; best = a; }
+    if (d < far) { far = d; kind = a.kind; loud = { armed: 0.7, firing: 1, burning: 0.85, dormant: 0.4 }[a.state]; }
   }
+  const d = slipAhead(w);
+  if (d < far) { far = d; kind = 'slip'; loud = 0.5; }
   // In the Hush no instrument says anything.
-  if (w.hushed) best = null;
-  const loud = best && { armed: 0.7, firing: 1, burning: 0.85, dormant: 0.4 }[best.state];
-  w.unrest = best ? loud! * Math.max(0, 1 - far / SENSE.noise) : 0;
-  if (best && far < SENSE.near) {
-    if (!w.warnedOf.includes(best.kind)) {
-      w.events.push({ type: 'detected', kind: best.kind, again: w.warnedOf.length > 0 });
-      w.warnedOf.push(best.kind);
+  if (w.hushed) kind = null;
+  w.unrest = kind ? loud * Math.max(0, 1 - far / SENSE.noise) : 0;
+  if (kind && far < SENSE.near) {
+    if (!w.warnedOf.includes(kind)) {
+      w.events.push({ type: 'detected', kind, again: w.warnedOf.length > 0 });
+      w.warnedOf.push(kind);
     }
-  } else if (w.warnedOf.length && (!best || far > SENSE.far)) {
+  } else if (w.warnedOf.length && (!kind || far > SENSE.far)) {
     w.warnedOf.length = 0;
     w.events.push({ type: 'undetected' });
   }
