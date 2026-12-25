@@ -407,6 +407,8 @@ export class Sound {
   anomalyCrush(at: P): void { this.tone('sine', 160, 24, 0.8, 1.2, at); this.burst('lowpass', 3000, 70, 0.6, 1, at); }
   pickup(): void { this.tone('square', 520, 520, 0.07, 0.1); this.tone('square', 780, 780, 0.1, 0.1, undefined, 0.07); }
   denied(): void { this.tone('square', 160, 150, 0.12, 0.2); this.tone('square', 130, 120, 0.18, 0.2, undefined, 0.14); }
+  /** The suit runs out of breath: a hum that sinks. */
+  powerDown(loud: number): void { this.tone('triangle', 620, 180, 0.5, 0.3 * loud); this.tone('sawtooth', 150, 45, 0.8, 0.22 * loud, undefined, 0.08); }
   door(at: P): void {
     this.burst('lowpass', 420, 260, 2.2, 0.9, at, 0, 5);
     this.tone('sawtooth', 58, 74, 2.2, 0.4, at);

@@ -141,10 +141,10 @@ export class Woods {
     }
   }
 
-  update(x: number, z: number): void {
+  update(x: number, z: number, reach = 1): void {
     for (const g of this.groves) {
       const d = Math.hypot(g.x - x, g.z - z);
-      g.mesh.visible = d < LOST;
+      g.mesh.visible = d < LOST * reach;
       g.mesh.geometry = d < COARSE ? g.near : g.far;
     }
   }

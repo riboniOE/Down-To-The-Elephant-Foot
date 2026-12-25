@@ -116,13 +116,13 @@ const cut = (from: number, to: number, step: number): number[] => { const n = Ma
 
 export interface HousesView {
   root: THREE.Group;
-  update(x: number, y: number, z: number): void;
+  update(x: number, y: number, z: number, reach?: number): void;
 }
 
 export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.MeshLambertMaterial>): HousesView {
   const root = new THREE.Group(), lined = linings(), shop = workshop();
   const broken = daylit(new THREE.MeshLambertMaterial({ map: shards(), color: 0x6a7470, alphaTest: 0.5, side: THREE.DoubleSide }));
-  const blind = new THREE.MeshLambertMaterial({ color: 0x171b1c, vertexColors: true }), wood = shop.materials.pale;
+  const blind = new THREE.MeshLambertMaterial({ color: 0x171b1c, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), wood = shop.materials.pale;
   // One invisible scrap of every material, so that all of them are ready before the game begins.
   const scrap = new THREE.Group();
   for (const m of [...Object.values(lined).map((l) => l.material), ...Object.values(shop.materials), broken]) {
@@ -140,12 +140,12 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
   });
   return {
     root,
-    update(x, y, z) {
+    update(x, y, z, reach = 1) {
       // One floor at a time, so that nobody notices.
       let busy = false;
       for (const w of views) {
         const { h } = w, d = Math.hypot(h.middle[0] - x, h.middle[1] - z) - h.reach, all = w.floors.length === h.floors.length;
-        w.shell.visible = d < LOST;
+        w.shell.visible = d < LOST * reach;
         if (!all && !busy && d < READY) {
           busy = true;
           const g = drawFloor(h, w.floors.length, w.light, lined, broken, shop.build);
@@ -154,14 +154,20 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
         }
         const near = d < NEAR && all;
         w.rooms.visible = near;
-        w.dark.visible = !near && d < LOST;
+        w.dark.visible = !near && d < LOST * reach;
         if (!near) continue;
         // From inside, only the floors that can be seen through the stairwell are drawn.
         const [u, v] = h.local(x, z), home = within(h, u, v) ? storeyOf(h, y - 1.5, u, v) : -1, lowest = -(h.plan.lowest ?? 0);
-        w.floors.forEach((g, n) => { g.visible = home < 0 ? n >= lowest : Math.abs(n - home) < 2 || (h.plan.floors[n].rooms.some((r) => (r.high ?? 0) > h.plan.storey * 1.5) && n < home); });
+        w.floors.forEach((g, n) => { g.visible = home < 0 ? n >= lowest : Math.abs(n - home) < 2 || linked(h, home, n) || (h.plan.floors[n].rooms.some((r) => (r.high ?? 0) > h.plan.storey * 1.5) && n < home); });
       }
     },
   };
+}
+
+/** Whether stairs lead all the way from one floor to another. Beside such a stairwell one can look past several floors. */
+function linked(h: House, a: number, b: number): boolean {
+  for (let n = Math.min(a, b); n < Math.max(a, b); n++) if (!h.floors[n].ramps.length) return false;
+  return true;
 }
 
 /** Everything that is seen from the street: walls, roofs and window frames. */
@@ -212,7 +218,7 @@ function drawShell(h: House, surfaces: Record<Surface, THREE.MeshLambertMaterial
   return g;
 }
 
-/** Black windows, for as long as the rooms behind them are not drawn. */
+/** Black windows, for as long as the rooms behind them are not drawn. They fill the same plane as the frames, so their material sets them back a little. */
 function drawBlinds(h: House, material: THREE.Material): THREE.Group {
   const t = new Lit(), g = new THREE.Group();
   h.panes.forEach(({ a, b, y0, y1, outside }, i) => {
@@ -287,14 +293,19 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     // The edge of the slab around the hole above.
     const top = h.floors[n + 1]?.y, under = y + (inside.high ?? plan.ceiling);
     if (top !== undefined) for (const [p, q, nu, nv] of [[[u0, v0], [u1, v0], 0, 1], [[u0, v1], [u1, v1], 0, -1], [[u0, v0], [u0, v1], 1, 0], [[u1, v0], [u1, v1], -1, 0]] as [Spot, Spot, number, number][]) upright(inside, p, q, under, top, nu, nv, 'plaster', y);
+    const run = (r.along === 'u' ? u1 - u0 : v1 - v0) / 4;
     for (let i = 0; i < N; i++) {
       const e = (k: number) => (r.back ? 1 - k : k), k0 = e(i / N), k1 = e((i + 1) / N), y0 = r.y0 + ((r.y1 - r.y0) * i) / N, y1 = r.y0 + ((r.y1 - r.y0) * (i + 1)) / N;
       const spot = (k: number, s: number): Spot => (r.along === 'u' ? [u0 + (u1 - u0) * k, s ? v1 : v0] : [s ? u1 : u0, v0 + (v1 - v0) * k]);
       const [cu, cv] = spot((k0 + k1) / 2, 0.5), k = Math.max(0.12, light.at(inside, r.along === 'u' ? cu : mu, y1 + 0.3, r.along === 'u' ? mv : cv, 0, 1, 0)), lit = [k, k, k, k], w = (r.along === 'u' ? v1 - v0 : u1 - u0) / 4, s = r.back ? 1 : -1;
       t.quad([at(...spot(k0, 0), y1), at(...spot(k1, 0), y1), at(...spot(k1, 1), y1), at(...spot(k0, 1), y1)], [0, 1, 0], [[0, 0], [0.08, 0], [0.08, w], [0, w]], lit);
       t.quad([at(...spot(k0, 0), y0), at(...spot(k0, 1), y0), at(...spot(k0, 1), y1), at(...spot(k0, 0), y1)], way(r.along === 'u' ? s : 0, r.along === 'u' ? 0 : s), [[0, 0], [w, 0], [w, 0.045], [0, 0.045]], lit.map((q) => q * 0.8));
-      for (const side of [0, 1]) t.quad([at(...spot(k0, side), r.y0), at(...spot(k1, side), r.y0), at(...spot(k1, side), y1), at(...spot(k0, side), y1)], way(r.along === 'u' ? 0 : side ? 1 : -1, r.along === 'u' ? (side ? 1 : -1) : 0), [[k0, 0], [k1, 0], [k1, (y1 - r.y0) / 4], [k0, (y1 - r.y0) / 4]], lit.map((q) => q * 0.85));
+      for (const side of [0, 1]) t.quad([at(...spot(k0, side), r.y0), at(...spot(k1, side), r.y0), at(...spot(k1, side), y1), at(...spot(k0, side), y1)], way(r.along === 'u' ? 0 : side ? 1 : -1, r.along === 'u' ? (side ? 1 : -1) : 0), [[k0 * run, 0], [k1 * run, 0], [k1 * run, (y1 - r.y0) / 4], [k0 * run, (y1 - r.y0) / 4]], lit.map((q) => q * 0.85));
     }
+    // The upright back under the last step, seen by whoever walks round the stairs. It stops where the slab begins.
+    const [bu, bv] = r.along === 'u' ? [r.back ? -1 : 1, 0] : [0, r.back ? -1 : 1], end = r.back ? 0 : 1;
+    const [p, q]: Spot[] = r.along === 'u' ? [[end ? u1 : u0, v0], [end ? u1 : u0, v1]] : [[u0, end ? v1 : v0], [u1, end ? v1 : v0]];
+    upright(inside, p, q, r.y0, Math.min(r.y1, under), bu, bv, 'stone', y);
     for (const side of [0, 1]) {
       const line = (k: number): Spot => (r.along === 'u' ? [u0 + (u1 - u0) * k, side ? v1 : v0] : [side ? u1 : u0, v0 + (v1 - v0) * k]);
       rail(line(0), line(1), (k) => rampAt(r, ...line(k)), inside);

@@ -1,8 +1,8 @@
 /** Lists everything that is said aloud, chapter by chapter. Used by `npm run voice-lines` and the tests, never by the game itself. */
-import { BEAST_NOTES, WEAPON_NOTES } from './bestiary';
+import { BEAST_NOTES, POWER_NOTES, WEAPON_NOTES } from './bestiary';
 import { CHAPTERS } from './chapters';
 import { buildCity } from './level/city';
-import { INTRO_LINES, type Line } from './story';
+import { BRIEFING_LINES, INTRO_LINES, type Line } from './story';
 import { voiceKey } from './voiceKey';
 
 export interface Spoken { key: string; chapter: string; who: string; text: string; clear: boolean; /** Seconds there are for it, if its moment is fixed. */ room?: number }
@@ -20,7 +20,7 @@ export function spoken(sources: Record<string, string>): Spoken[] {
       const least = Math.min(room ?? Infinity, old?.room ?? Infinity);
       found.set(key, { key, chapter: id, who: line.who, text: line.text, clear: !!line.clear, ...Number.isFinite(least) && { room: +least.toFixed(2) } });
     };
-    if (id === 'city') INTRO_LINES.forEach((l, i) => add(l, (INTRO_LINES[i + 1]?.at ?? l.at + l.for + 0.6) - l.at - 0.1));
+    if (id === 'city') for (const lines of [BRIEFING_LINES, INTRO_LINES]) lines.forEach((l, i) => add(l, (lines[i + 1]?.at ?? l.at + l.for + 0.6) - l.at - 0.1));
     for (const l of story.ladder ?? []) add(l, 3.3);
     for (const b of story.beats) b.lines.forEach((l) => add(l));
     for (const lines of Object.values(story.sights ?? {})) lines.forEach((l) => add(l));
@@ -33,6 +33,6 @@ export function spoken(sources: Record<string, string>): Spoken[] {
     if (id === 'defence') add({ who: 'SUIT', text: 'Three of three.' });
     all.push(...found.values());
   }
-  for (const text of [...Object.values(BEAST_NOTES), ...Object.values(WEAPON_NOTES)]) all.push({ key: voiceKey('SUIT', text), chapter: 'common', who: 'SUIT', text, clear: true });
+  for (const text of [...Object.values(BEAST_NOTES), ...Object.values(WEAPON_NOTES), ...Object.values(POWER_NOTES)]) all.push({ key: voiceKey('SUIT', text), chapter: 'common', who: 'SUIT', text, clear: true });
   return all;
 }

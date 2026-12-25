@@ -50,6 +50,8 @@ export class Post {
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
+    // With fractions, distances stay exact up to the horizon, so that walls close behind each other do not flicker far away.
+    if (renderer.capabilities.reversedDepthBuffer) { this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType); this.target.resolveDepthBuffer = false; }
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.uniforms, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',

@@ -52,6 +52,10 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .bar s { left: auto; right: 0; background: repeating-linear-gradient(45deg, var(--dose) 0 3px, #33441a 3px 6px); }
 #dose i { background: var(--dose); }
 #power i { background: #6fc8e8; }
+/* The suit gets its power back while you stand still. */
+#power.charging i { background: repeating-linear-gradient(115deg, #6fc8e8 0 10px, #c9f1ff 10px 20px) !important; background-size: 22.07px 100% !important; animation: charge .7s linear infinite; }
+#power.charging.calm i { animation: none; }
+@keyframes charge { to { background-position-x: 22.07px; } }
 #shield i { background: #d9e6ff; }
 #shieldRow[hidden] { display: none; }
 .low i { background: var(--bad) !important; }
@@ -119,6 +123,9 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #menu { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 24px;
   background: linear-gradient(90deg, rgba(10, 8, 5, .9), rgba(10, 8, 5, .55)); }
 .sheet { width: min(620px, 100%); }
+/* Before the game begins, the menu stands aside: the picture behind it is Pripyat, seen from the helicopter. */
+.waiting #menu { justify-items: start; padding-left: max(24px, 5vw); background: linear-gradient(90deg, rgba(10, 8, 5, .9), rgba(10, 8, 5, .8) 34%, rgba(10, 8, 5, .12) 74%, rgba(10, 8, 5, 0)); }
+.waiting .sheet { width: min(560px, 100%); }
 h1 { font: 700 clamp(32px, 5.4vw, 56px)/1.02 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-wrap: balance; }
 h2 { font-size: 16px; font-weight: 400; margin: 10px 0 18px; }
 #message { font-size: 15px; color: #e9d3ae; max-width: 56ch; }
@@ -127,6 +134,7 @@ button:hover { background: #ffcb7d; }
 button:focus-visible, input:focus-visible { outline: 2px solid #fff3cf; outline-offset: 3px; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 4px 24px; }
 dl div { display: flex; gap: 12px; }
+.meters { grid-template-columns: 1fr; margin-top: 14px; }
 dt { width: 96px; flex: none; color: #ffe2b4; }
 dd { color: #c9a878; }
 #chapters { display: flex; flex-wrap: wrap; gap: 10px; margin: -8px 0 20px; }

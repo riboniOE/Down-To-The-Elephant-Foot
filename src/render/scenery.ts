@@ -2,11 +2,12 @@ import type { Spot } from '../level/shapes';
 import * as THREE from 'three';
 import { groza, jarModel, kuvalda, samovar, skatert } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
+import { CAROUSEL, SWINGS, isEstate, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
 import { manhole } from '../sim/climb';
 import type { PickupKind } from '../sim/world';
 import { car } from './car';
+import { FARTHEST } from './depth';
 import { buildPlant } from './plant';
 import { barrier, dome, horn, plug, stele, switchBox, turnAlong } from './visit';
 import { YARD } from './yard';
@@ -466,7 +467,7 @@ function powerPlant(): THREE.Group {
 }
 
 export const SKY_VERTEX = `varying vec3 dir; void main() {
-  dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`;
+  dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); ${FARTHEST} }`;
 export const SKY_FRAGMENT = `varying vec3 dir; uniform float time; uniform float flash; uniform float dark; uniform vec2 reactor; uniform float aside; uniform float yellow;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float scatter(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -502,6 +503,8 @@ export interface Scenery {
   dark: number;
   /** How far the light has turned yellow, 0 to 1. */
   yellow?: number;
+  /** No ash in the air, for a camera that sits inside a cabin. */
+  still?: boolean;
   /** Lights the reactor's column for a moment. */
   flash(): void;
 }
@@ -536,7 +539,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
 
   const trefoil = new THREE.MeshLambertMaterial({ map: warningTexture(), side: THREE.DoubleSide });
   for (const e of level.entities) {
-    if (e.kind === 'car') lay(car(rnd), e, e.turn, 1.6);
+    if (e.kind === 'car') lay(car(rnd, isEstate(e.x, e.z)), e, e.turn, 2);
     if (e.kind === 'bus') lay(bus(rnd), e, e.turn, 3);
     if (e.kind === 'truck') lay(truck(), e, e.turn, 2.4);
     if (e.kind === 'engine') lay(fireEngine(), e, e.turn, 2.4);
@@ -737,6 +740,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;
+      points.visible = !this.still;
       if (bank) (bank.material as THREE.ShaderMaterial).uniforms.time.value = time;
       uniforms.dark.value = this.dark;
       uniforms.yellow.value = this.yellow ?? 0;
@@ -748,7 +752,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
         // The arch has its true size: whoever looks for it sees what a visitor sees.
         const k = HORIZON / far;
         // From the air the haze ends the land closer by than the plant, whose foot must not hang above it.
-        const foot = k + Math.max(0, Math.min(1, (camera.y - 14) / 16)) * Math.max(0, 0.9 - k);
+        const foot = k + Math.max(0, Math.min(1, (camera.y - 14) / 16)) * Math.max(0, 0.9 - 0.28 * Math.max(0, Math.min(1, (camera.y - 70) / 25)) - k);
         plant.position.set(camera.x + dx * k, camera.y - (camera.y + 2) * foot, camera.z + dz * k);
         plant.scale.setScalar(k);
       } else {

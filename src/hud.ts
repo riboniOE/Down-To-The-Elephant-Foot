@@ -2,8 +2,9 @@ import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
 import type { Film } from './sim/act';
+import { Compass } from './sim/compass';
 import { switchAt } from './sim/tasks';
-import type { World } from './sim/world';
+import { RULES, type World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -24,6 +25,7 @@ export class Hud {
   private pace = 42;
   private toastTime = 0;
   private hitTime = 0;
+  private readonly compass = new Compass();
   calm = false;
   story: Story = CITY_STORY;
   /** Called when a line begins. Returns how many seconds it takes to say it, or 0 if nobody does. */
@@ -77,6 +79,8 @@ export class Hud {
   cut(lines: Line[]): void { this.lines.unshift(...lines); if (!this.spoken) this.current = null; }
   /** Drops lines still waiting, for when events have overtaken them. */
   hush(): void { this.lines.length = 0; this.hurry(); }
+  /** Drops these lines if they are still waiting. */
+  forget(...texts: string[]): void { for (let i = this.lines.length; i--;) if (texts.includes(this.lines[i].text)) this.lines.splice(i, 1); }
   /** A line that is only written makes room for the next one soon. */
   private hurry(): void { if (!this.spoken) this.hold = Math.min(this.hold, 0.8); }
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
@@ -129,7 +133,9 @@ export class Hud {
     ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
     $('shieldRow').hidden = w.suit.shield <= 0;
     bar('shield', w.suit.shield, false);
-    bar('power', w.suit.power, w.suit.power < 20);
+    bar('power', w.suit.power, w.suit.power < RULES.battery.low);
+    $('power').classList.toggle('charging', w.resting);
+    $('power').classList.toggle('calm', this.calm);
     bar('dose', w.suit.rads, w.suit.rads > 70);
     $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = w.weapon === 'skatert' ? ' / ∞' : ` / ${w.reserve}`;
@@ -161,12 +167,11 @@ export class Hud {
 
     const width = $('strip').parentElement!.clientWidth;
     // Yaw grows to the left, compass bearings grow to the right.
-    const offset = (bearing: number) => {
-      const d = bearing + w.yaw;
-      return (Math.atan2(Math.sin(d), Math.cos(d)) / Math.PI) * width * 1.1;
-    };
+    const along = (angle: number) => (angle / Math.PI) * width * 1.1;
+    const offset = (bearing: number) => along(Math.atan2(Math.sin(bearing + w.yaw), Math.cos(bearing + w.yaw)));
     this.marks.forEach((m, i) => { m.style.transform = `translateX(calc(${offset((i / 16) * Math.PI * 2 - (w.level.source.turned ?? 0))}px - 50%))`; });
-    const { guide } = w, goal = offset(Math.atan2(guide.x - w.x, -(guide.z - w.z)));
+    this.compass.update(w, dt);
+    const goal = along(this.compass.offset(w.yaw));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 
     // Outside the town, and while something is worth a look, the compass has nothing to say.

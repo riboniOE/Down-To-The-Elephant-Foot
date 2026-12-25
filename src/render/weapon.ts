@@ -10,6 +10,20 @@ import type { RGB } from './textures';
 
 const RUBBER: RGB = [50, 48, 45], SEAM: RGB = [30, 29, 28];
 
+/** The left forearm: as it holds a weapon, and as the open hand is modelled. */
+const HOLD: Arm = { wrist: [-0.11, -0.16, -0.31], elbow: [-0.4, -0.56, 0.34] }, OPEN: Arm = { wrist: [0, -0.005, 0.1], elbow: [0, -0.2, 1] };
+interface Arm { wrist: P3; elbow: P3 }
+
+/** Where the open hand has to be, seen from the weapon, for its forearm to lie where the holding one does, with the palm up. */
+const GRIP = (() => {
+  const basis = ({ wrist, elbow }: Arm, back: THREE.Vector3) => {
+    const z = V(elbow).sub(V(wrist)).normalize(), x = back.clone().cross(z).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
+  };
+  const turn = basis(HOLD, new THREE.Vector3(-0.8, -0.6, 0)).multiply(basis(OPEN, new THREE.Vector3(0, 1, 0)).invert());
+  return { turn, at: V(HOLD.wrist).sub(V(OPEN.wrist).applyQuaternion(turn)) };
+})();
+
 /** One finger: three joints from the knuckle, bent as given. */
 function finger(s: Sculpt, joints: P3[], r: number): void {
   for (let i = 0; i < joints.length - 1; i++) {
@@ -30,6 +44,8 @@ export class WeaponView {
   private shown: WeaponId = 'gvozd';
   private lowered = 0;
   private readonly magazine = new THREE.Group();
+  /** The left arm exists twice, holding the weapon and open. Only one of the two is ever visible. */
+  private readonly holding = new THREE.Group();
   private readonly hand = new THREE.Group();
   private readonly coils: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly flash: THREE.Mesh;
@@ -133,17 +149,18 @@ export class WeaponView {
       .limb('hand', [-0.06, -0.11, -0.4], [-0.115, -0.165, -0.3], 0.047, 0.05, RUBBER, { wet: 0.2, soft: 0.03 });
     finger(left, [[-0.08, -0.09, -0.375], [-0.092, -0.035, -0.425], [-0.082, 0.004, -0.475]], 0.022);
     for (let i = 0; i < 4; i++) finger(left, [[-0.03, -0.112, -0.375 - i * 0.043], [0.04, -0.105, -0.385 - i * 0.043], [0.086, -0.05, -0.39 - i * 0.043], [0.076, 0.004, -0.392 - i * 0.043]], 0.0205);
-    this.gun.add(new THREE.Mesh(left.skin().done().geometry, cloth));
+    this.holding.add(new THREE.Mesh(left.skin().done().geometry, cloth));
 
-    const armour = new Bench();
+    const armour = new Bench(), leftArmour = new Bench();
     this.sleeve(armour, { olive, steel, rubber, brass }, [0.055, -0.2, 0.36], [0.2, -0.46, 0.98]);
-    this.sleeve(armour, { olive, steel, rubber, brass }, [-0.11, -0.16, -0.31], [-0.4, -0.56, 0.34]);
+    this.sleeve(leftArmour, { olive, steel, rubber, brass }, HOLD.wrist, HOLD.elbow);
     // Plates on the backs of the hands and the knuckles.
     armour.block(olive, [0.03, 0.085, 0.09], [0.088, -0.16, 0.265], [-0.25, 0.15, -0.1], 0.012);
-    armour.block(olive, [0.022, 0.05, 0.1], [-0.108, -0.115, -0.37], [0.2, -0.45, 0.5], 0.01);
-    armour.block(olive, [0.018, 0.034, 0.04], [-0.112, -0.055, -0.41], [0.55, 0, 0.25], 0.008);
+    leftArmour.block(olive, [0.022, 0.05, 0.1], [-0.108, -0.115, -0.37], [0.2, -0.45, 0.5], 0.01);
+    leftArmour.block(olive, [0.018, 0.034, 0.04], [-0.112, -0.055, -0.41], [0.55, 0, 0.25], 0.008);
     for (let i = 0; i < 3; i++) armour.block(olive, [0.016, 0.03, 0.05], [0.084, -0.14 - i * 0.04, 0.175 + i * 0.015], undefined, 0.008);
-    this.gun.add(armour.done());
+    this.holding.add(leftArmour.done());
+    this.gun.add(armour.done(), this.holding);
     this.others = { kuvalda: kuvalda(), groza: groza(), samovar: samovar(), skatert: skatert() };
     for (const other of Object.values(this.others)) { other.root.visible = false; this.gun.add(other.root); }
     this.flash = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 2), glow(0xbfe4ff, 3));
@@ -151,12 +168,12 @@ export class WeaponView {
     this.flash.scale.set(1, 1, 2.6);
     g.add(this.flash);
 
-    // The left hand again, open, for throwing bolts.
+    // The left hand again, open, for throwing bolts. It takes the place of the one that holds the weapon.
     const open = new Sculpt(63).bone('hand', null, [0, 0, 0]).piece(0.0095), shell = new Bench();
     open.limb('hand', [0, 0, 0.07], [0, 0, -0.03], 0.05, 0.05, RUBBER, { wet: 0.2, soft: 0.03, scale: [1.25, 0.75, 1] });
     for (let i = 0; i < 4; i++) finger(open, [[-0.054 + i * 0.036, 0.004, -0.06], [-0.058 + i * 0.038, 0.01, -0.125], [-0.054 + i * 0.036, -0.03, -0.165], [-0.05 + i * 0.034, -0.07, -0.16]], 0.0205);
     finger(open, [[0.06, -0.01, 0.03], [0.085, -0.04, -0.03], [0.06, -0.07, -0.08]], 0.022);
-    this.sleeve(shell, { olive, steel, rubber, brass }, [0, -0.005, 0.1], [0, -0.13, 0.68]);
+    this.sleeve(shell, { olive, steel, rubber, brass }, OPEN.wrist, OPEN.elbow);
     shell.block(olive, [0.11, 0.022, 0.1], [0, 0.042, 0.01], [0.08, 0, 0], 0.01);
     this.hand.add(new THREE.Mesh(open.skin().done().geometry, cloth), shell.done());
 
@@ -164,7 +181,7 @@ export class WeaponView {
     key.position.set(-1, 2, 0.5);
     this.flashLight.position.set(0.25, 0, -1.3);
     this.gun.scale.setScalar(0.62);
-    this.hand.scale.setScalar(0.7);
+    this.hand.scale.setScalar(0.62);
     this.scene.add(this.gun, this.hand, this.ambient, key, this.flashLight);
     this.scene.traverse((o) => { o.castShadow = o.receiveShadow = false; });
   }
@@ -217,6 +234,19 @@ export class WeaponView {
   }
   thrown(): void { this.throwing = 1; }
 
+  /** The left hand lets go of the weapon, throws, and takes hold again. Call it after the weapon has moved. */
+  private pose(): void {
+    const t = 1 - this.throwing, { smoothstep, lerp } = THREE.MathUtils;
+    this.hand.visible = this.throwing > 0;
+    this.holding.visible = !this.hand.visible;
+    if (!this.hand.visible) return;
+    this.gun.updateMatrix();
+    const away = smoothstep(t, 0, 0.3) * (1 - smoothstep(t, 0.5, 1)), flick = smoothstep(t, 0.12, 0.5);
+    const from = GRIP.at.clone().applyMatrix4(this.gun.matrix), turn = this.gun.quaternion.clone().multiply(GRIP.turn);
+    this.hand.position.copy(from).lerp(new THREE.Vector3(-0.2, lerp(-0.1, -0.17, flick), lerp(-0.95, -1.12, flick)), away);
+    this.hand.quaternion.copy(turn).slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(lerp(1, 0.42, flick), -0.2, 0)), away);
+  }
+
   update(w: World, dt: number, indoors: boolean): void {
     // The old weapon goes down, and the new one comes up.
     const away = w.weapon !== this.shown;
@@ -229,7 +259,7 @@ export class WeaponView {
     }
     const other = this.shown === 'gvozd' ? null : this.others[this.shown], heavy = other?.kick ?? 1;
     this.recoil = Math.max(0, this.recoil - (dt * 5) / Math.max(1, heavy * 0.7));
-    this.throwing = Math.max(0, this.throwing - dt * 2.6);
+    this.throwing = Math.max(0, this.throwing - dt * 2.2);
     this.bob += w.speed * dt * 1.25;
     const move = Math.min(1, w.speed / 5);
     const kick = this.recoil * this.recoil;
@@ -241,10 +271,7 @@ export class WeaponView {
     );
     this.gun.rotation.set(kick * 0.13 * heavy + reload * 0.5 - this.lowered * 0.7 - (w.sprinting ? 0.18 : 0), 0.09 + (w.sprinting ? 0.35 : 0), -reload * 0.45);
     this.magazine.position.y = -0.15 - (w.reloading > 0 ? Math.max(0, reload - 0.4) * 0.9 : 0);
-    const t = 1 - this.throwing;
-    this.hand.visible = this.throwing > 0;
-    this.hand.position.set(-0.34 + t * 0.12, -0.5 + Math.sin(t * Math.PI) * 0.36, -0.6 - Math.sin(t * Math.PI) * 0.35);
-    this.hand.rotation.x = 0.9 - t * 1.6;
+    this.pose();
     if (other) other.update(w, dt, kick, reload);
     this.flash.visible = !other && this.recoil > 0.72;
     this.flash.rotation.z = this.recoil * 40;

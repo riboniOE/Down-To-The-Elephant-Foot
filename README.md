@@ -44,12 +44,17 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Left click | Fire |
 | Right click, or Q | Throw a bolt |
 | Shift | Sprint (uses power, except on the road into town) |
-| Space | Jump, over low walls and onto cars |
+| Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
 | 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / take, read, open |
 | L | Lamp on or off, in every chapter |
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
+
+Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
+Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
+
+Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
 drags to look. Buttons fire, jump, switch the lamp, throw bolts, reload, change to the next weapon, and take or open things.
@@ -110,6 +115,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The two halves of chapter seven, the tunnel with Reactor Five and the walk | `src/level/five.ts`, `src/level/walk.ts` |
 | What is said in those two chapters | `src/story/duga.ts`, `src/story/five.ts` |
 | Lifts, the crane, the counter and the stops on the way | `src/sim/devices.ts` |
+| How steady the dot in the compass is | `src/sim/compass.ts` (`COMPASS`) |
 | The trolley on the two long ways: speed, creatures that stop it, and what only walkers find | `src/sim/trolley.ts` (`TROLLEY`), its line and its `finds` in `src/level/pipe.ts` and `src/level/five.ts` |
 | What the trolley, the meal, the campfire and the broken armour look like | `src/render/finds.ts` |
 | What only those two chapters show | `src/render/south.ts`, `src/render/antenna.ts`, `src/render/longWay.ts` (pipe and tunnel), `src/render/lookout.ts` (what a hatch shows), `src/render/five.ts` (what the builders left) |
@@ -131,15 +137,16 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The open reactor, the stack and the pipes | `src/render/plant.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
 | Trees | `src/render/trees.ts` |
-| The car | `src/render/car.ts` |
+| The car | `src/render/car.ts` (shape), `CAR` and `SIZE` in `src/level/city.ts` (size) |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |
 | What can be jumped over or onto | `hop` on the block, in `src/level/`. Without it a block stops every jump, however low it is |
 | Damage, magazines and reach of each weapon | `src/sim/weapons.ts` |
 | How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
-| What the suit says about them | `src/bestiary.ts` |
+| What the suit says about them, and about its battery | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
+| The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |
 | How creatures move, and anomalies | `src/render/actors.ts` |
