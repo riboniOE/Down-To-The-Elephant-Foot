@@ -1,6 +1,6 @@
 type P = { x: number; z: number };
 
-/** Every sound is synthesised here, so the game ships no audio files. */
+/** Every sound but the voices is synthesised here. The voices are in `voices.ts`. */
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -11,15 +11,21 @@ export class Sound {
   private nextClick = 0;
   private ear = { x: 0, z: 0, yaw: 0 };
   muted = false;
+  get context(): AudioContext | null { return this.ctx; }
+  /** Where the voices come in. They stay as loud as they are when everything else falls silent. */
+  speech: GainNode | null = null;
 
   /** Browsers only allow sound after a click or a key press. */
   start(): void {
     if (this.ctx) { void this.ctx.resume(); return; }
     const ctx = (this.ctx = new AudioContext());
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.6;
+    this.master.gain.value = this.level;
     const squash = ctx.createDynamicsCompressor();
     this.master.connect(squash).connect(ctx.destination);
+    this.speech = ctx.createGain();
+    this.speech.gain.value = this.muted ? 0 : 1;
+    this.speech.connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -46,7 +52,18 @@ export class Sound {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : 0.6, this.ctx.currentTime, 0.03);
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.03);
+    this.speech!.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.03);
+  }
+
+  private ducked = false;
+  private get level(): number { return this.muted ? 0 : this.silent ? 0.05 : this.ducked ? 0.33 : 0.6; }
+  /** The world steps back a little while somebody speaks. */
+  duck(on: boolean): void {
+    if (on === this.ducked || !this.ctx) return;
+    this.ducked = on;
+    this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, on ? 0.08 : 0.3);
   }
 
   /** Everything falls silent, as long as the choice is open. */
@@ -54,7 +71,7 @@ export class Sound {
   silence(on: boolean): void {
     if (on === this.silent || !this.ctx) return;
     this.silent = on;
-    if (!this.muted) this.master.gain.setTargetAtTime(on ? 0.05 : 0.6, this.ctx.currentTime, on ? 0.9 : 0.1);
+    this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, on ? 0.9 : 0.1);
   }
 
   private loop(type: BiquadFilterType, freq: number, q: number, level: number) {

@@ -1,6 +1,7 @@
 import { inDome } from './level/blockFour';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import { Voices } from './voices';
 import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
@@ -55,6 +56,7 @@ const FINE = 20;
 export class Game {
   world!: World;
   readonly sound = new Sound();
+  readonly voices = new Voices(this.sound);
   readonly hud = new Hud();
   readonly input: Input;
   calm = false;
@@ -143,7 +145,9 @@ export class Game {
     this.post = new Post(this.renderer);
     this.weapon.reflect(this.renderer);
     this.input = new Input(canvas);
-    this.hud.onLine = () => this.sound.radio();
+    this.hud.onLine = (line) => { this.sound.radio(); return this.voices.say(line); };
+    this.hud.onQuiet = () => this.voices.quiet();
+    this.hud.isSpeaking = () => this.voices.speaking;
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.open(chapter);
@@ -165,15 +169,17 @@ export class Game {
       });
     }
     this.chapter = chapter;
+    this.voices.open(chapter.id);
     this.hud.story = chapter.story;
     this.level = buildCity(chapter.map, chapter.source);
     this.city = this.level.inside ? buildInsideView(this.level) : buildCityMesh(this.level);
     this.grass = this.level.inside ? null : new Grass(this.level);
-    this.restart(false, true);
+    // Straight from the chapter before, whoever had the last word may finish.
+    this.restart(false, true, !!arms);
   }
 
   /** Starts over, with or without the opening flight, or from the last checkpoint. */
-  restart(fromCheckpoint = false, opening = false): void {
+  restart(fromCheckpoint = false, opening = false, finish = false): void {
     const saved = fromCheckpoint ? this.world.saved : null;
     if (this.scene) this.dispose();
     this.world = new World(this.level);
@@ -185,7 +191,7 @@ export class Game {
     this.input.yaw = w.yaw;
     this.input.pitch = 0;
     this.input.clear();
-    this.hud.reset();
+    this.hud.reset(finish);
     if (!saved) this.played.clear();
     this.creatures.clear();
     this.bolts.clear();
@@ -259,7 +265,7 @@ export class Game {
       return view;
     });
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
-    this.intro = !opening || !way ? null : way === 'flight' ? new Intro(w.level.start, floor, (cue) => this.cue(cue)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue));
+    this.intro = !opening || !way ? null : way === 'flight' ? new Intro(w.level.start, floor, (cue) => this.cue(cue), (line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
     if (this.intro) scene.add(this.intro.root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.creature(m);
@@ -366,9 +372,9 @@ export class Game {
 
   /** The horns nearest to the player speak, all at once and not quite together. */
   private announce(): void {
-    if (this.works) { this.works.announce(this.world); return; }
+    if (this.works) { this.works.announce(this.world, !this.voices.volume); return; }
     const w = this.world, horns = this.level.entities.filter((e) => e.kind === 'horn').sort((a, b) => w.distance(a) - w.distance(b));
-    for (const { x, z } of horns.slice(0, 2)) this.sound.murmur({ x, z });
+    if (!this.voices.volume) for (const { x, z } of horns.slice(0, 2)) this.sound.murmur({ x, z });
   }
 
   /** The suit explains something new, once. */
@@ -439,6 +445,7 @@ export class Game {
   /** Ends the opening, at its end or earlier, and hands over the controls. */
   skipIntro(): void {
     if (!this.intro) return;
+    if (!this.intro.done) this.voices.quiet();
     this.intro.end(this.camera);
     this.scene.remove(this.intro.root);
     this.intro = null;
@@ -608,7 +615,7 @@ export class Game {
       case 'tracer': s.impact(e.from); fx.shot(e.from, [e.to]); break;
       case 'talk': {
         const ghost = this.level.inside!.plan.ghosts[e.index], { hint, to } = (w.artefact.taken && ghost.after) || ghost, text = e.asked ? hint : ghost.hail, [x, z] = ghost.at;
-        s.murmur({ x, z });
+        if (!this.voices.volume) s.murmur({ x, z });
         if (e.asked) this.trailUntil = this.time + 12;
         this.shift!.point(e.index, to, this.time + (e.asked ? 7 : 3 + (ghost.hail.length + hint.length) * 0.06));
         for (const line of e.asked ? [text] : [hint, text]) this.hud.answer({ who: 'NIGHT SHIFT', clear: true, text: line });

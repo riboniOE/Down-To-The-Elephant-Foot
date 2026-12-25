@@ -20,9 +20,10 @@ export class Climb implements Opening {
   private readonly leak: THREE.MeshBasicMaterial | null = null;
   private readonly rim: number;
   private jolt = 0;
+  private said: Line | null = null;
   private readonly part: typeof DOWN | typeof UP;
 
-  constructor(private readonly way: 'down' | 'up', private readonly start: Start, floor: (x: number, z: number) => number, name: string, private readonly lines: Line[], private readonly onCue: (cue: ClimbCue) => void) {
+  constructor(private readonly way: 'down' | 'up', private readonly start: Start, floor: (x: number, z: number) => number, name: string, private readonly lines: Line[], private readonly onCue: (cue: ClimbCue) => void, private readonly say: (line: Line) => void) {
     this.part = way === 'down' ? DOWN : UP;
     [this.focus.x, this.focus.z] = start.at;
     const [x, z] = manhole(start);
@@ -70,6 +71,7 @@ export class Climb implements Opening {
     this.leak?.color.setRGB(1, 0.78, 0.56).multiplyScalar(1.4 * Math.max(0, 1 - this.lid * 6));
 
     const { end } = this.part, line = this.lines.find((_, i) => t >= 1 + i * 3.4 && t < 4.2 + i * 3.4);
+    if (line && line !== this.said) this.say(this.said = line);
     $('introWho').textContent = line?.who ?? '';
     $('introText').textContent = line?.text ?? '';
     $('introPlace').classList.toggle('on', t > 0.9 && t < 4.4);

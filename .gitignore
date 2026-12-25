@@ -3,3 +3,5 @@ dist/
 dist-test/
 .DS_Store
 *.log
+lines.json
+__pycache__/

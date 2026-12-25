@@ -7,6 +7,8 @@ export interface Line {
   text: string;
   /** Arrives without any static, however strong the interference. */
   clear?: boolean;
+  /** What is said aloud, if that is not quite what is written. */
+  aloud?: string;
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
@@ -201,11 +203,11 @@ const CITY_BEATS: Beat[] = [
     ],
   },
   // The siren. The clock starts when the box gets its current, and every line has its second.
-  at(0.4, { who: 'VERA', for: 3, text: 'No. No, the current is not staying in the gate. It is running through the whole town.' }),
-  at(3.7, { who: 'VERA', for: 2.7, text: 'That siren has been dead for forty years. Sapper, what did we wake?' }),
-  at(6.6, { who: 'LOUDSPEAKER', clear: true, for: 2.4, text: '«Внимание! Внимание! Опасный уровень радиации. Немедленно пройдите в ближайшее укрытие.»' }),
-  at(9.1, { who: 'LOUDSPEAKER', clear: true, for: 2.3, text: 'Attention! Attention! Dangerous level of radiation. Go to the nearest shelter at once.' }),
-  at(11.5, { who: 'VERA', clear: true, for: 3.2, text: 'The factory has steel doors. It is right in front of you. Run!' }),
+  at(0.4, { who: 'VERA', for: 3, text: 'No. No! The current is running through the whole town.' }),
+  at(3.7, { who: 'VERA', for: 2.7, text: 'That siren was dead for forty years. What did we wake?' }),
+  at(6.6, { who: 'LOUDSPEAKER', clear: true, for: 3, text: '«Внимание! Опасный уровень радиации!»' }),
+  at(9.7, { who: 'LOUDSPEAKER', clear: true, for: 2.5, text: 'Attention! Dangerous level of radiation!' }),
+  at(12.3, { who: 'VERA', clear: true, for: 3.2, text: 'The factory has steel doors. It is right in front of you. Run!' }),
   at(WAKE + 2, { who: 'SUIT', for: 3, text: 'Thirty seconds to a deadly dose.' }),
   at(WAKE + 6, { who: 'LOUDSPEAKER', clear: true, for: 2.6, text: '«Немедленно в укрытие!»' }),
   at(WAKE + 9, { who: 'LOUDSPEAKER', clear: true, for: 2.8, text: 'To the shelter, at once!' }),
@@ -222,7 +224,7 @@ const CITY_BEATS: Beat[] = [
       { who: 'SUIT', for: 4.4, text: 'Door sealed. Dose received: deadly. Heartbeat: calm. These do not agree.' },
       { who: 'VERA', clear: true, for: 3, text: 'You are in. Good. Good. Give me a moment.' },
       { who: 'VERA', clear: true, for: 3.8, text: 'I told you to put the stone there. That was me, Sapper. Not you.' },
-      { who: 'VERA', clear: true, for: 6.4, text: 'You cannot go back into town. But the way out is still in there, under the laboratory. It goes down first. Do not ask me how I know.' },
+      { who: 'VERA', clear: true, for: 7.8, text: 'You cannot go back into town. But the way out is still in there, under the laboratory. It goes down first. Do not ask me how I know.' },
     ],
   },
 ];

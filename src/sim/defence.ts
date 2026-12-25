@@ -185,7 +185,7 @@ export class Defence extends Act {
     // Without the charge there is nothing left to stay for.
     for (const man of this.men.values()) man.flees = true;
     if (wave === 2) {
-      this.say({ who: 'SUIT', text: `Three of three. ${left === 1 ? 'One second' : `${left} seconds`} left.` }, { who: 'THE VOICE', clear: true, text: 'You stayed. Nobody has ever stayed.' });
+      this.say({ who: 'SUIT', aloud: 'Three of three.', text: `Three of three. ${left === 1 ? 'One second' : `${left} seconds`} left.` }, { who: 'THE VOICE', clear: true, text: 'You stayed. Nobody has ever stayed.' });
       this.lull = 7;
     } else { this.stage++; this.clock = 0; if (this.stage === 4) this.gather(D(6, 24)); }
   }
