@@ -9,6 +9,13 @@ const INDEX = index as unknown as Record<string, { packs: string[]; clips: Recor
 /** What the suit says about creatures and weapons, in every chapter. */
 const COMMON = 'common';
 
+/** Some places that keep files write a tag (ID3) in front of the sound, which would shift every line. This takes it off again. */
+export function untagged(data: ArrayBuffer): ArrayBuffer {
+  const b = new Uint8Array(data);
+  if (b.length < 10 || b[0] !== 0x49 || b[1] !== 0x44 || b[2] !== 0x33) return data;
+  return data.slice(10 + (b[6] << 21 | b[7] << 14 | b[8] << 7 | b[9]) + (b[5] & 0x10 ? 10 : 0));
+}
+
 /** Speaks the lines. The recordings of a chapter come in a few packs, loaded while it is played. A line whose pack is not there yet is only written. */
 export class Voices {
   private readonly packs = new Map<string, ArrayBuffer>();
@@ -53,7 +60,7 @@ export class Voices {
         if (!answer.ok) continue;
         const data = await answer.arrayBuffer();
         if (signal.aborted) return;
-        this.packs.set(name, data);
+        this.packs.set(name, untagged(data));
       } catch { if (signal.aborted) return; /* Without a connection the lines are only written. */ }
     }
   }

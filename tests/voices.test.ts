@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { spoken } from '../src/spoken';
+import { untagged } from '../src/voices';
 import index from '../src/voices.json';
 
 type Index = Record<string, { packs: string[]; clips: Record<string, [number, number, number, number]> }>;
@@ -28,6 +29,15 @@ describe('the voices', () => {
         expect(seconds).toBeGreaterThan(0.2);
       }
     }
+  });
+
+  it('are found again when somebody has written a tag in front of a pack', () => {
+    const plain = new Uint8Array(readFileSync(`public/voices/${INDEX.walk.packs[0]}`)), size = 5812;
+    const tagged = new Uint8Array(10 + size + plain.length);
+    tagged.set([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, size >> 7, size & 127]);
+    tagged.set(plain, 10 + size);
+    expect(new Uint8Array(untagged(tagged.buffer))).toEqual(plain);
+    expect(untagged(plain.buffer)).toBe(plain.buffer);
   });
 
   it('are done in time where the next moment does not wait', () => {
