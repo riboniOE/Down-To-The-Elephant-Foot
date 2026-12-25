@@ -7,7 +7,7 @@ export type AnomalyKind = 'crush' | 'shock' | 'flame' | 'spring';
 /** The suit also notices the place where time has slipped; see slip.ts. */
 export type Sensed = AnomalyKind | 'slip';
 /** `burning` is only for a jet of fire, which goes on for a while. */
-export interface Anomaly { kind: AnomalyKind; x: number; z: number; y: number; state: 'armed' | 'firing' | 'burning' | 'dormant'; timer: number }
+export interface Anomaly { kind: AnomalyKind; x: number; z: number; y: number; state: 'armed' | 'firing' | 'burning' | 'dormant'; timer: number; /** A bolt set it off this time. */ probed?: boolean }
 
 /** How near something has to come, seconds until it goes off, how far it reaches then, and seconds of rest after that. */
 export const ANOMALIES: Record<AnomalyKind, { trigger: number; fuse: number; reach: number; rest: number }> = {
@@ -26,6 +26,8 @@ export const FLAME = { burn: 2.6, every: 0.4, damage: 13, high: 5 };
 export const SPRING = { up: 12.6, on: 9, damage: 60 };
 /** The suit warns this near to one, and again only after it has been this far away from all of them. The HUD suffers within `noise`. */
 export const SENSE = { near: 14, far: 20, noise: 13, height: 4 };
+/** From how far away the suit can learn what a kind does, when a bolt sets one off. */
+const WATCHED = 30;
 
 type Place = { x: number; z: number; y: number };
 const near = (a: Anomaly, p: Place, r: number) => Math.hypot(a.x - p.x, a.z - p.z) < r && Math.abs(a.y - p.y) < 3;
@@ -39,12 +41,13 @@ export function updateAnomalies(w: World, dt: number): void {
     if (a.state === 'dormant') { if (a.timer <= 0) a.state = 'armed'; continue; }
     if (a.state === 'armed') {
       // A bolt lying on the ground no longer counts: only movement wakes it.
-      const touched = near(a, w, trigger)
-        || w.bolts.some((b) => (b.vx || b.vy || b.vz) && near(a, b, trigger))
+      const probed = w.bolts.some((b) => (b.vx || b.vy || b.vz) && near(a, b, trigger));
+      const touched = probed || near(a, w, trigger)
         || w.jars.some((j) => !j.open && near(a, j, trigger))
         || w.monsters.some((m) => walks(m) && near(a, m, trigger));
       if (!touched) continue;
       a.state = 'firing';
+      a.probed = probed;
       a.timer = fuse;
       w.events.push({ type: 'anomalyFire', kind: a.kind, at: above(a, 1) });
       continue;
@@ -68,6 +71,7 @@ export function updateAnomalies(w: World, dt: number): void {
 function goOff(w: World, a: Anomaly, reach: number): void {
   const hit = near(a, w, reach), prey = w.monsters.filter((m) => m.state !== 'dead' && !w.flies(m) && near(a, m, reach));
   w.noise(a, 22);
+  if (a.probed && w.distance(a) < WATCHED) w.events.push({ type: 'shown', kind: a.kind });
   // Fire says so itself, because one can also walk into it later.
   if (hit && a.kind !== 'flame') w.events.push({ type: 'caught', kind: a.kind });
   if (a.kind === 'crush') {

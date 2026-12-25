@@ -64,6 +64,8 @@ export type GameEvent =
   | { type: 'undetected' }
   /** An anomaly has caught the player. */
   | { type: 'caught'; kind: AnomalyKind }
+  /** A bolt has set one off, and the player was near enough to see what it does. */
+  | { type: 'shown'; kind: AnomalyKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
   | { type: 'siren' | 'night' | 'day' | 'flash' }
