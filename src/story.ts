@@ -847,8 +847,7 @@ const INSIDE_BEATS: Beat[] = [
   ...meeting('doctor', {
     found: [
       { who: 'SUIT', text: 'White coat. One heartbeat a minute. He is holding a tape recorder, and it is running.' },
-      { who: 'THE DOCTOR', by: 'doctor', clear: true, text: 'Day. Day. Ah, suit seven. You are late, Vera. No. You are not her.' },
-      { who: 'SUIT', text: 'She cannot hear this. I will keep it for her.' },
+      { who: 'THE DOCTOR', by: 'doctor', clear: true, text: 'Day. Day. Suit seven. You are late, Vera. No. You are not her.' },
     ],
     fight: [{ who: 'SUIT', text: 'His voice is slowing you down. Shoot the recorder.' }],
     end: [{ who: 'THE DOCTOR', by: 'doctor', clear: true, text: 'Good. That is good. Tell her we are not angry.' }],

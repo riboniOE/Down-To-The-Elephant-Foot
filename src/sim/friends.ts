@@ -67,9 +67,11 @@ export interface Bond {
   tape: number;
   /** The player is talking to them, and has asked these questions. */
   talks: boolean;
-  /** In a talk that goes step by step: what Sapper said last, and whether they have spoken first. */
+  /** What Sapper said last, and whether they have spoken first. */
   said: string;
   greeted?: boolean;
+  /** Nina has already come nearer because of a spoiled picture. */
+  near?: boolean;
   asked: number[];
   /** How far the player has come in helping them, or below zero; see talk.ts. */
   aid: number;

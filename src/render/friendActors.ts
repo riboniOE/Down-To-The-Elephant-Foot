@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { looms, turned } from '../sim/talk';
+import { flashed, looms, turned } from '../sim/talk';
 import { DOCTOR, MARKO, NINA, OKSANA as ROOTED, PAVEL, TARAS, type Friend, type Hazard, type Wall } from '../sim/friends';
 import type { Monster } from '../sim/world';
 import { SIDES, ease } from './actors';
@@ -287,10 +287,11 @@ class Nina extends Person {
   protected pose(m: Monster, dt: number, time: number): void {
     const { rig } = this, t = time + this.phase, b = m.bond, wait = !b || b.roused < 0, end = this.end(m, 2.6), aim = b?.act === 'aim' ? 1 - Math.max(0, b.clock) / NINA.aim : 0, { back, down } = this.swing(m, NINA.windup, dt);
     // Before the fight a flash goes off now and then, all by itself.
-    const flash = wait ? Math.floor(t / 3.4) : (b?.n ?? 0);
+    const lit = m.state === 'dead' ? 0 : flashed(m), flash = b?.talks ? -b.n : wait ? Math.floor(t / 3.4) : (b?.n ?? 0);
     if (flash !== this.last) { this.last = flash; this.burst = 1; }
     this.burst = Math.max(0, this.burst - dt * 3.5);
-    this.lift = ease(this.lift, aim > 0 ? 1 : 0, dt * 7);
+    // In a talk she looks at Sapper through the camera all the time.
+    this.lift = ease(this.lift, aim > 0 || b?.talks ? 1 : 0, dt * 7);
     const { lift } = this;
     rig.mesh.position.y = (1 - end) * (0.16 + Math.sin(t * 1.4) * 0.05) - end * 0.12;
     rig.shift('pelvis', 0, 0, 0);
@@ -313,7 +314,7 @@ class Nina extends Person {
       rig.turn('spine', -0.3 * end); rig.turn('chest', -0.45 * end); rig.turn('head', -0.4 * end, 0, 0.18);
       for (const [k, n] of SIDES) { rig.turn(`arm${n}`, 0.18 + 0.55 * end, 0, k * (0.1 - 0.4 * end)); rig.turn(`fore${n}`, 0.35 + 1.05 * end); }
     }
-    this.glow(end ? Math.max(0, 0.4 - end) : 0.12 + aim * aim * 1.2 + this.burst * 3, 0.5);
+    this.glow(end ? Math.max(0, 0.4 - end) : 0.12 + aim * aim * 1.2 + lit * 0.35 + this.burst * (b?.talks ? 1.2 : 3), 0.5);
   }
 }
 

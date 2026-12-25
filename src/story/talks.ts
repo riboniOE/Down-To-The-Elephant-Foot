@@ -3,8 +3,14 @@ import type { Friend } from '../sim/friends';
 import { TALK, type framing, type Step } from '../sim/talk';
 import type { Line } from '../story';
 
-interface Said { option: string; lines: Line[] }
-interface Deeds {
+/** One thing leads to the next. The order is in sim/talk.ts, under the same numbers. */
+export interface Talk {
+  /** They speak first. */
+  hello: Line[];
+  /** `option` is what Sapper thinks, and `lines` is the answer. The button can be marked as the way to help, or to the fight. */
+  says: Record<string, { option: string; lines: Line[]; helps?: boolean; fights?: boolean }>;
+  /** Sapper has shot instead of talking. */
+  shot: Line[];
   /** Said after the first answer. */
   first?: Line[];
   /** What is said when a step is done. */
@@ -12,22 +18,6 @@ interface Deeds {
   /** What the use button says for each step. */
   use: Partial<Record<Step, string>>;
 }
-/** Everything can be said from the start. */
-export interface Open extends Deeds {
-  /** Three questions. Sapper only thinks them, and is answered. */
-  asks: Said[];
-  help: Said;
-  fight: Said;
-}
-/** One thing leads to the next. The order is in sim/talk.ts, under the same numbers. */
-export interface Steps extends Deeds {
-  /** They speak first. */
-  hello: Line[];
-  says: Record<string, Said & { /** The button is marked as the way to help, or to the fight. */ helps?: boolean; fights?: boolean }>;
-  /** Sapper has shot instead of talking. */
-  shot: Line[];
-}
-export type Talk = Open | Steps;
 
 const suit = (text: string): Line => ({ who: 'SUIT', clear: true, text });
 const vera = (text: string): Line => ({ who: 'VERA', text });
@@ -127,25 +117,47 @@ export const TALKS: Record<Friend, Talk> = {
     use: { find: 'Pick up the brick', brick: 'Close the gap' },
   },
   nina: {
-    asks: [
-      { option: 'Who are you?', lines: [nina('Nina. I am missing from almost every picture. Somebody has to hold the camera.')] },
-      { option: 'What is ahead?', lines: [nina('The big hall with the lid. The light comes back there, like a flash that does not stop. Be behind the lid before it comes.')] },
-      { option: 'Do you remember Vera?', lines: [nina('She smiled, that evening. People smile like that when they have already decided. I only saw it in the picture.'), vera('…')] },
-    ],
-    help: { option: 'Take a picture of her', lines: [suit('Take her camera. Step back until all of her is in the picture.')] },
-    fight: { option: 'Fight', lines: [nina('Hold still. You will be blurred.')] },
-    done: { camera: [nina('Of me? Wait. My hair.')] },
+    hello: [nina('Hold still. The dark is perfect. Ready?')],
+    says: {
+      N2a: { option: '(smile)', lines: [nina('Good. What shall I write under the picture?')] },
+      N2b: { option: 'What are you looking for?', lines: [nina('The one picture that is still missing. I need the dark for it.')] },
+      N2c: { option: '(cover your eyes)', lines: [nina('You spoiled my picture.')] },
+      N3a: { option: 'Sapper.', lines: [nina('Sapper, in the dark. Now I can keep you.')] },
+      N3e: { option: 'No name, please. But who else is in the picture?', lines: [nina('Here only you. In the old ones, seven friends around a fire.')] },
+      N3d: { option: 'Nothing. No pictures.', lines: [nina('Then you will be blurred.')] },
+      N3b: { option: 'What are you afraid of?', lines: [nina('The light in the hall with the lid. It comes back. Be behind the lid before it does.')] },
+      N3f: { option: 'Are you alone here?', lines: [nina('Behind the camera you are always alone.')] },
+      N3g: { option: '(shine your lamp on her)', lines: [nina('No light. Not on me.')] },
+      N3c: { option: '(cover the lens)', lines: [nina('You will not take my picture.')] },
+      N4: { option: 'Who are you?', lines: [nina('Nina. I am in almost none of the pictures. Somebody has to take them.'), vera('Sapper, do not let her show you the last one.')] },
+      N5a: { option: 'Can I take one of you?', lines: [nina('Of me? That is the one that is missing. But look at the last one: Vera. People smile like that when they have already decided to go.'), vera('…')] },
+      N5b: { option: 'I am sorry. I have to stop you.', fights: true, lines: [nina('Vera was sorry, too. I have it in a picture.')] },
+      N6a: { option: 'Help, take her picture', helps: true, lines: [suit('Take her camera. Step back until all of her is in the picture.')] },
+    },
+    shot: [nina('Hold still. You will be blurred.')],
+    done: { camera: [nina('Wait. My hair.')] },
     use: { camera: 'Take the camera', picture: 'Take the picture' },
   },
   doctor: {
-    asks: [
-      { option: 'Who are you?', lines: [doctor('The doctor. I was supposed to bring everybody home healthy. Write down: not achieved.')] },
-      { option: 'What is ahead?', lines: [doctor('A child that was left in a cellar. It is lonely, not evil. Give it back what it made. Do not keep anything, whatever it promises you.')] },
-      { option: 'What should I tell Vera?', lines: [doctor('That I would have given her the suit. She only had to ask.')] },
-    ],
-    help: { option: 'Let him listen to your heart', lines: [doctor('Stand still. Breathe in. No? Well. That is all right, too.')] },
-    fight: { option: 'Fight', lines: [doctor('Sit down. It does not hurt. Let me look at you.')] },
-    done: { listen: [suit('He has finished. He has not told me the result.'), doctor('You do not have to be afraid down there. That is my whole report. Switch it off, please.')] },
+    hello: [doctor('Ah, a patient. Sit down. Does anything hurt?')],
+    says: {
+      D2a: { option: 'No.', lines: [doctor('It never does, down here. Do you see well in the dark?')] },
+      D2b: { option: 'I have a question first.', lines: [doctor('Patients always do. Ask. I am recording.')] },
+      D2c: { option: '(step back)', lines: [doctor('Do not be afraid of me.')] },
+      D3a: { option: 'Yes.', lines: [doctor('And your heart is calm. I thought so. I know this case.')] },
+      D3e: { option: 'What is happening to me?', lines: [doctor('The same as to all of us. It does not hurt. I am with you.')] },
+      D3d: { option: 'I am not your patient.', lines: [doctor('Everybody is, down here. Hold still. I only want to help.')] },
+      D3b: { option: 'What is down there?', lines: [doctor('A lonely child in a cellar. Give it back what it made, and keep nothing.')] },
+      D3f: { option: 'What is on that tape?', lines: [doctor('Six patients. I am the last one. The seventh ran away.')] },
+      D3g: { option: 'Switch that tape off.', lines: [doctor('My report is not finished. Please do not do that.')] },
+      D3c: { option: '(reach for the recorder)', lines: [doctor('Not the tape. It is all that is left of us.')] },
+      D4: { option: 'Who are you?', lines: [doctor('The doctor. I was to bring all seven home healthy. Write down: not achieved.'), suit('Vera cannot hear this. I will keep it for her.')] },
+      D5a: { option: 'What should I tell Vera?', lines: [doctor('That I would have given her the suit. She only had to ask. And now, please, your heart. I want to hear life one last time.')] },
+      D5b: { option: 'I have to go past you.', fights: true, lines: [doctor('She did not wait for my report, either.')] },
+      D6a: { option: 'Help, let him listen to your heart', helps: true, lines: [doctor('Stand still. Breathe in. No? Well. That is all right, too.')] },
+    },
+    shot: [doctor('Sit down. It does not hurt. Let me look at you.')],
+    done: { listen: [doctor('There. A heart. How good that sounds.'), doctor('You do not have to be afraid down there. That is my whole report. Switch it off, please.')] },
     use: { stop: 'Stop the recorder' },
   },
 };
@@ -163,25 +175,18 @@ export const AIMS: Record<Step, (left: number, view: ReturnType<typeof framing>)
   listen: (left) => `Stand still beside him: ${left} s`,
   stop: () => 'Stop the recorder',
 };
-/** What is written on the buttons. `can` is what a talk that goes step by step has come to. */
-export const options = (kind: Friend, can: string[]): { option: string; helps?: boolean; fights?: boolean }[] => {
-  const t = TALKS[kind];
-  return 'says' in t ? can.map((id) => t.says[id]) : [...t.asks, { ...t.help, helps: true }, { ...t.fight, fights: true }];
-};
-/** What is said when something happens in a talk. `n` counts the questions, and `said` is a number of the script. */
-export function reply(kind: Friend, what: string, n = 0, said = ''): Line[] | undefined {
-  const t = TALKS[kind], { first = [] } = t;
-  if ('says' in t) {
-    if (what === 'hello') return t.hello;
-    if (what === 'roused' && !n) return t.shot;
-    if (said) return [...t.says[said].lines, ...what === 'replies' ? first : []];
-  } else if (what === 'asked' || what === 'answers') return [...t.asks[n - 1].lines, ...what === 'answers' ? first : []];
-  else if (what === 'help') return t.help.lines;
-  else if (what === 'fight') return t.fight.lines;
-  return t.done[what === 'taken' ? 'find' : what as Step];
+/** What is written on the buttons. `can` is what the talk has come to. */
+export const options = (kind: Friend, can: string[]): Talk['says'][string][] => can.map((id) => TALKS[kind].says[id]);
+/** What is said when something happens in a talk. `said` is a number of the script, and `told` means that they have already said why they fight. */
+export function reply(kind: Friend, what: string, told = 0, said = ''): Line[] | undefined {
+  const { hello, says, shot, first = [], done } = TALKS[kind];
+  if (what === 'hello') return hello;
+  if (what === 'roused' && !told) return shot;
+  if (said) return [...says[said].lines, ...what === 'replies' ? first : []];
+  return done[what === 'taken' ? 'find' : what as Step];
 }
 /** Everything that is said in a talk, for the list of recordings. */
 export const talkLines = (kind: Friend): Line[] => {
-  const t = TALKS[kind], said = 'says' in t ? [...t.hello, ...Object.values(t.says).flatMap((s) => s.lines), ...t.shot] : [...t.asks.flatMap((a) => a.lines), ...t.help.lines, ...t.fight.lines];
-  return [...said, ...t.first ?? [], ...Object.values(t.done).flat()];
+  const { hello, says, shot, first = [], done } = TALKS[kind];
+  return [...hello, ...Object.values(says).flatMap((s) => s.lines), ...shot, ...first, ...Object.values(done).flat()];
 };

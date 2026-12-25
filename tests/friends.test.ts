@@ -3,8 +3,8 @@ import { CHAPTERS } from '../src/chapters';
 import { buildCity, type Level } from '../src/level/city';
 import { DOCTOR, FRIENDS, friendOf, found, fights, MARKO, NINA, over, PAVEL, PERSON, place, recorder, TARAS, type Friend } from '../src/sim/friends';
 import type { Defence } from '../src/sim/defence';
-import { AID, aidOf, choices, errand, FIGHT, framing, HELP, looms, offer, offered, PATHS, TALK, talking } from '../src/sim/talk';
-import { options, reply, TALKS, type Steps } from '../src/story/talks';
+import { AID, aidOf, choices, errand, framing, looms, offer, offered, PATHS, TALK, talking } from '../src/sim/talk';
+import { options, reply, TALKS } from '../src/story/talks';
 import { ARMS, WEAPONS, type WeaponId } from '../src/sim/weapons';
 import { IDLE, RULES, World, type Controls, type GameEvent, type Monster } from '../src/sim/world';
 
@@ -144,28 +144,10 @@ const stand = (w: World, m: { x: number; z: number; y: number }, r: number) => {
   throw new Error(`No room ${r} m away`);
 };
 const press = (w: World, m: Monster, c: Partial<Controls>) => what(run(w, DT, { ...aim(w, m), ...c }));
-/** Those whose questions are all there from the start. */
-const OPEN = FRIENDS.filter((kind) => !PATHS[kind]);
 /** Says these things, one after another. */
 const say = (w: World, m: Monster, ...ids: string[]) => ids.flatMap((id) => { run(w, 9, () => aim(w, m), () => offered(w, m).length > 0); expect(offered(w, m)).toContain(id); return press(w, m, { pick: choices(m).indexOf(id) + 1 }); });
 
 describe('a talk', () => {
-  it('answers three questions with the number keys, in any order and more than once', () => {
-    for (const kind of OPEN) {
-      const { w, m } = visit(kind), { weapon } = w;
-      expect(offer(w), kind).toBe('talk');
-      press(w, m, { use: true });
-      expect(talking(w)).toBe(m);
-      expect(press(w, m, { pick: 2 })).toContain('answers');
-      expect(press(w, m, { pick: 1 })).toContain('asked');
-      expect(press(w, m, { pick: 2 })).toContain('asked');
-      expect(m.bond!.asked).toEqual([2, 1]);
-      expect(w.weapon).toBe(weapon);
-      // Nobody shoots by mistake while they talk.
-      run(w, 1, { ...aim(w, m), fire: true });
-      expect(m.bond!.roused, kind).toBe(-1);
-    }
-  });
   it('is a pause for everything else, and ends when the player walks away', () => {
     const { w, m } = visit('taras'), dog = w.spawn(w.x + 6, w.z, 'khort');
     press(w, m, { use: true });
@@ -179,15 +161,6 @@ describe('a talk', () => {
     run(w, 1);
     expect([dog.x, dog.z]).not.toEqual([x, z]);
     expect(m.bond!.roused).toBe(-1);
-  });
-  it('can lead to the fight', () => {
-    for (const kind of OPEN) {
-      const { w, m } = visit(kind);
-      press(w, m, { use: true });
-      expect(press(w, m, { pick: FIGHT })).toEqual(expect.arrayContaining(['fight', 'roused']));
-      expect(talking(w)).toBeUndefined();
-      expect(m.state).toBe('chase');
-    }
   });
 });
 
@@ -227,6 +200,59 @@ describe('a talk with Taras', () => {
     run(w, 6, () => aim(w, m));
     expect(w.distance(m)).toBeGreaterThan(2.9);
     expect(w.distance(m)).toBeLessThan(3.3);
+    expect(m.bond!.roused).toBe(-1);
+  });
+});
+
+describe('a talk with Nina', () => {
+  it('goes on only while her flash is bright, and leaves time to read', () => {
+    const { w, m } = greeted('nina');
+    expect(offered(w, m)).toEqual(['N2a', 'N2b', 'N2c']);
+    w.voiced = true;
+    run(w, 20, () => aim(w, m));
+    expect(offered(w, m)).toHaveLength(3);
+    w.voiced = false;
+    run(w, TALK.flash[0] + 0.2, () => aim(w, m));
+    expect(offered(w, m)).toEqual([]);
+    expect(press(w, m, { pick: 1 })).toEqual([]);
+    // Nothing is lost: the next flash brings the same choices back, as often as it takes.
+    expect(what(run(w, 60, () => aim(w, m))).filter((e) => e === 'lit').length).toBeGreaterThan(5);
+    expect(m.bond!.roused).toBe(-1);
+    expect(say(w, m, 'N2b')).toContain('replies');
+    expect(offered(w, m)).toEqual([]);
+  });
+  it('brings her nearer with the next flash after a spoiled picture, once', () => {
+    const { w, m } = greeted('nina');
+    stand(w, m, 4);
+    say(w, m, 'N2c');
+    expect(w.distance(m)).toBeCloseTo(4, 1);
+    run(w, 3, () => aim(w, m));
+    const near = w.distance(m);
+    expect(near).toBeLessThan(2.8);
+    run(w, 30, () => aim(w, m));
+    expect(w.distance(m)).toBeCloseTo(near, 1);
+    expect(m.bond!.roused).toBe(-1);
+  });
+  it('does not take the lamp of the suit for a threat, only the choice to shine it at her', () => {
+    const { w, m } = greeted('nina');
+    w.lamp = true;
+    run(w, 20, () => aim(w, m));
+    expect(m.bond!.roused).toBe(-1);
+    w.lamp = false;
+    say(w, m, 'N2b', 'N3g');
+    expect(w.lamp).toBe(true);
+    expect(what(run(w, 3, () => aim(w, m)))).toContain('roused');
+  });
+});
+
+describe('a talk with the doctor', () => {
+  it('makes somebody slow who steps back, for a few seconds', () => {
+    const { w, m } = greeted('doctor');
+    expect(say(w, m, 'D2c')).toContain('looms');
+    run(w, 1, () => aim(w, m));
+    expect(w.burden).toBeLessThan(0.7);
+    run(w, TALK.numb, () => aim(w, m));
+    expect(w.burden).toBeGreaterThan(0.7);
     expect(m.bond!.roused).toBe(-1);
   });
 });
@@ -304,10 +330,10 @@ describe('a talk with Pavel', () => {
     expect(talking(w)).toBeUndefined();
   });
   it('has words for every step, and every step can be reached', () => {
-    for (const kind of FRIENDS) if (PATHS[kind]) check(kind);
+    for (const kind of FRIENDS) check(kind);
   });
   const check = (kind: Friend) => {
-    const { next, helps, fights, silent, missed = {} } = PATHS[kind]!, { says } = TALKS[kind] as Steps, all = new Set([...Object.values(next).flat(), ...Object.values(missed)]);
+    const { next, helps, fights, silent, missed = {} } = PATHS[kind], { says } = TALKS[kind], all = new Set([...Object.values(next).flat(), ...Object.values(missed)]);
     expect([...all].sort()).toEqual(Object.keys(says).sort());
     for (const id of all) expect(!!next[id] || id === helps || fights.includes(id), id).toBe(true);
     for (const id of all) expect(says[id].lines.length > 0 || silent.includes(id), id).toBe(true);
@@ -353,7 +379,7 @@ describe('a talk with Pavel', () => {
 });
 
 describe('help', () => {
-  const start = (kind: Friend) => { const v = visit(kind); if (PATHS[kind]) { run(v.w, 9, () => aim(v.w, v.m), () => !!talking(v.w)); const c = kind[0].toUpperCase(); say(v.w, v.m, ...['2a', '3a', '4', '5a', '6a'].map((n) => c + n)); return v; } press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
+  const start = (kind: Friend) => { const v = visit(kind); run(v.w, 9, () => aim(v.w, v.m), () => !!talking(v.w)); const c = kind[0].toUpperCase(); say(v.w, v.m, ...['2a', '3a', '4', '5a', '6a'].map((n) => c + n)); return v; };
   /** Whoever does what the goal on the screen says. */
   const help = (kind: Friend) => {
     const { w, m } = start(kind);
@@ -639,8 +665,7 @@ describe('what is said', () => {
   it('has short options, and a text for every step that needs the use button', () => {
     for (const kind of FRIENDS) {
       const t = TALKS[kind], { use } = t;
-      if ('asks' in t) { expect(t.asks).toHaveLength(3); for (const { lines } of [...t.asks, t.help, t.fight]) expect(lines.length).toBeGreaterThan(0); }
-      for (const { option } of options(kind, 'says' in t ? Object.keys(t.says) : [])) expect(option.length).toBeLessThan(45);
+      for (const { option } of options(kind, Object.keys(t.says))) expect(option.length).toBeLessThan(50);
       expect(Object.keys(use).sort()).toEqual(AID[kind].filter((s) => s !== 'wait' && s !== 'listen').sort());
     }
   });

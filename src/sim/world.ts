@@ -11,7 +11,7 @@ import { SLIP, updateSlip, type Slip } from './slip';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
-import { choose, errand, offer, PATHS, talking, useFriend } from './talk';
+import { choose, errand, offer, talking, useFriend } from './talk';
 import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
@@ -791,7 +791,7 @@ export class World {
     updateSlip(this, dt);
     // The number keys choose what to say. Where the talk goes step by step, a shot is an answer too; otherwise whoever talks does not shoot.
     const partner = talking(this);
-    if (partner) { choose(this, c); c = { ...c, fire: c.fire && !!PATHS[partner.kind as Friend], bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
+    if (partner) { choose(this, c); c = { ...c, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);

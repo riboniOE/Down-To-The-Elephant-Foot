@@ -37,6 +37,7 @@ import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from '
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
 import { reply } from './story/talks';
+import { flashed, posing } from './sim/talk';
 import { AidView } from './render/aid';
 import { friendOf, isFriend, type Friend } from './sim/friends';
 import { ARMS, JAR } from './sim/weapons';
@@ -823,9 +824,10 @@ export class Game {
   /** What one of the six does, heard and seen. */
   private befriend({ who, what, at, n = 0, said: id }: Extract<GameEvent, { type: 'friend' }>): void {
     const w = this.world, s = this.sound, fx = this.effects, near = Math.max(0, 1 - Math.hypot(at.x - w.x, at.z - w.z) / 18);
-    s.friend(what === 'looms' ? { oksana: 'roots', marko: 'pulse', taras: 'wall' }[who as string] ?? what : what, at);
+    s.friend(what === 'looms' ? { oksana: 'roots', marko: 'pulse', taras: 'wall', nina: 'winder' }[who as string] ?? what : what === 'lit' ? 'flash' : what, at);
     if (what === 'looms' && who === 'taras') fx.burst({ ...at, y: at.y + 0.6 }, 45, 0xa89a84, 2.2, 0.07, 1.4, 3);
     if (what === 'looms') this.shake = Math.max(this.shake, who === 'marko' ? 0.7 : 0.35);
+    if (what === 'lit') fx.flash(at, 0xffffff, this.calm ? 25 : 120);
     // Sapper taps on the steel, too.
     if (id === 'M2b') s.friend('knocks', { x: w.x, z: w.z });
     const said = reply(who, what, n, id);
@@ -847,6 +849,8 @@ export class Game {
     else if (what === 'rest') { this.laid.add(who); this.onLaid(); }
   }
 
+  /** How bright the headlamp is while somebody wants it dark. */
+  private dimmed = 1;
   /** As long as one of the six only stands there, they can be heard from afar. */
   private attend(dt: number): void {
     const w = this.world, m = friendOf(w);
@@ -1058,7 +1062,11 @@ export class Game {
     const flicker = !this.calm && Math.random() < w.interference * 0.25 ? 0.35 : 1;
     // So close to the lid of a manhole the full beam would only show a white disc.
     const near = flying && this.lid ? 0.16 + 0.84 * (flying.lid ?? 1) : 1;
-    this.headlamp.intensity = w.lamp && !(this.view?.unlit && w.act?.film) && (!flying || flying.suitOn) ? 34 * flicker * near : 0;
+    // Nina takes her pictures in the dark: the lamp grows weak, and her flash is what one sees by.
+    const subject = posing(w) ? friendOf(w)! : null, lit = subject ? flashed(subject) : 0;
+    this.dimmed += ((subject ? 0.16 : 1) - this.dimmed) * Math.min(1, dt * (subject ? 3 : 9));
+    if (lit) this.effects.glare({ x: subject!.x - Math.sin(subject!.yaw) * 1.5, y: subject!.y + 1.2, z: subject!.z - Math.cos(subject!.yaw) * 1.5 }, 2 + 9 * lit);
+    this.headlamp.intensity = w.lamp && !(this.view?.unlit && w.act?.film) && (!flying || flying.suitOn) ? 34 * flicker * near * this.dimmed : 0;
 
     // Another floor of the plant is never in sight.
     const { inside } = this.level, floor = inside?.roomAt(w.x, w.z)?.storey;
