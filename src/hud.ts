@@ -228,6 +228,9 @@ export class Hud {
         alarm.lastElementChild!.textContent = 'Run to the factory gate';
       }
     }
+    const blind = $('blind');
+    blind.style.opacity = String(Math.min(this.calm ? 0.8 : 1, w.blinded / 1.1));
+    blind.classList.toggle('calm', this.calm);
     this.abilities(w);
     if (w.act) {
       const { sign } = w.act;

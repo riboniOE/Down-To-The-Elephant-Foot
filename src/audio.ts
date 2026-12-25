@@ -456,6 +456,36 @@ export class Sound {
     this.tone('sine', 90, 30, 0.5, 1, at, 2.1);
   }
   artefact(): void { [262, 311, 392, 523, 622].forEach((f, i) => this.tone('sine', f, f * 1.003, 2.4, 0.16, undefined, i * 0.13)); }
+  /** What one of Vera's six friends does. */
+  friend(what: string, at: P): void {
+    // Knuckles on steel, and the wave after them.
+    if (what === 'tap') { this.tone('triangle', 1250, 840, 0.09, 0.75, at); this.burst('bandpass', 2300, 1400, 0.05, 0.7, at, 0, 5); this.tone('sine', 230, 150, 0.16, 0.5, at); }
+    else if (what === 'pulse') { this.tone('sine', 90, 24, 1.1, 1.4, at); this.burst('bandpass', 500, 4200, 0.9, 0.8, at, 0, 2); for (let i = 0; i < 4; i++) this.tone('sine', 640 + i * 210, 610 + i * 190, 0.8, 0.09, at, i * 0.05); }
+    else if (what === 'roots') { this.burst('lowpass', 420, 130, 0.8, 0.9, at); for (let i = 0; i < 6; i++) this.burst('bandpass', 900 + Math.random() * 900, 500, 0.04, 0.6, at, i * 0.12 + Math.random() * 0.05, 6); }
+    else if (what === 'root') { this.burst('lowpass', 1300, 120, 0.3, 1, at); this.tone('sawtooth', 150, 45, 0.2, 0.3, at); }
+    else if (what === 'trowel') for (let i = 0; i < 3; i++) { this.burst('bandpass', 2600, 4100, 0.16, 0.5, at, i * 0.28, 4); this.tone('triangle', 2100, 2350, 0.12, 0.12, at, i * 0.28); }
+    else if (what === 'grit') { this.burst('bandpass', 1500, 2500, 0.35, 0.4, at, 0, 3); this.tone('sine', 62, 44, 1.4, 0.5, at, 0.5); }
+    else if (what === 'wall') for (let i = 0; i < 12; i++) this.burst('lowpass', 1900 - i * 60, 260, 0.09, 0.8, at, i * 0.026 + Math.random() * 0.02);
+    else if (what === 'rubble') { this.burst('lowpass', 1700, 90, 0.6, 1.1, at); for (let i = 0; i < 8; i++) this.burst('bandpass', 1300, 600, 0.06, 0.5, at, 0.1 + Math.random() * 0.6, 3); }
+    // An old flash charges with a whistle that climbs out of hearing.
+    else if (what === 'aim') this.tone('sine', 1700, 7400, 1.15, 0.13, at);
+    else if (what === 'flash') { this.burst('highpass', 5200, 900, 0.22, 1.1, at); this.tone('square', 1500, 240, 0.05, 0.4, at); this.friend('winder', at); }
+    else if (what === 'winder') { this.tone('square', 900, 420, 0.03, 0.22, at); for (let i = 0; i < 7; i++) this.burst('bandpass', 3100, 2500, 0.02, 0.35, at, 0.25 + i * 0.045, 7); }
+    else if (what === 'spoilt') { this.tone('sine', 5200, 260, 0.4, 0.2, at); this.crackle(at, 5, 0.3); }
+    else if (what === 'gone') this.burst('bandpass', 2400, 300, 0.6, 0.6, at, 0, 2);
+    else if (what === 'reel') { this.burst('highpass', 3500, 3300, 1.2, 0.09, at); this.tone('triangle', 96, 92, 1.1, 0.07, at); }
+    else if (what === 'crackle') this.burst('bandpass', 2600, 900, 0.09, 0.6, at, 0, 4);
+    // The tape runs out of the broken machine, faster and faster.
+    else if (what === 'tape') { this.tone('sawtooth', 180, 1900, 0.7, 0.3, at); this.burst('bandpass', 700, 5200, 0.8, 0.6, at, 0, 3); this.tone('sine', 70, 30, 0.5, 0.8, at, 0.7); }
+    else if (what === 'bag') { this.tone('triangle', 2900, 2700, 0.09, 0.3, at); this.tone('triangle', 3500, 3300, 0.09, 0.25, at, 0.16); }
+    else if (what === 'spilt') { this.burst('highpass', 3800, 6000, 0.3, 0.6, at); for (let i = 0; i < 5; i++) this.tone('triangle', 3200 + Math.random() * 2200, 2800, 0.07, 0.2, at, Math.random() * 0.25); }
+    else if (what === 'dark') { this.burst('highpass', 4200, 1500, 0.12, 0.7, at); this.tone('sine', 120, 30, 0.6, 0.7, at); }
+    else if (what === 'watch') { this.tone('square', 3400, 3300, 0.012, 0.35, at); this.tone('square', 2700, 2600, 0.012, 0.25, at, 0.5); }
+    else if (what === 'breath') { this.burst('bandpass', 420, 760, 1.1, 0.3, at, 0, 3); this.burst('bandpass', 700, 300, 1.4, 0.3, at, 1.4, 3); }
+    else if (what === 'roused') { this.tone('sine', 196, 92, 1.5, 0.5, at); this.tone('sine', 208, 95, 1.5, 0.4, at); this.burst('bandpass', 500, 240, 1.3, 0.4, at, 0, 4); }
+    // A long breath out, and one low note that nobody plays.
+    else if (what === 'rest') { this.burst('bandpass', 620, 210, 2.6, 0.5, at, 0, 2); this.tone('sine', 147, 146, 3.6, 0.3, at, 0.3); this.tone('sine', 220, 219, 3.2, 0.18, at, 0.6); this.tone('sine', 293.7, 293, 2.8, 0.1, at, 1); }
+  }
   /** Someone far away in time, talking: a few soft syllables. */
   murmur(at: P): void {
     for (let i = 0; i < 7; i++) {

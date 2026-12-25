@@ -2,6 +2,7 @@ import { fillScreen, watchScreen } from './fullscreen';
 import { CHAPTERS, after, remembered } from './chapters';
 import { Game } from './game';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
+import { isFriend } from './sim/friends';
 import { Touch } from './touch';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -32,6 +33,9 @@ try {
 // What the suit has learned about anomalies lasts until the game begins anew.
 for (const kind of store.get('anomalies')?.split(',') ?? []) if (kind in ANOMALIES) game.known.add(kind as AnomalyKind);
 game.onKnown = () => store.set('anomalies', [...game.known].join());
+// So does which of Vera's friends are at rest.
+for (const kind of store.get('friends')?.split(',') ?? []) if (isFriend(kind)) game.laid.add(kind);
+game.onLaid = () => store.set('friends', [...game.laid].join());
 
 const touch = new Touch(game.input);
 const upright = matchMedia('(orientation: portrait)');
@@ -116,7 +120,7 @@ function resume(): void {
 }
 function begin(): void {
   if (next) { game.restart(next === 'checkpoint', next === 'opening'); next = null; }
-  if (current === 0 && game.world.time === 0) { game.known.clear(); game.onKnown(); }
+  if (current === 0 && game.world.time === 0) { game.known.clear(); game.onKnown(); game.laid.clear(); game.onLaid(); }
   menu.hidden = true;
   if (!game.intro) land();
   playing = true;

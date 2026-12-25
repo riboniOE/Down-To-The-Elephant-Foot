@@ -1374,7 +1374,7 @@ export class World {
       m.timer = 0;
       m.moving = false;
       this.kills++;
-      this.events.push({ type: 'monsterDead', at });
+      if (!isFriend(m.kind)) this.events.push({ type: 'monsterDead', at });
       if (isFriend(m.kind)) {
         const { kind } = m;
         this.hazards = [];

@@ -10,6 +10,7 @@ import { within } from './level/houses';
 import { nearestOn } from './level/shapes';
 import { beastActor, type BeastActor } from './render/beastActors';
 import { AnomalyField, CrushView } from './render/anomalies';
+import { RingView, RootView, WallView, friendActor, type FriendActor } from './render/friendActors';
 import { Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { SouthView } from './render/south';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
@@ -32,6 +33,7 @@ import { WeaponView } from './render/weapon';
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
+import { friendOf, isFriend, type Friend } from './sim/friends';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
 import type { Belt } from './sim/weapons';
@@ -44,7 +46,7 @@ const PICKED = {
   kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower', skatert: 'Found: something that lies in the hand like a cloth', shield: 'Field coil: +100 protection, over your health',
 };
 
-type Creature = BeastActor | Likho | Leshy | Hag | Vodyanoy | Khort | Guard;
+type Creature = BeastActor | FriendActor | Likho | Leshy | Hag | Vodyanoy | Khort | Guard;
 
 /** Creatures and anomalies farther away than this many metres are too small to make out, and cost a lot to draw. */
 const SEEN = 130;
@@ -131,6 +133,16 @@ export class Game {
   readonly known = new Set<AnomalyKind>();
   /** Called when there is a new one. */
   onKnown: () => void = () => {};
+  /** Those of Vera's friends who have been laid to rest, in whatever chapter. The last chapters come back to them. */
+  laid = new Set<Friend>();
+  /** Called when that changes. */
+  onLaid: () => void = () => {};
+  /** The friend of this chapter, made ready before they come, and what stands or breaks out of the ground when they fight. */
+  private guest: FriendActor | null = null;
+  private hazards = new Map<number, { root: THREE.Object3D; update: () => void }>();
+  /** Seconds until something is heard again from a friend who only stands there, and how often it was heard. */
+  private hush = 0;
+  private heard = 0;
   private shake = 0;
   private hurt = 0;
   private time = 0;
@@ -217,6 +229,8 @@ export class Game {
     this.creatures.clear();
     this.bolts.clear();
     this.thrown.clear();
+    this.hazards.clear();
+    this.recall();
     this.shake = this.hurt = this.burst = 0;
     this.post.uniforms.dead.value = 0;
 
@@ -292,6 +306,9 @@ export class Game {
     if (this.intro instanceof Briefing) scene.add((this.flight = new Intro(w.level.start, floor, (cue) => this.cue(cue), (line) => this.voices.say(line))).root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.creature(m);
+    const { friend } = this.level.source;
+    this.guest = friend && !friendOf(w) ? friendActor(friend.kind) : null;
+    if (this.guest) { this.guest.root.visible = false; scene.add(this.guest.root); }
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.compile(scene, this.camera);
     this.renderer.compile(this.weapon.scene, this.weapon.camera);
@@ -307,11 +324,21 @@ export class Game {
   private creature({ id, kind }: World['monsters'][number]): Creature {
     let view = this.creatures.get(id);
     if (!view) {
-      view = isBeast(kind) ? beastActor(kind) : kind === 'guard' ? new Guard() : kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho();
+      const ready = isFriend(kind) ? this.guest : null;
+      if (ready) this.guest = null;
+      view = ready ?? (isFriend(kind) ? friendActor(kind) : isBeast(kind) ? beastActor(kind) : kind === 'guard' ? new Guard() : kind === 'khort' ? new Khort(id) : kind === 'leshy' ? new Leshy() : kind === 'hag' ? new Hag() : kind === 'vodyanoy' ? new Vodyanoy() : new Likho());
       this.creatures.set(id, view);
       this.scene.add(view.root);
     }
     return view;
+  }
+
+  /** Tells the new world which of the six are at rest. The one of this chapter only is if a checkpoint says so. */
+  private recall(): void {
+    const w = this.world, here = this.level.source.friend?.kind;
+    if (here) { this.laid.delete(here); if (friendOf(w)?.state === 'dead') this.laid.add(here); }
+    w.laid = [...this.laid];
+    this.onLaid();
   }
 
   private dispose(): void {
@@ -354,6 +381,7 @@ export class Game {
     else if (playing) {
       w.update(dt, this.input.read(dt));
       for (const e of w.events) this.react(e);
+      this.attend(dt);
       for (const beat of this.chapter.story.beats) {
         if (this.played.has(beat.id) || !beat.when(w)) continue;
         this.played.add(beat.id);
@@ -576,6 +604,7 @@ export class Game {
         this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 20));
         break;
       case 'clang': s.clink(e.at); fx.burst(e.at, 6, 0xffd080, 3, 0.03, 0.35); fx.burst(e.at, 5, 0x9a958a, 2, 0.08, 0.7); break;
+      case 'friend': this.befriend(e); break;
       case 'spit': s.cry('spit', e.at); break;
       case 'splat': s.splat(e.at); fx.burst(e.at, 16, 0x9adf20, 3, 0.07, 0.6); break;
       case 'chitter': s.cry('chitter', e.at); break;
@@ -740,6 +769,50 @@ export class Game {
     this.hud.hit();
     const { monsters } = this.world, far = (m: { x: number; z: number }) => Math.hypot(m.x - at.x, m.z - at.z);
     if (monsters.length) this.creatures.get(monsters.reduce((a, b) => (far(a) < far(b) ? a : b)).id)?.hit();
+  }
+
+  /** What one of the six does, heard and seen. */
+  private befriend({ who, what, at }: Extract<GameEvent, { type: 'friend' }>): void {
+    const w = this.world, s = this.sound, fx = this.effects, near = Math.max(0, 1 - Math.hypot(at.x - w.x, at.z - w.z) / 18);
+    s.friend(what, at);
+    if (what === 'root') { fx.burst(at, 16, 0x4a3524, 5, 0.09, 0.8); this.shake = Math.max(this.shake, 0.6 * near); }
+    else if (what === 'pulse') { fx.flash(at, 0x9ad0ff, 90); this.shake = Math.max(this.shake, 0.5 * near); }
+    else if (what === 'wall') { fx.burst({ ...at, y: at.y + 0.2 }, 40, 0x7a4a38, 6, 0.09, 0.9); this.shake = Math.max(this.shake, 0.5); }
+    else if (what === 'rubble') { fx.burst({ ...at, y: at.y + 0.5 }, 45, 0x6a3324, 7, 0.14, 1.1); this.shake = Math.max(this.shake, 0.7 * near); }
+    else if (what === 'flash') fx.flash(at, 0xffffff, this.calm ? 40 : 260);
+    else if (what === 'gone') fx.burst(at, 24, 0x9a9a92, 2, 0.1, 1, -1);
+    else if (what === 'tape') { fx.burst(at, 26, 0x4a3018, 4, 0.05, 1.2, 4); this.hud.toast('The voice has stopped'); }
+    else if (what === 'crackle') fx.burst(at, 5, 0xffd080, 2.5, 0.03, 0.3);
+    else if (what === 'spilt') fx.burst(at, 14, 0xb8d8c8, 3, 0.05, 0.7);
+    else if (what === 'dark') this.hud.toast('He has put out your lamp', 1.6);
+    else if (what === 'rest') { this.laid.add(who); this.onLaid(); }
+  }
+
+  /** As long as one of the six only stands there, they can be heard from afar. */
+  private attend(dt: number): void {
+    const w = this.world, m = friendOf(w);
+    if (!m || m.state === 'dead' || m.bond!.roused >= 0 || w.distance(m) > 32 || (this.hush -= dt) > 0) return;
+    this.heard++;
+    const at = { x: m.x, y: m.y + 1.4, z: m.z };
+    if (m.kind === 'marko') { this.sound.friend('tap', at); this.hush = this.heard % 10 ? 0.42 : 2.4; }
+    else if (m.kind === 'doctor') { this.sound.friend('reel', at); if (this.heard % 3 === 0) this.sound.murmur(at); this.hush = 1.3; }
+    else if (m.kind === 'nina') { this.sound.friend('winder', at); this.hush = 3.4; }
+    else if (m.kind === 'taras') { this.sound.friend('grit', at); this.hush = 3; }
+    else if (m.kind === 'oksana') { this.sound.friend('watch', at); this.hush = 1; }
+    else { this.sound.friend('breath', at); this.hush = 3.6; }
+  }
+
+  /** Roots, waves and walls. */
+  private drawHazards(): void {
+    const w = this.world, seen = new Set<number>(), show = (id: number, make: () => { root: THREE.Object3D; update: () => void }) => {
+      seen.add(id);
+      let view = this.hazards.get(id);
+      if (!view) { this.hazards.set(id, (view = make())); this.scene.add(view.root); }
+      view.update();
+    };
+    for (const h of w.hazards) show(h.id, () => { const v = h.kind === 'root' ? new RootView() : new RingView(); return { root: v.root, update: () => v.update(h) }; });
+    for (const wall of w.walls) show(wall.id, () => { const v = new WallView(wall); return { root: v.root, update: () => v.update(wall) }; });
+    for (const [id, { root }] of this.hazards) if (!seen.has(id)) { this.scene.remove(root); this.hazards.delete(id); }
   }
 
   /** Everything that flies, besides bolts. */
@@ -936,7 +1009,7 @@ export class Game {
       view.update(m, dt, t, m.kind === 'hag' && m.mood ? w.known > 0 && w.known < 6 : w.dark || !!w.act);
       // The opening brings its own creatures.
       if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
-      else if (m.state !== 'dead') view.root.visible = true;
+      else if (m.state !== 'dead' || m.bond) view.root.visible = true;
       view.far(w.distance(m) > FINE);
     }
     this.guide?.update(t, dt, w.led && !!inside?.plan.ghosts.length, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
@@ -962,6 +1035,7 @@ export class Game {
       if (b.vx || b.vz) mesh.rotation.set(t * 14, t * 9, 0);
     }
     this.drawThrown(dt);
+    this.drawHazards();
     for (const [id, mesh] of this.bolts) if (!seen.has(id)) { this.scene.remove(mesh); this.bolts.delete(id); }
 
     this.artefact.position.set(w.artefact.x, w.terrain.floorAt(w.artefact.x, w.artefact.z) + 1.15 + Math.sin(t * 1.4) * 0.12, w.artefact.z);
