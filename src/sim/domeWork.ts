@@ -12,6 +12,8 @@ export const WORK = {
   crane: 4.5,
   /** When the leshy, the last of them, has gone by. */
   stream: 36, film: 34,
+  /** When the closing film goes from the dome to the town, and from there to the sign. */
+  cuts: [11, 18],
 };
 /** Who comes home, and when. The five of the expedition come near the end, and then the leshy. */
 const HOME: [at: number, kind: Monster['kind']][] = [
@@ -47,7 +49,7 @@ export class DomeWork extends Act {
   done = -1;
   bolts = 0;
   /** Their number in the list, and where each is on its way. */
-  readonly guests = new Map<number, { n: number; t: number }>();
+  readonly guests = new Map<number, { n: number; t: number; /** Metres per second upwards, once it has leapt over the rail. */ fall?: number }>();
   private came = 0;
   private shots = 2;
 
@@ -72,7 +74,7 @@ export class DomeWork extends Act {
     this.done = -1;
     this.dark = 1;
     this.guests.clear();
-    if (stage < 5) for (const at of MEN) this.bring('guard', ...at).gear = { lamp: true, radio: true };
+    for (const at of MEN) this.bring('guard', ...at).gear = { lamp: true, radio: true };
   }
 
   /** The gap to go to next: the nearest one, but not the last before its time. */
@@ -168,7 +170,7 @@ export class DomeWork extends Act {
     this.carrying--;
     this.cue('plate');
     const n = this.plates;
-    if (n === 11) { this.stage = 5; this.homing = 0; this.w.monsters = []; }
+    if (n === 11) { this.stage = 5; this.homing = 0; }
     else if (n >= 8) this.stage = Math.max(this.stage, 4);
     else if (n >= 4) this.stage = Math.max(this.stage, 3);
   }
@@ -232,11 +234,20 @@ export class DomeWork extends Act {
       if (l > 1.5) this.go(m, w, 4.2, dt); else if (g.t < 5) { this.face(m, w.x, w.z, dt * 6); if (!this.touched) { this.touched = true; this.cue('hand'); } }
       return;
     }
-    const over = m.z > -58.4, out = { x: -9 + (m.id % 9) * 2, z: over ? -40 : -58 };
-    this.go(m, out, m.kind === 'khort' ? 7 : m.kind === 'volot' || m.kind === 'leshy' ? 3.4 : 4.6, dt);
-    // Down into the dark, where they live.
-    if (over) m.y -= dt * (6 + (g.t % 100));
-    if (m.y < 40) { w.monsters = w.monsters.filter((o) => o !== m); this.guests.delete(m.id); }
+    // To the rail, beside the platform of the men, over it with one leap, and down into the dark, where they live.
+    const side = (m.id % 2 ? 1 : -1) * (11.4 + (m.id % 3)), speed = m.kind === 'khort' ? 7 : m.kind === 'volot' || m.kind === 'leshy' ? 3.4 : 4.6;
+    if (g.fall === undefined) {
+      if (g.t < 1.3) return;
+      this.go(m, { x: side, z: -58.7 }, speed, dt);
+      if (Math.hypot(side - m.x, -58.7 - m.z) < 0.3) g.fall = flies ? 1.5 : 5.6;
+      return;
+    }
+    m.moving = flies;
+    m.z += dt * Math.max(4.4, speed * 0.8);
+    this.face(m, m.x, m.z + 9, dt * 9);
+    m.y += g.fall * dt;
+    g.fall = Math.max(flies ? -7 : -40, g.fall - (flies ? 4 : 14) * dt);
+    if (m.y < 6) { w.monsters = w.monsters.filter((o) => o !== m); this.guests.delete(m.id); }
   }
   private touched = false;
 
@@ -252,6 +263,8 @@ export class DomeWork extends Act {
   private show(t: number): void {
     const f = this.film!;
     f.black = 1 - rise(t, 0.6, 4) + rise(t, WORK.film - 3, WORK.film - 0.4);
+    // The picture closes for a moment where one place follows another.
+    for (const cut of WORK.cuts) f.black = Math.max(f.black, 1 - Math.abs(t - cut) / 0.7);
     f.gold = 0;
     f.big = t > 20 && t < WORK.film - 1 ? 'You saved the world.' : '';
     if (t > WORK.film) this.w.left = true;

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildCity, type LevelSource } from '../src/level/city';
-import { DEFENCE } from '../src/level/defence';
+import { CHARGES, DEFENCE } from '../src/level/defence';
 import { DOME } from '../src/level/dome';
 import { END } from '../src/level/end';
 import { NO_MAP } from '../src/level/inside';
-import type { Defence } from '../src/sim/defence';
+import { TEAM, type Defence } from '../src/sim/defence';
 import { IDLE, World, type Controls } from '../src/sim/world';
 import { seeded } from '../src/random';
 import type { Story } from '../src/story';
@@ -59,6 +59,40 @@ describe('the last defence', () => {
     expect(deaths).toBe(0);
     expect(DEFENCE_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
     expect(said.some((l) => l.startsWith('Three of three.'))).toBe(true);
+  });
+});
+describe('how the last chapters behave', () => {
+  it('lets the men come and go by rope, and never appear or vanish in the room', () => {
+    const w = make(DEFENCE), act = w.act as Defence;
+    act.begin(3);
+    const [x, z] = CHARGES[0], room = w.level.inside!.roomAt(x, z)!;
+    Object.assign(w, { x: x + 3, z: z + 1, y: w.terrain.floorAt(x, z, room.y + 1) });
+    const last = new Map<number, number>();
+    let came = 0, went = 0;
+    for (let t = 0; t < 40; t += DT) {
+      w.suit.health = 100;
+      w.update(DT, IDLE);
+      const men = w.monsters.filter((m) => m.kind === 'guard');
+      for (const m of men) if (!last.has(m.id)) { came++; expect(m.y).toBeGreaterThan(room.top); }
+      for (const [id, y] of last) if (!men.some((m) => m.id === id)) { went++; last.delete(id); expect(y).toBeGreaterThan(room.top); }
+      for (const m of men) last.set(m.id, m.y);
+      if (t > 15) for (const man of act.men.values()) Object.assign(man, { lamp: false, radio: false, flees: true });
+    }
+    expect([came, went]).toEqual([TEAM.waves[0], TEAM.waves[0]]);
+  });
+  it('brings no herd in before the eyes of whoever runs', () => {
+    const w = make(END), known = new Set<number>(), seen: string[] = [];
+    play(w, END_STORY, 500, () => {
+      const yaw = Math.atan2(-(w.guide.x - w.x), -(w.guide.z - w.z));
+      for (const m of w.monsters) {
+        if (known.has(m.id)) continue;
+        known.add(m.id);
+        if (Math.cos(Math.atan2(-(m.x - w.x), -(m.z - w.z)) - yaw) > 0.7 && w.terrain.canSee(w.x, w.y + 1.6, w.z, m.x, m.y + 1.2, m.z)) seen.push(`${m.kind} at ${m.x | 0},${m.z | 0}`);
+      }
+      return {};
+    });
+    expect(known.size).toBeGreaterThan(15);
+    expect(seen).toEqual([]);
   });
 });
 describe('the dome', () => {

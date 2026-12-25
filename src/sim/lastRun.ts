@@ -105,7 +105,7 @@ export class LastRun extends Act {
     while (this.herds < HERDS.length && this.progress > HERDS[this.herds][0]) this.stampede(HERDS[this.herds++]);
     if (this.outside < 0 && w.z > 166 && w.x < -200) { this.outside = 0; this.cue('outside'); }
     if (this.outside >= 0) this.outside += dt;
-    if (w.z > 240 || this.outside > 13) { this.film = { time: 0, white: 0, gold: 0, black: 0, text: '', big: '' }; this.falls = []; w.monsters = []; this.cue('film'); return; }
+    if (w.z > 240 || this.outside > 13) { this.film = { time: 0, white: 0, gold: 0, black: 0, text: '', big: '' }; this.falls = []; this.cue('film'); return; }
     if (this.front < this.progress - 1 || this.outside >= 0) return;
     w.lateBy = 'light';
     w.suit.health = 0;
@@ -163,14 +163,22 @@ export class LastRun extends Act {
     this.falls = this.falls.filter((f) => f.time < 9);
   }
 
+  /** Nobody appears before the eyes of the player: they come round the next corner, or they overtake from behind. */
   private stampede([, ahead, kinds]: (typeof HERDS)[number]): void {
+    const { w } = this, hidden = (s: number) => {
+      const p = along(s), y = w.terrain.floorAt(p.x, p.z, w.y + 2) + 1.4;
+      return [-1.4, 0, 1.4].every((k) => !w.terrain.canSee(w.x, w.y + 1.6, w.z, p.x - p.dz * k, y, p.z + p.dx * k));
+    };
+    let from = -1;
+    for (let s = this.progress + 9; s < this.progress + ahead + 14 && from < 0; s++) if (kinds.every((_, i) => hidden(s + i * 1.7))) from = s;
+    if (from < 0) from = Math.max(1, this.front + 5, this.progress - 9 - kinds.length * 1.7);
     kinds.forEach((kind, i) => {
-      const s = this.progress + ahead + i * 1.7, p = along(s), side = ((i % 3) - 1) * 0.9;
-      const m = this.bring(kind, p.x - p.dz * side, p.z + p.dx * side);
+      const s = from + i * 1.7, p = along(s), side = ((i % 3) - 1) * 0.9;
+      const m = this.bring(kind, p.x - p.dz * side, p.z + p.dx * side, w.terrain.floorAt(p.x, p.z, w.y + 2));
       m.yaw = Math.atan2(-p.dx, -p.dz);
       this.ways.set(m.id, s);
     });
-    this.cue('herd', { ...along(this.progress + ahead), y: this.w.y + 1 });
+    this.cue('herd', { ...along(from), y: w.y + 1 });
   }
 
   mind(m: Monster, d: number, dt: number): void {
@@ -178,11 +186,21 @@ export class LastRun extends Act {
     if (this.on.minute > 0) { m.moving = false; return; }
     let s = this.ways.get(m.id) ?? 0;
     m.state = m.kind === 'khort' || m.kind === 'vodyanoy' ? 'chase' : 'idle';
+    // Out of the yard, through the gap in the fence, and on over the fields.
+    if (s > MARKS[MARKS.length - 1] - 5) {
+      m.z += dt * 9.4;
+      m.moving = true;
+      this.face(m, m.x, m.z + 9, dt * 8);
+      if (d > 90) this.gone(m);
+      return;
+    }
     const p = along(s + 4), l = Math.hypot(p.x - m.x, p.z - m.z);
     if (l < 3.4) this.ways.set(m.id, (s += 1.2));
     this.walk(m, p, m.kind === 'khort' ? 10.4 : m.kind === 'volot' ? 8.6 : 9.4, dt);
-    if (d > 70 || s < this.progress - 20 || s > MARKS[MARKS.length - 1] - 6) { w.monsters = w.monsters.filter((o) => o !== m); this.ways.delete(m.id); }
+    if (s < this.front - 1 || (d > 40 && !w.terrain.canSee(w.x, w.y + 1.6, w.z, m.x, m.y + 1.2, m.z))) this.gone(m);
   }
+
+  private gone(m: Monster): void { this.w.monsters = this.w.monsters.filter((o) => o !== m); this.ways.delete(m.id); }
 
   /** The player is turned round, and sees it. */
   private show(t: number): void {

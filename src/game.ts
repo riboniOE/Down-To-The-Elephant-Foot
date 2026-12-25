@@ -227,6 +227,8 @@ export class Game {
     this.yellow = w.sealed ? 1 : 0;
     this.sound.alarm(0);
     this.effects = new Effects(scene);
+    // The closing film uses other lenses.
+    Object.assign(this.camera, { fov: 74, near: 0.08, far: 1200 }).updateProjectionMatrix();
     this.view = w.act ? viewOf({ scene, world: w, effects: this.effects, sky: this.sky, sun, city: this.city.root }) : null;
     if (w.act) { this.dark = w.act.dark; this.city.night!(this.dark); this.city.root.visible = true; }
     this.works = w.tasks ? new TaskView(w, this.sound, this.effects) : null;
