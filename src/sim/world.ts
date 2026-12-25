@@ -60,6 +60,8 @@ export type GameEvent =
   /** The suit notices an anomaly of a kind that was not near before. `again` if it has warned of another one just now. */
   | { type: 'detected'; kind: Sensed; again: boolean }
   | { type: 'undetected' }
+  /** An anomaly has caught the player. */
+  | { type: 'caught'; kind: AnomalyKind }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
   | { type: 'siren' | 'night' | 'day' | 'flash' }

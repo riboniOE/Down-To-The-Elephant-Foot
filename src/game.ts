@@ -30,7 +30,7 @@ import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buil
 import { jarModel } from './render/arsenal';
 import { WeaponView } from './render/weapon';
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
-import { ANOMALIES } from './sim/anomalies';
+import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
@@ -125,6 +125,10 @@ export class Game {
   /** Jars in the air and what has come out of them, and what the kikimoras spit. */
   private thrown = new Map<number, { root: THREE.Object3D; update?: (time: number, dt: number) => void; open?: boolean }>();
   private played = new Set<string>();
+  /** The kinds of anomalies that have caught the hero. The suit knows them for the rest of the game, whatever the chapter. */
+  readonly known = new Set<AnomalyKind>();
+  /** Called when there is a new one. */
+  onKnown: () => void = () => {};
   private shake = 0;
   private hurt = 0;
   private time = 0;
@@ -411,6 +415,9 @@ export class Game {
     this.hum = a ? this.sound.murmurOf(a.kind, a) : 0.3;
   }
 
+  /** Drops warnings that have not been spoken yet. */
+  private unwarn(): void { this.hud.forget(WARNING, ...Object.values(ANOMALY_NOTES).map((n) => n.name)); }
+
   /** The suit explains something new, once. */
   private log(id: string, text: string): void {
     if (this.played.has(id)) return;
@@ -627,14 +634,21 @@ export class Game {
         this.shake = Math.max(this.shake, e.player ? 1 : 0.6 * this.near(e.at, 12));
         break;
       case 'detected': {
-        const note = e.kind === 'crush' || e.kind === 'slip' || w.escape || this.played.has(e.kind) ? null : ANOMALY_NOTES[e.kind];
+        const text = e.kind !== 'slip' && this.known.has(e.kind) ? ANOMALY_NOTES[e.kind].name : e.again ? '' : WARNING;
         if (!e.again) s.warning();
-        if (note) this.played.add(e.kind);
-        this.hud.say([...e.again ? [] : [WARNING], ...note ? [note] : []].map((text) => ({ who: 'SUIT', clear: true, text })), true);
+        if (text) this.hud.say([{ who: 'SUIT', clear: true, text }], true);
         break;
       }
       // Nobody needs a warning of what lies behind them.
-      case 'undetected': this.hud.forget(WARNING); break;
+      case 'undetected': this.unwarn(); break;
+      case 'caught':
+        // Whoever does not get out of it alive has nothing to tell.
+        if (this.known.has(e.kind) || w.status !== 'playing') break;
+        this.known.add(e.kind);
+        this.onKnown();
+        this.unwarn();
+        this.hud.say([{ who: 'SUIT', clear: true, text: ANOMALY_NOTES[e.kind].note }], true);
+        break;
       case 'anomalyCrush':
         s.anomalyCrush(e.at);
         fx.burst(e.at, 45, 0x9a8f78, 9, 0.1, 0.9, 7);

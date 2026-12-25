@@ -1,4 +1,4 @@
-import type { Trap } from './level/city';
+import type { AnomalyKind } from './sim/anomalies';
 import type { Beast } from './sim/beasts';
 import type { WeaponId } from './sim/weapons';
 
@@ -9,12 +9,14 @@ export const BEAST_NOTES: Record<Beast, string> = {
   volot: 'Volot. Concrete in front, open sores behind. It runs in straight lines, so let it hit a wall. Then get behind it.',
   anchutka: 'Anchutkas. Small, quick and full of gas. They burst next to you. Shoot one early and it takes its friends along.',
 };
-/** What it says as soon as any anomaly is near, and about each new kind the first time. Vera explains the crushing one. */
+/** What it says when an anomaly is near. It can tell that there is one, but not which, until the hero has been caught by one of that kind. */
 export const WARNING = 'Warning: anomaly detected.';
-export const ANOMALY_NOTES: Record<Trap, string> = {
-  shock: 'This one is electric. One stroke takes half my battery. Throw a bolt, let it discharge, then cross.',
-  flame: 'This one is fire. Whatever steps on it sets off a jet. Throw a bolt, and wait until it has burned out.',
-  spring: 'This one is a springboard. It throws up whatever steps on it. The way up is free. The way down is not.',
+/** `name` is what it says from then on, and `note` what it has learned, right after the first time. */
+export const ANOMALY_NOTES: Record<AnomalyKind, { name: string; note: string }> = {
+  crush: { name: 'Warning: gravity anomaly.', note: 'Recorded: gravity anomaly. It pulls you in, and then it crushes you. A bolt sets it off. After that it sleeps for five seconds.' },
+  shock: { name: 'Warning: electric anomaly.', note: 'Recorded: electric anomaly. One stroke takes half my battery. Throw a bolt, let it discharge, then cross.' },
+  flame: { name: 'Warning: fire anomaly.', note: 'Recorded: fire anomaly. Whatever steps on it sets off a jet. Throw a bolt, and wait until it has burned out.' },
+  spring: { name: 'Warning: springboard anomaly.', note: 'Recorded: springboard anomaly. It throws up whatever steps on it. The way up is free. The way down is not.' },
 };
 /** What it says about its own battery. `low` is explained once in every chapter, and only called out after that. */
 export const POWER_NOTES = {

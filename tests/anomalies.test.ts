@@ -69,6 +69,17 @@ describe('anomalies', () => {
     }
   });
 
+  it('say whom they have caught, and nothing if it was only a bolt', () => {
+    for (const kind of Object.keys(ANOMALIES) as AnomalyKind[]) {
+      const inside = facing(kind, 0.5).w, { w } = facing(kind, 7);
+      expect(run(inside, 1.5), kind).toContain('caught');
+      w.pitch = -0.1;
+      const seen = [...run(w, DT, { bolt: true }), ...run(w, 4)];
+      expect(seen, kind).toContain('anomalyFire');
+      expect(seen, kind).not.toContain('caught');
+    }
+  });
+
   it('catch creatures too', () => {
     for (const kind of ['shock', 'flame', 'spring'] as const) {
       const { w, a } = facing(kind, 9), m = w.spawn(a.x, a.z);

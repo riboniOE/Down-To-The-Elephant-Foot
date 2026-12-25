@@ -68,6 +68,8 @@ export function updateAnomalies(w: World, dt: number): void {
 function goOff(w: World, a: Anomaly, reach: number): void {
   const hit = near(a, w, reach), prey = w.monsters.filter((m) => m.state !== 'dead' && !w.flies(m) && near(a, m, reach));
   w.noise(a, 22);
+  // Fire says so itself, because one can also walk into it later.
+  if (hit && a.kind !== 'flame') w.events.push({ type: 'caught', kind: a.kind });
   if (a.kind === 'crush') {
     w.events.push({ type: 'anomalyCrush', at: above(a, 1.2) });
     if (hit) w.hurtPlayer(CRUSH.damage);
@@ -93,7 +95,7 @@ function goOff(w: World, a: Anomaly, reach: number): void {
 }
 
 function burn(w: World, a: Anomaly, reach: number): void {
-  if (Math.hypot(a.x - w.x, a.z - w.z) < reach && w.y > a.y - 1 && w.y < a.y + FLAME.high) w.hurtPlayer(FLAME.damage);
+  if (Math.hypot(a.x - w.x, a.z - w.z) < reach && w.y > a.y - 1 && w.y < a.y + FLAME.high) { w.hurtPlayer(FLAME.damage); w.events.push({ type: 'caught', kind: a.kind }); }
   for (const m of w.monsters) if (m.state !== 'dead' && !w.flies(m) && near(a, m, reach)) w.damageMonster(m, 30, true);
 }
 

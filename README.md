@@ -54,6 +54,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 There are four kinds of anomalies. A funnel of turning dirt crushes whatever steps in. Floating scrap with sparks between it empties
 the battery. Ground with glowing cracks sends up a jet of fire. Dust and stones that fall upwards throw you into the air.
 A bolt sets each of them off, and then it rests for a few seconds. The suit warns you, and its readouts break up as you come near.
+It cannot tell which kind it is until you have been caught by one. After that it calls that kind by its name for the rest of the game.
 
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
