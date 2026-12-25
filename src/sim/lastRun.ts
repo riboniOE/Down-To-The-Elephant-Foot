@@ -10,6 +10,8 @@ export const RUN = {
   behind: 46, front: 6.3, chase: 8.6,
   omni: { lasts: 3, rest: 9 }, ringer: { lasts: 5, rest: 12 }, minute: { lasts: 3, rest: 20, jump: 9 },
   fall: { warn: 0.95, near: 1.35, hurt: 16 },
+  /** With the Deadringer: how many seconds earlier a piece is heard, and how much harder it hits. */
+  heard: { sooner: 1, harder: 1.6 },
   film: 44,
 };
 /** Creatures that run from the player: where on the way, and who. */
@@ -20,7 +22,7 @@ const HERDS: [at: number, ahead: number, kinds: Monster['kind'][]][] = [
 /** Where a new try begins, in metres along the way. */
 const GATES = [0, MARKS[3], MARKS[7], MARKS[11] - 60, MARKS[12]];
 
-export interface Fall { id: number; x: number; z: number; y: number; from: number; time: number; size: number }
+export interface Fall { id: number; x: number; z: number; y: number; from: number; time: number; size: number; /** Seconds from the first crack to the ground. */ warn: number; /** The Deadringer shows where it will land. */ heard: boolean }
 
 /** Stages: 0 the Foot, 1 the wet hall, 2 room 305/2, 3 the golden corridor, 4 the turbine hall. */
 export class LastRun extends Act {
@@ -74,7 +76,7 @@ export class LastRun extends Act {
   get sign(): Act['sign'] {
     if (!this.open) return null;
     const left = 58 - Math.max(0, Math.min(18, (this.progress - this.front) / 3));
-    return { time: `01:23:${String(Math.floor(this.on.minute > 0 ? 58 : left)).padStart(2, '0')}`, text: this.on.minute > 0 ? 'Everything stands still' : this.on.ringer > 0 ? 'No sound, no harm' : 'The light is behind you', hot: this.heat > 0.45 };
+    return { time: `01:23:${String(Math.floor(this.on.minute > 0 ? 58 : left)).padStart(2, '0')}`, text: this.on.minute > 0 ? 'Everything stands still' : this.on.ringer > 0 ? 'You hear what falls next' : 'The light is behind you', hot: this.heat > 0.45 };
   }
 
   /** Which year this place is in: 1986, now, or none. */
@@ -124,7 +126,7 @@ export class LastRun extends Act {
 
   private stones(dt: number, c: Controls): void {
     const { on, rest } = this;
-    const press = { omni: this.struck(c), ringer: c.bolt, minute: c.reload };
+    const press = { omni: this.struck(c), ringer: c.bolt, minute: c.use || c.reload };
     for (const k of ['omni', 'ringer', 'minute'] as const) {
       const was = on[k];
       on[k] = Math.max(0, on[k] - dt);
@@ -136,7 +138,7 @@ export class LastRun extends Act {
       rest[k] = RUN[k].rest;
       this.cue(k);
     }
-    this.powers = ([['fire', 'Omni-Charge', 'omni'], ['bolt', 'Deadringer', 'ringer'], ['reload', 'Minute', 'minute']] as const).map(([key, name, k]) => ({ key, name, ready: 1 - rest[k] / RUN[k].rest, on: on[k] > 0 }));
+    this.powers = ([['fire', 'Omni-Charge', 'omni'], ['bolt', 'Deadringer', 'ringer'], ['reload', 'Minute', 'minute']] as const).map(([key, name, k]) => ({ key, name, ...k === 'minute' && { letter: 'E' }, ready: 1 - rest[k] / RUN[k].rest, on: on[k] > 0 }));
   }
 
   /** Pieces of the ceiling come down ahead of the player, never quite where there is no way round. */
@@ -145,20 +147,23 @@ export class LastRun extends Act {
     this.next -= dt;
     if (this.next <= 0) {
       this.next = 0.55 + w.random() * 0.8;
-      const p = along(this.progress + 5 + w.random() * 8), side = (w.random() - 0.5) * 3, x = p.x - p.dz * side, z = p.z + p.dx * side, room = w.level.inside!.roomAt(x, z);
+      const heard = this.on.ringer > 0, warn = RUN.fall.warn + (heard ? RUN.heard.sooner : 0);
+      // What is heard sooner is also farther away, so that it still comes down where the player will be.
+      const p = along(this.progress + 5 + (heard ? RUN.heard.sooner * RUN.pace : 0) + w.random() * 8), side = (w.random() - 0.5) * 3, x = p.x - p.dz * side, z = p.z + p.dx * side, room = w.level.inside!.roomAt(x, z);
       if (room && this.falls.length < 14) {
         const y = w.terrain.floorAt(x, z);
-        this.falls.push({ id: w.id(), x, z, y, from: Math.min(room.top, y + 14), time: -RUN.fall.warn, size: 0.35 + w.random() * 0.4 });
-        this.cue('crack', { x, y: room.top, z });
+        this.falls.push({ id: w.id(), x, z, y, from: Math.min(room.top, y + 14), time: -warn, size: 0.35 + w.random() * 0.4, warn, heard });
+        this.cue(heard ? 'crackHeard' : 'crack', { x, y: room.top, z });
       }
     }
     for (const f of this.falls) {
+      if (this.on.ringer > 0 && f.time < 0) f.heard = true;
       const before = f.time;
       f.time += dt;
       if (before >= 0 || f.time < 0) continue;
       const at: Point = { x: f.x, y: f.y + 0.3, z: f.z };
-      this.cue(this.on.ringer > 0 ? 'mute' : 'fall', at);
-      if (this.on.ringer <= 0 && w.distance(f) < RUN.fall.near) w.hurtPlayer(RUN.fall.hurt);
+      this.cue('fall', at);
+      if (w.distance(f) < RUN.fall.near) w.hurtPlayer(RUN.fall.hurt * (this.on.ringer > 0 ? RUN.heard.harder : 1));
     }
     this.falls = this.falls.filter((f) => f.time < 9);
   }

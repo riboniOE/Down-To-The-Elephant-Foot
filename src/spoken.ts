@@ -32,7 +32,7 @@ export function spoken(sources: Record<string, string>): Spoken[] {
     for (const file of ACTS[id] ?? []) {
       for (const [, who, rest, text] of sources[file].matchAll(/\{ who: '([^']+)',([^}`]*?) text: '((?:[^'\\]|\\.)*)'/g)) add({ who, clear: rest.includes('clear'), text });
     }
-    if (id === 'defence') add({ who: 'SUIT', text: 'Three of three.' });
+    if (id === 'defence') add({ who: 'THE VOICE', clear: true, text: 'Three of three.' });
     all.push(...found.values());
   }
   for (const text of [...Object.values(BEAST_NOTES), ...Object.values(WEAPON_NOTES), ...Object.values(POWER_NOTES), WARNING, ...Object.values(ANOMALY_NOTES).flatMap(({ name, note }) => [name, note])]) all.push({ key: voiceKey('SUIT', text), chapter: 'common', who: 'SUIT', text, clear: true });

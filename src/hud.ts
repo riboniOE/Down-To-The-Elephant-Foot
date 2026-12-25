@@ -140,6 +140,7 @@ export class Hud {
   private abilities(w: World): void {
     const { act } = w, { body } = document, powers = act?.powers ?? [];
     body.classList.toggle('acting', !!act);
+    body.classList.toggle('changed', !!act?.changed);
     body.classList.toggle('bare', !!act && !powers.length);
     $('powers').hidden = !powers.length;
     for (const [key, name] of [['fire', framing(w) ? 'Photo' : 'Fire'], ['bolt', 'Bolt'], ['reload', 'Reload']]) {
@@ -149,7 +150,7 @@ export class Hud {
       if (p) b.style.setProperty('--k', p.ready.toFixed(2));
     }
     powers.forEach((p, i) => {
-      const row = ($('powers').children[i] ?? $('powers').appendChild(document.createElement('div'))) as HTMLElement, text = `${{ fire: 'Click', bolt: 'Q', reload: 'R' }[p.key]}  ${p.name}`;
+      const row = ($('powers').children[i] ?? $('powers').appendChild(document.createElement('div'))) as HTMLElement, text = `${p.letter ?? { fire: 'Click', bolt: 'Q', reload: 'R' }[p.key]}  ${p.name}`;
       if (row.textContent !== text) row.textContent = text;
       row.className = p.on ? 'on' : p.ready >= 1 ? 'ready' : '';
       row.style.setProperty('--k', p.ready.toFixed(2));

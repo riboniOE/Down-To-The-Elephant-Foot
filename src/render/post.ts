@@ -6,12 +6,15 @@ const MOST = 1080, FEWEST = 330;
 
 const FRAGMENT = `
 varying vec2 at; uniform sampler2D picture; uniform vec2 size;
-uniform float time, unit, noise, hurt, gain, dead;
+uniform float time, unit, noise, hurt, gain, dead, fog, drift;
 // Places where space is bent: middle, radius and trembling, then how much it turns and draws in.
 uniform vec4 lens[LENSES]; uniform vec2 bend[LENSES];
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float bayer(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int n = i.x + i.y * 4;
   int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[n]) + 0.5) / 16.0 - 0.5; }
+float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float cloud(vec2 p) { return soft(p) * 0.55 + soft(p * 2.1 + 7.3) * 0.3 + soft(p * 4.3 + 3.1) * 0.15; }
 void main() {
   vec2 uv = at;
   float tick = floor(time * 14.0);
@@ -44,6 +47,17 @@ void main() {
   c += step(1.0 - 0.006 * noise * noise, hash(floor(px * 0.4 / unit) + tick)) * smoothstep(0.5, 0.25, length(fract(px * 0.4 / unit) - 0.5)) * vec3(0.7, 0.8, 0.6);
   float edge = length((at - 0.5) * vec2(1.05, 1.0));
   c *= 1.0 - smoothstep(0.42, 0.86, edge) * 0.7;
+  // The green fog around the eyes of the monster. It creeps inwards as fog goes from 1 to 2.
+  if (fog > 0.0) {
+    vec2 q = (at - 0.5) * vec2(wide, 1.0) * 3.2;
+    float swirl = cloud(q + vec2(drift * 0.11, -drift * 0.16));
+    float wisp = cloud(q * 1.5 + swirl * 2.2 + vec2(-drift * 0.08, -drift * 0.23));
+    // Nearer to a rectangle than the shading above, so that it lies along all four sides.
+    vec2 side = abs(at - 0.5) * 2.0;
+    float rim = pow(pow(side.x, 5.0) + pow(side.y, 5.0), 0.2);
+    float thick = min(fog, 1.0) * smoothstep(0.62, 1.12, rim + (wisp - 0.5) * 0.62 + max(0.0, fog - 1.0) * 0.26);
+    c = mix(c, mix(vec3(0.03, 0.09, 0.03), vec3(0.34, 0.56, 0.17), wisp * wisp * 1.5), thick * 0.93);
+  }
   c = mix(c, vec3(0.55, 0.05, 0.02), hurt * smoothstep(0.15, 0.75, edge) * 0.8);
   float grey = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(c, vec3(grey * 0.8, grey * 0.35, grey * 0.25), dead);
@@ -58,7 +72,7 @@ export class Post {
   });
   readonly uniforms = {
     picture: { value: this.target.texture }, size: { value: new THREE.Vector2() }, time: { value: 0 }, unit: { value: 1 },
-    noise: { value: 0 }, hurt: { value: 0 }, gain: { value: 1.25 }, dead: { value: 0 },
+    noise: { value: 0 }, hurt: { value: 0 }, gain: { value: 1.25 }, dead: { value: 0 }, fog: { value: 0 }, drift: { value: 0 },
     lens: { value: Array.from({ length: LENSES }, () => new THREE.Vector4()) }, bend: { value: Array.from({ length: LENSES }, () => new THREE.Vector2()) },
   };
   private readonly scene = new THREE.Scene();
