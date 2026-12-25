@@ -158,10 +158,16 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
         if (!near) continue;
         // From inside, only the floors that can be seen through the stairwell are drawn.
         const [u, v] = h.local(x, z), home = within(h, u, v) ? storeyOf(h, y - 1.5, u, v) : -1, lowest = -(h.plan.lowest ?? 0);
-        w.floors.forEach((g, n) => { g.visible = home < 0 ? n >= lowest : Math.abs(n - home) < 2 || (h.plan.floors[n].rooms.some((r) => (r.high ?? 0) > h.plan.storey * 1.5) && n < home); });
+        w.floors.forEach((g, n) => { g.visible = home < 0 ? n >= lowest : Math.abs(n - home) < 2 || linked(h, home, n) || (h.plan.floors[n].rooms.some((r) => (r.high ?? 0) > h.plan.storey * 1.5) && n < home); });
       }
     },
   };
+}
+
+/** Whether stairs lead all the way from one floor to another. Beside such a stairwell one can look past several floors. */
+function linked(h: House, a: number, b: number): boolean {
+  for (let n = Math.min(a, b); n < Math.max(a, b); n++) if (!h.floors[n].ramps.length) return false;
+  return true;
 }
 
 /** Everything that is seen from the street: walls, roofs and window frames. */
@@ -287,14 +293,19 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     // The edge of the slab around the hole above.
     const top = h.floors[n + 1]?.y, under = y + (inside.high ?? plan.ceiling);
     if (top !== undefined) for (const [p, q, nu, nv] of [[[u0, v0], [u1, v0], 0, 1], [[u0, v1], [u1, v1], 0, -1], [[u0, v0], [u0, v1], 1, 0], [[u1, v0], [u1, v1], -1, 0]] as [Spot, Spot, number, number][]) upright(inside, p, q, under, top, nu, nv, 'plaster', y);
+    const run = (r.along === 'u' ? u1 - u0 : v1 - v0) / 4;
     for (let i = 0; i < N; i++) {
       const e = (k: number) => (r.back ? 1 - k : k), k0 = e(i / N), k1 = e((i + 1) / N), y0 = r.y0 + ((r.y1 - r.y0) * i) / N, y1 = r.y0 + ((r.y1 - r.y0) * (i + 1)) / N;
       const spot = (k: number, s: number): Spot => (r.along === 'u' ? [u0 + (u1 - u0) * k, s ? v1 : v0] : [s ? u1 : u0, v0 + (v1 - v0) * k]);
       const [cu, cv] = spot((k0 + k1) / 2, 0.5), k = Math.max(0.12, light.at(inside, r.along === 'u' ? cu : mu, y1 + 0.3, r.along === 'u' ? mv : cv, 0, 1, 0)), lit = [k, k, k, k], w = (r.along === 'u' ? v1 - v0 : u1 - u0) / 4, s = r.back ? 1 : -1;
       t.quad([at(...spot(k0, 0), y1), at(...spot(k1, 0), y1), at(...spot(k1, 1), y1), at(...spot(k0, 1), y1)], [0, 1, 0], [[0, 0], [0.08, 0], [0.08, w], [0, w]], lit);
       t.quad([at(...spot(k0, 0), y0), at(...spot(k0, 1), y0), at(...spot(k0, 1), y1), at(...spot(k0, 0), y1)], way(r.along === 'u' ? s : 0, r.along === 'u' ? 0 : s), [[0, 0], [w, 0], [w, 0.045], [0, 0.045]], lit.map((q) => q * 0.8));
-      for (const side of [0, 1]) t.quad([at(...spot(k0, side), r.y0), at(...spot(k1, side), r.y0), at(...spot(k1, side), y1), at(...spot(k0, side), y1)], way(r.along === 'u' ? 0 : side ? 1 : -1, r.along === 'u' ? (side ? 1 : -1) : 0), [[k0, 0], [k1, 0], [k1, (y1 - r.y0) / 4], [k0, (y1 - r.y0) / 4]], lit.map((q) => q * 0.85));
+      for (const side of [0, 1]) t.quad([at(...spot(k0, side), r.y0), at(...spot(k1, side), r.y0), at(...spot(k1, side), y1), at(...spot(k0, side), y1)], way(r.along === 'u' ? 0 : side ? 1 : -1, r.along === 'u' ? (side ? 1 : -1) : 0), [[k0 * run, 0], [k1 * run, 0], [k1 * run, (y1 - r.y0) / 4], [k0 * run, (y1 - r.y0) / 4]], lit.map((q) => q * 0.85));
     }
+    // The upright back under the last step, seen by whoever walks round the stairs. It stops where the slab begins.
+    const [bu, bv] = r.along === 'u' ? [r.back ? -1 : 1, 0] : [0, r.back ? -1 : 1], end = r.back ? 0 : 1;
+    const [p, q]: Spot[] = r.along === 'u' ? [[end ? u1 : u0, v0], [end ? u1 : u0, v1]] : [[u0, end ? v1 : v0], [u1, end ? v1 : v0]];
+    upright(inside, p, q, r.y0, Math.min(r.y1, under), bu, bv, 'stone', y);
     for (const side of [0, 1]) {
       const line = (k: number): Spot => (r.along === 'u' ? [u0 + (u1 - u0) * k, side ? v1 : v0] : [side ? u1 : u0, v0 + (v1 - v0) * k]);
       rail(line(0), line(1), (k) => rampAt(r, ...line(k)), inside);
