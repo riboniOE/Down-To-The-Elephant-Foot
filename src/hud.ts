@@ -30,8 +30,10 @@ export class Hud {
   onLine: (line: Line) => number = () => 0;
   /** Called when whoever is speaking has to stop. */
   onQuiet: () => void = () => {};
-  /** How long a line stays at most once something more urgent waits: a spoken one may finish its sentence. */
-  private patience = 0.8;
+  /** Whether somebody is still speaking. */
+  isSpeaking: () => boolean = () => false;
+  /** Whether the line on the screen is also said. Then nobody interrupts it, whatever comes. */
+  private spoken = false;
 
   constructor() {
     this.marks = MARKS.map((m) => {
@@ -60,23 +62,28 @@ export class Hud {
   show(on: boolean): void { this.root.hidden = !on; }
   /** Urgent lines, such as warnings, go ahead of whatever is still waiting. */
   say(lines: Line[], urgent = false): void {
-    if (urgent) { this.lines.unshift(...lines); this.hold = Math.min(this.hold, this.patience); }
+    if (urgent) { this.lines.unshift(...lines); this.hurry(); }
     else this.lines.push(...lines);
   }
   /** Says one thing at once, and drops it if it is being said already. */
   answer(line: Line): void {
     if (this.current?.text === line.text || this.lines.some((l) => l.text === line.text)) return;
-    if (this.current) this.hold = 0, this.shown = this.current.text.length;
+    // Whoever is asked something breaks off and answers. Everybody else finishes first.
+    if (this.current && this.spoken && this.current.who === line.who) this.current = null, this.onQuiet();
+    else if (this.current && !this.spoken) this.hold = 0, this.shown = this.current.text.length;
     this.lines.unshift(line);
   }
-  /** Says this now, whoever is speaking. */
-  cut(lines: Line[]): void { this.lines.unshift(...lines); this.current = null; }
+  /** Says this now, or as soon as whoever is speaking has finished. */
+  cut(lines: Line[]): void { this.lines.unshift(...lines); if (!this.spoken) this.current = null; }
   /** Drops lines still waiting, for when events have overtaken them. */
-  hush(): void { this.lines.length = 0; this.hold = Math.min(this.hold, this.patience); }
+  hush(): void { this.lines.length = 0; this.hurry(); }
+  /** A line that is only written makes room for the next one soon. */
+  private hurry(): void { if (!this.spoken) this.hold = Math.min(this.hold, 0.8); }
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
   hit(): void { this.hitTime = 0.12; }
 
-  reset(): void { this.lines.length = 0; this.current = null; this.onQuiet(); this.toastTime = 0; this.film(null, 0); }
+  /** `finish` lets the last line of a chapter be said to its end. */
+  reset(finish = false): void { this.lines.length = 0; this.current = null; this.spoken = false; if (!finish) this.onQuiet(); this.toastTime = 0; this.film(null, 0); }
 
   /** Colours and words over the whole picture. `tint` is the light that comes from behind. */
   film(f: Film | null, tint: number): void {
@@ -219,8 +226,8 @@ export class Hud {
       this.pace = next.for ? Math.max(42, next.text.length / (next.for * 0.55)) : 42;
       this.hold = next.for ? next.for - next.text.length / this.pace : 1.8 + next.text.length * 0.035;
       const spoken = this.onLine(next);
-      this.patience = spoken ? 2.5 : 0.8;
-      if (spoken) this.hold = Math.max(next.for ?? 0, spoken + 0.45) - next.text.length / this.pace;
+      this.spoken = spoken > 0;
+      if (spoken) this.hold = Math.max(next.for ?? 0, spoken + 0.15) - next.text.length / this.pace;
     }
     const { who, text, clear } = this.current;
     this.shown = Math.min(text.length, this.shown + dt * this.pace);
@@ -232,6 +239,10 @@ export class Hud {
     box.firstElementChild!.textContent = who;
     box.lastElementChild!.textContent = visible;
     box.classList.add('on');
-    if (this.shown >= text.length && (this.hold -= dt) <= 0) this.current = null;
+    if (this.shown < text.length || (this.hold -= dt) > 0) return;
+    // The voice may have begun a little late. After two seconds something must have gone wrong with it.
+    if (this.spoken && this.isSpeaking() && this.hold > -2) return;
+    this.current = null;
+    this.spoken = false;
   }
 }

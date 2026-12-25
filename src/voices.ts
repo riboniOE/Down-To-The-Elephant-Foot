@@ -18,6 +18,9 @@ export class Voices {
   private fade: GainNode | null = null;
   /** Counts the lines, so that one that is decoded too late stays silent. */
   private turn = 0;
+  /** A line is being decoded and will be heard in a moment. */
+  private coming = false;
+  get speaking(): boolean { return this.coming || !!this.source; }
   private loud = 1;
 
   constructor(private readonly sound: Sound) {}
@@ -34,7 +37,6 @@ export class Voices {
 
   open(chapter: string): void {
     if (chapter === this.chapter) return;
-    this.quiet();
     this.chapter = chapter;
     for (const name of this.packs.keys()) if (!INDEX[COMMON]?.packs.includes(name)) this.packs.delete(name);
     if (this.loud) void this.load();
@@ -64,8 +66,10 @@ export class Voices {
     const pack = clip && this.packs.get(INDEX[home].packs[clip[0]]);
     if (!ctx || ctx.state !== 'running' || !pack || !this.loud || this.sound.muted) return 0;
     const [, from, size, seconds] = clip, turn = this.turn;
+    this.coming = true;
     ctx.decodeAudioData(pack.slice(from, from + size)).then((buffer) => {
       if (turn !== this.turn) return;
+      this.coming = false;
       const s = ctx.createBufferSource(), g = ctx.createGain();
       s.buffer = buffer;
       g.gain.value = this.loud;
@@ -75,13 +79,14 @@ export class Voices {
       this.source = s;
       this.fade = g;
       this.sound.duck(true);
-    }, () => { /* A recording that cannot be read stays silent. */ });
+    }, () => { if (turn === this.turn) this.coming = false; /* A recording that cannot be read stays silent. */ });
     return seconds;
   }
 
   /** Breaks off whoever is speaking. */
   quiet(): void {
     this.turn++;
+    this.coming = false;
     const { source, fade } = this, ctx = this.sound.context;
     if (!source || !fade || !ctx) return;
     fade.gain.setTargetAtTime(0, ctx.currentTime, 0.02);

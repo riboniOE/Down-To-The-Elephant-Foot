@@ -1,7 +1,7 @@
 """Records every spoken line of the game with the open voice model Kokoro-82M (Apache 2.0).
 
   node tools/voice-lines.mjs lines.json
-  pip install kokoro-onnx scipy        (and ffmpeg)
+  pip install kokoro-onnx scipy pyworld 'setuptools<80'        (and ffmpeg)
   Download kokoro-v1.0.onnx and voices-v1.0.bin from
   https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0 into MODEL
   For the Russian lines: pip install sherpa-onnx, and unpack sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2 from
@@ -36,6 +36,33 @@ CAST = {
 PAPER = CAST['SUIT']
 # Kokoro has no Russian. Those few lines are said by a woman of the model Supertonic 3.
 RUSSIAN = 2
+
+
+# Lines said in fear: how they are said, speed, how much higher, how much livelier, how much the voice shakes, and a gasp before them in seconds.
+FEAR = {
+    'One eye each,': ('One eye each… and all of them on us! My instruments are going!', 1.12, 1.10, 1.25, .006, 0),
+    'No. No, no.': ('No! No, no! Not here! Hold on to something!', 1.18, 1.32, 1.5, .014, .3),
+    'I cannot climb': ('I cannot climb, and I cannot stay! There is the crossroads, by the town sign! It is the best I can do!', 1.2, 1.24, 1.4, .012, .35),
+    'This is as low': ('This is as low as I go! The suit will take the fall! Go!', 1.18, 1.3, 1.45, .01, .25),
+}
+
+
+def fear(line): return next((f for start, f in FEAR.items() if line['who'] == 'PILOT' and line['text'].startswith(start)), None)
+
+
+def afraid(x, up, wide, shake, gasp):
+    """Raises the voice, lets it jump more and shake a little, and gives it a strained edge."""
+    import pyworld as pw
+    from scipy.signal import butter, sosfilt
+    x = np.asarray(x, float); f, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=500); sp = pw.cheaptrick(x, f, t, SR); ap = pw.d4c(x, f, t, SR)
+    v = f > 0; mid = np.exp(np.log(f[v]).mean()); g = f.copy(); n = np.flatnonzero(v) * .005
+    g[v] = mid * up * (f[v] / mid) ** wide * (1 + shake * np.sin(2 * np.pi * 7.3 * n))
+    hz = np.linspace(0, SR / 2, sp.shape[1]); k = (up - 1) / .25; q = 1 + .04 * k
+    sp = np.array([np.interp(hz / q, hz, s) for s in sp]) * (1 + np.clip((hz - 900) / 1600, 0, 1) * 1.6 * k)
+    y = pw.synthesize(np.ascontiguousarray(g), np.ascontiguousarray(sp), ap, SR)
+    if not gasp: return y
+    m = int(gasp * SR); e = np.linspace(0, 1, m); air = sosfilt(butter(2, [700, 3800], 'band', fs=SR, output='sos'), np.random.default_rng(3).standard_normal(m))
+    return np.concatenate([air * e ** 1.5 * np.minimum(1, (1 - e) * 8) * np.abs(y).max() * .16, np.zeros(int(.05 * SR)), y])
 
 
 def cast(line):
@@ -136,7 +163,7 @@ def spoken(line): return f"{line['chapter']}-{line['key']}"
 def stamp(line):
     said = line['text']
     for a, b in SAY: said = re.sub(a, b, said)
-    return hashlib.sha1(json.dumps([said, cast(line), line.get('room'), SOUNDS, RUSSIAN if re.search('[а-я]', said) else 0], ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha1(json.dumps([said, cast(line), line.get('room'), SOUNDS, RUSSIAN if re.search('[а-я]', said) else 0, *([fear(line)] if fear(line) else [])], ensure_ascii=False).encode()).hexdigest()
 
 
 def russian(model, text, speed):
@@ -162,12 +189,15 @@ def record(model, lines, cache, part, of):
         if os.path.exists(base + '.mark') and open(base + '.mark').read() == mark: continue
         voice, speed, effect = cast(line); foreign = re.search('[а-я]', line['text'])
         if foreign: speed = 1.
-        p = sounds(k.tokenizer, line['text'], voice)
+        scared = fear(line)
+        p = sounds(k.tokenizer, scared[0] if scared else line['text'], voice)
+        if scared: speed = scared[1]
         say = lambda s: russian(model, line['text'], s) if foreign else k.create(p, voice=voice, speed=s, is_phonemes=True)[0]
         dry = say(speed); room = line.get('room')
+        if scared: dry = afraid(dry, *scared[2:])
         # A moment that does not wait: speak faster.
         spare = .25 if effect in ('radio', 'pilot', 'harsh') else .05
-        if room and len(dry) / SR > room - spare:
+        if room and len(dry) / SR > room - spare and not scared:
             dry = say(min(1.45, speed * len(dry) / SR / (room - spare)))
         x = level(fx[effect](np.asarray(dry, float)))
         if room and len(x) / SR > room:

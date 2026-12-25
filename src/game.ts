@@ -147,6 +147,7 @@ export class Game {
     this.input = new Input(canvas);
     this.hud.onLine = (line) => { this.sound.radio(); return this.voices.say(line); };
     this.hud.onQuiet = () => this.voices.quiet();
+    this.hud.isSpeaking = () => this.voices.speaking;
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.open(chapter);
@@ -173,11 +174,12 @@ export class Game {
     this.level = buildCity(chapter.map, chapter.source);
     this.city = this.level.inside ? buildInsideView(this.level) : buildCityMesh(this.level);
     this.grass = this.level.inside ? null : new Grass(this.level);
-    this.restart(false, true);
+    // Straight from the chapter before, whoever had the last word may finish.
+    this.restart(false, true, !!arms);
   }
 
   /** Starts over, with or without the opening flight, or from the last checkpoint. */
-  restart(fromCheckpoint = false, opening = false): void {
+  restart(fromCheckpoint = false, opening = false, finish = false): void {
     const saved = fromCheckpoint ? this.world.saved : null;
     if (this.scene) this.dispose();
     this.world = new World(this.level);
@@ -189,7 +191,7 @@ export class Game {
     this.input.yaw = w.yaw;
     this.input.pitch = 0;
     this.input.clear();
-    this.hud.reset();
+    this.hud.reset(finish);
     if (!saved) this.played.clear();
     this.creatures.clear();
     this.bolts.clear();
