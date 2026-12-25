@@ -1,9 +1,10 @@
 /** Draws the buildings that can be walked into. Rooms are built floor by floor when somebody comes near. */
 import * as THREE from 'three';
-import { floorOn, rampAt, roomOn, storeyOf, within, without, type House, type HouseRoom, type Lining } from '../level/houses';
+import { floorOn, rampAt, roomOn, storeyOf, within, without, type Furniture, type House, type HouseRoom, type Lining } from '../level/houses';
 import { middle, turning, type Spot, type Surface } from '../level/shapes';
 import { workshop } from './furniture';
 import { daylit, linings, shards } from './linings';
+import { classroom, isReal, many, type Classroom } from './models';
 import { TILE } from './textures';
 
 type P3 = [number, number, number];
@@ -142,12 +143,12 @@ export interface HousesView {
 }
 
 export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.MeshLambertMaterial>): HousesView {
-  const root = new THREE.Group(), lined = linings(), shop = workshop();
+  const root = new THREE.Group(), lined = linings(), shop = workshop(), real = classroom();
   const broken = daylit(new THREE.MeshLambertMaterial({ map: shards(), color: 0x6a7470, alphaTest: 0.5, side: THREE.DoubleSide }));
   const blind = new THREE.MeshLambertMaterial({ color: 0x171b1c, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), wood = shop.materials.pale;
   // One invisible scrap of every material, so that all of them are ready before the game begins.
   const scrap = new THREE.Group();
-  for (const m of [...Object.values(lined).map((l) => l.material), ...Object.values(shop.materials), broken]) {
+  for (const m of [...Object.values(lined).map((l) => l.material), ...Object.values(shop.materials), ...Object.values(real).flat().map((p) => p.material), broken]) {
     const t = new Lit();
     t.quad([[0, 0, 0], [0.01, 0, 0], [0.01, 0.01, 0], [0, 0.01, 0]], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1]);
     scrap.add(t.mesh(m));
@@ -170,7 +171,7 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
         w.shell.visible = d < LOST * reach;
         if (!all && !busy && d < READY) {
           busy = true;
-          const g = drawFloor(h, w.floors.length, w.light, lined, broken, shop.build);
+          const g = drawFloor(h, w.floors.length, w.light, lined, broken, shop.build, real);
           w.floors.push(g);
           w.rooms.add(g);
         }
@@ -271,7 +272,7 @@ function drawBlinds(h: House, material: THREE.Material): THREE.Group {
   return g;
 }
 
-function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeof linings>, broken: THREE.Material, build: ReturnType<typeof workshop>['build']): THREE.Group {
+function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeof linings>, broken: THREE.Material, build: ReturnType<typeof workshop>['build'], real: Classroom): THREE.Group {
   const { plan, place } = h, floor = h.floors[n], { y } = floor, out = new Map<THREE.Material, Lit>();
   const into = (m: THREE.Material) => { let t = out.get(m); if (!t) out.set(m, (t = new Lit())); return t; };
   const at = (u: number, v: number, py: number): P3 => { const [x, z] = place(u, v); return [x, py, z]; };
@@ -401,8 +402,9 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     }
   });
 
-  const m = new THREE.Matrix4();
+  const m = new THREE.Matrix4(), desks: { at: THREE.Matrix4; lit: number }[] = [], chairs: typeof desks = [];
   (plan.floors[n].furniture ?? []).forEach((f, i) => {
+    if (f.kind === 'desk' && isReal(plan.name, n, f.at[0])) { pair(f, i); return; }
     const g = build(f, i), foot = (floorOn(h, n, ...f.at) ?? y) + (f.up ?? 0) + 0.01, [x, z] = place(...f.at), where = room(...f.at), hung = (f.up ?? 0) > 0, s = Math.sin(f.turn ?? 0), c = Math.cos(f.turn ?? 0);
     // A thing on the wall gets the light of the place before it.
     const k = light.at(where, f.at[0] + (hung ? s * 0.4 : 0), foot + 0.8, f.at[1] - (hung ? c * 0.4 : 0), 0, 0.8, 0) * 1.05;
@@ -413,5 +415,23 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
   });
   const g = new THREE.Group();
   for (const [material, t] of out) if (t.position.length) g.add(t.mesh(material));
+  if (desks.length) g.add(...many(real.desk, desks), ...many(real.chair, chairs));
   return g;
+
+  /** Two real desks where the game has one for two pupils, with their chairs as they were left. */
+  function pair(f: Furniture, i: number): void {
+    const turn = f.turn ?? 0, foot = y + 0.01, odd = (k: number) => Math.abs(Math.sin(i * 12.9 + k * 78.2) * 9137) % 1;
+    const stand = (list: typeof desks, along: number, back: number, spin: number, tip = 0) => {
+      // The same turn as for all other furniture: +z of the thing is where the pupil sits.
+      const [x, z] = place(...f.at), a = h.turn + turn, [px, pz] = [x + along * Math.cos(a) + back * Math.sin(a), z - along * Math.sin(a) + back * Math.cos(a)], [u, v] = h.local(px, pz);
+      const at = new THREE.Matrix4().makeRotationY(a + spin).multiply(new THREE.Matrix4().makeRotationX(tip)).setPosition(px, foot + (tip ? 0.23 : 0), pz);
+      list.push({ at, lit: Math.max(0.05, light.at(room(u, v), u, foot + 0.6, v, 0, 0.8, 0) * 1.05) });
+    };
+    for (const side of [-1, 1]) {
+      const k = side + 2;
+      stand(desks, side * 0.37, 0, (odd(k) - 0.5) * 0.12);
+      if (odd(k + 4) < 0.14) stand(chairs, side * 0.37, 0.95, odd(k + 8) * 6, -Math.PI / 2);
+      else stand(chairs, side * 0.37 + (odd(k + 12) - 0.5) * 0.1, 0.55 + odd(k + 16) * 0.2, (odd(k + 20) - 0.5) * 0.9);
+    }
+  }
 }

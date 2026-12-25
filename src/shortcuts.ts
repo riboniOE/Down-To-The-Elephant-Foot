@@ -10,6 +10,21 @@ import { mark } from './sim/devices';
 import { friendOf, type Friend } from './sim/friends';
 import type { World } from './sim/world';
 
+/** The last classrooms of the school, upstairs: the first with real 3D models, the second with the furniture made by code. */
+const CLASSROOMS: { name: string; at: Spot; face: Spot }[] = [
+  { name: 'Classroom, real 3D desks', at: [2.6, 25.6], face: [9, 21.6] },
+  { name: 'Classroom next door, as before', at: [17.2, 25.6], face: [24.4, 21.6] },
+];
+/** Puts the player inside one of them. */
+export function sitDown(game: Game, name: string): void {
+  const { world: w } = game, h = w.level.houses!.find((o) => o.plan.name === 'School No. 3')!, { at, face } = CLASSROOMS.find((c) => c.name === name)!, [x, z] = h.place(...at), [fx, fz] = h.place(...face);
+  Object.assign(w, { x, z, y: h.floors[1].y, yaw: Math.atan2(x - fx, z - fz) });
+  game.input.yaw = w.yaw;
+  w.suit.power = 100;
+  w.monsters = w.monsters.filter((m) => Math.hypot(m.x - x, m.z - z) > 45);
+  game.skipLanding();
+}
+
 const STARTS: { name: string; at: Spot; set?: (w: World) => void }[] = [
   { name: 'Bridge', at: walk(RAILINGS[0] - 40) },
   { name: 'Checkpoint', at: walk(LONG - 40) },
@@ -86,6 +101,12 @@ export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter
       game().skipLanding();
       set?.(w);
     });
+    box.append(b);
+  }
+  for (const { name } of CLASSROOMS) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.addEventListener('click', () => { begin(); sitDown(game(), name); });
     box.append(b);
   }
   const six = label.cloneNode() as HTMLElement;
