@@ -194,7 +194,7 @@ export class Sound {
   }
   /** The legs of the suit push off, and take the weight again. */
   jump(): void { this.tone('sawtooth', 110, 300, 0.16, 0.05); this.burst('bandpass', 420, 1100, 0.18, 0.16); }
-  touchdown(): void { this.tone('sine', 105, 34, 0.2, 0.55); this.burst('lowpass', 900, 130, 0.16, 0.25); }
+  touchdown(): void { this.tone('sine', 96, 24, 0.42, 0.9); this.burst('lowpass', 1100, 90, 0.26, 0.5); this.burst('bandpass', 1500, 600, 0.12, 0.2, undefined, 0.05, 4); }
   suitOn(): void { [220, 330, 440].forEach((f, i) => this.tone('square', f, f, 0.09, 0.07, undefined, i * 0.12)); this.tone('sawtooth', 60, 240, 0.9, 0.08); }
 
   shot(): void {
@@ -253,10 +253,25 @@ export class Sound {
   impact(at: P): void { this.burst('bandpass', 3400, 700, 0.12, 0.35, at, 0, 2); this.tone('triangle', 2900, 1300, 0.09, 0.12, at); }
   throwBolt(): void { this.burst('bandpass', 500, 1400, 0.16, 0.18); }
   clink(at: P): void { this.tone('triangle', 3700, 2900, 0.11, 0.3, at); this.tone('triangle', 5300, 4400, 0.07, 0.18, at); }
-  step(): void {
-    this.tone('sine', 85, 38, 0.13, 0.4);
-    this.burst('lowpass', 750, 160, 0.09, 0.16);
-    this.tone('sawtooth', 190, 280, 0.1, 0.012, undefined, 0.09);
+  /**
+   * A boot as heavy as a car wheel. `hard` is 0 to 1, `side` which foot it is, and between walls the blow comes back.
+   * The low end is what shakes; the middle is there for small loudspeakers, which cannot play the low end.
+   */
+  step(hard = 0.7, side = 1, walls = false): void {
+    const vary = 0.94 + Math.random() * 0.12, f = vary * (side > 0 ? 1 : 0.93);
+    this.tone('sine', 88 * f, 27, 0.5, 1.05 * hard);
+    this.tone('sine', 70 * f, 30, 0.3, 0.5 * hard, undefined, 0.075);
+    this.tone('triangle', 168 * f, 58, 0.13, 0.5 * hard);
+    this.burst('lowpass', 1300 * vary, 85, 0.17, 0.75 * hard);
+    // Grit under the sole, then loose plates that settle.
+    this.burst('bandpass', 2100 * vary, 800, 0.13, 0.13 * hard, undefined, 0.02, 0.8);
+    this.tone('triangle', 412 * f, 398 * f, 0.16, 0.05 * hard, undefined, 0.025);
+    this.tone('triangle', 671 * f, 655 * f, 0.11, 0.035 * hard, undefined, 0.04);
+    this.burst('bandpass', 3100 * vary, 1700, 0.05, 0.09 * hard, undefined, 0.085, 5);
+    // The ram lets go of its pressure, and the motor lifts the other leg.
+    this.burst('highpass', 3600, 5600, 0.14, 0.035 * hard, undefined, 0.12);
+    this.tone('sawtooth', 96 * f, 178 * f, 0.2, 0.022, undefined, 0.17);
+    if (walls) { this.burst('lowpass', 420, 70, 0.55, 0.22 * hard, undefined, 0.07); this.tone('sine', 64, 38, 0.5, 0.16 * hard, undefined, 0.09); }
   }
   hurt(): void { this.burst('lowpass', 1500, 120, 0.24, 0.7); this.tone('square', 150, 50, 0.22, 0.28); }
   /** In and out, through something that is not a nose. */
@@ -403,7 +418,7 @@ export class Sound {
   }
   splash(at?: P): void { this.burst('bandpass', 1300, 320, 0.4, 0.9, at, 0, 0.8); this.burst('highpass', 2600, 1200, 0.3, 0.2, at, 0.05); }
   /** A boot in shallow water. */
-  wade(): void { this.burst('bandpass', 900, 420, 0.2, 0.2); this.tone('sine', 75, 38, 0.12, 0.25); }
+  wade(): void { this.burst('bandpass', 900, 320, 0.38, 0.42); this.burst('highpass', 2200, 3600, 0.3, 0.07, undefined, 0.06); this.tone('sine', 78, 27, 0.32, 0.75); this.tone('sawtooth', 90, 165, 0.2, 0.02, undefined, 0.17); }
   /** Somebody else's foot in the water, a moment after the hero's own. */
   second(at: P): void { this.burst('bandpass', 700, 330, 0.22, 0.5, at, 0.17); this.tone('sine', 68, 34, 0.14, 0.6, at, 0.17); }
   /** Something breathes out under the water. */

@@ -31,6 +31,22 @@ const arena = () => {
   return w;
 };
 
+describe('footsteps', () => {
+  it('come slowly, because the armour is heavy, and a little faster in a run', () => {
+    const steps = (c: Partial<Controls>) => run(arena(), 3, { forward: 1, ...c }).filter((e) => e === 'step').length / 3;
+    expect(steps({})).toBeGreaterThan(1.2);
+    expect(steps({})).toBeLessThan(1.8);
+    expect(steps({ sprint: true })).toBeGreaterThan(steps({}));
+    expect(steps({ sprint: true })).toBeLessThan(2.2);
+  });
+
+  it('stop when the hero stands still', () => {
+    const w = arena();
+    expect(run(w, 2)).not.toContain('step');
+    expect(w.gait).toBe(0);
+  });
+});
+
 describe('city', () => {
   it('has the real landmarks at their real distance', () => {
     const palace = mapData.buildings.find((b) => b.name?.startsWith('Palace of Culture'))!;

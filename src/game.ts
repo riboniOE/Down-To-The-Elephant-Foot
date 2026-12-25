@@ -16,6 +16,7 @@ import { SouthView } from './render/south';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { AlarmView } from './render/alarm';
 import { SlipView } from './render/slip';
+import { buildCrater } from './render/crater';
 import { TaskView } from './render/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
@@ -29,6 +30,8 @@ import { nearest } from './render/depth';
 import { Post } from './render/post';
 import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
+import { BodyView } from './render/armour';
+import { tread } from './sim/gait';
 import { WeaponView } from './render/weapon';
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
@@ -90,6 +93,7 @@ export class Game {
   private readonly post: Post;
   private readonly camera = new THREE.PerspectiveCamera(74, 1, 0.08, 1200);
   private readonly weapon = new WeaponView();
+  private readonly body = new BodyView(this.weapon.paints);
   private scene!: THREE.Scene;
   private scenery!: Scenery;
   private effects!: Effects;
@@ -154,6 +158,8 @@ export class Game {
   private guide: Guide | null = null;
   private alarm: AlarmView | null = null;
   private slip: SlipView | null = null;
+  /** The hole in the road under the start. */
+  private crater: THREE.Object3D | null = null;
   /** Pictures of the last chapters. */
   private view: ActView | null = null;
   /** What moves in the chapters with ordered steps. */
@@ -168,6 +174,9 @@ export class Game {
   private ducked = 0;
   private trailUntil = 0;
   private stepSide = 1;
+  /** Seconds since a foot came down, and how hard it did. */
+  private trod = 9;
+  private weight = 0;
 
   constructor(canvas: HTMLCanvasElement, public chapter: Chapter) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true });
@@ -177,6 +186,8 @@ export class Game {
     this.renderer.autoClear = false;
     this.post = new Post(this.renderer);
     this.weapon.reflect(this.renderer);
+    this.body.scene.environment = this.weapon.scene.environment;
+    this.renderer.localClippingEnabled = true;
     this.input = new Input(canvas);
     this.hud.onLine = (line) => { if (!line.read) this.sound.radio(); return this.voices.say(line); };
     this.hud.onQuiet = () => this.voices.quiet();
@@ -261,6 +272,8 @@ export class Game {
     if (this.alarm) scene.add(this.alarm.root);
     this.slip = this.level.source.slip ? new SlipView(this.level, (x, z) => w.terrain.floorAt(x, z)) : null;
     if (this.slip) scene.add(this.slip.root);
+    this.crater = this.level.source.start.crater ? buildCrater(this.level) : null;
+    if (this.crater) scene.add(this.crater);
     this.yellow = w.sealed ? 1 : 0;
     this.sound.alarm(0);
     this.effects = new Effects(scene);
@@ -312,6 +325,7 @@ export class Game {
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.compile(scene, this.camera);
     this.renderer.compile(this.weapon.scene, this.weapon.camera);
+    this.body.compile(this.renderer);
     this.renderer.setRenderTarget(null);
   }
 
@@ -363,6 +377,7 @@ export class Game {
     if (!clientWidth || !clientHeight) return;
     // A phone has so many dots that twice the usual number looks sharp.
     const dots = Math.min(2, devicePixelRatio || 1);
+    this.hud.helmet.fit(clientWidth, clientHeight, this.touch);
     this.post.resize(clientWidth * dots, clientHeight * dots, !this.touch && !this.weak);
     for (const c of [this.camera, this.weapon.camera]) {
       c.aspect = clientWidth / clientHeight;
@@ -647,7 +662,7 @@ export class Game {
       case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
       case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
       case 'gurgle': s.cry('gurgle', e.at); break;
-      case 'step': if (this.level.inside?.roomAt(w.x, w.z)?.water) s.wade(); else s.step(); this.second(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
+      case 'step': this.stepped(); this.second(); break;
       case 'hurt': s.hurt(); this.hurt = 1; this.shake = 0.8; break;
       case 'clink': s.clink(e.at); fx.burst(e.at, 3, 0xffd080, 1.2, 0.03, 0.3); break;
       case 'anomalyFire': s.anomalyFire(e.kind, e.at); break;
@@ -756,6 +771,20 @@ export class Game {
       case 'doorOpen': if (this.level.source.drain) s.lid(RULES.lid, w.door); else if (!this.level.inside?.plan.out) s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won' && this.level.source.act !== 'end'); this.onEnd(e.type === 'won'); break;
     }
+  }
+
+  /** Half a tonne of steel comes down on one foot. */
+  private stepped(): void {
+    const w = this.world, s = this.sound, room = this.level.inside?.roomAt(w.x, w.z), wet = !!room?.water, hard = w.sprinting ? 1 : 0.7;
+    this.stepSide *= -1;
+    if (wet) s.wade(); else s.step(hard, this.stepSide, !!this.level.inside);
+    this.trod = 0;
+    this.weight = hard;
+    this.shake = Math.max(this.shake, hard * 0.24);
+    if (wet || w.act) return;
+    // Dust jumps up around the boot.
+    const side = this.stepSide * 0.24, ahead = 0.5, sin = Math.sin(w.yaw), cos = Math.cos(w.yaw);
+    this.effects.burst({ x: w.x + cos * side - sin * ahead, y: w.y + 0.06, z: w.z - sin * side - cos * ahead }, w.sprinting ? 7 : 4, 0x8a7f6a, 1.5, 0.05, 0.55, 4);
   }
 
   /** Behind the back of whoever walks down the long tunnel, somebody keeps in step. */
@@ -971,6 +1000,9 @@ export class Game {
     this.shake = Math.max(0, this.shake - dt * 2.2);
     this.hurt = Math.max(0, this.hurt - dt * 1.8);
     const shake = this.calm ? 0 : this.shake * this.shake * 0.06;
+    // Every step presses the whole armour down, and it leans over the foot it stands on.
+    this.trod += dt;
+    const dip = this.calm || w.airborne ? 0 : -tread(this.trod, 0.08) * this.weight * 0.075, lean = this.calm ? 0 : Math.sin(w.gait * Math.PI) * Math.min(1, w.speed / 5);
     const dead = w.status === 'dead' ? 1 : 0;
     const deadMix = this.post.uniforms.dead;
     deadMix.value += (dead - deadMix.value) * Math.min(1, dt * 2);
@@ -982,11 +1014,11 @@ export class Game {
     // Behind the factory gate there is nothing to climb into; the picture only goes black.
     const [ex, ez] = w.escape || w.ending ? [w.x, w.z] : [w.exit.x, w.exit.z], sinks = w.escape || w.ending || this.level.inside?.plan.leads === 'on' ? 0 : gone * (this.level.inside?.plan.leads === 'down' ? -0.8 : 1);
     this.ducked += (this.stoop() - this.ducked) * Math.min(1, dt * 9);
-    if (!flying) cam.position.set(w.x + (ex - w.x) * over, w.y + RULES.eye - this.ducked - deadMix.value * 1.4 + sinks, w.z + (ez - w.z) * over);
+    if (!flying) cam.position.set(w.x + (ex - w.x) * over, w.y + RULES.eye - this.ducked - deadMix.value * 1.4 + sinks + dip, w.z + (ez - w.z) * over);
     if (!flying) cam.rotation.set(
-      w.pitch + Math.sign(sinks) * Math.min(0.7, this.leaving * 0.7) + (Math.random() - 0.5) * shake,
+      w.pitch + dip * 0.09 + Math.sign(sinks) * Math.min(0.7, this.leaving * 0.7) + (Math.random() - 0.5) * shake,
       w.yaw + (Math.random() - 0.5) * shake,
-      this.stepSide * Math.min(1, w.speed / 5) * 0.004 + deadMix.value * 0.6, 'YXZ',
+      -lean * 0.007 + deadMix.value * 0.6, 'YXZ',
     );
     cam.updateMatrixWorld();
 
@@ -1071,6 +1103,8 @@ export class Game {
     const fog = this.scene.fog as THREE.FogExp2;
     if (this.alarm && this.intro instanceof Briefing) fog.density *= 0.42;
     this.scenery.still = this.intro instanceof Briefing;
+    // The road is whole until the suit hits it.
+    if (this.crater) this.crater.visible = !this.intro || (this.intro === this.flight && !!this.flight?.landed);
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
     this.view?.update(dt, t, cam);
@@ -1080,6 +1114,8 @@ export class Game {
     // Through thinner haze more has to be drawn, or far buildings would come and go.
     this.city.update(cam.position.x, cam.position.z, t, cam.position.y, Math.min(this.touch ? REACH.phone : REACH.desk, Math.max(1, HAZE / fog.density)));
     this.moveSun(x, z);
+    this.hud.helmet.sway(lean, dip);
+    this.hud.helmet.shine(Math.min(1, Math.max(0, (this.weapon.light - 0.7) / 1.5)));
     this.weapon.scene.position.y = flying ? -flying.lowered * 0.7 : 0;
 
     const u = this.post.uniforms;
@@ -1093,6 +1129,11 @@ export class Game {
     this.renderer.clear();
     this.renderer.render(this.scene, cam);
     if (!dead && !this.leaving && !w.act && (!flying || flying.suitOn)) {
+      if (BodyView.seen(cam.rotation.x) && (!flying || flying.lowered === 0)) {
+        this.body.update(w, dt, cam, dip, this.weapon.light);
+        this.renderer.clearDepth();
+        this.body.render(this.renderer);
+      }
       this.renderer.clearDepth();
       this.renderer.render(this.weapon.scene, this.weapon.camera);
     }

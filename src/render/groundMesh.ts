@@ -373,7 +373,7 @@ export function buildStreets(level: Level, stone: (at: Spot) => Triangles, paint
     };
     for (let i = 0; i < n; i++) {
       const a = -long / 2 + (long * i) / n, c = a + long / n;
-      if (odd(x + a, z) < 0.12) continue;
+      if (odd(x + a, z) < 0.12 || level.ground.dug(x + dx * (a + c) / 2, z + dz * (a + c) / 2)) continue;
       paint([x, z]).quad(at(a, h), at(a, -h), at(c, -h), at(c, h), [0, 0, wide / 3, 1 / 3], [1.5, 1.48, 1.4], 0.8 + odd(z, x + a) * 0.3);
     }
   };

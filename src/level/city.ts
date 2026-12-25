@@ -110,7 +110,7 @@ export interface MapData {
 export interface LevelSource {
   name: string;
   /** `y` is for a start on a roof: metres above the ground. `power` is what the battery still holds, if it is not full. */
-  start: { at: Spot; yaw: number; y?: number; power?: number };
+  start: { at: Spot; yaw: number; y?: number; power?: number; crater?: boolean };
   /** A stretch of the way with nothing to find: every door on it is open. */
   passage?: boolean;
   /** A stretch of road on which that night shows through, once. */
@@ -381,6 +381,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
     buildings: buildings.filter((b) => b.kind !== 'roof' && b.name !== 'Colonnade').map((b) => b.p as Spot[]),
     ditches: details('ditch'), basins: [...details('basin'), ...source.pools ?? [], ...source.south ? details('channel').slice(1) : []], channel: details('channel')[0], sludge: source.sludge,
     bowls: [...source.anomalies, ...trapsOf(source).map(([, at]) => at), ...ring],
+    craters: source.start.crater ? [source.start.at] : [],
     pads: [{ at: front, r: 9 }, ...source.drain ? [{ at: source.drain, r: 4 }] : [], ...source.wheel ? [{ at: source.wheel.at, r: 8 }, { at: [CAROUSEL.x, CAROUSEL.z] as Spot, r: 8 }] : [], { at: source.start.at, r: 3 }, ...source.stele ? [{ at: source.stele.at, r: 6 }] : []],
     bank: source.bank, ridges: source.ridges, houses: source.houses?.map((h) => ({ outline: footprint(placeHouse(h, 0)), raise: h.raise ?? 0.2 })),
     // Far from the fence nobody sees the small bumps.

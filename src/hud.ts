@@ -1,3 +1,4 @@
+import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
@@ -13,6 +14,7 @@ const PROMPTS = { door: 'Open the door', note: 'Read', climb: 'Climb the ladder'
 
 /** The readouts inside the helmet. */
 export class Hud {
+  readonly helmet = new Helmet();
   private readonly root = $('hud');
   private readonly marks: HTMLElement[];
   private readonly echo: HTMLElement[];

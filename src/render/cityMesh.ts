@@ -289,7 +289,7 @@ export class Grass {
       const weed = Math.abs(Math.sin(i * 57.3 + k * 113.9) * 9173.7) % 1;
       // Weeds stand in every crack of the paving, and even in the streets.
       yes = (street > 0.45 ? hard > 0.35 || weed < 0.12 : weed < 0.025)
-        && ground.distance('wall', x, z) > 0.2
+        && ground.distance('wall', x, z) > 0.2 && !ground.dug(x, z)
         && !ground.basins.some((s) => inside(s.outline, x, z))
         && !source.sludge.some((s) => distanceTo(s, x, z) < 0.4)
         && !this.level.hollows.some((h) => distanceTo(h.outline, x, z) < 1.8)

@@ -6,10 +6,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #view { position: fixed; inset: 0; width: 100%; height: 100%; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 0 6px rgba(255, 150, 40, .45); }
-.visor {
-  position: absolute; inset: -6px; border: 26px solid #0d0c0a; border-bottom-width: 34px; border-radius: 90px / 70px;
-  box-shadow: 0 0 0 200px #0d0c0a, inset 0 0 0 3px #2c2820, inset 0 0 60px 14px rgba(0, 0, 0, .65);
-}
+/* The rim of the helmet, drawn in helmet.ts. It reaches past the edges, because it moves with every step. */
+.visor { position: absolute; left: -16px; top: -16px; width: calc(100% + 32px); height: calc(100% + 32px); will-change: transform; }
 .top { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: min(520px, 60vw); text-align: center; }
 .compass { position: relative; height: 26px; overflow: hidden; border-bottom: 1px solid var(--dim);
   mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
@@ -216,7 +214,6 @@ input { accent-color: var(--amber); }
 .home b { color: #ffe2b4; }
 
 /* The lower corners belong to the thumbs, so the readouts move up. */
-.touch .visor { inset: -20px; border-width: 24px; border-radius: 60px / 50px; }
 .touch .top { top: 12px; width: min(420px, 34vw); }
 .touch #objective { font-size: 12px; }
 .touch .panel { top: 12px; bottom: auto; padding: 6px 10px; font-size: 12px; }
