@@ -9,6 +9,8 @@ export interface Line {
   clear?: boolean;
   /** What is said aloud, if that is not quite what is written. */
   aloud?: string;
+  /** Read out by the hero himself, so no radio clicks before it. */
+  read?: boolean;
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
@@ -59,12 +61,12 @@ export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
 
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
-  { at: 1.2, for: 4.8, who: 'PILOT', text: 'Going down. That light behind us comes out of the dome. I do not look at it. You should not either.' },
-  { at: 6.4, for: 4.4, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
-  { at: 12.2, for: 3.6, who: 'PILOT', text: 'One eye each, and all of them on us. My instruments are going.' },
-  { at: 16.4, for: 3.2, who: 'PILOT', text: 'No. No, no. Not here. Hold on to something!' },
-  { at: 23.4, for: 5, who: 'PILOT', text: 'I cannot climb and I cannot stay. There is the crossroads, by the town sign. It is the best I can do.' },
-  { at: 30.6, for: 3, who: 'PILOT', text: 'This is as low as I go. The suit will take the fall. Go!' },
+  { at: 0.2, for: 7, who: 'PILOT', text: 'Going down. That light behind us comes out of the dome. Do not look at it. I never do.' },
+  { at: 7.4, for: 4, who: 'PILOT', text: 'There is room beside the hotel. I will put you down like a tourist.' },
+  { at: 11.7, for: 5, who: 'PILOT', text: 'They have one eye each, and they’re all looking at us! I’m losing my instruments!' },
+  { at: 16.8, for: 5.2, who: 'PILOT', text: 'No, no, no! It has the tail! Hold on! Hold on!' },
+  { at: 22.6, for: 6.9, who: 'PILOT', text: 'I can’t climb, and I can’t stay! There, the crossroads, by the town sign! It’s the best I can do!' },
+  { at: 29.6, for: 4.6, who: 'PILOT', text: 'This is as low as I go! The suit will take the fall! Go! Go!' },
 ];
 
 /** Radio lines, each played once when its moment comes. Order is priority. */
