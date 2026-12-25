@@ -79,13 +79,14 @@ export const WALK_STORY: Story = {
     ...meeting('taras', {
       found: [
         suit('There is a wall here that is not on the plan. The wall is breathing.'),
-        vera('Taras. Wherever we slept, he built us a door. In the end the others shut themselves in, and he stood guard outside.'),
+        vera('Somebody built that by hand.'),
+        vera('I once knew a man who built a door wherever he slept.'),
         vera('He is still on guard, and there is nobody left to guard. Let him rest, Sapper.'),
       ],
       fight: [suit('He is building a wall around you. Get out before he comes through it.')],
       end: [vera('He carried my bag the whole way in. I never asked him to. Go on, Sapper. I need a moment.')],
       freed: [
-        { who: 'TARAS', clear: true, text: 'Then everybody is home. Then I can sit down.' },
+        { who: 'TARAS', by: 'taras', clear: true, text: 'Then everybody is home. Then I can sit down.' },
         vera('He thinks that I came back. Let him think it. Go on, Sapper. I need a moment.'),
       ],
     }),

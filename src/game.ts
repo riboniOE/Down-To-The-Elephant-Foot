@@ -361,6 +361,8 @@ export class Game {
     const w = this.world, here = this.level.source.friend?.kind;
     const m = friendOf(w);
     if (here) { this.laid.delete(here); this.helped.delete(here); if (m?.state === 'dead') (m.bond!.freed ? this.helped : this.laid).add(here); }
+    // Whoever has not been spoken to in this run has not told a name either.
+    if (here && m?.state !== 'dead' && !m?.bond!.asked.length && !(m && m.bond!.aid >= 0) && this.hud.known.delete(here)) this.hud.onKnown();
     w.laid = [...this.laid];
     w.helped = [...this.helped];
     this.onLaid();

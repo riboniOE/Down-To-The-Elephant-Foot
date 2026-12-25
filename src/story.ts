@@ -1,10 +1,13 @@
 import { inDome } from './level/blockFour';
+import type { Friend } from './sim/friends';
 import { WAKE, left } from './sim/escape';
 import { RULES, type World } from './sim/world';
 import { meeting, remembering } from './story/friends';
 
 export interface Line {
   who: string;
+  /** One of Vera's six friends says it. Their name only stands above it once it has been told. */
+  by?: Friend;
   text: string;
   /** Arrives without any static, however strong the interference. */
   clear?: boolean;
@@ -558,7 +561,7 @@ const ROAD_BEATS: Beat[] = [
   ...meeting('oksana', {
     found: [
       { who: 'SUIT', text: 'Red dot, twenty metres. I see only a birch. The birch is wearing a wristwatch.' },
-      { who: 'THE VOICE', clear: true, text: 'That is Oksana. She waited for Vera longer than the others. Look, she has grown roots.' },
+      { who: 'THE VOICE', clear: true, text: 'That one waited for Vera longer than the others. Look, she has grown roots.' },
       { who: 'SUIT', text: 'There are labels on her branches. Names of plants, in neat writing. The last label says: me.' },
     ],
     fight: [{ who: 'SUIT', text: 'Roots under you. Do not stand still.' }],
@@ -691,7 +694,8 @@ const PLANT_BEATS: Beat[] = [
   ...meeting('nina', {
     found: [
       { who: 'SUIT', text: 'One of the hags has a camera around her neck. The flash still works.' },
-      { who: 'VERA', text: 'Nina. She was twenty-two, and she took pictures of everything. She took one of me on my last evening there. I was smiling.' },
+      { who: 'VERA', text: 'I have seen that camera before.' },
+      { who: 'VERA', text: 'She was twenty-two. She took pictures of everything.' },
       { who: 'VERA', text: 'Whatever you do, Sapper, do it quickly. She never liked to wait.' },
     ],
     fight: [{ who: 'SUIT', text: 'With every flash she is closer. Move when it flashes.' }],
@@ -843,11 +847,11 @@ const INSIDE_BEATS: Beat[] = [
   ...meeting('doctor', {
     found: [
       { who: 'SUIT', text: 'White coat. One heartbeat a minute. He is holding a tape recorder, and it is running.' },
-      { who: 'THE DOCTOR', clear: true, text: 'Day. Day. Ah, suit seven. You are late, Vera. No. You are not her.' },
+      { who: 'THE DOCTOR', by: 'doctor', clear: true, text: 'Day. Day. Ah, suit seven. You are late, Vera. No. You are not her.' },
       { who: 'SUIT', text: 'She cannot hear this. I will keep it for her.' },
     ],
     fight: [{ who: 'SUIT', text: 'His voice is slowing you down. Shoot the recorder.' }],
-    end: [{ who: 'THE DOCTOR', clear: true, text: 'Good. That is good. Tell her we are not angry.' }],
+    end: [{ who: 'THE DOCTOR', by: 'doctor', clear: true, text: 'Good. That is good. Tell her we are not angry.' }],
     freed: [{ who: 'SUIT', text: 'Recorder stopped. The tape is full. He has turned into light.' }],
   }),
   ...remembering('doctor', {

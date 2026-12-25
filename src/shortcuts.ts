@@ -25,12 +25,12 @@ const IN_CONTROL = INSIDE.artefact;
 
 /** Where to stand to see each of the six, and what has to have happened before. */
 export const MEETINGS: { name: string; chapter: Chapter['id']; kind: Friend; at: Spot; set?: (w: World) => void }[] = [
-  { name: 'Pavel, washroom', chapter: 'jupiter', kind: 'pavel', at: [116.5, 73.6], set: (w) => { const { steps } = w.level.source.tasks!; w.tasks!.step = steps.findIndex((s) => s.id === 'lab'); for (const s of steps.slice(0, w.tasks!.step)) for (const id of [s.id, ...s.switches ?? []]) w.tasks!.done[id] = 0; w.time = 60; w.lamp = true; } },
-  { name: 'Oksana, Red Forest', chapter: 'road', kind: 'oksana', at: [181, 152], set: found },
-  { name: 'Marko, tunnel door', chapter: 'duga', kind: 'marko', at: [0, 0], set: (w) => { found(w); w.time = 60; mark(w, 'artefact'); w.marks.artefact = 5; } },
-  { name: 'Taras, Reactor Five', chapter: 'walk', kind: 'taras', at: [511, 232] },
-  { name: 'Nina, turbine hall', chapter: 'plant', kind: 'nina', at: [112, 187], set: (w) => { found(w); w.reached = 5; w.flashes = 3; w.night = { phase: 'dark', timer: Infinity, count: 1 }; } },
-  { name: 'The doctor, before the Foot', chapter: 'inside', kind: 'doctor', at: [0, 0], set: (w) => { found(w); w.door.opening = true; w.door.open = 1; w.reached = 7; } },
+  { name: 'Tall figure, washroom', chapter: 'jupiter', kind: 'pavel', at: [116.5, 73.6], set: (w) => { const { steps } = w.level.source.tasks!; w.tasks!.step = steps.findIndex((s) => s.id === 'lab'); for (const s of steps.slice(0, w.tasks!.step)) for (const id of [s.id, ...s.switches ?? []]) w.tasks!.done[id] = 0; w.time = 60; w.lamp = true; } },
+  { name: 'Birch with a wristwatch, Red Forest', chapter: 'road', kind: 'oksana', at: [181, 152], set: found },
+  { name: 'Figure with headphones, tunnel door', chapter: 'duga', kind: 'marko', at: [0, 0], set: (w) => { found(w); w.time = 60; mark(w, 'artefact'); w.marks.artefact = 5; } },
+  { name: 'The wall that breathes, Reactor Five', chapter: 'walk', kind: 'taras', at: [511, 232] },
+  { name: 'Night hag with a camera, turbine hall', chapter: 'plant', kind: 'nina', at: [112, 187], set: (w) => { found(w); w.reached = 5; w.flashes = 3; w.night = { phase: 'dark', timer: Infinity, count: 1 }; } },
+  { name: 'Man in a white coat, before the Foot', chapter: 'inside', kind: 'doctor', at: [0, 0], set: (w) => { found(w); w.door.opening = true; w.door.open = 1; w.reached = 7; } },
 ];
 /** Where Vera's secret is told: how far the chapter has come by then, and where to stand. `face` is what to look at. */
 export const SECRETS: { name: string; chapter: Chapter['id']; at: Spot; y?: number; /** Where the player comes from, if something is said on the way that does not matter here. */ from?: Spot; face: Spot; stage?: number; set?: (w: World) => void }[] = [

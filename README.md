@@ -69,7 +69,7 @@ The Deadringer, the stone of chapter five, makes creatures louder and shows them
 In return their blows hurt more.
 
 Six creatures come only once. They are the friends who went into the Zone with Vera: Pavel, Oksana, Marko, Taras, Nina and the doctor.
-Each waits in one chapter. They do not attack by themselves, and you can talk to them. Three questions tell you who they are, what lies ahead
+Each waits in one chapter. They do not attack by themselves, and you can talk to them. Until they tell you their name, the screen only shows what you see. Three questions tell you who they are, what lies ahead
 and what they remember of Vera. Then you choose: help them, or fight.
 
 ![Talking to Oksana, answering Marko, taking a picture of Nina, and Oksana walking away as light](docs/vera-friends-talk.jpg)
@@ -186,6 +186,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Vera's six friends: how each of them fights and how strong they are | `src/sim/friends.ts` (`PERSON`, and a list of numbers for each one) |
 | What they ask for when you help them, and how the talk works | `src/sim/talk.ts`, and `src/render/aid.ts` for what you see |
 | What they say in the talk | `src/story/talks.ts` |
+| What stands on the screen until they have told their name | `src/story/names.ts` |
 | Where each of the six stands | the `friend` line of the chapter in `src/level/` |
 | Their bodies, what they carry, and how they move | `src/render/friendShapes.ts`, `src/render/friendActors.ts` |
 | Their words, and the lines of Vera that only come if Sapper has met them | the story of the chapter, with the helpers in `src/story/friends.ts` |

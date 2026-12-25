@@ -19,8 +19,8 @@ export interface Talk {
 const suit = (text: string): Line => ({ who: 'SUIT', clear: true, text });
 const vera = (text: string): Line => ({ who: 'VERA', text });
 /** Somebody who stands in front of Sapper, so there is no static. */
-const by = (who: string) => (text: string): Line => ({ who, clear: true, text });
-const pavel = by('PAVEL'), oksana = by('OKSANA'), marko = by('MARKO'), taras = by('TARAS'), nina = by('NINA'), doctor = by('THE DOCTOR');
+const by = (who: string, kind: Friend) => (text: string): Line => ({ who, by: kind, clear: true, text });
+const pavel = by('PAVEL', 'pavel'), oksana = by('OKSANA', 'oksana'), marko = by('MARKO', 'marko'), taras = by('TARAS', 'taras'), nina = by('NINA', 'nina'), doctor = by('THE DOCTOR', 'doctor');
 
 export const TALKS: Record<Friend, Talk> = {
   pavel: {
@@ -50,7 +50,7 @@ export const TALKS: Record<Friend, Talk> = {
     asks: [
       { option: 'Who are you?', lines: [marko('Marko here. Expedition calling. Expedition calling. Do you read me? Nobody reads me.')] },
       { option: 'What is ahead?', lines: [marko('The tunnel. They stand on both sides. I have counted them: eleven. Do not shoot. They will let you through.')] },
-      { option: 'Did you call Vera?', lines: [marko('Every night at ten. On the last night somebody breathed. Then it clicked.'), vera('He knew. He knew that I was there.')] },
+      { option: 'Did you call Vera?', lines: [marko('Every night at ten. On the last night somebody breathed. Then it clicked.'), vera('…'), vera('That was the weather, Sapper. Radios click.')] },
     ],
     help: { option: 'Let Vera answer him', lines: [suit('Plug our radio into his headphones. Then stay with him for ten beats.')] },
     fight: { option: 'Fight', lines: [marko('Interference. I know what to do with interference.')] },
@@ -59,9 +59,9 @@ export const TALKS: Record<Friend, Talk> = {
   },
   taras: {
     asks: [
-      { option: 'Who are you?', lines: [taras('Night watch. Nobody gets in. They are asleep behind me.')] },
+      { option: 'Who are you?', lines: [taras('Taras. Night watch. Nobody gets in. They are asleep behind me.')] },
       { option: 'What is ahead?', lines: [taras('A dome without a door. I have knocked on all of it.'), taras('When the siren starts, count to eight. By then you want something thick between you and the light. A wall. A wagon. Not a fence.')] },
-      { option: 'May Vera come in?', lines: [taras('Always. I left one brick out for her, so that she can call to us when she comes.'), vera('Oh, Taras. You good fool.')] },
+      { option: 'May Vera come in?', lines: [taras('Always. I left one brick out for her, so that she can call to us when she comes.'), vera('Oh, you good fool.')] },
     ],
     help: { option: 'Close the gap', lines: [suit('One gap in his wall, and one loose brick on the ground. Put it in.')] },
     fight: { option: 'Fight', lines: [taras('Nobody gets past me. I promised.')] },
@@ -70,7 +70,7 @@ export const TALKS: Record<Friend, Talk> = {
   },
   nina: {
     asks: [
-      { option: 'Who are you?', lines: [nina('I am missing from almost every picture. Somebody has to hold the camera.')] },
+      { option: 'Who are you?', lines: [nina('Nina. I am missing from almost every picture. Somebody has to hold the camera.')] },
       { option: 'What is ahead?', lines: [nina('The big hall with the lid. The light comes back there, like a flash that does not stop. Be behind the lid before it comes.')] },
       { option: 'Do you remember Vera?', lines: [nina('She smiled, that evening. People smile like that when they have already decided. I only saw it in the picture.'), vera('…')] },
     ],
@@ -94,7 +94,7 @@ export const TALKS: Record<Friend, Talk> = {
 
 /** The goal on the screen while Sapper helps somebody. `left` is what a count still has to go. */
 export const AIMS: Record<Step, (left: number, view: ReturnType<typeof framing>) => string> = {
-  power: () => 'Put power into Pavel’s lamp',
+  power: () => 'Put power into his lamp',
   find: () => 'Look for it on the ground nearby',
   hang: () => 'Hang the label on her branch',
   plug: () => 'Plug the radio into his headphones',

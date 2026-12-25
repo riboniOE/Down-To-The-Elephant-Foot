@@ -4,6 +4,7 @@ import { left } from './sim/escape';
 import { handy } from './sim/devices';
 import { aidOf, framing, offer, talking } from './sim/talk';
 import { AIMS, TALKS } from './story/talks';
+import { speaker, told } from './story/names';
 import type { Friend } from './sim/friends';
 import type { Film } from './sim/act';
 import { Compass } from './sim/compass';
@@ -43,6 +44,12 @@ export class Hud {
   private readonly contacts: HTMLElement[];
   calm = false;
   story: Story = CITY_STORY;
+  /** Those of the six whose names have been told. */
+  readonly known = new Set<Friend>();
+  /** Called when that changes. */
+  onKnown: () => void = () => {};
+  /** What stands above the line on the screen. */
+  private above = '';
   /** Called when a line begins. Returns how many seconds it takes to say it, or 0 if nobody does. */
   onLine: (line: Line) => number = () => 0;
   /** Called when whoever is speaking has to stop. */
@@ -312,6 +319,9 @@ export class Hud {
       const next = this.lines.shift();
       if (!next) { box.classList.remove('on'); return; }
       this.current = next;
+      this.above = speaker(next, this.known);
+      const names = told(next).filter((kind) => !this.known.has(kind));
+      if (names.length) { for (const kind of names) this.known.add(kind); this.onKnown(); }
       this.shown = 0;
       this.pace = next.for ? Math.max(42, next.text.length / (next.for * 0.55)) : 42;
       this.hold = next.for ? next.for - next.text.length / this.pace : 1.8 + next.text.length * 0.035;
@@ -326,7 +336,7 @@ export class Hud {
     if (this.shown < text.length && w.interference > 0.25 && who === 'VERA' && !clear) {
       visible = visible.replace(/[a-z]/g, (c) => (Math.random() < w.interference * 0.25 ? '░' : c));
     }
-    box.firstElementChild!.textContent = who;
+    box.firstElementChild!.textContent = this.above;
     box.lastElementChild!.textContent = visible;
     box.classList.add('on');
     if (this.shown < text.length || (this.hold -= dt) > 0) return;

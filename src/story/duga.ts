@@ -62,20 +62,22 @@ const DUGA_BEATS: Beat[] = [
       vera('There is a cable tunnel, from the days when the plant fed that monster. It comes out by the reactors. Whatever you just heard, do not answer it.'),
     ],
   }, 1, [
-    vera('Your suit has sent me its log. You found Oksana. She knew the name of every flower in that forest. I told her I would be back by supper.'),
-    vera('Thank you for not leaving her there. I did.'),
+    vera('Your suit has sent me its log. A birch with a wristwatch.'),
+    vera('It was only a tree, Sapper. Let it be only a tree.'),
+    vera('Thank you for not leaving her there.'),
   ], [
-    vera('Your suit has sent me its log. You found Oksana, and you gave her back her name. I told her I would be back by supper.'),
+    vera('Your suit has sent me its log. You gave somebody back her name. That was kind.'),
     vera('She waited. Of course she waited. Thank you, Sapper.'),
   ]),
   ...meeting('marko', {
     found: [
       suit('Figure at the tunnel door. Headphones. He is tapping on the steel. Ten beats, then a pause.'),
-      vera('That is Marko, our radio man. He could find any voice in the world. He never found me again.'),
+      vera('I know that rhythm.'),
+      vera('The expedition had a radio man, I think. He could find any voice in the world.'),
       vera('He is still calling, Sapper. Nobody will ever answer him. Please make it stop.'),
     ],
     fight: [suit('He strikes on the eleventh beat. Count.')],
-    end: [vera('I heard him, back then. He called me every night. I switched my radio off.')],
+    end: [vera('He called somebody every night.'), vera('She should have answered.')],
     freed: [suit('Eleventh beat: none.'), vera('I should have said that when it could still save him. Thank you for making me say it.')],
   }, true),
 ];

@@ -86,7 +86,7 @@ const JUPITER_BEATS: Beat[] = [
     when: (w) => did(w, 'tape1'),
     lines: [
       { who: 'THE DOCTOR', clear: true, text: 'Day five. I am the doctor of this expedition, and I am writing down what I see, because nobody will believe it. First sign: the heart grows calm. It should race down here. It does not.' },
-      { who: 'THE DOCTOR', clear: true, text: 'Second sign: the dark becomes lighter. Pavel walked through the cellar last night without a lamp. He did not notice.' },
+      { who: 'THE DOCTOR', clear: true, text: 'Second sign: the dark becomes lighter. Our scout walked through the cellar last night without a lamp. He did not notice.' },
       { who: 'SUIT', text: 'Heartbeat: calm.' },
     ],
   },
@@ -96,12 +96,12 @@ const JUPITER_BEATS: Beat[] = [
     hush: true,
     when: (w) => did(w, 'tape2'),
     lines: [
-      { who: 'THE DOCTOR', clear: true, text: 'Day nine. I told Vera it cannot be stopped, only delayed. We have one suit that still seals. We agreed to draw lots for it.' },
+      { who: 'THE DOCTOR', clear: true, text: 'Day nine. I told our leader that it cannot be stopped, only delayed. We have one suit that still seals. We agreed to draw lots for it.' },
       { who: 'THE DOCTOR', clear: true, text: 'This morning the suit was gone. So was she.' },
       { who: 'THE DOCTOR', clear: true, text: 'One thing I cannot explain. I saw her come up through the drain, in the suit, weeping. One minute later I saw her go down.' },
       { who: 'VERA', text: '…' },
       { who: 'VERA', text: 'Sapper, turn it off. Please.' },
-      { who: 'VERA', text: 'I went to get help. Somebody had to go. That is what I tell myself.' },
+      { who: 'VERA', text: 'There was an expedition before you. I knew them from the radio. Nothing more.' },
       { who: 'SUIT', text: 'Number of the missing suit: seven. Number of this suit: seven.' },
     ],
   },
@@ -132,7 +132,7 @@ const JUPITER_BEATS: Beat[] = [
     lines: [
       { who: 'SUIT', text: 'Factory yard: full of trees, forty years old. Nothing could ever land there.' },
       { who: 'VERA', text: 'No. I never called him.' },
-      { who: 'VERA', text: 'There is a way out here, that part was true. It was mine. I came up through that drain, in that suit, and I walked away. For you it is the way down.' },
+      { who: 'VERA', text: 'There is a way out here, that part was true. Somebody once came up through that drain, in a suit like yours, and walked away. For you it is the way down.' },
     ],
   },
   { id: 'imps', when: (w) => did(w, 'lab') && w.x < 100 && quietSince(w, 3), lines: [{ who: 'VERA', text: 'They want up, you want down. Let them pass, if they let you.' }] },
@@ -141,21 +141,23 @@ const JUPITER_BEATS: Beat[] = [
     hush: true,
     when: (w) => did(w, 'lab') && near(w, 86, 75, 5.5) && quietSince(w, 1.6),
     lines: [
-      { who: 'VERA', text: 'Sapper. Six jobs, and I never lied to you. I should have told you before this one. If I had, you would not have gone.' },
+      { who: 'VERA', text: 'Sapper. Six jobs, and I never lied to you. There is something I should have told you before this one. Not now. When you are out.' },
       { who: 'VERA', text: 'I will lose you under the concrete. Go south, with the water.' },
     ],
   },
   ...meeting('pavel', {
     found: [
       { who: 'SUIT', text: 'One creature, by the washroom. It wears a head lamp. The lamp is broken, and it does not need it.' },
-      { who: 'VERA', text: 'Oh no. That is Pavel. He came in here with me. He always went first, so that the rest of us did not have to.' },
-      { who: 'VERA', text: 'He knows that suit. He thinks I have come back. But he is not attacking. Try to talk to him. And if you cannot help him, end it, Sapper. Please. Do not let him walk down here for another year.' },
+      { who: 'VERA', text: 'Wait. That lamp.' },
+      { who: 'VERA', text: 'No. I do not know. One of the expedition, I think.' },
+      { who: 'VERA', text: 'He is not attacking. Help him if you can, Sapper. If you cannot, then end it. And do not believe everything he says.' },
     ],
     fight: [{ who: 'SUIT', text: 'He is slower in the light. Keep the lamp on him.' }],
-    end: [{ who: 'VERA', text: 'Is it over? Thank you. He was afraid of the dark, you know. He never told the others. He told me.' }],
+    end: [{ who: 'VERA', text: 'Is it over?' }, { who: 'VERA', text: 'He was afraid of the dark. Do not ask me how I know that.' }],
     freed: [
       { who: 'SUIT', text: 'Minus twenty-five power. He has turned into light. I have no other word for it.' },
-      { who: 'VERA', text: 'He always waited until the last of us was through. Thank you, Sapper. I could not have looked him in the face.' },
+      { who: 'VERA', text: '…' },
+      { who: 'VERA', text: 'Yes. I knew him. Thank you, Sapper. Please do not ask me more. Not here.' },
     ],
   }),
 ];
