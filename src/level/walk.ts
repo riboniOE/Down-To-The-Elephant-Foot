@@ -43,6 +43,8 @@ export const WALK: LevelSource = {
   traps: { shock: [[138, -450]], flame: [[140, -200]], spring: [[150, -330]] },
   station: { corner: [-138, -526], along: [-124, -526] },
   monsters: [[60, -112], [148, -300], [140, -400], [90, -549], [-90, -534]],
+  /** Taras, on guard outside Reactor Five. */
+  friend: { kind: 'taras', at: [508, 212], yaw: Math.PI, reach: 24 },
   ambush: [],
   khorts: [[146, -230], [150, -236], [142, -238], [20, -550], [14, -546]],
   carries: ['kuvalda', 'groza'],

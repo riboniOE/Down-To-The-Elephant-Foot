@@ -239,7 +239,9 @@ export const INSIDE: LevelSource = {
   khorts: [A(34, 98), A(30, 100), A(37, 101)],
   hags: [A(50, 90), A(16, 118), A(52, 62), A(6, 61), A(-27, 36), B(20, 20), B(22, -8), B(0, -20)],
   ambush: [A(11, 61)], hagAmbush: [A(-1, 56), A(1, 47)],
-  vodyanoys: [D(26, 25), D(14, 24), D(-3, 14), D(-3, -8), D(12, -11), D(23, 0)],
+  vodyanoys: [D(26, 25), D(14, 24), D(-3, 14), D(-3, -8), D(23, 0)],
+  /** The doctor waits in the last hall before the Foot. */
+  friend: { kind: 'doctor', at: D(14.6, -12), yaw: Math.PI / 2, near: 5.5 },
   radiation: [
     { at: A(6, 104), radius: 18, rate: 2.4 }, { at: A(21, 62), radius: 6, rate: 1.6 }, { at: PIT, radius: 20, rate: 1.5 },
     { at: C(10, 2), radius: 13, rate: 1.7 }, { at: C(25, 5), radius: 8, rate: 1.4 }, { at: C(41, 18), radius: 9, rate: 1 }, { at: D(18.6, 11.4), radius: 17, rate: 3.4 },

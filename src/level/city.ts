@@ -6,6 +6,7 @@ import { buildBlockFour } from './blockFour';
 import { buildBumperCars, buildColonnade, buildHall, buildHotel, buildPalace, buildShops, hangOn } from './landmarks';
 import type { ActKind } from '../sim/act';
 import type { Beast } from '../sim/beasts';
+import type { FriendPlan } from '../sim/friends';
 import type { Device, Lift } from '../sim/devices';
 import type { WeaponId } from '../sim/weapons';
 import type { Find, Track } from '../sim/trolley';
@@ -240,6 +241,8 @@ export interface LevelSource {
   hagAmbush?: Spot[];
   /** Blind creatures in the flooded corridors, which go after any loud noise. */
   vodyanoys?: Spot[];
+  /** One of the six who came in with Vera. Each of them stands in one chapter only. */
+  friend?: FriendPlan;
   /** Birds, spitters, imps and the armoured giant; see sim/beasts.ts. The second list joins the ambush. */
   beasts?: Partial<Record<Beast, Spot[]>>;
   beastAmbush?: Partial<Record<Beast, Spot[]>>;
@@ -362,7 +365,7 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   const long = Math.hypot(along[0] - corner[0], along[1] - corner[1]);
   const front: Spot = [(corner[0] + along[0]) / 2, (corner[1] + along[1]) / 2];
   const busy: Spot[] = [source.start.at, source.artefact, front, ...source.drain ? [source.drain] : [], ...source.anomalies, ...trapsOf(source).map(([, at]) => at), ...source.monsters,
-    ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
+    ...source.friend ? [source.friend.at] : [], ...source.ambush, ...source.medkits, ...source.ammo, ...source.iodine, ...source.power, ...source.cars, ...source.barrels,
     ...source.stele ? [source.stele.at, ...[-5, 5].map((d): Spot => [source.stele!.at[0] + Math.cos(source.stele!.turn) * d, source.stele!.at[1] - Math.sin(source.stele!.turn) * d])] : [],
     ...source.watchers ?? [], ...source.escape ? [source.escape.box.at, ...source.escape.medkits, ...source.escape.iodine, ...source.escape.onlookers.map((o) => o.at)] : [],
     ...source.notes.map((n) => n.at), ...source.khorts ?? [], ...source.khortAmbush ?? [], ...source.leshies ?? [], ...source.leshyAmbush ?? [], ...source.hags ?? [], ...source.hagAmbush ?? [], ...extras(source).map(([, at]) => at), ...Object.values(source.beastAmbush ?? {}).flat(), ...(source.vehicles ?? []).map((v) => v.at)];

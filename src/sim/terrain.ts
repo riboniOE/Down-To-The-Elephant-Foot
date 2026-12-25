@@ -74,6 +74,8 @@ export class Terrain {
   /** The steel dome over reactor four, which is not there on the night of the accident. */
   domeShut = false;
   private readonly dome: Solid[];
+  /** Low walls that were not there before, and will not stay. */
+  thrown: Solid[] = [];
   /** Which doors of a list of tasks are shut. */
   barred: boolean[] = [];
 
@@ -86,6 +88,7 @@ export class Terrain {
     own.gateShut = true;
     own.domeShut = whole.dome.length > 0;
     own.barred = whole.bars.map(() => true);
+    own.thrown = [];
     return own;
   }
 
@@ -319,6 +322,16 @@ export class Terrain {
     if (this.gateShut && this.gate) yield this.gate;
     if (this.domeShut) yield* this.dome;
     for (let i = 0; i < this.bars.length; i++) if (this.barred[i]) yield this.bars[i];
+    yield* this.thrown;
+  }
+
+  /** Puts up a low wall `long` metres long, across the direction `turn`. Somebody may jump over it. */
+  throwUp(x: number, z: number, y: number, turn: number, long: number, high: number, thick = 0.5): Solid {
+    const ax = Math.cos(turn) * long / 2, az = -Math.sin(turn) * long / 2, nx = -Math.sin(turn) * thick / 2, nz = -Math.cos(turn) * thick / 2;
+    const outline: Spot[] = [[x + ax + nx, z + az + nz], [x - ax + nx, z - az + nz], [x - ax - nx, z - az - nz], [x + ax - nx, z + az - nz]];
+    const wall = boxed({ outline, y0: y - 0.3, y1: y + high, base: y, side: 'brick' as Prism['side'], tint: [1, 1, 1] as Prism['tint'], hop: true });
+    this.thrown.push(wall);
+    return wall;
   }
 
   /** The squares that can be walked to from this one in a single step. */
@@ -384,7 +397,7 @@ export class Terrain {
   /** The highest low thing under a round body in the air, or under one that stands on such a thing already. */
   perchAt(x: number, z: number, r: number, { y, most }: Aloft): Perch | null {
     let best: Solid | null = null;
-    for (const s of this.around(x - r, z - r, x + r, z + r)) {
+    for (const s of [...this.around(x - r, z - r, x + r, z + r), ...this.thrown]) {
       if (s.hop && s.y1 <= y + LEDGE && s.y1 <= most && (!best || s.y1 > best.y1) && distanceTo(s.outline, x, z) < r - 0.02) best = s;
     }
     if (!best) return null;

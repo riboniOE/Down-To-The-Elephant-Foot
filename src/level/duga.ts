@@ -133,6 +133,8 @@ export const DUGA: LevelSource = {
   traps: { shock: [[86, -160], [-384, 156]], flame: [[-120, -60]], spring: [[408, -170], [-276, 76]] },
   station: { corner: hall(52, 57), along: hall(36, 57) },
   monsters: [[352, -44], [420, -190], [300, -190], [170, -176], [88, -148], [-10, -100], [-140, -40], [-196, 2]],
+  /** Marko taps on the door of the cable tunnel, which stays shut as long as he does. */
+  friend: { kind: 'marko', at: hall(44, 55.4), yaw: WARM.turn + Math.PI, after: (w) => w.artefact.taken, reach: 10.5, near: 4, patience: 16 },
   ambush: [],
   khorts: [[228, -190], [234, -184], [224, -180], [-262, 40], [-268, 46], [-260, 50], [456, -118], [462, -124]],
   carries: ['kuvalda', 'groza'],

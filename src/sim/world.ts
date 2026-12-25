@@ -11,6 +11,7 @@ import { SLIP, updateSlip, type Slip } from './slip';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
+import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
 import { ARC, ARMS, FOLD, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
@@ -72,6 +73,8 @@ export type GameEvent =
   /** The battery of the suit is running down, or empty. */
   | { type: 'powerLow' | 'powerGone' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
+  /** One of the six who came in with Vera: `what` names a moment of the fight. */
+  | { type: 'friend'; who: Friend; what: string; at: Point }
   /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
   | { type: 'switch' | 'task'; id: string }
   | { type: 'gate'; index: number; open: boolean }
@@ -111,7 +114,7 @@ export interface Monster {
    * A vodyanoy lies blind under the water and swims to whatever is loud.
    * A guard is no creature: a person of today, in a white suit.
    */
-  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'guard' | Beast;
+  kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'guard' | Beast | Friend;
   /** A shy one watches from afar and runs from the player. A calm one has something else on its mind. */
   mood?: 'shy' | 'calm';
   /** The place a nav dives at. */
@@ -125,6 +128,8 @@ export interface Monster {
   timer: number;
   cooldown: number;
   moving: boolean;
+  /** Only for one of the six friends of Vera; see friends.ts. */
+  bond?: Bond;
   /** What a guard still carries, and for how long the lamp stays out. */
   gear?: { lamp: boolean; radio: boolean; out?: number; /** 1 on the way down a rope, -1 on the way up. */ rope?: number };
 }
@@ -223,6 +228,15 @@ export class World {
   readonly bolts: Bolt[] = [];
   readonly jars: Jar[] = [];
   spits: Spit[] = [];
+  /** What the friends of Vera do to the ground: roots, rings and low walls. */
+  hazards: Hazard[] = [];
+  walls: Wall[] = [];
+  private readonly standing = new Map<number, object>();
+  /** Seconds that the player still sees nothing but white, and the part of the usual speed that is left under the doctor's voice. */
+  blinded = 0;
+  burden = 1;
+  /** Which of the six have found their rest, in this chapter or an earlier one. */
+  laid: Friend[] = [];
   pickups: Pickup[] = [];
   notes: { x: number; z: number; y: number; read: boolean }[] = [];
   /** Listening posts that have to be switched on, in any order. */
@@ -380,6 +394,7 @@ export class World {
         this.pickups.push({ kind: kind as PickupKind, x, z, y, taken: false });
       }
     }
+    summon(this, true);
     // What walks out of the last room sees without it.
     this.lamp = !level.source.act || level.source.act === 'end';
     this.act = level.source.act ? actOf(level.source.act, this) : null;
@@ -452,8 +467,9 @@ export class World {
     if (this.sealed) this.openLid();
     if (this.tasks) setGates(this, true);
     for (const m of this.monsters) delete m.heard;
+    settleDown(this);
     // Give the player a moment before anything is close enough to strike.
-    this.monsters = this.monsters.filter((m) => m.state === 'dead' || m.mood === 'calm' || this.distance(m) > 12);
+    this.monsters = this.monsters.filter((m) => m.state === 'dead' || m.mood === 'calm' || m.bond || this.distance(m) > 12);
     this.saved = saved;
     this.act?.begin(this.reached);
   }
@@ -734,7 +750,7 @@ export class World {
   spawn(x: number, z: number, kind: Monster['kind'] = 'likho', y = this.terrain.floorAt(x, z)): Monster {
     const m: Monster = {
       id: this.nextId++, kind, x, z, y, yaw: this.random() * 6.28,
-      hp: isBeast(kind) ? BODY[kind].hp : kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
+      hp: isFriend(kind) ? PERSON[kind].hp : isBeast(kind) ? BODY[kind].hp : kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
     return m;
@@ -768,8 +784,10 @@ export class World {
     this.updateBolts(dt);
     this.updateJars(dt);
     updateAnomalies(this, dt);
+    summon(this);
     this.updateMonsters(dt);
     updateSpits(this, dt);
+    updateHazards(this, dt);
     this.slide(dt);
     this.collect();
     this.hail();
@@ -811,7 +829,7 @@ export class World {
     const length = Math.max(1, Math.hypot(c.forward, c.strafe));
     const f = c.forward / length, s = c.strafe / length;
     this.sprinting = c.sprint && f > 0 && this.suit.powered && !this.slip;
-    const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1) * (this.slip ? SLIP.pace : 1);
+    const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1) * (this.slip ? SLIP.pace : 1) * this.burden;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
     const dz = (-cos * f - sin * s) * speed * dt;
@@ -1015,6 +1033,8 @@ export class World {
 
   /** Tells the blind ones where something was loud. */
   noise(p: { x: number; z: number }, reach: number): void {
+    // Nothing that lives in the water comes near the doctor.
+    if (friendAlive(this)) return;
     let dist: Int16Array | null = null;
     for (const m of this.monsters) {
       if (m.kind !== 'vodyanoy' || m.state === 'dead' || m.state === 'attack') continue;
@@ -1188,12 +1208,12 @@ export class World {
         if (hit && hit.t < range) { range = hit.t; victim = m; head = hit.head; }
         continue;
       }
-      const t = rayCylinder(from, d, m, (isBeast(m.kind) ? BODY[m.kind].radius : m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
+      const t = rayCylinder(from, d, m, (isFriend(m.kind) ? PERSON[m.kind].radius : isBeast(m.kind) ? BODY[m.kind].radius : m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
     if (victim && victim.kind !== 'khort') {
-      const top = isBeast(victim.kind) ? BODY[victim.kind].head : victim.kind === 'hag' && !this.dark ? 0 : 0.55;
+      const top = isFriend(victim.kind) ? PERSON[victim.kind].head : isBeast(victim.kind) ? BODY[victim.kind].head : victim.kind === 'hag' && !this.dark ? 0 : 0.55;
       head = to.y - victim.y > heightOf(victim, this.dark) - top;
     }
     const normal = wall && !victim ? { x: wall.nx, y: wall.ny, z: wall.nz } : { x: -d.x, y: -d.y, z: -d.z };
@@ -1204,7 +1224,7 @@ export class World {
   private wound(m: Monster, amount: number, at: Point, stagger = true): void {
     const k = soften(m, this);
     if (k < 1) this.events.push({ type: 'clang', at });
-    this.damageMonster(m, amount * k, stagger);
+    this.damageMonster(m, amount * k, stagger, false, at);
   }
 
   private scatter(from: Point, d: Point): void {
@@ -1227,7 +1247,7 @@ export class World {
     for (const [m, { amount, at }] of hurt) {
       this.wound(m, amount, at);
       // The blow throws light creatures back.
-      const push = m.kind === 'volot' || m.kind === 'leshy' || m.kind === 'vodyanoy' ? 0 : Math.min(1.6, amount / 45), l = this.distance(m) || 1;
+      const push = m.kind === 'taras' || m.kind === 'oksana' || m.kind === 'volot' || m.kind === 'leshy' || m.kind === 'vodyanoy' ? 0 : Math.min(1.6, amount / 45), l = this.distance(m) || 1;
       const to = this.terrain.move(m.x, m.z, ((m.x - this.x) / l) * push, ((m.z - this.z) / l) * push, 0.5, m.y);
       if (push && !this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
     }
@@ -1295,7 +1315,7 @@ export class World {
       for (const m of this.monsters) {
         const d = reach(m);
         if (m.state === 'dead' || d > JAR.pull || d < 0.2) continue;
-        const step = Math.min(d, JAR.strength * (m.kind === 'volot' || m.kind === 'leshy' ? 0.35 : 1) * dt);
+        const step = Math.min(d, JAR.strength * (m.kind === 'volot' || m.kind === 'leshy' ? 0.35 : m.kind === 'taras' || m.kind === 'oksana' ? 0.15 : 1) * dt);
         const to = this.terrain.move(m.x, m.z, ((j.x - m.x) / d) * step, ((j.z - m.z) / d) * step, 0.4, m.y);
         if (!this.level.inside?.isPit(to.x, to.z)) { m.x = to.x; m.z = to.z; }
         if (m.kind === 'nav') m.y += Math.max(-step, Math.min(step, j.y - m.y));
@@ -1314,6 +1334,7 @@ export class World {
   private near(m: Monster): boolean { return this.distance(m) < (this.level.inside ? 15 : 24) && Math.abs(m.y - this.y) < (this.level.inside ? 6 : 2.5); }
 
   wake(m: Monster): void {
+    if (m.bond) { rouse(this, m); return; }
     m.state = 'chase';
     if (m.kind === 'khort') {
       // One howls, and the whole pack comes.
@@ -1338,8 +1359,14 @@ export class World {
   }
 
   /** `steady` damage comes many times a second, so the creature cries out only now and then. */
-  damageMonster(m: Monster, amount: number, stagger: boolean, steady = false): void {
+  damageMonster(m: Monster, amount: number, stagger: boolean, steady = false, hit?: Point): void {
     if (m.state === 'dead') return;
+    if (m.bond) {
+      const left = bear(this, m, amount, hit);
+      if (hit && m.kind === 'taras' && left < amount * 0.8) this.events.push({ type: 'clang', at: hit });
+      amount = left;
+      stagger = false;
+    }
     m.hp -= amount;
     const at = { x: m.x, y: m.y + 1.4, z: m.z };
     if (m.hp <= 0) {
@@ -1348,6 +1375,13 @@ export class World {
       m.moving = false;
       this.kills++;
       this.events.push({ type: 'monsterDead', at });
+      if (isFriend(m.kind)) {
+        const { kind } = m;
+        this.hazards = [];
+        for (const wall of [...this.walls]) this.raze(wall);
+        if (!this.laid.includes(kind)) this.laid.push(kind);
+        this.events.push({ type: 'friend', who: kind, what: 'rest', at });
+      }
       if (m.kind === 'anchutka') burst(this, m);
       // A volot has swallowed whatever lay in its way.
       if (m.kind === 'volot') (['ammo', 'scrap', 'medkit'] as const).forEach((kind, i) => {
@@ -1384,6 +1418,19 @@ export class World {
     this.push = { x: push.x * k, z: push.z * k };
   }
 
+  /** Taras puts up a low wall, and it falls down again. */
+  raise(wall: Wall): void {
+    this.walls.push(wall);
+    this.standing.set(wall.id, this.terrain.throwUp(wall.x, wall.z, wall.y, wall.turn, wall.long, TARAS.wall));
+  }
+  raze(wall: Wall): void {
+    const { thrown } = this.terrain, at = thrown.findIndex((s) => s === this.standing.get(wall.id));
+    if (at >= 0) thrown.splice(at, 1);
+    this.standing.delete(wall.id);
+    this.walls = this.walls.filter((o) => o !== wall);
+    this.events.push({ type: 'friend', who: 'taras', what: 'rubble', at: { x: wall.x, y: wall.y + 0.4, z: wall.z } });
+  }
+
   /** The next place on a creature's way to the player. */
   wayFrom(m: Monster): { x: number; z: number } | null { return this.terrain.nextStep(m.x, m.z, this.toPlayer, m.y); }
 
@@ -1411,6 +1458,8 @@ export class World {
   flies(m: Monster): boolean { return m.kind === 'nav' && m.y > this.terrain.floorAt(m.x, m.z, m.y) + 3; }
 
   private updateMonsters(dt: number): void {
+    this.burden = 1;
+    this.blinded = Math.max(0, this.blinded - dt);
     for (const m of this.monsters) {
       m.timer += m.state === 'dead' ? dt : -dt;
       if (m.state === 'dead') {
@@ -1421,6 +1470,7 @@ export class World {
       m.cooldown -= dt;
       const d = this.distance(m);
       if (this.act) { this.act.mind(m, d, dt); continue; }
+      if (m.bond) { mindFriend(this, m, d, dt); continue; }
       if (m.mood) { this.linger(m, d, dt); continue; }
       if (m.kind === 'hag' && !this.dark) {
         if (m.state === 'attack') m.state = 'chase';
@@ -1691,7 +1741,7 @@ export class World {
 }
 
 const heightOf = (m: Monster, dark: boolean) =>
-  (isBeast(m.kind) ? BODY[m.kind].height : m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
+  (isFriend(m.kind) ? PERSON[m.kind].height : isBeast(m.kind) ? BODY[m.kind].height : m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
 
 function remove<T>(list: T[], when: (item: T) => boolean): void {
   for (let i = list.length - 1; i >= 0; i--) if (when(list[i])) list.splice(i, 1);
