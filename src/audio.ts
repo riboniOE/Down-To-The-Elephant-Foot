@@ -1,5 +1,7 @@
 import { FLAME, type AnomalyKind } from './sim/anomalies';
 type P = { x: number; z: number };
+/** How loud the hero's own steps are. */
+const LOUD = 1.5;
 
 /** The sounds that creatures make. */
 type Cry = 'breath' | 'chitter' | 'giggle' | 'roarAt' | 'alert' | 'growl' | 'howl' | 'bark' | 'yelp' | 'wail' | 'creak' | 'screech' | 'flap' | 'stomp' | 'gurgle' | 'monsterHurt' | 'monsterDead' | 'spit' | 'fizz';
@@ -254,10 +256,11 @@ export class Sound {
   throwBolt(): void { this.burst('bandpass', 500, 1400, 0.16, 0.18); }
   clink(at: P): void { this.tone('triangle', 3700, 2900, 0.11, 0.3, at); this.tone('triangle', 5300, 4400, 0.07, 0.18, at); }
   /**
-   * A boot as heavy as a car wheel. `hard` is 0 to 1, `side` which foot it is, and between walls the blow comes back.
+   * A boot as heavy as a car wheel. `weight` is 0 to 1, `side` which foot it is, and between walls the blow comes back.
    * The low end is what shakes; the middle is there for small loudspeakers, which cannot play the low end.
    */
-  step(hard = 0.7, side = 1, walls = false): void {
+  step(weight = 0.7, side = 1, walls = false): void {
+    const hard = weight * LOUD;
     const vary = 0.94 + Math.random() * 0.12, f = vary * (side > 0 ? 1 : 0.93);
     this.tone('sine', 88 * f, 27, 0.5, 1.05 * hard);
     this.tone('sine', 70 * f, 30, 0.3, 0.5 * hard, undefined, 0.075);
@@ -418,7 +421,7 @@ export class Sound {
   }
   splash(at?: P): void { this.burst('bandpass', 1300, 320, 0.4, 0.9, at, 0, 0.8); this.burst('highpass', 2600, 1200, 0.3, 0.2, at, 0.05); }
   /** A boot in shallow water. */
-  wade(): void { this.burst('bandpass', 900, 320, 0.38, 0.42); this.burst('highpass', 2200, 3600, 0.3, 0.07, undefined, 0.06); this.tone('sine', 78, 27, 0.32, 0.75); this.tone('sawtooth', 90, 165, 0.2, 0.02, undefined, 0.17); }
+  wade(): void { this.burst('bandpass', 900, 320, 0.38, 0.42 * LOUD); this.burst('highpass', 2200, 3600, 0.3, 0.07 * LOUD, undefined, 0.06); this.tone('sine', 78, 27, 0.32, 0.75 * LOUD); this.tone('sawtooth', 90, 165, 0.2, 0.02, undefined, 0.17); }
   /** Somebody else's foot in the water, a moment after the hero's own. */
   second(at: P): void { this.burst('bandpass', 700, 330, 0.22, 0.5, at, 0.17); this.tone('sine', 68, 34, 0.14, 0.6, at, 0.17); }
   /** Something breathes out under the water. */
