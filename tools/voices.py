@@ -26,7 +26,12 @@ CAST = {
     'SUIT': ('am_michael', .92, 'suit'),
     'THE VOICE': ('af_nicole', .95, 'near'),
     'PILOT': ('actor', 1., 'pilot'),
-    'THE DOCTOR': ('bm_lewis', .9, 'tape'),
+    'THE DOCTOR': ('actor', 1., 'ward'),
+    'PAVEL': ('actor', 1., 'corridor'),
+    'OKSANA': ('actor', 1., 'woods'),
+    'MARKO': ('actor', 1., 'machine'),
+    'TARAS': ('actor', 1., 'stone'),
+    'NINA': ('actor', 1., 'dark'),
     'LOUDSPEAKER': ('af_kore', .88, 'horn'),
     'NIGHT SHIFT': ('bm_daniel', .95, 'ghost'),
     'CHILD ON THE BRIDGE': ('af_sky', 1.0, 'small'),
@@ -36,6 +41,7 @@ CAST = {
     'TEAM MEMBER': ('am_eric', 1.0, 'harsh'),
     'ALL TAPES': ('bm_lewis', .9, 'choir'),
 }
+FRIENDS = ('PAVEL', 'OKSANA', 'MARKO', 'TARAS', 'NINA', 'THE DOCTOR')
 # Whatever is found written down is read out by the hero, inside his helmet.
 PAPER = ('actor', 1., 'helmet')
 TAKES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'takes')
@@ -45,6 +51,11 @@ RUSSIAN = 2
 
 def cast(line):
     voice, speed, effect = CAST.get(line['who'], PAPER)
+    # The doctor is on tape first. Before the last fight all six friends are people of light.
+    if line['who'] == 'THE DOCTOR' and line['chapter'] == 'jupiter': effect = 'tape'
+    if line['who'] in FRIENDS and line['chapter'] == 'defence': effect = 'light'
+    # She takes her time over these words. They should sound close, and a little too sweet.
+    if line['chapter'] == 'city' and 'my love' in line['text']: speed = .87
     if line['who'] == 'VERA' and line['clear']:
         # What speaks without static in these chapters is not Vera. At the very end it is.
         if line['chapter'] in ('road', 'yaniv'): effect = 'near'
@@ -147,7 +158,34 @@ def effects():
         i = np.minimum(np.arange(n) / 1.2, n - 1); at = i.astype(int)
         return pw.synthesize(f0 * 1.42, np.ascontiguousarray(sp[:, at]), np.ascontiguousarray(ap[:, at]), SR)
 
-    return dict(radio=radio, harsh=lambda x: radio(x, 1.7), pilot=cockpit, helmet=helmet, suit=suit, near=near, horn=horn, tape=tape, choir=choir,
+    # The six friends stand in front of him, each in a place of their own.
+    def corridor(x): return verb(norm(x), .8, .17, 3500)
+
+    def woods(x):
+        x = np.pad(norm(x), (0, int(.05 * SR))); d = int(.034 * SR); y = x.copy(); y[d:] += .22 * bp(x, 900, 5000, 2)[:-d]; return verb(y, .6, .08, 4500)
+
+    def tune(x, up=1., lively=1., throat=1.):
+        # Higher or lower, with more or less melody, and out of a bigger or smaller throat.
+        import pyworld as pw
+        x = np.ascontiguousarray(x, float); f0, t = pw.harvest(x, SR, f0_floor=60, f0_ceil=500); sp, ap = pw.cheaptrick(x, f0, t, SR), pw.d4c(x, f0, t, SR); v = f0 > 0; mid = np.exp(np.log(f0[v]).mean())
+        f0[v] = mid * up * (f0[v] / mid) ** lively; n = sp.shape[1]; i = np.minimum(np.arange(n) / throat, n - 1).astype(int)
+        return pw.synthesize(f0, np.ascontiguousarray(sp[:, i]), np.ascontiguousarray(ap[:, i]), SR)
+
+    def machine(x):
+        x = bp(norm(tune(x, lively=.3)), 190, 5000, 2); t = np.arange(len(x)) / SR; d = int(.0045 * SR); y = x.copy(); y[d:] += .45 * x[:-d]
+        return np.round(norm(.8 * y + .3 * y * np.sin(2 * np.pi * 55 * t)) * 70) / 70
+
+    def stone(x): x = norm(x); return verb(x + .35 * lp(x, 260), 1.1, .13, 1800)
+
+    def dark(x):
+        # Lower than she speaks, and under it the same voice once more, an octave down.
+        y = norm(tune(norm(x), .84, 1., .95)); low = lp(norm(tune(norm(x), .42, 1., .9)), 2600); n = min(len(y), len(low)); return verb(y[:n] + .3 * low[:n], 1.7, .24, 2600)
+
+    def ward(x): return verb(norm(x), .9, .1, 3000)
+
+    def light(x): return verb(bp(norm(x), 160, 9000, 2), 2.8, .45, 6000)
+
+    return dict(corridor=corridor, woods=woods, machine=machine, stone=stone, dark=dark, ward=ward, light=light, radio=radio, harsh=lambda x: radio(x, 1.7), pilot=cockpit, helmet=helmet, suit=suit, near=near, horn=horn, tape=tape, choir=choir,
                 ghost=ghost, small=lambda x: ghost(higher(x)), dry=norm)
 
 
@@ -215,7 +253,7 @@ def record(model, lines, cache, part, of):
         if voice == 'actor':
             if not os.path.exists(take(line)): print('NO TAKE', line['chapter'], line['text'][:60], flush=True); continue
             raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', take(line), '-ar', str(SR), '-ac', '1', '-f', 'f32le', '-'], capture_output=True, check=True).stdout
-            x = fx[effect](np.frombuffer(raw, np.float32).astype(float))
+            x = fx[effect](trim(np.frombuffer(raw, np.float32).astype(float)))
             # The pilot's takes are as loud as they should be: he starts low, and ends up shouting.
             write(x if effect == 'pilot' else level(x), base, mark); continue
         if foreign: speed = 1.
