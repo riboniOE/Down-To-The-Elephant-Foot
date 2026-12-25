@@ -15,7 +15,7 @@ const sources = Object.fromEntries(['defence', 'domeWork', 'lastRun'].map((n) =>
 test('nobody but the friends says a name, and Vera only once she answers Marko', () => {
   const named = spoken(sources).filter((l) => NAME.test(l.text)).map((l) => `${l.who}: ${l.text}`);
   expect(named.sort()).toEqual([
-    'MARKO: Marko here. Expedition calling. Expedition calling. Do you read me? Nobody reads me.',
+    'MARKO: Marko. Radio operator. Team: seven. Heard by: nobody. Over.',
     'NINA: Nina. I am missing from almost every picture. Somebody has to hold the camera.',
     'OKSANA: Oksana. Yes. That is me. I had a garden, and six good friends.',
     'PAVEL: Pavel. I came in here with Vera. We were seven, and all friends.',

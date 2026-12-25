@@ -38,6 +38,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #talk button b { color: var(--amber); }
 #talk button.asked { color: #a08a68; }
 #talk button[hidden] { display: none; }
+/* How long somebody still listens. */
+#talk::after { content: ''; height: 3px; width: calc(var(--left, 0) * 100%); background: var(--amber); }
 #talk button.help { border-color: #6fc8e8; } #talk button:not([hidden]) + button.help { margin-top: 8px; }
 #talk button.fight { border-color: var(--bad); }
 #talk button.help b { color: #9fdcf4; } #talk button.fight b { color: #ff8a6a; }

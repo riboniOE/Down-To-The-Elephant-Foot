@@ -1,6 +1,6 @@
 /** Talking to one of Vera's six friends, and what it takes to help each of them. The words are in story/talks.ts. */
 import { angleTo, face } from './beasts';
-import { friendOf, PERSON, rouse, TARAS, type Friend } from './friends';
+import { friendOf, MARKO, PERSON, rouse, TARAS, type Bond, type Friend } from './friends';
 import type { Controls, Monster, World } from './world';
 
 type Spot = { x: number; z: number };
@@ -20,6 +20,8 @@ export interface Path {
   silent: string[];
   /** They only speak to somebody who stands still. */
   still?: boolean;
+  /** They tap, and only listen in the pauses. This is what it means to let one go by. */
+  missed?: Record<string, string>;
 }
 export const PATHS: Partial<Record<Friend, Path>> = {
   pavel: {
@@ -35,6 +37,13 @@ export const PATHS: Partial<Record<Friend, Path>> = {
       O3a: ['O4'], O3b: ['O4'], O3e: ['O4'], O3f: ['O4'], O4: ['O5a', 'O5b'], O5a: ['O6a'],
     },
     fights: ['O3c', 'O3d', 'O3g', 'O5b'], helps: 'O6a', silent: ['O2c'], still: true,
+  },
+  marko: {
+    next: {
+      '': ['M2a', 'M2b'], M2a: ['M3a', 'M3e', 'M3d'], M2b: ['M3b', 'M3f', 'M3g'], M2c: ['M2a', 'M2b'],
+      M3a: ['M4'], M3b: ['M4'], M3e: ['M4'], M3f: ['M4'], M4: ['M5a', 'M5b'], M5a: ['M6a'],
+    },
+    fights: ['M3c', 'M3d', 'M3g', 'M5b'], helps: 'M6a', silent: ['M2c'], missed: { '': 'M2c', M2c: 'M3c' },
   },
 };
 export const TALK = {
@@ -56,6 +65,8 @@ export const TALK = {
   listens: 10,
   /** Seconds in which a friend who has been helped still speaks, before the light. */
   farewell: { pavel: 6.5, oksana: 5, marko: 4.5, taras: 3.5, nina: 1.4, doctor: 1.2 } as Record<Friend, number>,
+  /** Seconds between Marko's beats when nobody fights, and how long he listens after ten of them. Whoever is speaking does not use that up. */
+  taps: 0.36, pause: 8,
   /** How far away the thing lies that Oksana or Taras miss, and how near one has to come to take it. */
   lies: [6.5, 5.5, 7.5, 4.5, 3.5, 2.5], take: 2,
 };
@@ -77,8 +88,10 @@ const doomed = (m: Monster): boolean => !!pathOf(m)?.fights.includes(m.bond!.sai
 /** What Sapper can say now, in a talk that goes step by step. */
 export const choices = (m: Monster): string[] => pathOf(m)?.next[m.bond!.said] ?? [];
 /** The same, as long as it can be said at all. */
-export const offered = (w: World, m: Monster): string[] => (pathOf(m)?.still && w.still < TALK.stands[1] ? [] : choices(m));
-/** Sapper has said nothing, and the friend warns him: Pavel stands up to his full height, and the leaves of the birch stop moving. */
+export const offered = (w: World, m: Monster): string[] => { const p = pathOf(m); return (p?.still && w.still < TALK.stands[1]) || (p?.missed && m.bond!.act !== 'pause') ? [] : choices(m); };
+/** 1 to 0: how much is left of the pause in which something can be said. */
+export const patience = (m: Monster): number => (pathOf(m)?.missed && m.bond!.act === 'pause' ? m.bond!.clock / TALK.pause : 0);
+/** Sapper has said nothing, and the friend warns him: Pavel stands up to his full height, the leaves of the birch stop moving, and Marko makes the floor shake. */
 export const looms = (m: Monster): boolean => !!pathOf(m)?.silent.includes(m.bond!.said);
 /** Whether they have turned round to Sapper. */
 export const turned = ({ bond: b, kind }: Monster): boolean => !!b && (b.aid >= 0 || (PATHS[kind as Friend] ? !!b.said : b.talks || b.asked.length > 0));
@@ -132,7 +145,21 @@ export function useFriend(w: World): void {
   onward(m);
 }
 
-function greet(w: World, m: Monster): void { const b = m.bond!; b.talks = b.greeted = true; tell(w, m, b.said ? 'again' : 'hello'); }
+function greet(w: World, m: Monster): void { const b = m.bond!; b.talks = b.greeted = true; if (pathOf(m)?.missed) listen(b); tell(w, m, b.said ? 'again' : 'hello'); }
+
+const listen = (b: Bond): void => { b.act = 'pause'; b.clock = TALK.pause; };
+/** Ten beats, and then a pause. The first one waits until everything has been said. Says whether the time runs. */
+function rhythm(w: World, m: Monster, path: Path, near: boolean): boolean {
+  const b = m.bond!, beat = () => { b.act = 'beat'; b.n = 0; b.clock = TALK.taps * 2; };
+  if (!b.talks && (b.greeted || !near)) { b.act = ''; return false; }
+  if (b.act === '') { beat(); return false; }
+  if (w.voiced && b.talks && (b.act === 'pause' || !b.n)) return false;
+  if (b.clock > 0) return true;
+  if (b.act === 'pause') { const id = b.talks && path.missed![b.said]; beat(); if (id) say(w, m, path, id); return false; }
+  if (b.n < MARKO.beats) { b.n++; b.clock = TALK.taps; tell(w, m, 'tap'); return false; }
+  if (!b.greeted && !w.voiced) greet(w, m); else listen(b);
+  return false;
+}
 
 /** The next step. After the last one they say goodbye. */
 function onward(m: Monster): void {
@@ -169,6 +196,7 @@ export function choose(w: World, c: Controls): void {
 function assist(w: World, m: Monster): void {
   const b = m.bond!;
   b.talks = false;
+  b.act = '';
   if (b.aid >= 0) return;
   b.aid = b.n = b.clock = 0;
   if (AID[m.kind as Friend][0] === 'find') lose(w, m);
@@ -188,7 +216,8 @@ function say(w: World, m: Monster, path: Path, id: string | undefined): void {
     w.hazards.push({ id: w.id(), kind: 'root', x, z, y: w.terrain.floorAt(x, z, m.y), age: 0, at: 0.8, done: true });
   }
   if (id === path.helps) assist(w, m);
-  else if (doomed(m)) { b.talks = false; b.clock = 0; }
+  else if (doomed(m)) { b.talks = false; b.act = ''; b.clock = 0; }
+  else if (path.missed) { b.act = 'beat'; b.n = 0; b.clock = 0.8; }
 }
 
 /** Where a talk goes on after a checkpoint. */
@@ -220,8 +249,10 @@ export function peace(w: World, m: Monster, d: number, dt: number): void {
     if (b.clock > TALK.last[1] || (b.clock > TALK.last[0] && !w.voiced)) rouse(w, m, true);
     return;
   }
+  const path = pathOf(m);
+  if (path?.missed && b.aid < 0) { if (rhythm(w, m, path, d < TALK.hears && sees(w, m))) b.clock -= dt; return; }
   // Whoever speaks first does it once, and lets the others finish.
-  if (pathOf(m) && !b.greeted && !w.voiced && d < TALK.hears && (!pathOf(m)!.still || w.still > TALK.stands[0]) && sees(w, m)) greet(w, m);
+  if (path && b.aid < 0 && !b.greeted && !w.voiced && d < TALK.hears && (!path.still || w.still > TALK.stands[0]) && sees(w, m)) greet(w, m);
   // The wall that Taras has not finished stands beside him.
   if (m.kind === 'taras' && !b.gap) build(w, m);
   if (parting(m)) { if ((b.clock += dt) > TALK.farewell[m.kind as Friend]) free(w, m); return; }

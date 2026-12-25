@@ -198,7 +198,7 @@ class Marko extends Person {
   protected pose(m: Monster, dt: number, time: number): void {
     const { rig, walk } = this, t = time + this.phase, b = m.bond, wait = !b || b.roused < 0, end = this.end(m), rest = b?.act === 'rest' ? 1 : 0;
     // Before the fight he taps on the door in the same time.
-    const count = wait && b?.aid === 1 ? b.n : wait ? Math.floor(((time * 1000) % (MARKO.beat * 1000 * 14)) / (MARKO.beat * 1000)) : b?.act === 'again' ? 99 : b?.act === 'tap' ? b.n : 0;
+    const count = wait && b && (b.aid === 1 || b.act === 'beat') ? b.n : wait && b?.act === 'pause' ? 0 : wait ? Math.floor(((time * 1000) % (MARKO.beat * 1000 * 14)) / (MARKO.beat * 1000)) : b?.act === 'again' ? 99 : b?.act === 'tap' ? b.n : 0;
     if (count !== this.count) { this.count = count; if (count && (!wait || count <= MARKO.beats)) this.beat = 1; }
     this.beat = Math.max(0, this.beat - dt * 5);
     this.phase += dt * walk * 6;

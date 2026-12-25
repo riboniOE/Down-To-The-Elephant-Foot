@@ -823,8 +823,10 @@ export class Game {
   /** What one of the six does, heard and seen. */
   private befriend({ who, what, at, n = 0, said: id }: Extract<GameEvent, { type: 'friend' }>): void {
     const w = this.world, s = this.sound, fx = this.effects, near = Math.max(0, 1 - Math.hypot(at.x - w.x, at.z - w.z) / 18);
-    s.friend(what === 'looms' && who === 'oksana' ? 'roots' : what, at);
-    if (what === 'looms') this.shake = Math.max(this.shake, 0.3);
+    s.friend(what === 'looms' && who !== 'pavel' ? (who === 'oksana' ? 'roots' : 'pulse') : what, at);
+    if (what === 'looms') this.shake = Math.max(this.shake, who === 'marko' ? 0.7 : 0.3);
+    // Sapper taps on the steel, too.
+    if (id === 'M2b') s.friend('knocks', { x: w.x, z: w.z });
     const said = reply(who, what, n, id);
     if (said) this.hud.converse(said);
     if (what === 'weak') this.hud.toast('Not enough power. Stand still for a while');
@@ -847,7 +849,7 @@ export class Game {
   /** As long as one of the six only stands there, they can be heard from afar. */
   private attend(dt: number): void {
     const w = this.world, m = friendOf(w);
-    if (!m || m.state === 'dead' || m.bond!.roused >= 0 || m.bond!.talks || (m.kind === 'marko' && m.bond!.aid >= 0) || w.distance(m) > 32 || (this.hush -= dt) > 0) return;
+    if (!m || m.state === 'dead' || m.bond!.roused >= 0 || m.bond!.talks || (m.kind === 'marko' && (m.bond!.aid >= 0 || m.bond!.act !== '')) || w.distance(m) > 32 || (this.hush -= dt) > 0) return;
     this.heard++;
     const at = { x: m.x, y: m.y + 1.4, z: m.z };
     if (m.kind === 'marko') { this.sound.friend('tap', at); this.hush = this.heard % 10 ? 0.42 : 2.4; }

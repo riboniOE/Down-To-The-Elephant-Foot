@@ -508,6 +508,7 @@ export class Sound {
     else if (what === 'stop') { this.burst('bandpass', 1300, 700, 0.06, 1, at, 0, 5); this.tone('sawtooth', 96, 20, 0.5, 0.14, at); }
     // The low note of the others, and this time a chord grows out of it.
     else if (what === 'freed') [147, 220, 293.7, 370, 440, 587.3].forEach((f, i) => this.tone('sine', f, f * 1.002, 4.6 - i * 0.3, 0.26 - i * 0.03, at, i * 0.28));
+    else if (what === 'knocks') for (let i = 0; i < 10; i++) { this.tone('triangle', 900, 610, 0.08, 0.5, at, i * 0.16); this.burst('bandpass', 1700, 1000, 0.05, 0.5, at, i * 0.16, 5); }
     // Cloth and joints, as somebody straightens up.
     else if (what === 'looms') { this.tone('sine', 58, 41, 1.8, 0.8, at); for (let i = 0; i < 5; i++) this.burst('bandpass', 700 + i * 90, 380, 0.05, 0.5, at, 0.15 + i * 0.19, 7); }
     else if (what === 'dark') { this.burst('highpass', 4200, 1500, 0.12, 0.7, at); this.tone('sine', 120, 30, 0.6, 0.7, at); }

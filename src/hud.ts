@@ -2,7 +2,7 @@ import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
-import { aidOf, framing, offered, offer, PATHS, talking } from './sim/talk';
+import { aidOf, framing, offer, offered, PATHS, patience, talking } from './sim/talk';
 import { AIMS, options, TALKS } from './story/talks';
 import { speaker, told } from './story/names';
 import type { Friend } from './sim/friends';
@@ -169,6 +169,7 @@ export class Hud {
     $('lens').classList.toggle('good', framing(w) === 'good');
     const old = !m || !PATHS[m.kind as Friend], can = m ? options(m.kind as Friend, offered(w, m)) : [];
     box.hidden = !can.length;
+    box.style.setProperty('--left', String(m ? patience(m) : 0));
     // Whoever has moved away from the birch has his hands free again.
     document.body.classList.toggle('talking', can.length > 0);
     document.body.classList.toggle('armed', !old);

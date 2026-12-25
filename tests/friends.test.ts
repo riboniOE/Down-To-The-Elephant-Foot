@@ -147,7 +147,7 @@ const press = (w: World, m: Monster, c: Partial<Controls>) => what(run(w, DT, { 
 /** Those whose questions are all there from the start. */
 const OPEN = FRIENDS.filter((kind) => !PATHS[kind]);
 /** Says these things, one after another. */
-const say = (w: World, m: Monster, ...ids: string[]) => ids.flatMap((id) => { expect(choices(m)).toContain(id); return press(w, m, { pick: choices(m).indexOf(id) + 1 }); });
+const say = (w: World, m: Monster, ...ids: string[]) => ids.flatMap((id) => { run(w, 9, () => aim(w, m), () => offered(w, m).length > 0); expect(offered(w, m)).toContain(id); return press(w, m, { pick: choices(m).indexOf(id) + 1 }); });
 
 describe('a talk', () => {
   it('answers three questions with the number keys, in any order and more than once', () => {
@@ -192,7 +192,7 @@ describe('a talk', () => {
 });
 
 /** Stands in front of somebody who speaks first, until they have. */
-const greeted = (kind: Friend) => { const v = visit(kind); run(v.w, 2, () => aim(v.w, v.m), () => !!talking(v.w)); expect(talking(v.w)).toBe(v.m); return v; };
+const greeted = (kind: Friend) => { const v = visit(kind); run(v.w, 9, () => aim(v.w, v.m), () => !!talking(v.w)); expect(talking(v.w)).toBe(v.m); return v; };
 
 describe('a talk with Oksana', () => {
   it('only goes on while the player stands still', () => {
@@ -216,6 +216,40 @@ describe('a talk with Oksana', () => {
     // The place itself does a little harm.
     expect(w.suit.health).toBeGreaterThan(health - 1);
     expect([w.hazards.length, m.bond!.roused]).toEqual([0, -1]);
+  });
+});
+
+describe('a talk with Marko', () => {
+  it('begins after ten beats, and goes on in the pauses between them', () => {
+    const { w, m } = visit('marko');
+    expect(what(run(w, 9, () => aim(w, m), () => !!talking(w))).filter((e) => e !== 'found')).toEqual([...Array(10).fill('tap'), 'hello']);
+    expect(offered(w, m)).toEqual(['M2a', 'M2b']);
+    expect(say(w, m, 'M2b')).toContain('replies');
+    expect(offered(w, m)).toEqual([]);
+    // He finishes what he is saying, and then taps ten times again.
+    w.voiced = true;
+    expect(what(run(w, 5, () => aim(w, m)))).toEqual([]);
+    w.voiced = false;
+    expect(what(run(w, 9, () => aim(w, m), () => offered(w, m).length > 0))).toEqual(Array(10).fill('tap'));
+    expect(offered(w, m)).toEqual(['M3b', 'M3f', 'M3g']);
+  });
+  it('warns whoever lets one pause go by, and starts the fight after the second', () => {
+    const { w, m } = greeted('marko');
+    w.voiced = true;
+    expect(what(run(w, 20, () => aim(w, m)))).toEqual([]);
+    w.voiced = false;
+    expect(what(run(w, TALK.pause + 0.2, () => aim(w, m)))).toContain('looms');
+    expect(m.bond!.roused).toBe(-1);
+    run(w, 9, () => aim(w, m), () => offered(w, m).length > 0);
+    expect(offered(w, m)).toEqual(['M2a', 'M2b']);
+    expect(what(run(w, TALK.pause + 2, () => aim(w, m)))).toContain('roused');
+  });
+  it('waits for ever once somebody has answered', () => {
+    const { w, m } = greeted('marko');
+    say(w, m, 'M2a', 'M3a');
+    run(w, 60, () => aim(w, m));
+    expect(m.bond!.roused).toBe(-1);
+    expect(talking(w)).toBe(m);
   });
 });
 
@@ -261,10 +295,10 @@ describe('a talk with Pavel', () => {
     for (const kind of FRIENDS) if (PATHS[kind]) check(kind);
   });
   const check = (kind: Friend) => {
-    const { next, helps, fights, silent } = PATHS[kind]!, { says } = TALKS[kind] as Steps, all = new Set(Object.values(next).flat());
+    const { next, helps, fights, silent, missed = {} } = PATHS[kind]!, { says } = TALKS[kind] as Steps, all = new Set([...Object.values(next).flat(), ...Object.values(missed)]);
     expect([...all].sort()).toEqual(Object.keys(says).sort());
     for (const id of all) expect(!!next[id] || id === helps || fights.includes(id), id).toBe(true);
-    for (const id of all) expect(says[id].lines.length > 0, id).toBe(!silent.includes(id));
+    for (const id of all) expect(says[id].lines.length > 0 || silent.includes(id), id).toBe(true);
   };
   it('takes silence for a threat, and only the second time for an answer', () => {
     const { w, m } = begin();
@@ -307,7 +341,7 @@ describe('a talk with Pavel', () => {
 });
 
 describe('help', () => {
-  const start = (kind: Friend) => { const v = visit(kind); if (PATHS[kind]) { run(v.w, 2, () => aim(v.w, v.m), () => !!talking(v.w)); const c = kind[0].toUpperCase(); say(v.w, v.m, ...['2a', '3a', '4', '5a', '6a'].map((n) => c + n)); return v; } press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
+  const start = (kind: Friend) => { const v = visit(kind); if (PATHS[kind]) { run(v.w, 9, () => aim(v.w, v.m), () => !!talking(v.w)); const c = kind[0].toUpperCase(); say(v.w, v.m, ...['2a', '3a', '4', '5a', '6a'].map((n) => c + n)); return v; } press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
   /** Whoever does what the goal on the screen says. */
   const help = (kind: Friend) => {
     const { w, m } = start(kind);
