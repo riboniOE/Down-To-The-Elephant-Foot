@@ -119,6 +119,9 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #menu { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 24px;
   background: linear-gradient(90deg, rgba(10, 8, 5, .9), rgba(10, 8, 5, .55)); }
 .sheet { width: min(620px, 100%); }
+/* Before the game begins, the menu stands aside: the picture behind it is Pripyat, seen from the helicopter. */
+.waiting #menu { justify-items: start; padding-left: max(24px, 5vw); background: linear-gradient(90deg, rgba(10, 8, 5, .9), rgba(10, 8, 5, .8) 34%, rgba(10, 8, 5, .12) 74%, rgba(10, 8, 5, 0)); }
+.waiting .sheet { width: min(560px, 100%); }
 h1 { font: 700 clamp(32px, 5.4vw, 56px)/1.02 Georgia, 'Times New Roman', serif; color: #ffe2b4; text-wrap: balance; }
 h2 { font-size: 16px; font-weight: 400; margin: 10px 0 18px; }
 #message { font-size: 15px; color: #e9d3ae; max-width: 56ch; }

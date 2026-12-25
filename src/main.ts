@@ -19,7 +19,9 @@ let current = remembered(store.get('place'), store.get('chapter'));
 
 let game: Game;
 try {
-  game = new Game($<HTMLCanvasElement>('view'), CHAPTERS[current]);
+  // Whatever chapter comes next, the page opens above Pripyat. The land of that chapter is built when the player begins.
+  game = new Game($<HTMLCanvasElement>('view'), CHAPTERS[0]);
+  game.voices.open(CHAPTERS[current].id);
 } catch (error) {
   $('message').textContent = 'This browser could not start 3D graphics (WebGL). Try a current Chrome, Safari or Firefox.';
   play.hidden = true;
@@ -52,6 +54,7 @@ function offer(): void {
   play.textContent = 'Enter the Zone';
   showChapters();
   offerOver();
+  document.body.classList.toggle('waiting', game.waiting);
 }
 /** Changes to another chapter. Building its land takes a moment, so the button says so first. */
 function choose(index: number): void {
@@ -60,13 +63,18 @@ function choose(index: number): void {
   next = null;
   store.set('place', CHAPTERS[index].id);
   offer();
+  if (game.waiting) { game.voices.open(CHAPTERS[index].id); return; }
+  load(() => { play.textContent = 'Enter the Zone'; if (!touch.active) play.focus(); });
+}
+/** Builds the land of the chosen chapter. The picture stands still meanwhile. */
+function load(then: () => void): void {
   play.disabled = true;
   play.textContent = 'Loading';
   setTimeout(() => {
-    game.open(CHAPTERS[index]);
+    game.open(CHAPTERS[current]);
     play.disabled = false;
-    play.textContent = 'Enter the Zone';
-    if (!touch.active) play.focus();
+    document.body.classList.toggle('waiting', game.waiting);
+    then();
   }, 60);
 }
 if (LIST) CHAPTERS.forEach(({ title }, i) => {
@@ -79,7 +87,7 @@ offer();
 
 function openMenu(subtitle: string, message: string, button: string): void {
   playing = false;
-  document.body.classList.remove('playing');
+  document.body.classList.remove('playing', 'waiting');
   touch.release();
   game.input.enabled = false;
   game.input.clear();
@@ -94,15 +102,20 @@ function openMenu(subtitle: string, message: string, button: string): void {
 
 function resume(): void {
   if (next === 'chapter') { choose(onward); return; }
+  // Sound, a full screen and the mouse are only given right after a press, so they come before the loading.
+  game.sound.start();
+  if (touch.active) void fillScreen();
+  else void game.input.capture();
+  if (game.chapter !== CHAPTERS[current]) { load(begin); return; }
+  begin();
+}
+function begin(): void {
   if (next) { game.restart(next === 'checkpoint', next === 'opening'); next = null; }
   menu.hidden = true;
-  game.sound.start();
   if (!game.intro) land();
   playing = true;
   document.body.classList.add('playing');
   play.blur();
-  if (touch.active) void fillScreen();
-  else void game.input.capture();
 }
 
 /** The player has the controls from here on. */

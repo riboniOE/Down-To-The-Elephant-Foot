@@ -138,7 +138,7 @@ const JUPITER_BEATS: Beat[] = [
     hush: true,
     when: (w) => did(w, 'lab') && near(w, 86, 75, 5.5),
     lines: [
-      { who: 'VERA', text: 'Sapper. I should have told you before you landed. If I had, you would not have gone.' },
+      { who: 'VERA', text: 'Sapper. Six jobs, and I never lied to you. I should have told you before this one. If I had, you would not have gone.' },
       { who: 'VERA', text: 'I will lose you under the concrete. Go south, with the water.' },
     ],
   },

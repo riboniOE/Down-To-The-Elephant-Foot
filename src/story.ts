@@ -43,9 +43,23 @@ export interface Story {
   ladder?: Line[];
 }
 
+/**
+ * Vera explains the job above the town, before the flight. She tells what she would tell a friend, and leaves out what
+ * she should have told: nothing here may give away the expedition or whose suit it is.
+ */
+export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
+  { at: 1.2, for: 5, who: 'VERA', text: 'Sapper, it is Vera. You came. You did not even ask what it pays. You never do.' },
+  { at: 6.6, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
+  { at: 12.3, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
+  { at: 21.8, for: 7.4, who: 'VERA', text: 'Things grow in there now that should not exist. Stones that give current for ever. Animals that used to be something else.' },
+  { at: 30, for: 6.6, who: 'VERA', text: 'And something under the reactor hums. People call it the Elephant’s Foot. Go down there, and make it stop.' },
+  { at: 37.4, for: 7.2, who: 'VERA', text: 'I would go myself, but one of us has to hold the radio. The suit is old, and it seals. I looked after it for you.' },
+  { at: 45.4, for: 5, who: 'VERA', text: 'In and out, like always. Then dinner is on me. I would not ask anybody else.' },
+];
+
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
-  { at: 1.2, for: 4.8, who: 'PILOT', text: 'Pripyat ahead. That light behind us comes out of the dome. I do not look at it. You should not either.' },
+  { at: 1.2, for: 4.8, who: 'PILOT', text: 'Going down. That light behind us comes out of the dome. I do not look at it. You should not either.' },
   { at: 6.4, for: 4.4, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
   { at: 12.2, for: 3.6, who: 'PILOT', text: 'One eye each, and all of them on us. My instruments are going.' },
   { at: 16.4, for: 3.2, who: 'PILOT', text: 'No. No, no. Not here. Hold on to something!' },
@@ -59,7 +73,7 @@ const CITY_BEATS: Beat[] = [
     id: 'start',
     when: () => true,
     lines: [
-      { who: 'VERA', text: 'Sapper, this is Vera. The road has a new hole in it and your suit still answers, so I will call that a landing.' },
+      { who: 'VERA', text: 'Sapper? Say something. The road has a new hole in it and your suit still answers, so I will call that a landing.' },
       { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. You will walk in by the front door, like everybody did.' },
     ],
   },
@@ -279,7 +293,7 @@ const CITY_ENDING = 'Behind the steel, the siren goes on telling an empty town t
   + 'a tape machine switches itself on.';
 
 export const CITY_STORY: Story = {
-  opening: 'Pripyat, forty years after the explosion. You wear salvaged power armour. Something under the reactor is calling, and you are going down to meet it.',
+  opening: 'Pripyat, forty years after the explosion. Vera is your oldest friend. She has sent you on six jobs, and you came home from all of them. This is the seventh.',
   beats: CITY_BEATS,
   objective: cityObjective,
   ending: CITY_ENDING,

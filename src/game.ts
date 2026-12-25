@@ -18,6 +18,7 @@ import { BAR } from './render/visit';
 import { Climb } from './render/climb';
 import { viewOf, type ActView } from './render/finale';
 import { Guard } from './render/guard';
+import { Briefing } from './render/briefing';
 import { Intro, type Opening } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
@@ -62,6 +63,8 @@ export class Game {
   calm = false;
   /** The opening flight, while it has not been played out. */
   intro: Opening | null = null;
+  /** What comes after the briefing. */
+  private flight!: Intro;
   onLanded: () => void = () => {};
   onEnd: (won: boolean) => void = () => {};
 
@@ -267,8 +270,10 @@ export class Game {
       return view;
     });
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
-    this.intro = !opening || !way ? null : way === 'flight' ? new Intro(w.level.start, floor, (cue) => this.cue(cue), (line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
+    this.intro = !opening || !way ? null : way === 'flight' ? new Briefing((line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
     if (this.intro) scene.add(this.intro.root);
+    // The flight that follows is built with everything else, so that nothing stutters between the two.
+    if (this.intro instanceof Briefing) scene.add((this.flight = new Intro(w.level.start, floor, (cue) => this.cue(cue), (line) => this.voices.say(line))).root);
     // Prepare every material now, so nothing stutters when it first comes into view.
     for (const m of w.monsters) this.creature(m);
     this.renderer.setRenderTarget(this.post.target);
@@ -327,7 +332,8 @@ export class Game {
     const w = this.world;
     this.time += dt;
     w.aimHelp = this.touch ? 0.022 : 0;
-    if (playing) this.keepUp(dt);
+    if (playing || this.waiting) this.keepUp(dt);
+    if (!playing && this.waiting) (this.intro as Briefing).idle(dt, this.camera, this.calm);
     if (playing && this.intro) this.fly(this.intro, dt);
     else if (playing) {
       w.update(dt, this.input.read(dt));
@@ -409,6 +415,9 @@ export class Game {
   }
 
   /** One frame of the opening, in place of the game. */
+  /** The helicopter circles behind the menu, and nobody has begun yet. */
+  get waiting(): boolean { return this.intro instanceof Briefing && this.intro.waiting; }
+
   private fly(intro: Opening, dt: number): void {
     const w = this.world;
     intro.update(dt, this.camera, this.calm);
@@ -450,6 +459,8 @@ export class Game {
     if (!this.intro.done) this.voices.quiet();
     this.intro.end(this.camera);
     this.scene.remove(this.intro.root);
+    // After the briefing comes the flight.
+    if (this.intro instanceof Briefing) { this.intro = this.flight; return; }
     this.intro = null;
     this.sound.flight(0, 0);
     this.onLanded();
@@ -781,7 +792,7 @@ export class Game {
     const deadMix = this.post.uniforms.dead;
     deadMix.value += (dead - deadMix.value) * Math.min(1, dt * 2);
     // Until the player lands, the opening holds the camera.
-    const flying = this.intro && this.intro.time > 0 ? this.intro : null;
+    const flying = this.intro && (this.intro.time > 0 || this.waiting || this.intro === this.flight) ? this.intro : null;
     // Down through the manhole, or up the ladder, while the picture turns black.
     if (w.status === 'won' && this.chapter.flows) this.leaving = Math.min(1.4, this.leaving + dt);
     const gone = this.leaving ** 2 * (this.level.source.drain ? -0.6 : 0.8), over = this.leaving / 1.4;
@@ -874,6 +885,9 @@ export class Game {
     this.drained += Math.max(-dt, Math.min(dt * 0.14, w.door.open - this.drained));
     this.city.drain?.(this.drained * this.drained * (3 - 2 * this.drained));
 
+    // From high above, the haze would hide the town.
+    if (this.alarm && this.intro instanceof Briefing) (this.scene.fog as THREE.FogExp2).density *= 0.42;
+    this.scenery.still = this.intro instanceof Briefing;
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
     this.view?.update(dt, t, cam);
