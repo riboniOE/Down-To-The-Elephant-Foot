@@ -135,8 +135,8 @@ export function offer(w: World): 'talk' | 'aid' | null {
   if (step === 'picture') return framing(w) === 'good' ? 'aid' : null;
   if (d > TALK.reach || !sees(w, m)) return null;
   if (step === 'power' || step === 'hang' || step === 'plug' || step === 'camera' || step === 'stop') return 'aid';
-  // While somebody counts or listens, nobody talks.
-  return step === 'wait' || step === 'listen' || step === 'brick' ? null : 'talk';
+  // While somebody counts or listens, nobody talks. A talk that has come to its end does not begin again.
+  return (step && pathOf(m)) || step === 'wait' || step === 'listen' || step === 'brick' ? null : 'talk';
 }
 
 export function useFriend(w: World): void {

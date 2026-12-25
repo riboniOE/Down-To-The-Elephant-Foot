@@ -387,6 +387,9 @@ describe('help', () => {
       expect(w.terrain.clear(m.x, m.z, x, z, m.y)).toBe(true);
     }
   });
+  it('leaves nothing to talk about while Oksana or Taras miss something', () => {
+    for (const kind of ['oksana', 'taras'] as const) { const { w, m } = start(kind); run(w, 2, () => aim(w, m)); expect(offer(w), kind).toBe(null); }
+  });
   it('costs power at Pavel, and waits until there is enough', () => {
     const { w, m } = start('pavel');
     w.suit.power = 10;

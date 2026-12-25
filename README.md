@@ -69,10 +69,11 @@ The Deadringer, the stone of chapter five, makes creatures louder and shows them
 In return their blows hurt more.
 
 Six creatures come only once. They are the friends who went into the Zone with Vera: Pavel, Oksana, Marko, Taras, Nina and the doctor.
-Each waits in one chapter. They do not attack by themselves, and you can talk to them. Until they tell you their name, the screen only shows what you see. Three questions tell you who they are, what lies ahead
-and what they remember of Vera. Then you choose: help them, or fight.
+Each waits in one chapter. They do not attack by themselves, and you can talk to them. Until they tell you their name, the screen only shows what you see. What you can say appears step by step: each answer
+opens the next choices, and help is only offered once you know what somebody needs. Pavel asks first. Oksana talks only while you stand still,
+and Marko listens only in the pause after his ten beats. Upsetting somebody twice, or a shot, starts the fight. (Nina and the doctor still offer everything at once.)
 
-![Talking to Oksana, answering Marko, taking a picture of Nina, and Oksana walking away as light](docs/vera-friends-talk.jpg)
+![What can be said to Pavel, Oksana, Marko and Taras at different steps of their talks](docs/vera-friends-talk.jpg)
 
 Helping is a small task, a different one for each friend. Whoever is helped walks away as a person of light, and comes back in chapter ten
 to put out a lamp of the soldiers. Whoever is fought, or shot at, has a fight of their own, and the suit gives you a hint about it.
