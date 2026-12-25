@@ -1,4 +1,4 @@
-/** Real 3D models, on trial in one classroom of the test version. `tools/model.mjs` makes the files from what was downloaded. */
+/** Real 3D models, in one classroom. `tools/model.mjs` makes the files from what was downloaded. */
 import * as THREE from 'three';
 import { daylit } from './linings';
 import chair from './models/chair.json';
@@ -8,9 +8,9 @@ interface Stored { reach: number; parts: { corners: number; position: string; no
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial }
 export interface Classroom { desk: Part[]; chair: Part[] }
 
-/** The last classroom upstairs. The one next to it keeps the furniture made by code, so that the two can be compared. */
+/** The last classroom upstairs. All other rooms have furniture made by code. */
 const ROOM = { house: 'School No. 3', floor: 1, until: 16 };
-export const isTrial = (house: string, floor: number, u: number): boolean => house === ROOM.house && floor === ROOM.floor && u < ROOM.until;
+export const isReal = (house: string, floor: number, u: number): boolean => house === ROOM.house && floor === ROOM.floor && u < ROOM.until;
 
 const bytes = (text: string): ArrayBuffer => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
 function picture(url: string | null, colours: boolean): THREE.Texture | null {
@@ -33,8 +33,7 @@ const unpack = ({ reach, parts }: Stored): Part[] => parts.map((p) => {
   return { geometry, material: daylit(new THREE.MeshLambertMaterial({ map: picture(p.map, true), normalMap: picture(p.bumps, false), color: new THREE.Color(r, g, b) })) };
 });
 
-/** The models, or nothing in the published game, whose files do not contain them. */
-export const classroom = (): Classroom | null => (import.meta.env.MODE === 'production' ? null : { desk: unpack(desk), chair: unpack(chair) });
+export const classroom = (): Classroom => ({ desk: unpack(desk), chair: unpack(chair) });
 
 /** Many of the same thing, drawn at once. Each has its own daylight. */
 export function many(parts: Part[], places: { at: THREE.Matrix4; lit: number }[]): THREE.InstancedMesh[] {
