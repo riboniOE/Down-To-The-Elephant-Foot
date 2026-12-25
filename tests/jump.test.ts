@@ -48,16 +48,45 @@ describe('jumping', () => {
     expect(run(w, 0.1, { jump: true }).seen).not.toContain('jump');
   });
 
-  it('leads onto a car and down on the other side', () => {
-    const w = quiet('road'), car = w.level.prisms.filter((p) => p.hop && p.unseen)[1], off = face(w, car, 2.6), top = car.y1;
-    expect(run(w, 1, { forward: 1 }) && off()).toBeGreaterThan(1);
-    face(w, car, 2.2);
-    run(w, 0.38, { forward: 1, jump: true });
+  /** The low body of the car whose middle is at `at`, and its cabin. */
+  const parts = (w: World, at: number[]) => w.level.prisms.filter((p) => p.hop && p.unseen && inside(p.outline, at[0], at[1]));
+
+  it('leads onto the bonnet of a car, from there onto its roof, and down on the other side', () => {
+    const w = quiet('road'), at = w.level.source.cars[1], { turn } = w.level.entities.find((e) => e.kind === 'car' && e.x === at[0] && e.z === at[1])!;
+    const [body, cabin] = parts(w, at), nose = [-Math.sin(turn), -Math.cos(turn)], along = () => (w.x - at[0]) * nose[0] + (w.z - at[1]) * nose[1];
+    put(w, at[0] + nose[0] * 5, at[1] + nose[1] * 5);
+    w.yaw = turn + Math.PI;
+    run(w, 1, { forward: 1 });
+    expect(along()).toBeGreaterThan(3);
+    run(w, 0.3, { forward: 1, jump: true });
+    run(w, 0.8);
+    expect(w.y).toBeCloseTo(body.y1, 1);
+    // The cabin cannot be walked onto.
+    run(w, 0.6, { forward: 1 });
+    expect(w.y).toBeCloseTo(body.y1, 1);
+    run(w, 0.35, { forward: 1, jump: true });
     run(w, 1);
-    expect(w.y).toBeCloseTo(top, 1);
+    expect(w.y).toBeCloseTo(cabin.y1, 1);
     run(w, 1.2, { forward: 1 });
-    expect(off()).toBeLessThan(-1);
-    expect(w.y).toBeLessThan(top - 0.8);
+    expect(along()).toBeLessThan(-3);
+    expect(w.y).toBeLessThan(body.y1 - 0.5);
+  });
+
+  it('never clears a car in one go', () => {
+    for (const id of ['road', 'city', 'duga', 'plant', 'walk']) {
+      const w = quiet(id);
+      for (const at of w.level.source.cars) {
+        const [body, cabin] = parts(w, at);
+        for (const side of [-1, 1]) for (const sprint of [false, true]) for (const gap of [1.7, 2.1, 2.5, 3, 3.5, 4]) {
+          const off = face(w, cabin, gap, side);
+          if (w.terrain.isBlocked(w.x, w.z) || Math.abs(w.y - body.base) > 0.3) continue;
+          w.suit.health = w.suit.power = 100;
+          w.suit.rads = 0;
+          run(w, 0.85, { forward: 1, sprint, jump: true });
+          expect(off(), `${id}: over the car at ${at.map((v) => v.toFixed(1))} from ${gap}`).toBeGreaterThan(1.5);
+        }
+      }
+    }
   });
 
   it('never leads over the fence around a chapter, a railing of the bridge or a shut door', () => {

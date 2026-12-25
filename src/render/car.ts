@@ -1,5 +1,6 @@
-/** The small saloon and estate of the 1970s that stood in every yard: 4.07 metres long, 1.61 wide and 1.44 high. */
+/** The small saloon and estate of the 1970s that stood in every yard. Drawn at its true size, 4.07 metres long, 1.61 wide and 1.44 high, and then enlarged by `CAR.scale`. */
 import * as THREE from 'three';
+import { CAR } from '../level/city';
 import { MAT, box, rod, v } from './scenery';
 
 /** The middle of the front and rear wheels along the car, and how large they are. The nose points to minus z. */
@@ -20,8 +21,8 @@ function tapered(parent: THREE.Object3D, material: THREE.Material, [w0, y0, a0, 
   parent.add(new THREE.Mesh(g, material));
 }
 
-export function car(rnd: () => number): THREE.Group {
-  const root = new THREE.Group(), g = new THREE.Group(), estate = rnd() < 0.3;
+export function car(rnd: () => number, estate: boolean): THREE.Group {
+  const root = new THREE.Group(), g = new THREE.Group();
   const paint = [MAT.blue, MAT.white, MAT.red, MAT.olive, MAT.rust][Math.floor(rnd() * 5)];
   root.add(g);
 
@@ -75,7 +76,8 @@ export function car(rnd: () => number): THREE.Group {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.18, 12).rotateZ(Math.PI / 2), MAT.steel);
     for (const m of [tyre, cap]) { m.position.set(s * 0.69, WHEEL, z); g.add(m); }
   });
-  g.position.y = -0.05;
+  g.scale.setScalar(CAR.scale);
+  g.position.y = -0.05 * CAR.scale;
   if (gone >= 0) { g.rotation.z = gone % 2 ? -0.045 : 0.045; g.rotation.x = gone < 2 ? -0.03 : 0.03; }
   return root;
 }

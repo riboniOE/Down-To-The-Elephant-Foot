@@ -2,7 +2,7 @@ import type { Spot } from '../level/shapes';
 import * as THREE from 'three';
 import { groza, jarModel, kuvalda, samovar, skatert } from './arsenal';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAROUSEL, SWINGS, type Entity, type Level, type YardThing } from '../level/city';
+import { CAROUSEL, SWINGS, isEstate, type Entity, type Level, type YardThing } from '../level/city';
 import { seeded } from '../random';
 import { manhole } from '../sim/climb';
 import type { PickupKind } from '../sim/world';
@@ -536,7 +536,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
 
   const trefoil = new THREE.MeshLambertMaterial({ map: warningTexture(), side: THREE.DoubleSide });
   for (const e of level.entities) {
-    if (e.kind === 'car') lay(car(rnd), e, e.turn, 1.6);
+    if (e.kind === 'car') lay(car(rnd, isEstate(e.x, e.z)), e, e.turn, 2);
     if (e.kind === 'bus') lay(bus(rnd), e, e.turn, 3);
     if (e.kind === 'truck') lay(truck(), e, e.turn, 2.4);
     if (e.kind === 'engine') lay(fireEngine(), e, e.turn, 2.4);
