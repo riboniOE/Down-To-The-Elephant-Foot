@@ -68,5 +68,5 @@ describe('cars and lorries', () => {
         expect(others.map((p) => p.side), `${c.id}: ${x}, ${z}`).toEqual([]);
       }
     }
-  }, 30_000);
+  });
 });

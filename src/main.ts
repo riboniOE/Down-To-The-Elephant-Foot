@@ -273,8 +273,10 @@ requestAnimationFrame(loop);
 
 // `vite build --mode trial` makes a test version that can begin farther on.
 if (import.meta.env.MODE === 'trial') {
-  void import('./shortcuts').then(({ addShortcuts }) => addShortcuts($('chapters'), () => game, () => {
-    if (current !== 0) { current = 0; game.open(CHAPTERS[0]); offer(); }
+  void import('./shortcuts').then(({ addShortcuts }) => addShortcuts($('chapters'), () => game, (chapter = 'city') => {
+    const to = CHAPTERS.findIndex((c) => c.id === chapter);
+    if (game.chapter !== CHAPTERS[to]) { current = to; game.open(CHAPTERS[to]); offer(); }
+    current = to;
     game.restart(false, false);
     next = null;
     resume();
@@ -282,4 +284,7 @@ if (import.meta.env.MODE === 'trial') {
 }
 
 // Lets tests and the browser console look inside a development build.
-if (import.meta.env.DEV) Object.assign(window, { game, touch, choose });
+if (import.meta.env.DEV) {
+  Object.assign(window, { game, touch, choose });
+  void import('./shortcuts').then(({ meet }) => Object.assign(window, { meet }));
+}

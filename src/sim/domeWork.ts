@@ -268,11 +268,11 @@ export class DomeWork extends Act {
         s.yaw = Math.atan2(s.x - w.x, s.z - w.z);
         return;
       }
-      const dx = to.x - s.x, dz = to.z - s.z, l = Math.hypot(dx, dz) || 1, step = Math.min(l, 2.3 * dt);
-      s.x += (dx / l) * step;
-      s.z += (dz / l) * step;
-      s.yaw = Math.atan2(-dx, -dz);
-      s.moving = true;
+      const dx = to.x - s.x, dz = to.z - s.z, l = Math.hypot(dx, dz), k = Math.min(1, (2.3 * dt) / Math.max(l, 0.01));
+      s.x += dx * k;
+      s.z += dz * k;
+      if (l > 0.05) s.yaw = Math.atan2(-dx, -dz);
+      s.moving = l > 0.05;
       s.power = last ? 1 : Math.min(1, l / 2.5);
     });
   }

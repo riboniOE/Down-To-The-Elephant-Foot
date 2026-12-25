@@ -379,7 +379,7 @@ export function nina(rough: boolean): Model {
 
 /** The doctor: hardly changed at all. A white coat, grey hair, and a calm face with its eyes shut. */
 export function doctor(rough: boolean): Model {
-  const b = BUILDS.doctor, coat: RGB = [206, 204, 192], trousers: RGB = [74, 72, 70], jumper: RGB = [82, 96, 84], skin: RGB = [198, 176, 156], leather: RGB = [82, 52, 34];
+  const b = BUILDS.doctor, coat: RGB = [150, 148, 136], trousers: RGB = [74, 72, 70], jumper: RGB = [82, 96, 84], skin: RGB = [198, 176, 156], leather: RGB = [82, 52, 34];
   const s = bones(new Sculpt(86, rough), b), t = b.shoulder - b.hip;
   s.piece(0.022, { bump: folds(0.025), paint: (p, n, c) => dirt(p, n, c) });
   legs(s, b, trousers, 0.082);

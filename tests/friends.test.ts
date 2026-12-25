@@ -89,7 +89,7 @@ describe('the meeting', () => {
     expect(shot.m.bond!.roused).toBeGreaterThan(0);
     const long = meet();
     long.w.z = long.m.z + 20;
-    expect(what(run(long.w, 14))).toContain('roused');
+    expect(what(run(long.w, 19))).toContain('roused');
   });
   it('starts again after a checkpoint, for whoever is still there', () => {
     const { w, m } = meet();
@@ -154,7 +154,7 @@ describe('Pavel', () => {
     run(w, 3);
     expect(w.tasks!.clock).toBe(0);
     Object.assign(friendOf(w)!, { state: 'dead', timer: 0 });
-    run(w, 4);
+    run(w, 6);
     expect(w.tasks!.clock).toBeGreaterThan(1);
   });
 });

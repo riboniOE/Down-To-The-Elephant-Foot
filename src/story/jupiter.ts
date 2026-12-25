@@ -2,7 +2,8 @@
 import type { World } from '../sim/world';
 import { did, during, objectiveOf, since } from '../sim/tasks';
 import type { Beat, Story } from '../story';
-import { meeting, quietSince } from './friends';
+import { quietSince } from '../sim/friends';
+import { meeting } from './friends';
 
 const TAPES = ['tape1', 'tape2', 'tape3'];
 const hider = (w: World) => w.monsters.find((m) => m.mood === 'calm');

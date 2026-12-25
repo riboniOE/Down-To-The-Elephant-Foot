@@ -5,8 +5,6 @@ import type { Beat, Line } from '../story';
 
 /** Whether this friend has been laid to rest, in this chapter or an earlier one. */
 export const atRest = (w: World, kind: Friend): boolean => w.laid.includes(kind);
-/** Whether the friend of this chapter has been dead for some seconds, so that something else may be said. */
-export const quietSince = (w: World, seconds: number): boolean => { const m = friendOf(w); return m?.state === 'dead' && m.timer > seconds; };
 
 /** Three moments: Sapper sees who it is, the fight, and the end of it. `waits` lets what was being said before be finished first. */
 export function meeting(kind: Friend, lines: { found: Line[]; fight: Line[]; end: Line[] }, waits = false): Beat[] {

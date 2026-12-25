@@ -1,5 +1,5 @@
 import type { World } from '../sim/world';
-import { over } from '../sim/friends';
+import { quietSince } from '../sim/friends';
 import { did, during, since, type TaskPlan } from '../sim/tasks';
 import type { LevelSource } from './city';
 import type { InsidePlan, Lamp, Prop, Room } from './rooms';
@@ -184,7 +184,8 @@ const TASKS: TaskPlan = {
     { id: 'below', corner: L(32, 87.8), along: L(36, 87.8), thick: 0.2, high: 2.8, look: 'lift', open: (w) => did(w, 'lift') && !w.ride },
     { id: 'stairs', corner: L(22, 60), along: L(26, 60), high: 3, look: 'steel', open: broken },
   ],
-  holds: (w) => during(w, 'drain') && !over(w),
+  // Vera needs a moment, too.
+  holds: (w) => during(w, 'drain') && !quietSince(w, 4),
   hiders: [[-99.6, 97.6]],
   dose(w) {
     if (w.level.inside!.roomAt(w.x, w.z)?.storey !== 0) return w.ride ? 0 : Math.max(0, Math.min(1, (cloudAt(w) - alongCloud(w.x, w.z)) / 4 + 0.4)) * 13;

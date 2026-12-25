@@ -38,7 +38,7 @@ export const PERSON: Record<Friend, { hp: number; height: number; radius: number
 /** No single shot may end what somebody has waited for so long: this part of the whole is the most that one can take. */
 const MOST = 0.15;
 /** From how far away they are recognised, outdoors and inside, and how long they only stand there. */
-export const MEET = { out: 20, inside: 15, patience: 11, near: 6.5 };
+export const MEET = { out: 20, inside: 15, patience: 17, near: 6.5 };
 
 export const PAVEL = { dark: 7.4, lit: 1.9, beam: 0.36, reach: 17, windup: 0.4, damage: 20, away: 1.7 };
 export const OKSANA = { speed: 2.6, every: 3.2, still: 0.9, warn: 0.8, r: 1.25, damage: 17, windup: 0.65, sweep: 22, stems: 8 };
@@ -81,7 +81,9 @@ export const friendOf = (w: World): Monster | undefined => w.monsters.find((m) =
 /** For the story: whether they have been recognised, whether they are fighting, and whether it is over. */
 export const found = (w: World): boolean => (friendOf(w)?.bond!.met ?? -1) >= 0;
 export const fights = (w: World): boolean => { const m = friendOf(w); return !!m && m.state !== 'dead' && m.bond!.roused >= 0 && w.time - m.bond!.roused > 3.5; };
-export const over = (w: World): boolean => { const m = friendOf(w); return m?.state === 'dead' && m.timer > 1.4; };
+/** The friend of this chapter has been dead for more than some seconds. */
+export const quietSince = (w: World, seconds: number): boolean => { const m = friendOf(w); return m?.state === 'dead' && m.timer > seconds; };
+export const over = (w: World): boolean => quietSince(w, 1.4);
 
 /** One of the six is fighting right now. */
 export const friendAlive = (w: World): boolean => { const m = friendOf(w); return !!m && m.state !== 'dead' && m.bond!.roused >= 0; };

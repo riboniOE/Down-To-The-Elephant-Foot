@@ -68,6 +68,11 @@ Echo shows how near the artefact of the chapter is, in eight bars over the last 
 The Deadringer, the stone of chapter five, makes creatures louder and shows them as red dots on the compass, up to 45 metres away.
 In return their blows hurt more.
 
+Six creatures come only once. They are the friends who went into the Zone with Vera: Pavel, Oksana, Marko, Taras, Nina and the doctor.
+Each waits in one chapter and has a fight of their own. They stand still at first, so you can hear who they were. The suit gives you a hint
+about how to beat them. Pavel has to be laid to rest before the drain opens, and Marko before the tunnel does. You can walk past the others,
+but Vera only gets the messages of Oksana and the doctor if you ended their wait.
+
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
 drags to look. Buttons fire, jump, switch the lamp, throw bolts, reload, change to the next weapon, and take or open things.
 
@@ -172,6 +177,10 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Textures | `src/render/textures.ts` |
 | How creatures move, and anomalies | `src/render/actors.ts` |
 | The shape, colours, fur and teeth of each creature | `src/render/creatures.ts` |
+| Vera's six friends: how each of them fights and how strong they are | `src/sim/friends.ts` (`PERSON`, and a list of numbers for each one) |
+| Where each of the six stands | the `friend` line of the chapter in `src/level/` |
+| Their bodies, what they carry, and how they move | `src/render/friendShapes.ts`, `src/render/friendActors.ts` |
+| Their words, and the lines of Vera that only come if Sapper has met them | the story of the chapter, with the helpers in `src/story/friends.ts` |
 | The same for the bird, the spitter, the giant and the imp | `src/render/beastActors.ts` (movement), `src/render/beastShapes.ts` (shape) |
 | What the weapons look like | `src/render/weapon.ts` (rifle and gauntlets), `src/render/arsenal.ts` (the others) |
 | The clay all creatures are made of | `src/render/sculpt.ts` |

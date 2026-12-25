@@ -434,6 +434,9 @@ export class Game {
   /** Nobody who starts farther on needs to hear about the fall. */
   skipLanding(): void { for (const id of ['start', 'walks-on', 'charged']) this.played.add(id); }
 
+  /** Whoever starts in the middle does not hear everything that came before. */
+  skipTold(): void { for (const beat of this.chapter.story.beats) if (beat.when(this.world)) this.played.add(beat.id); }
+
   /** Puts the player in front of the last room under the reactor, with the stones and everything said before. */
   toFoot(): void {
     const [x, z] = this.level.inside!.plan.deeper[3], w = this.world;

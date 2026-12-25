@@ -20,7 +20,7 @@ abstract class Person extends Actor {
   protected blow = 0;
   private struck = 0;
 
-  constructor(make: Parameters<typeof rigOf>[0], protected readonly b: Build, skin = skinOf(0xffffff, 80, 0.004)) {
+  constructor(make: Parameters<typeof rigOf>[0], protected readonly b: Build, skin = skinOf(0xc8c6c2, 80, 0.004)) {
     super(rigOf(make, skin));
     this.stays = true;
   }
@@ -137,7 +137,7 @@ class Oksana extends Person {
   private readonly hand: THREE.Mesh;
   private awake = 0;
   constructor() {
-    super(oksana, BUILDS.nina, skinOf(0xffffff, 46, 0.007));
+    super(oksana, BUILDS.nina, skinOf(0xaeaca6, 46, 0.007));
     const steel = solid(0xc8c4b8, 0.25, 0.9), [x, y, z] = OKSANA.wrist;
     // The watch still goes.
     this.hand = put(box(0.003, 0.018, 0.002, solid(0x111111)), [0, 0, 0]);
@@ -216,7 +216,7 @@ class Marko extends Person {
 class Taras extends Person {
   private run = 0;
   constructor() {
-    super(taras, BUILDS.taras, skinOf(0xffffff, 34, 0.009));
+    super(taras, BUILDS.taras, skinOf(0xb4b0aa, 34, 0.009));
     const { head, lean, r } = this.b, yellow = solid(0xb8901c, 0.55), steel = solid(0xa8a8a4, 0.35, 0.85), wood = solid(0x6a4426, 0.8);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 1.22, 22, 12, 0, TAU, 0, Math.PI / 2), yellow), brim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.42, r * 1.46, 0.018, 24), yellow);
     cap.scale.set(0.98, 0.95, 1.12); brim.scale.set(0.95, 1, 1.16);
