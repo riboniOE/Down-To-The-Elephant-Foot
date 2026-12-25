@@ -94,6 +94,12 @@ Every line, and every note you find, is spoken. The voices are synthetic, made w
 Russian lines come from [Supertonic 3](https://github.com/supertone-inc/supertonic) (OpenRAIL-M, which asks to say that they are machine-made; the menu does). A line whose text has changed is only written until it is recorded again:
 `npm run voice-lines` lists what is said, and `tools/voices.py` explains the rest. `npm test` names the lines without a recording.
 
+## Real 3D models, on trial
+
+One classroom of the test version, the last one upstairs in School No. 3, has real models instead of furniture made by code: the
+[school desk](https://mint.gg/free-3d-models/single-seat-school-desk) and the [school chair](https://mint.gg/free-3d-models/school-chair), both by Ethan Place (Poly Haven, CC0).
+`tools/model.mjs` makes them light enough for a phone. The published game does not contain them.
+
 ## Put it on the web
 
 `.github/workflows/pages.yml` tests, builds and publishes the game to GitHub Pages after every change on `main`.
