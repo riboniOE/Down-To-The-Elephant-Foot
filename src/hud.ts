@@ -2,7 +2,7 @@ import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
-import { aidOf, choices, framing, offer, PATHS, talking } from './sim/talk';
+import { aidOf, framing, offered, offer, PATHS, talking } from './sim/talk';
 import { AIMS, options, TALKS } from './story/talks';
 import { speaker, told } from './story/names';
 import type { Friend } from './sim/friends';
@@ -165,12 +165,14 @@ export class Hud {
   /** What Sapper could say. The keys 1 to 5 choose, and a thumb does it too. */
   private talk(w: World): void {
     const m = talking(w), box = $('talk');
-    document.body.classList.toggle('talking', !!m);
     $('lens').hidden = !framing(w);
     $('lens').classList.toggle('good', framing(w) === 'good');
-    box.hidden = !m;
+    const old = !m || !PATHS[m.kind as Friend], can = m ? options(m.kind as Friend, offered(w, m)) : [];
+    box.hidden = !can.length;
+    // Whoever has moved away from the birch has his hands free again.
+    document.body.classList.toggle('talking', can.length > 0);
+    document.body.classList.toggle('armed', !old);
     if (!m) return;
-    const can = options(m.kind as Friend, choices(m)), old = !PATHS[m.kind as Friend];
     [...box.children].forEach((el, i) => {
       const b = el as HTMLElement, text = b.lastElementChild!, o = can[i];
       b.hidden = !o;

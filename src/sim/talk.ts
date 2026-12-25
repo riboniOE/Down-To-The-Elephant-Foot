@@ -18,6 +18,8 @@ export interface Path {
   helps: string;
   /** Sapper says nothing, and that is a threat. */
   silent: string[];
+  /** They only speak to somebody who stands still. */
+  still?: boolean;
 }
 export const PATHS: Partial<Record<Friend, Path>> = {
   pavel: {
@@ -27,12 +29,21 @@ export const PATHS: Partial<Record<Friend, Path>> = {
     },
     fights: ['P3c', 'P3d', 'P3g', 'P5b'], helps: 'P6a', silent: ['P2c'],
   },
+  oksana: {
+    next: {
+      '': ['O2a', 'O2b', 'O2c'], O2a: ['O3a', 'O3e', 'O3d'], O2b: ['O3b', 'O3f', 'O3g'], O2c: ['O2a', 'O2b', 'O3c'],
+      O3a: ['O4'], O3b: ['O4'], O3e: ['O4'], O3f: ['O4'], O4: ['O5a', 'O5b'], O5a: ['O6a'],
+    },
+    fights: ['O3c', 'O3d', 'O3g', 'O5b'], helps: 'O6a', silent: ['O2c'], still: true,
+  },
 };
 export const TALK = {
   /** How near one has to stand to begin, and how far one may step back without breaking off. */
   reach: 3.4, leaves: 5.5,
   /** Who talks step by step hears steps from here, and speaks first. */
   hears: 4.4,
+  /** Seconds of standing still until a birch takes somebody for a tree, and until she goes on when they have moved. */
+  stands: [1.2, 0.35] as [number, number],
   /** The answer before a fight is heard to its end, but takes at least and at most this long. */
   last: [1.2, 9] as [number, number],
   /** What Pavel's lamp needs. */
@@ -65,7 +76,9 @@ const pathOf = (m: Monster): Path | undefined => PATHS[m.kind as Friend];
 const doomed = (m: Monster): boolean => !!pathOf(m)?.fights.includes(m.bond!.said);
 /** What Sapper can say now, in a talk that goes step by step. */
 export const choices = (m: Monster): string[] => pathOf(m)?.next[m.bond!.said] ?? [];
-/** Sapper has said nothing, and the friend stands up to his full height. */
+/** The same, as long as it can be said at all. */
+export const offered = (w: World, m: Monster): string[] => (pathOf(m)?.still && w.still < TALK.stands[1] ? [] : choices(m));
+/** Sapper has said nothing, and the friend warns him: Pavel stands up to his full height, and the leaves of the birch stop moving. */
 export const looms = (m: Monster): boolean => !!pathOf(m)?.silent.includes(m.bond!.said);
 /** Whether they have turned round to Sapper. */
 export const turned = ({ bond: b, kind }: Monster): boolean => !!b && (b.aid >= 0 || (PATHS[kind as Friend] ? !!b.said : b.talks || b.asked.length > 0));
@@ -145,7 +158,7 @@ export function choose(w: World, c: Controls): void {
   if (w.distance(m) > TALK.leaves || !sees(w, m)) { b.talks = false; tell(w, m, 'left'); return; }
   const n = c.pick, path = pathOf(m);
   if (!n) return;
-  if (path) { say(w, m, path, choices(m)[n - 1]); return; }
+  if (path) { say(w, m, path, offered(w, m)[n - 1]); return; }
   if (n === FIGHT) { tell(w, m, 'fight'); rouse(w, m); return; }
   if (n === HELP) { tell(w, m, 'help'); assist(w, m); return; }
   tell(w, m, b.asked.length ? 'asked' : 'answers', n);
@@ -169,6 +182,11 @@ function say(w: World, m: Monster, path: Path, id: string | undefined): void {
   const first = !b.asked.length && !path.silent.includes(id) && !path.fights.includes(id);
   tell(w, m, first ? 'replies' : path.silent.includes(id) ? 'looms' : 'says', id);
   if (first) b.asked.push(1);
+  // A root of the birch lifts the ground between the two, and hurts nobody.
+  if (m.kind === 'oksana' && looms(m)) {
+    const d = Math.max(1, w.distance(m)), x = m.x + ((w.x - m.x) / d) * 1.3, z = m.z + ((w.z - m.z) / d) * 1.3;
+    w.hazards.push({ id: w.id(), kind: 'root', x, z, y: w.terrain.floorAt(x, z, m.y), age: 0, at: 0.8, done: true });
+  }
   if (id === path.helps) assist(w, m);
   else if (doomed(m)) { b.talks = false; b.clock = 0; }
 }
@@ -203,7 +221,7 @@ export function peace(w: World, m: Monster, d: number, dt: number): void {
     return;
   }
   // Whoever speaks first does it once, and lets the others finish.
-  if (pathOf(m) && !b.greeted && !w.voiced && d < TALK.hears && sees(w, m)) greet(w, m);
+  if (pathOf(m) && !b.greeted && !w.voiced && d < TALK.hears && (!pathOf(m)!.still || w.still > TALK.stands[0]) && sees(w, m)) greet(w, m);
   // The wall that Taras has not finished stands beside him.
   if (m.kind === 'taras' && !b.gap) build(w, m);
   if (parting(m)) { if ((b.clock += dt) > TALK.farewell[m.kind as Friend]) free(w, m); return; }

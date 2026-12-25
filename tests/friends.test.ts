@@ -3,7 +3,7 @@ import { CHAPTERS } from '../src/chapters';
 import { buildCity, type Level } from '../src/level/city';
 import { DOCTOR, FRIENDS, friendOf, found, fights, MARKO, NINA, over, PAVEL, PERSON, place, recorder, TARAS, type Friend } from '../src/sim/friends';
 import type { Defence } from '../src/sim/defence';
-import { AID, aidOf, choices, errand, FIGHT, framing, HELP, looms, offer, PATHS, TALK, talking } from '../src/sim/talk';
+import { AID, aidOf, choices, errand, FIGHT, framing, HELP, looms, offer, offered, PATHS, TALK, talking } from '../src/sim/talk';
 import { options, reply, TALKS, type Steps } from '../src/story/talks';
 import { ARMS, WEAPONS, type WeaponId } from '../src/sim/weapons';
 import { IDLE, RULES, World, type Controls, type GameEvent, type Monster } from '../src/sim/world';
@@ -191,8 +191,36 @@ describe('a talk', () => {
   });
 });
 
+/** Stands in front of somebody who speaks first, until they have. */
+const greeted = (kind: Friend) => { const v = visit(kind); run(v.w, 2, () => aim(v.w, v.m), () => !!talking(v.w)); expect(talking(v.w)).toBe(v.m); return v; };
+
+describe('a talk with Oksana', () => {
+  it('only goes on while the player stands still', () => {
+    const { w, m } = visit('oksana');
+    const pace = () => ({ ...aim(w, m), strafe: Math.sin(w.time * 5) > 0 ? 1 : -1 });
+    run(w, 3, pace);
+    expect(talking(w)).toBeUndefined();
+    expect(what(run(w, 2, () => aim(w, m)))).toContain('hello');
+    expect(offered(w, m)).toEqual(['O2a', 'O2b', 'O2c']);
+    run(w, 0.2, pace);
+    expect(offered(w, m)).toEqual([]);
+    expect(press(w, m, { pick: 1 })).toEqual([]);
+    run(w, 1, () => aim(w, m));
+    expect(say(w, m, 'O2b')).toContain('replies');
+  });
+  it('answers a hand on her labels with a root that hurts nobody', () => {
+    const { w, m } = greeted('oksana'), { health } = w.suit;
+    expect(say(w, m, 'O2c')).toContain('looms');
+    expect(w.hazards).toHaveLength(1);
+    run(w, 3, () => aim(w, m));
+    // The place itself does a little harm.
+    expect(w.suit.health).toBeGreaterThan(health - 1);
+    expect([w.hazards.length, m.bond!.roused]).toEqual([0, -1]);
+  });
+});
+
 describe('a talk with Pavel', () => {
-  const begin = () => { const v = visit('pavel'); run(v.w, 0.1, () => aim(v.w, v.m)); expect(talking(v.w)).toBe(v.m); return v; };
+  const begin = () => greeted('pavel');
   it('is begun by him, once, when nobody else is speaking', () => {
     const w = new World(chapterOf('pavel'), () => 0.5), { at, yaw } = w.level.source.friend!;
     w.monsters.length = 0;
@@ -230,11 +258,14 @@ describe('a talk with Pavel', () => {
     expect(talking(w)).toBeUndefined();
   });
   it('has words for every step, and every step can be reached', () => {
-    const { next, helps, fights, silent } = PATHS.pavel!, { says } = TALKS.pavel as Steps, all = new Set(Object.values(next).flat());
+    for (const kind of FRIENDS) if (PATHS[kind]) check(kind);
+  });
+  const check = (kind: Friend) => {
+    const { next, helps, fights, silent } = PATHS[kind]!, { says } = TALKS[kind] as Steps, all = new Set(Object.values(next).flat());
     expect([...all].sort()).toEqual(Object.keys(says).sort());
     for (const id of all) expect(!!next[id] || id === helps || fights.includes(id), id).toBe(true);
     for (const id of all) expect(says[id].lines.length > 0, id).toBe(!silent.includes(id));
-  });
+  };
   it('takes silence for a threat, and only the second time for an answer', () => {
     const { w, m } = begin();
     expect(say(w, m, 'P2c')).toContain('looms');
@@ -265,7 +296,7 @@ describe('a talk with Pavel', () => {
     say(w, m, 'P2a');
     const seen = run(w, 0.4, () => ({ ...aim(w, m), fire: true }));
     expect(m.bond!.roused).toBeGreaterThan(0);
-    expect(seen.flatMap((e) => (e.type === 'friend' && e.what === 'roused' ? reply(e.who, e.what, e.n, e.said)! : [])).map((l) => l.text)).toEqual(['Then you go first. I am tired of it.']);
+    expect(seen.flatMap((e) => (e.type === 'friend' && e.what === 'roused' ? reply(e.who, e.what, e.n, e.said)! : [])).map((l) => l.text)).toEqual(['No. Not in the dark again.']);
   });
   it('goes on after a checkpoint where it was, but not in the middle of a fight', () => {
     const after = (...way: string[]) => { const { w, m } = begin(); say(w, m, ...way); (w as unknown as { save(): void }).save(); const again = new World(chapterOf('pavel'), () => 0.5); again.load(w.saved!); return friendOf(again)!.bond!.said; };
@@ -276,7 +307,7 @@ describe('a talk with Pavel', () => {
 });
 
 describe('help', () => {
-  const start = (kind: Friend) => { const v = visit(kind); if (PATHS[kind]) { run(v.w, 0.1, () => aim(v.w, v.m)); say(v.w, v.m, 'P2a', 'P3a', 'P4', 'P5a', 'P6a'); return v; } press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
+  const start = (kind: Friend) => { const v = visit(kind); if (PATHS[kind]) { run(v.w, 2, () => aim(v.w, v.m), () => !!talking(v.w)); const c = kind[0].toUpperCase(); say(v.w, v.m, ...['2a', '3a', '4', '5a', '6a'].map((n) => c + n)); return v; } press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
   /** Whoever does what the goal on the screen says. */
   const help = (kind: Friend) => {
     const { w, m } = start(kind);

@@ -5,7 +5,7 @@ import { CHAPTERS } from '../src/chapters';
 import { FRIENDS, type Friend } from '../src/sim/friends';
 import { spoken } from '../src/spoken';
 import { SEEN, speaker, told } from '../src/story/names';
-import { AIMS, options, TALKS, type Open } from '../src/story/talks';
+import { AIMS, options, TALKS, type Open, type Steps } from '../src/story/talks';
 import { PATHS } from '../src/sim/talk';
 import type { Line } from '../src/story';
 
@@ -17,7 +17,7 @@ test('nobody but the friends says a name, and Vera only once she answers Marko',
   expect(named.sort()).toEqual([
     'MARKO: Marko here. Expedition calling. Expedition calling. Do you read me? Nobody reads me.',
     'NINA: Nina. I am missing from almost every picture. Somebody has to hold the camera.',
-    'OKSANA: Oksana. Yes. That is me. How good that somebody can still read.',
+    'OKSANA: Oksana. Yes. That is me. I had a garden, and six good friends.',
     'PAVEL: Pavel. I came in here with Vera. We were seven, and all friends.',
     'SUIT: This one is not a plant. It says: Oksana. Hang it back on her branch.',
     'TARAS: Taras. Night watch. Nobody gets in. They are asleep behind me.',
@@ -44,7 +44,10 @@ test('the name stands above a line only after it has been told', () => {
   expect(above(of('doctor')[1].lines[0])).toBe('MAN IN A WHITE COAT');
   above(of('doctor')[0].lines[0]);
   expect(above(of('doctor')[1].lines[0])).toBe('THE DOCTOR');
-  expect(above(of('oksana')[0].lines[0])).toBe(SEEN.oksana.toUpperCase());
+  const birch = TALKS.oksana as Steps, by = SEEN.oksana.toUpperCase();
+  for (const { lines } of Object.values(birch.says)) for (const l of lines) if (l.by) expect(above(l)).toBe(by);
+  above(birch.done.find![0]);
+  expect(above(birch.done.hang![0])).toBe('OKSANA');
 });
 
 test('every line of a friend knows whose it is', () => {

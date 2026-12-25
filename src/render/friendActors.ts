@@ -96,7 +96,7 @@ class Pavel extends Person {
     this.tall = ease(this.tall, wait && looms(m) ? 1 : 0, dt * 2.2);
     this.root.scale.setScalar(1 + this.tall * 0.14);
     this.phase += dt * walk * (12.5 - lit * 8);
-    const p = this.phase, { low, shield } = this, breath = Math.sin(t * 1.6) * 0.012, long = walk * (0.85 - lit * 0.5);
+    const p = this.phase, { low, shield } = this, breath = Math.sin(t * 1.6) * 0.012 + this.tall * Math.sin(t * 5.5) * 0.035, long = walk * (0.85 - lit * 0.5);
     rig.shift('pelvis', 0, -0.24 * low + Math.abs(Math.sin(p)) * 0.05 * walk, 0);
     rig.turn('pelvis', -0.2 * low, Math.sin(p) * 0.1 * walk);
     rig.turn('spine', -0.32 * low + breath, 0, Math.sin(p) * 0.05 * walk);
@@ -141,6 +141,9 @@ class Oksana extends Person {
   private readonly labels: THREE.Group[] = [];
   private readonly hand: THREE.Mesh;
   private awake = 0;
+  /** Runs on with the wind, and stops with it. */
+  private air = 0;
+  private calm = 0;
   constructor() {
     super(oksana, BUILDS.nina, skinOf(0xaeaca6, 46, 0.007));
     const steel = solid(0xc8c4b8, 0.25, 0.9), [x, y, z] = OKSANA.wrist;
@@ -158,7 +161,9 @@ class Oksana extends Person {
     const { rig, walk } = this, t = time + this.phase, b = m.bond, wait = !b || b.roused < 0, send = b?.act === 'send' ? Math.sin(Math.min(1, 1 - b.clock) * Math.PI) : 0;
     const { back, down } = this.swing(m, ROOTED.windup, dt), end = this.end(m, 3);
     this.awake = ease(this.awake, wait ? 0 : 1 - end, dt * 2.4);
-    const { awake } = this, wind = Math.sin(t * 0.9) * 0.02 + Math.sin(t * 2.3) * 0.008;
+    this.calm = ease(this.calm, wait && looms(m) ? 1 : 0, dt * 3);
+    this.air += dt * (1 - this.calm);
+    const { awake, air } = this, wind = Math.sin(air * 0.9) * 0.02 + Math.sin(air * 2.3) * 0.008;
     rig.turn('trunk', -0.1 * awake - 0.12 * send + wind * 0.4, 0, wind + Math.sin(t * 2.6) * 0.05 * walk);
     rig.turn('chest', -0.16 * awake - 0.25 * send - down * 0.3 + this.flinch * 0.08, back * 0.6 - down * 0.9, wind);
     rig.turn('head', -0.1 + 0.18 * awake + send * 0.25, Math.sin(t * 0.5) * 0.12 * awake, wind * 2 + 0.05);
@@ -169,7 +174,7 @@ class Oksana extends Person {
       rig.turn(`fore${n}`, awake * 0.25 - send * 0.7, k * awake * 0.55 + (i ? 0 : back * -0.4), k * (up * 0.6 + wind * 2));
       rig.turn(`hand${n}`, Math.sin(t * 1.7 + k) * 0.06 - send * 0.5, 0, 0);
     });
-    this.labels.forEach((l, i) => l.rotation.set(Math.sin(t * 1.9 + i) * 0.12, Math.sin(t * 0.8 + i * 2) * 0.7, Math.sin(t * 1.5 + i * 1.4) * 0.14));
+    this.labels.forEach((l, i) => l.rotation.set(Math.sin(air * 1.9 + i) * 0.12, Math.sin(air * 0.8 + i * 2) * 0.7, Math.sin(air * 1.5 + i * 1.4) * 0.14));
     // The watch stops when she does.
     if (m.state !== 'dead') this.hand.rotation.z = -Math.floor(time) * (TAU / 60);
   }

@@ -42,7 +42,7 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #talk button.fight { border-color: var(--bad); }
 #talk button.help b { color: #9fdcf4; } #talk button.fight b { color: #ff8a6a; }
 #talk button:active { background: rgba(255, 179, 71, .4); }
-.talking #crosshair { opacity: 0; }
+.talking:not(.armed) #crosshair { opacity: 0; }
 .talking #touch button { visibility: hidden; }
 /* What is seen through Nina's camera. */
 #lens { position: absolute; left: 50%; top: 50%; width: min(54vw, 84vh); height: min(36vw, 56vh); transform: translate(-50%, -50%); border: 2px solid rgba(255, 226, 180, .55); box-shadow: 0 0 0 200vmax rgba(8, 6, 4, .5); }
