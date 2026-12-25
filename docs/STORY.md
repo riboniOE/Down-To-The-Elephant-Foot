@@ -49,7 +49,7 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 **Rules of the world**
 
 - Nothing the Zone gives is free. The Omni-Charge charges the suit, standing or moving, and slowly poisons its wearer.
-- Once Sapper is one of the creatures, the armour is silent: no steps, no suit. What there is to say, the Voice says.
+- Once Sapper is one of the creatures, the armour is silent: no steps, no suit. What there is to say, the Voice says. It has no helmet and no readouts either: green fog lies around its view, and closes in as its strength goes.
 - Radio static is a warning: it grows near creatures, anomalies and radiation.
 - Anomalies can be woken with a thrown bolt, then crossed while they rest.
 - A radio without static is not a radio. What speaks clearly in the Zone is not a friend.

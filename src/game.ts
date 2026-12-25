@@ -250,7 +250,7 @@ export class Game {
     this.hazards.clear();
     this.recall();
     this.shake = this.hurt = this.burst = 0;
-    this.post.uniforms.dead.value = 0;
+    this.post.uniforms.dead.value = this.post.uniforms.fog.value = 0;
 
     const scene = (this.scene = new THREE.Scene());
     scene.fog = new THREE.FogExp2(w.level.source.haze ?? 0x5a472a, this.level.inside ? 0.0135 : HAZE);
@@ -1173,6 +1173,10 @@ export class Game {
     const noise = flying ? flying.noise : Math.max(w.interference, Math.min(0.9, this.burst), this.view?.noise ?? 0, this.slip?.noise ?? 0);
     u.noise.value = this.calm ? noise * 0.2 : noise;
     u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
+    // The monster has no helmet and no readouts. Fog lies around its view, and closes in as its strength goes.
+    const mist = w.act?.changed && !flying ? 2 - Math.max(0, Math.min(1, w.suit.health / 100)) : 0;
+    u.fog.value += (mist - u.fog.value) * Math.min(1, dt * 2.5);
+    u.drift.value = (t % 1000) * (this.calm ? 0.35 : 1);
     this.post.bend(flying ? [] : this.anomalies.bends, cam);
     this.view?.before?.(this.renderer, cam);
     this.renderer.setRenderTarget(this.post.target);

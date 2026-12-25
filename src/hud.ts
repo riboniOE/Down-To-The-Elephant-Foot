@@ -140,6 +140,7 @@ export class Hud {
   private abilities(w: World): void {
     const { act } = w, { body } = document, powers = act?.powers ?? [];
     body.classList.toggle('acting', !!act);
+    body.classList.toggle('changed', !!act?.changed);
     body.classList.toggle('bare', !!act && !powers.length);
     $('powers').hidden = !powers.length;
     for (const [key, name] of [['fire', framing(w) ? 'Photo' : 'Fire'], ['bolt', 'Bolt'], ['reload', 'Reload']]) {

@@ -109,6 +109,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #powers .on { color: var(--ink); background: var(--amber); }
 .acting .ammo, .acting .gun, .acting #belt, .acting .detector, .acting .crosshair { display: none; }
 .acting.bare .right { display: none; }
+/* The monster wears no armour: no helmet, and no readouts of it. */
+.changed .visor, .changed .left { display: none; }
 #film { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 #film i { position: absolute; inset: 0; opacity: 0; background: #ffbe3c; }
 #film i:nth-child(2) { background: #fff; }
