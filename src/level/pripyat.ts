@@ -37,7 +37,7 @@ const lampsAlong = (from: number, to: number, step: number, side: number): Spot[
 export const PRIPYAT: LevelSource = {
   name: 'The Dead City',
   // The fall from the helicopter leaves the battery in the red.
-  start: { at: walk(4, -1), yaw: 0.52, power: 8 },
+  start: { at: walk(4, -1), yaw: 0.52, power: 8, crater: true },
   /** Going round this fence is the edge of the playable area. */
   perimeter: [
     // Down Lenin Avenue, and out through the checkpoint.
