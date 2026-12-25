@@ -80,6 +80,7 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
   Who rides past hears from Zhuk that there was something.
 - Names, creatures and artefacts are our own. Fallout, S.T.A.K.E.R. and Roadside Picnic are inspirations, not sources to copy.
 - The Vodyanoy, a water spirit from Slavic folklore, is blind. It lies in flooded rooms and swims to whatever is loud: a sprint, a shot or a thrown bolt.
+- Figures of light have no feet. They hover, and run out like smoke below the hips.
 - Figures of light are the night shift, still at work. They harm nobody and carry no real names. They speak to whoever comes near, answer
   whoever asks, and one of them walks ahead to show the way down.
 - The people who fought the real disaster are never the monsters.

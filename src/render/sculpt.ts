@@ -79,8 +79,8 @@ export class Sculpt {
   private readonly index: number[] = [];
   private readonly random: () => number;
 
-  /** A rough model has about a quarter of the triangles, for creatures that are far away. */
-  constructor(seed: number, private readonly rough = false) { this.random = seeded(seed); }
+  /** A rough model has about a quarter of the triangles, for creatures that are far away. `coarse` is how many times larger its cells are. */
+  constructor(seed: number, private readonly rough = false, private readonly coarse = rough ? 1.55 : 1) { this.random = seeded(seed); }
 
   bone(name: string, parent: string | null, at: P3): this {
     this.bones.push({ parent: parent === null ? -1 : this.id(parent), at });
@@ -96,7 +96,7 @@ export class Sculpt {
 
   /** Begins a new skin. Small cells show more detail and cost more triangles. */
   piece(cell: number, more: Pick<Piece, 'bump' | 'paint'> = {}): this {
-    this.pieces.push({ parts: [], cell: this.rough ? cell * 1.55 : cell, ...more });
+    this.pieces.push({ parts: [], cell: cell * this.coarse, ...more });
     return this;
   }
 

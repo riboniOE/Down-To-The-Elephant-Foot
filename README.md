@@ -125,9 +125,11 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
 | The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
 | The night that shows through on the bridge: when, how long, and how it slows the player | `src/sim/slip.ts` |
-| Its people, its fire and its ash | `src/render/slip.ts` |
+| Its fire and its ash, and where its people stand | `src/render/slip.ts` |
 | What Vera says about the places you look at | `sights` in `src/level/pripyat.ts` (where) and `CITY_SIGHTS` in `src/story.ts` (what) |
 | The siren, the cloud and the factory gate: timing | `src/sim/escape.ts` |
+| The people of light: how they hover, glow and fade away below the hips | `src/render/ghosts.ts` |
+| Their shapes, and what each of them carries | `src/render/ghostShapes.ts` |
 | What the siren run looks like | `src/render/alarm.ts` |
 | The town sign, the barrier, the loudspeakers, the switch box and today's arch on the horizon | `src/render/visit.ts` |
 | How those plans become walls, floors and stairs | `src/level/houses.ts` |
