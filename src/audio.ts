@@ -624,6 +624,13 @@ export class Sound {
       case 'film': [131, 196, 247, 294, 392].forEach((f, i) => this.tone('sine', f, f * 1.002, 7, 0.1, undefined, 1 + i * 0.9)); break;
       case 'split': this.explosion(); this.lid(2.4); break;
       case 'crack': this.burst('highpass', 2400, 1200, 0.14, 0.5, at); break;
+      // With the Deadringer: louder, and clear about where it comes from.
+      case 'crackHeard':
+        this.crying = true;
+        for (const late of [0, 0.16, 0.38]) this.burst('highpass', 2400, 1200, 0.16, 0.9, at, late);
+        this.burst('bandpass', 500, 180, 0.8, 0.8, at, 0.1, 4);
+        this.crying = false;
+        break;
       case 'fall': this.tone('sine', 90, 24, 0.4, 0.9, at); this.burst('lowpass', 1500, 80, 0.4, 1, at); break;
       case 'omni': this.tone('sawtooth', 90, 420, 0.7, 0.18); this.burst('bandpass', 500, 2400, 0.6, 0.4); break;
       case 'ringer': case 'hush': this.tone('sine', 700, 90, 0.8, 0.25); break;

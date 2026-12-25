@@ -24,7 +24,7 @@ const HOME: [at: number, kind: Monster['kind']][] = [
 ];
 /** When the first of the six comes down through the gap, how long after each other they come, and how long the last one stays beside Sapper. */
 const SIX = { count: 6, from: 20, every: 1.15, stays: 3.2 };
-const KNOCK_AFTER = 41;
+const KNOCK_AFTER = 46;
 /** Seconds after the three knocks until Vera has asked her last question, and after the one knock until she has said what follows. */
 const ASKED = 12.5, ANSWERED = 8;
 

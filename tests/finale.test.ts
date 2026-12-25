@@ -7,6 +7,7 @@ import { NO_MAP } from '../src/level/inside';
 import { TEAM, type Defence } from '../src/sim/defence';
 import type { DomeWork } from '../src/sim/domeWork';
 import { IDLE, World, type Controls } from '../src/sim/world';
+import { RUN, type LastRun } from '../src/sim/lastRun';
 import { ofHelp } from './friend';
 import { seeded } from '../src/random';
 import type { Story } from '../src/story';
@@ -137,6 +138,30 @@ describe('the end of the world', () => {
     expect(w.status).toBe('won');
     expect(deaths).toBe(0);
     expect(END_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+  });
+  it.each([3, 5, 8, 13])('can also be outrun by whoever uses the Deadringer all the time (%i)', (seed) => {
+    const w = make(END, seed), { deaths } = play(w, END_STORY, 500, () => ({ bolt: true }));
+    expect(w.status).toBe('won');
+    expect(deaths).toBe(0);
+  });
+  it('shows with the Deadringer where the ceiling breaks next, and lets it hit harder', () => {
+    const w = make(END), act = w.act as LastRun, lands = (bolt: boolean) => {
+      act.begin(1);
+      const seen: { warn: number; heard: boolean }[] = [];
+      for (let t = 0; t < 4; t += DT) { w.suit.health = 100; act.front = act.progress - 40; w.update(DT, { ...IDLE, bolt }); for (const f of act.falls) if (!seen.includes(f)) seen.push(f); }
+      // One right above the player.
+      act.falls = [{ id: 1, x: w.x, z: w.z, y: w.y, from: w.y + 4, time: -0.01, size: 0.5, warn: 1, heard: false }];
+      w.suit.health = 100;
+      w.update(DT, IDLE);
+      return { seen, lost: 100 - w.suit.health };
+    };
+    const without = lands(false), given = lands(true);
+    expect(without.seen.length).toBeGreaterThan(1);
+    expect(without.seen.some((f) => f.heard)).toBe(false);
+    expect(given.seen.length).toBeGreaterThan(1);
+    expect(given.seen.every((f) => f.heard && f.warn > RUN.fall.warn)).toBe(true);
+    expect(given.lost).toBeCloseTo(without.lost * RUN.heard.harder, 0);
+    expect(given.lost).toBeLessThan(30);
   });
   it('catches whoever stands still, and begins again at the last checkpoint', () => {
     const w = make(END);

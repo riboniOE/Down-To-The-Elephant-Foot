@@ -647,8 +647,7 @@ export class RunView implements ActView {
     const far = at ? Math.hypot(at.x - w.x, at.z - w.z) : 0;
     if (name === 'split') { fx.burst(at!, 90, 0x8a8478, 5, 0.12, 2, 5, { x: -2, y: 1, z: 0 }); return 1.6; }
     if (name === 'fall') { fx.burst(at!, 18, 0x8a8478, 4, 0.12, 0.9, 6, { x: 0, y: 1.6, z: 0 }); return 0.9 * Math.max(0, 1 - far / 16); }
-    if (name === 'mute') { fx.burst(at!, 10, 0x9fc8d8, 2, 0.08, 0.9, 2); return 0; }
-    if (name === 'crack') { fx.burst({ ...at!, y: at!.y - 0.2 }, 5, 0x9a9484, 1, 0.07, 1.2, 9); return 0; }
+    if (name === 'crack' || name === 'crackHeard') { fx.burst({ ...at!, y: at!.y - 0.2 }, 5, 0x9a9484, 1, 0.07, 1.2, 9); return 0; }
     if (name === 'omni') { fx.burst(me, 30, 0xffb040, 7, 0.05, 0.6, 0); return 0.4; }
     if (name === 'ringer') { fx.burst(me, 30, 0x9fe8ff, 6, 0.05, 0.8, 0); return 0; }
     if (name === 'jump') return 1.4;
@@ -684,7 +683,11 @@ export class RunView implements ActView {
       g.rock.position.set(p.x, p.time < 0 ? p.y + p.size * 0.5 + (p.from - p.y) * (1 - k * k) : p.y + p.size * 0.45, p.z);
       g.rock.scale.setScalar(p.size);
       g.rock.rotation.set(p.id + Math.min(0, p.time) * 5, p.id * 2, Math.min(0, p.time) * 3);
-      (g.mark.material as THREE.MeshBasicMaterial).opacity = p.time < 0 ? 0.55 * (1 + p.time / RUN.fall.warn) : 0.35;
+      const mark = g.mark.material as THREE.MeshBasicMaterial, lit = p.heard && p.time < 0;
+      // The colour of the dots that the Deadringer puts on the compass. It beats faster the nearer the piece is.
+      mark.color.setHex(lit ? 0xff3a1c : 0x000000);
+      mark.opacity = lit ? 0.65 + 0.3 * Math.sin(12 * p.time * (1 - p.time / p.warn / 2)) : p.time < 0 ? 0.55 * (1 + p.time / p.warn) : 0.35;
+      g.mark.scale.setScalar(lit ? 1.25 : 1);
     }
     for (const [id, { rock, mark }] of this.falls) if (!ids.has(id)) { scene.remove(rock, mark); mark.geometry.dispose(); this.falls.delete(id); }
     this.rain.points.visible = act.progress > MARKS[2] && act.progress < MARKS[6];

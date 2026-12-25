@@ -11,6 +11,7 @@ const CONFESSION: Line[] = [
   { who: 'VERA', text: 'I was the seventh. I took the only suit and I left six friends there. I told myself that I was going for help.' },
   { who: 'VERA', text: 'And when I came back from that night, I told nobody what I had done. Not them. Not you.' },
   { who: 'VERA', text: 'And when I had to go back, I sent you. My oldest friend, who never asks. I knew what it does. I knew it on the day you landed.' },
+  { who: 'VERA', text: 'I called you my love. I knew you would go if I said it.' },
   { who: 'VERA', text: 'It was the easy way for me. You paid for it. I am not asking you to forgive me.' },
   { who: 'VERA', text: 'If you can hear me, do something. Anything.' },
 ];
