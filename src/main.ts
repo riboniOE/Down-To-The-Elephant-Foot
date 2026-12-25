@@ -287,5 +287,5 @@ if (import.meta.env.MODE === 'trial') {
 // Lets tests and the browser console look inside a development build.
 if (import.meta.env.DEV) {
   Object.assign(window, { game, touch, choose });
-  void import('./shortcuts').then(({ meet }) => Object.assign(window, { meet }));
+  void import('./shortcuts').then(({ meet, reveal }) => Object.assign(window, { meet, reveal }));
 }

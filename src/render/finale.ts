@@ -394,7 +394,7 @@ export class DomeView implements ActView {
     if (name === 'rivet') { fx.burst({ ...me, y: w.y + 4 }, 26, 0xffe0a0, 4, 0.035, 0.7); return 0.3; }
     if (name === 'bolt') { fx.burst({ ...me, y: w.y + 3 }, 16, 0xffe0a0, 3, 0.035, 0.6); return 0.3; }
     if (name === 'crane') { fx.burst(me, 26, 0x9ad0ff, 5, 0.04, 0.5); return 0.5; }
-    if (name === 'knock' || name === 'closed') return 0.5;
+    if (name === 'knock' || name === 'knockOnce' || name === 'closed') return 0.5;
     return 0;
   }
 
@@ -454,7 +454,7 @@ export class DomeView implements ActView {
     this.load.position.y = -drop;
     this.load.rotation.y = Math.sin(time * 0.7) * 0.25;
     this.load.children[1].visible = act.carrying > 1;
-    const show = act.crane >= 1 && act.done < 0 && act.riveting < 0 && (act.homing < 0 || act.knocked >= 7), at = act.carrying ? SLOTS[Math.max(0, act.slot)] : STACK;
+    const show = act.crane >= 1 && act.done < 0 && act.riveting < 0 && (act.homing < 0 || act.answered), at = act.carrying ? SLOTS[Math.max(0, act.slot)] : STACK;
     this.mark.visible = show;
     this.mark.position.set(at[0], 78.05, at[1]);
     this.mark.material.opacity = 0.45 + 0.3 * Math.sin(time * 5);

@@ -1,7 +1,9 @@
-/** Buttons of a test version that begin chapter one farther on, or just before one of Vera's friends. The published game does not contain them. */
+/** Buttons of a test version that begin chapter one farther on, or just before one of Vera's friends or a part of her secret. The published game does not contain them. */
 import { CHAPTERS, type Chapter } from './chapters';
 import type { Game } from './game';
 import { LONG, RAILINGS, walk } from './level/roadIn';
+import { LAST, SLOTS } from './level/dome';
+import { INSIDE } from './level/inside';
 import type { Spot } from './level/shapes';
 import { seal } from './sim/escape';
 import { mark } from './sim/devices';
@@ -19,6 +21,8 @@ const STARTS: { name: string; at: Spot; set?: (w: World) => void }[] = [
 ];
 function tuned(w: World): void { for (const b of w.beacons) b.on = true; }
 
+const IN_CONTROL = INSIDE.artefact;
+
 /** Where to stand to see each of the six, and what has to have happened before. */
 export const MEETINGS: { name: string; chapter: Chapter['id']; kind: Friend; at: Spot; set?: (w: World) => void }[] = [
   { name: 'Pavel, washroom', chapter: 'jupiter', kind: 'pavel', at: [116.5, 73.6], set: (w) => { const { steps } = w.level.source.tasks!; w.tasks!.step = steps.findIndex((s) => s.id === 'lab'); for (const s of steps.slice(0, w.tasks!.step)) for (const id of [s.id, ...s.switches ?? []]) w.tasks!.done[id] = 0; w.time = 60; w.lamp = true; } },
@@ -28,6 +32,25 @@ export const MEETINGS: { name: string; chapter: Chapter['id']; kind: Friend; at:
   { name: 'Nina, turbine hall', chapter: 'plant', kind: 'nina', at: [112, 187], set: (w) => { found(w); w.reached = 5; w.flashes = 3; w.night = { phase: 'dark', timer: Infinity, count: 1 }; } },
   { name: 'The doctor, before the Foot', chapter: 'inside', kind: 'doctor', at: [0, 0], set: (w) => { found(w); w.door.opening = true; w.door.open = 1; w.reached = 7; } },
 ];
+/** Where Vera's secret is told: how far the chapter has come by then, and where to stand. `face` is what to look at. */
+export const SECRETS: { name: string; chapter: Chapter['id']; at: Spot; y?: number; /** Where the player comes from, if something is said on the way that does not matter here. */ from?: Spot; face: Spot; stage?: number; set?: (w: World) => void }[] = [
+  { name: 'Red button, Reactor Five', chapter: 'five', at: [64, -27], face: [64, -31.4] },
+  { name: 'Red button, Control Room 4', chapter: 'inside', at: [1, 56], from: INSIDE.way![2], face: IN_CONTROL, set: (w) => { w.reached = 3; } },
+  { name: 'Vera on the dome, one gap left', chapter: 'dome', at: [SLOTS[LAST][0], SLOTS[LAST][1] + 4], y: 78, face: SLOTS[LAST], stage: 5 },
+  { name: 'Stones kept, before the golden corridor', chapter: 'end', at: [4, 62], face: [-2, 58], stage: 2 },
+];
+/** Puts the player there, with everything said that belongs before that. */
+export function reveal(game: Game, name: string): void {
+  const { world: w } = game, { at: [x, z], y, from, face, stage, set } = SECRETS.find((s) => s.name === name)!;
+  set?.(w);
+  if (stage !== undefined) w.act!.begin(w.reached = stage);
+  if (from) Object.assign(w, { x: from[0], z: from[1] });
+  game.skipTold();
+  Object.assign(w, { x, z, y: y ?? w.terrain.floorAt(x, z), yaw: Math.atan2(x - face[0], z - face[1]) });
+  game.input.yaw = w.yaw;
+  w.suit.power = 100;
+  if (!w.act) w.monsters = w.monsters.filter((m) => Math.hypot(m.x - x, m.z - z) > 25);
+}
 function found(w: World): void { w.artefact.taken = true; for (const b of w.beacons) b.on = true; }
 
 /** Puts the player in front of one of the six, with everything said that belongs before that. */
@@ -73,6 +96,16 @@ export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter
     b.textContent = name;
     b.title = CHAPTERS.find((c) => c.id === chapter)!.title;
     b.addEventListener('click', () => { begin(chapter); meet(game(), kind); });
+    box.append(b);
+  }
+  const secret = label.cloneNode() as HTMLElement;
+  secret.textContent = 'Vera’s secret:';
+  box.append(secret);
+  for (const { name, chapter } of SECRETS) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.title = CHAPTERS.find((c) => c.id === chapter)!.title;
+    b.addEventListener('click', () => { begin(chapter); reveal(game(), name); });
     box.append(b);
   }
 }

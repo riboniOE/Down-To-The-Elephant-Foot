@@ -68,9 +68,9 @@ const PROPS: Prop[] = [
   p('crates', [-284, 180], 0.4), p('crates', [-256, 200], 1.1), p('rubble', [-290, 214], 1, 1.4), p('rubble', [-250, 236], 2, 1.2), p('slab', [-260, 186], 0.4), p('slab', [-282, 230], 1),
 ];
 const g = (at: Spot, turn: number, hail: string, hint: string): Ghost => ({ at, turn, to: [at[0] - 20, 20], hail, hint });
-const WHAT = 'What is happening?', PRESSED = 'We pressed it. We pressed it!';
+const WHAT = 'What is happening? Nobody touched the button. It was not us!';
 /** Only the first one finds words. */
-const GHOSTS: Ghost[] = [g([-24, 19], -1.6, WHAT, PRESSED), ...every(-170, -44, 21).map((x, i) => g([x, i % 2 ? 21.2 : 18.8], i, WHAT, PRESSED)), g([-150, 19], 2, WHAT, PRESSED)];
+const GHOSTS: Ghost[] = [g([-24, 19], -1.6, WHAT, WHAT), ...every(-170, -44, 21).map((x, i) => g([x, i % 2 ? 21.2 : 18.8], i, WHAT, WHAT)), g([-150, 19], 2, WHAT, WHAT)];
 
 export const END_PLAN: InsidePlan = { storeys: [{ shift: [0, 0], rooms: ROOMS }], lamps: LAMPS, props: PROPS, ghosts: GHOSTS, links: [], deeper: [], exits: [], out: [-270, 257] };
 

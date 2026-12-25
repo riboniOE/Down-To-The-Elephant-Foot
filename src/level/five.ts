@@ -108,7 +108,7 @@ export const FIVE: LevelSource = {
   tour: [...[8300, 7300, 6300, 5300, HALFWAY - 90, 3500, 2400, 1300, 300].map((z): Spot => [2, z]), [2, 20], [46, 22], [64, -29], [64, 8]],
   beacons: [{ at: [-48, -38], name: 'Crane one' }],
   devices: [
-    { id: 'stop', at: [64, -31.4], prompt: 'Press the red button', reach: 1.9 },
+    { id: 'stop', at: [64, -31.4], prompt: 'Press the red button', reach: 2.7 },
     { id: 'counter', at: [58, 7], prompt: 'Put the counter down on the floor', reach: 3.2 },
     { id: 'guitar', at: [-8.6, FIRE + 1.6], prompt: 'Sit down and play the guitar', needs: 'campfire', rests: true, reach: 2 },
   ],

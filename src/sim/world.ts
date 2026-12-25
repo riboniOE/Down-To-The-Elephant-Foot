@@ -240,6 +240,8 @@ export class World {
   burden = 1;
   /** Which of the six have been laid to rest in a fight, in this chapter or an earlier one. */
   laid: Friend[] = [];
+  /** Somebody is telling the player something that nobody should interrupt. */
+  listening = false;
   /** Which of them the player has helped. */
   helped: Friend[] = [];
   pickups: Pickup[] = [];
@@ -706,7 +708,7 @@ export class World {
 
   /** The night shift speaks first, one at a time, and not in the middle of a fight. */
   private hail(): void {
-    if (!this.ghosts.length || this.ghosts.some((g) => this.time - g.spoke < 9)) return;
+    if (this.listening || !this.ghosts.length || this.ghosts.some((g) => this.time - g.spoke < 9)) return;
     const index = this.nearest(RULES.hail, (g) => !g.met && this.terrain.canSee(this.x, this.y + 1.6, this.z, g.x, this.terrain.floorAt(g.x, g.z) + 1.6, g.z));
     if (index < 0 || this.fighting) return;
     this.speak(index, false);

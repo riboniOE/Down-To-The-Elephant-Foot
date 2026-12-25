@@ -615,6 +615,7 @@ export class Sound {
       case 'inhale': this.tone('sine', 60, 260, 1.4, 0.35); break;
       case 'breath': this.tone('sine', 320, 50, 0.9, 0.6); this.burst('bandpass', 700, 200, 0.8, 0.7); break;
       case 'knock': [0, 0.55, 1.1].forEach((d) => steel(132, 0.9, d)); break;
+      case 'knockOnce': steel(132, 0.9); break;
       case 'hand': [196, 247, 294].forEach((f, i) => this.tone('sine', f, f, 1.8, 0.12, undefined, i * 0.18)); break;
       case 'closed': steel(66, 1); this.dawn(); break;
       case 'film': [131, 196, 247, 294, 392].forEach((f, i) => this.tone('sine', f, f * 1.002, 7, 0.1, undefined, 1 + i * 0.9)); break;

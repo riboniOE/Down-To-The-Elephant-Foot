@@ -24,6 +24,7 @@ export class Hud {
   private readonly belt: HTMLElement[];
   private readonly lines: Line[] = [];
   private current: Line | null = null;
+  private readonly kept = new Set<Line>();
   private shown = 0;
   private hold = 0;
   /** Letters that arrive in a second. */
@@ -100,7 +101,11 @@ export class Hud {
     this.lines.splice(0, Infinity, ...lines);
   }
   /** Drops lines still waiting, for when events have overtaken them. */
-  hush(): void { this.lines.length = 0; this.hurry(); }
+  hush(): void { this.lines.splice(0, Infinity, ...this.lines.filter((l) => this.kept.has(l))); if (!this.current || !this.kept.has(this.current)) this.hurry(); }
+  /** These lines are to be heard to the end, and not even events drop them. */
+  keep(lines: Line[]): void { for (const l of lines) this.kept.add(l); }
+  /** Whether some of these lines, or of all that are kept, have not been said to the end. */
+  telling(of?: Line[]): boolean { return [this.current, ...this.lines].some((l) => !!l && this.kept.has(l) && (!of || of.includes(l))); }
   /** Drops these lines if they are still waiting. */
   forget(...texts: string[]): void { for (let i = this.lines.length; i--;) if (texts.includes(this.lines[i].text)) this.lines.splice(i, 1); }
   /** A line that is only written makes room for the next one soon. */
@@ -109,7 +114,7 @@ export class Hud {
   hit(): void { this.hitTime = 0.12; }
 
   /** `finish` lets the last line of a chapter be said to its end. */
-  reset(finish = false): void { this.lines.length = 0; this.current = null; this.spoken = false; if (!finish) this.onQuiet(); this.toastTime = 0; this.film(null, 0); }
+  reset(finish = false): void { this.lines.length = 0; this.kept.clear(); this.current = null; this.spoken = false; if (!finish) this.onQuiet(); this.toastTime = 0; this.film(null, 0); }
 
   /** Colours and words over the whole picture. `tint` is the light that comes from behind. */
   film(f: Film | null, tint: number): void {

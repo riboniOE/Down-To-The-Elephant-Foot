@@ -4,7 +4,7 @@ import type { Controls, Monster } from './world';
 
 export const RUN = {
   /** Seconds of warning before the wall splits. */
-  warning: 24,
+  warning: 29,
   pace: 7.6, burst: 12.6,
   /** The light behind: how far back it starts, and how fast it comes. It never falls far behind, and never quite gives up. */
   behind: 46, front: 6.3, chase: 8.6,

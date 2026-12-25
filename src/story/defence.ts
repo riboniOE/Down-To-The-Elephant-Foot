@@ -36,6 +36,7 @@ export const DEFENCE_STORY: Story = {
     { id: 'start', when: (w) => act(w).stage === 0, lines: [
       { who: 'NIGHT SHIFT', clear: true, text: '01:24. Shift over.' },
       { who: 'NIGHT SHIFT', clear: true, text: 'Good night. Thank you. Good night.' },
+      { who: 'NIGHT SHIFT', clear: true, text: 'And the one who wore your suit before you: tell her that her shift is over, too.' },
       { who: 'SUIT', clear: true, text: 'Date: today. Hum: none. For the first time, none.' },
       { who: 'SUIT', clear: true, text: 'Lamp: off. You see well without it.' },
     ] },

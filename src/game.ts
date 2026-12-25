@@ -241,6 +241,7 @@ export class Game {
     this.input.yaw = w.yaw;
     this.input.pitch = 0;
     this.input.clear();
+    if (saved) for (const { id, tells, lines } of this.chapter.story.beats) if (tells && this.hud.telling(lines)) this.played.delete(id);
     this.hud.reset(finish);
     if (!saved) this.played.clear();
     this.creatures.clear();
@@ -407,10 +408,14 @@ export class Game {
       w.update(dt, this.input.read(dt));
       for (const e of w.events) this.react(e);
       this.attend(dt);
+      w.listening = this.hud.telling();
       for (const beat of this.chapter.story.beats) {
-        if (this.played.has(beat.id) || !beat.when(w)) continue;
+        // What must be heard to its end lets the others wait, for as long as their moment lasts.
+        if (this.played.has(beat.id) || (w.listening && !beat.tells) || !beat.when(w)) continue;
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
+        if (beat.drops) this.hud.forget(...beat.drops);
+        if (beat.tells) { this.hud.keep(beat.lines); w.listening = true; }
         if (beat.burst) { this.burst = 3; this.shake = 1; }
         if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start' && !beat.waits);
         if (beat.hint) this.hud.toast(beat.hint[+this.touch], 6);

@@ -189,6 +189,8 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Where each of the six stands | the `friend` line of the chapter in `src/level/` |
 | Their bodies, what they carry, and how they move | `src/render/friendShapes.ts`, `src/render/friendActors.ts` |
 | Their words, and the lines of Vera that only come if Sapper has met them | the story of the chapter, with the helpers in `src/story/friends.ts` |
+| Vera's secret, told at the red button of Control Room 4, and which lines nothing may interrupt | `INSIDE_BEATS` in `src/story.ts`, and `tells` on a beat |
+| Her last question on the dome, and the knock that answers it | `src/sim/domeWork.ts` |
 | The same for the bird, the spitter, the giant and the imp | `src/render/beastActors.ts` (movement), `src/render/beastShapes.ts` (shape) |
 | What the weapons look like | `src/render/weapon.ts` (rifle and gauntlets), `src/render/arsenal.ts` (the others) |
 | The clay all creatures are made of | `src/render/sculpt.ts` |

@@ -178,7 +178,7 @@ const GHOSTS: Ghost[] = [
   g(A(-18, 53), 0.6, A(-11, 49), 'Is my shift over? Nobody has come to relieve me.',
     'The west door is locked from the desk. Press the red button, and it opens.', WEST),
   g(A(-11.2, 56), 0, A(-11, 49), 'We are not dead yet, and not alive any more. It is one minute before. Can you make it go on?',
-    'The red button. It is all right. We pressed it too.', WEST),
+    'The red button. It is all right. It has been pressed before.', WEST),
   g(A(-7, 31.2), 2.6, A(-6.4, 33), 'We climbed up here to see what had happened. There was no roof any more. Only light.',
     'Up the ladder. When the siren sounds, stand behind something thick, and wait until it is over.'),
   g(B(-4.6, 23), 2.8, B(10, -9.8), 'I looked down into it. Only for a moment. A moment was enough.',

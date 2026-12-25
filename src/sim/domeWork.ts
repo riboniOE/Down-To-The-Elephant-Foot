@@ -24,7 +24,9 @@ const HOME: [at: number, kind: Monster['kind']][] = [
 ];
 /** When the first of the six comes down through the gap, how long after each other they come, and how long the last one stays beside Sapper. */
 const SIX = { count: 6, from: 20, every: 1.15, stays: 3.2 };
-const KNOCK_AFTER = 34;
+const KNOCK_AFTER = 41;
+/** Seconds after the three knocks until Vera has asked her last question, and after the one knock until she has said what follows. */
+const ASKED = 12.5, ANSWERED = 8;
 
 const spot = ([x, z]: Spot) => ({ x, z });
 
@@ -49,6 +51,10 @@ export class DomeWork extends Act {
   /** Vera has one more thing to say if all six of her friends were helped. */
   private get heard(): boolean { return this.confessing > KNOCK_AFTER + (this.w.helped.length === FRIENDS.length ? 7 : 0); }
   knocked = -1;
+  /** Seconds since the single knock that answers for the night shift, or -1. */
+  told = -1;
+  /** Nothing more is to be said, and the last plate can be closed. */
+  get answered(): boolean { return this.told > ANSWERED; }
   done = -1;
   bolts = 0;
   /** Their number in the list, and where each is on its way. */
@@ -75,7 +81,7 @@ export class DomeWork extends Act {
     this.homing = stage > 4 ? (stage > 5 ? WORK.stream : 0) : -1;
     if (stage > 5) this.came = HOME.length;
     this.confessing = stage > 5 ? KNOCK_AFTER : -1;
-    this.knocked = stage > 5 ? 20 : -1;
+    this.knocked = this.told = stage > 5 ? 20 : -1;
     this.done = -1;
     this.dark = 1;
     this.guests.clear();
@@ -96,7 +102,7 @@ export class DomeWork extends Act {
   get goal(): { x: number; z: number } {
     if (this.stage < 2 && this.crane < 0) return spot(CRANE);
     if (this.w.y < 77) return this.deck;
-    if (this.homing >= 0 && this.knocked < 0) return spot(SLOTS[LAST]);
+    if (this.homing >= 0 && !this.answered) return spot(SLOTS[LAST]);
     return this.carrying ? spot(SLOTS[Math.max(0, this.slot)]) : spot(STACK);
   }
 
@@ -135,7 +141,8 @@ export class DomeWork extends Act {
     if (this.crane < 0) return w.y > 69 && this.at(CRANE, 2.6) ? 'Give the crane your current' : '';
     if (w.y < 77 || this.crane < 1) return '';
     if (this.homing >= 0 && this.knocked < 0) return this.heard ? 'Knock on the steel' : '';
-    if (this.homing >= 0 && this.knocked < 7) return '';
+    if (this.homing >= 0 && this.told < 0) return this.knocked > ASKED ? 'Knock once' : '';
+    if (this.homing >= 0 && !this.answered) return '';
     if (!this.carrying) return this.at(STACK, 3) ? (this.plates === 11 ? 'Take the last plate' : 'Hook two plates') : '';
     const { slot } = this;
     if (slot < 0 || !this.at(SLOTS[slot], WORK.reach)) return '';
@@ -147,7 +154,14 @@ export class DomeWork extends Act {
     if (this.heard && this.knocked < 0) {
       this.knocked = 0;
       this.cue('knock');
-      this.say({ who: 'SAPPER', clear: true, text: '(Three knocks.)' }, { who: 'VERA', text: 'Thank you.' }, { who: 'VERA', clear: true, text: 'Thank you, Sapper.' });
+      this.say({ who: 'SAPPER', clear: true, text: '(Three knocks.)' }, { who: 'VERA', text: 'Thank you.' }, { who: 'VERA', clear: true, text: 'Thank you, Sapper.' },
+        { who: 'VERA', clear: true, text: 'The night shift. Did they go home? Knock once, if they did.' });
+      return;
+    }
+    if (this.knocked >= 0 && this.told < 0) {
+      this.told = 0;
+      this.cue('knockOnce');
+      this.say({ who: 'SAPPER', clear: true, text: '(One knock.)' }, { who: 'VERA', clear: true, text: 'Then that night is over. After forty years, it is over.' });
       return;
     }
     if (!this.carrying) { this.carrying = this.plates === 11 ? 1 : Math.min(WORK.load, 11 - this.plates); this.cue('hook'); return; }
@@ -222,9 +236,10 @@ export class DomeWork extends Act {
     this.pass(dt);
     if (this.confessing < 0 && this.homing > 5 + WORK.stream) this.confessing = 0;
     if (this.confessing >= 0) this.confessing += dt;
-    if (this.knocked >= 0) {
-      this.knocked += dt;
-      if (this.knocked > 7 && this.stage < 6) this.stage = 6;
+    if (this.knocked >= 0) this.knocked += dt;
+    if (this.told >= 0) {
+      this.told += dt;
+      if (this.answered && this.stage < 6) this.stage = 6;
     }
     w.suit.health = Math.max(w.suit.health, 40);
   }

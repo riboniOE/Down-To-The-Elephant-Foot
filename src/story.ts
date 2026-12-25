@@ -15,7 +15,7 @@ export interface Line {
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
-export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean }
+export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean; /** Has to be heard to its end: nothing else that belongs to the story begins before that, and whoever dies in the middle hears it again. */ tells?: boolean; /** Lines that make no sense any more once this has happened. */ drops?: string[] }
 
 /** Everything a chapter says. */
 export interface Story {
@@ -679,6 +679,7 @@ const PLANT_BEATS: Beat[] = [
     when: (w) => w.artefact.taken,
     lines: [
       { who: 'SUIT', text: 'Clock stopped at 01:23:58. The night is holding. The hags are up, and they will not lie down again.' },
+      { who: 'SUIT', text: 'Mark on the stone: the print of a glove. It fits yours.' },
       { who: 'THE VOICE', clear: true, text: 'Now the door remembers that it was open. Come in.' },
     ],
   },
@@ -724,6 +725,13 @@ export const PLANT_STORY: Story = {
 /** On which of the four floors inside Block Four the player is. */
 const under = (w: World) => w.reached >= 6;
 
+/** What only makes sense as long as the button has not been pressed. */
+const BEFORE = {
+  where: 'Control Room 4. The red button under its cover is AZ-5, the emergency stop.',
+  shout: 'Shut it down. Press it. Press it now.',
+  vera: 'Press it, Sapper. Then I will tell you.',
+};
+
 const INSIDE_BEATS: Beat[] = [
   {
     id: 'start',
@@ -749,19 +757,42 @@ const INSIDE_BEATS: Beat[] = [
   },
   {
     id: 'control',
+    tells: true,
     when: (w) => !w.artefact.taken && w.x < 3 && w.z < 58.5 && w.z > 43,
     lines: [
-      { who: 'VERA', text: 'Control Room 4. The red button under its cover is AZ-5, the emergency stop.' },
-      { who: 'NIGHT SHIFT', clear: true, text: 'Shut it down. Press it. Press it now.' },
+      { who: 'VERA', text: BEFORE.where },
+      { who: 'NIGHT SHIFT', clear: true, text: BEFORE.shout },
+    ],
+  },
+  // Vera's secret. The way on is said first, because the rest is told while the player walks.
+  {
+    id: 'button',
+    waits: true,
+    tells: true,
+    when: (w) => !w.artefact.taken && w.x < 3 && w.distance(w.artefact) < 5,
+    lines: [
+      { who: 'NIGHT SHIFT', clear: true, text: 'Suit seven. You came back. You pressed it the last time, too.' },
+      { who: 'VERA', text: '…' },
+      { who: 'VERA', text: BEFORE.vera },
     ],
   },
   {
     id: 'pressed',
     hush: true,
+    waits: true,
+    tells: true,
+    drops: Object.values(BEFORE),
     when: (w) => w.artefact.taken,
     lines: [
-      { who: 'VERA', text: 'They pressed it too. It was the right thing to do. The reactor was built so that it could not help them.' },
       { who: 'SUIT', text: 'The Minute has a crack. Night and day will change places. The west door is open, on your left.' },
+      { who: 'SUIT', text: 'This desk keeps a record. AZ-5 was pressed at 01:23:40, by a glove with a number on it. The number is seven.' },
+      { who: 'VERA', text: 'It was me.' },
+      { who: 'VERA', text: 'My friends were dying, and I had found the Minute. I thought: if this night never happens, nobody has to die. So I took the suit and walked in. That door was never a wall. I lied to you.' },
+      { who: 'VERA', text: 'They were so calm. I was the only one who was afraid. I pressed the button before anybody could stop me. It was meant to save them. It set the reactor off.' },
+      { who: 'VERA', text: 'I ran. I dropped the stone by the pump house, and I came home one minute before I had left.' },
+      { who: 'SUIT', text: 'She went back because it exploded. It exploded because she went back. I can find no beginning.' },
+      { who: 'VERA', text: 'The people in that room did nothing wrong. Not one of them. Remember that when you look at them.' },
+      { who: 'SUIT', text: 'This is the same explosion, not a second one. You did not cause it. You let it end.' },
     ],
   },
   {
@@ -825,11 +856,13 @@ const INSIDE_BEATS: Beat[] = [
     when: (w) => w.reached >= 8,
     lines: [
       { who: 'THE VOICE', clear: true, text: 'Here I am. That night they wished for three things. Current that does not run down. An alarm that falls silent. One more minute.' },
-      { who: 'THE VOICE', clear: true, text: 'I made them all. An Omni-Charge, a Deadringer, a Minute. Nobody came to fetch them. Only you.' },
+      { who: 'THE VOICE', clear: true, text: 'I made them all. An Omni-Charge, a Deadringer, a Minute. She took one, and dropped it. You brought me all three.' },
       { who: 'SUIT', text: 'Weak signal, through the cable of the camera. With static.' },
       { who: 'VERA', text: 'Sapper, it is the Minute that holds them there. Give the stones back, and that night can end.' },
       { who: 'VERA', text: 'Then stay where you are. I am coming to get you. I am not doing it twice.' },
       { who: 'THE VOICE', clear: true, text: 'Or keep them, and stay. Then nobody has died yet. It is always one minute before.' },
+      { who: 'THE VOICE', clear: true, text: 'She had one stone and one try. You have three. You could go back, and hold her hand still.' },
+      { who: 'VERA', text: 'No! One more minute, and I will put it right. That is what I told myself. That is how it started.' },
       { who: 'THE VOICE', clear: true, text: 'Forty years I have talked to a wall. You are the first who came all the way. We could be two.' },
       { who: 'THE VOICE', clear: true, text: 'She will not take you home. She has not told you why.' },
     ],

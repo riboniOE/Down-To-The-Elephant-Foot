@@ -98,6 +98,7 @@ const JUPITER_BEATS: Beat[] = [
     lines: [
       { who: 'THE DOCTOR', clear: true, text: 'Day nine. I told Vera it cannot be stopped, only delayed. We have one suit that still seals. We agreed to draw lots for it.' },
       { who: 'THE DOCTOR', clear: true, text: 'This morning the suit was gone. So was she.' },
+      { who: 'THE DOCTOR', clear: true, text: 'One thing I cannot explain. I saw her come up through the drain, in the suit, weeping. One minute later I saw her go down.' },
       { who: 'VERA', text: '…' },
       { who: 'VERA', text: 'Sapper, turn it off. Please.' },
       { who: 'VERA', text: 'I went to get help. Somebody had to go. That is what I tell myself.' },

@@ -157,6 +157,29 @@ describe('the night shift', () => {
     run(w, 3);
     expect(run(w, DT, { use: true })).toContain('talk');
   });
+  it('does not interrupt somebody who is telling something', () => {
+    const w = beside();
+    w.listening = true;
+    expect(run(w, 20)).not.toContain('talk');
+    expect(run(w, DT, { use: true })).toContain('talk');
+  });
+  it('knows the suit before the button is pressed, and hears the truth after it', () => {
+    const w = quiet(), beat = (id: string) => story.beats.find((b) => b.id === id)!, [x, z] = INSIDE.artefact;
+    put(w, x + 9, z);
+    expect(beat('button').when(w)).toBe(false);
+    put(w, x + 4.5, z);
+    run(w, DT);
+    expect(beat('button').when(w)).toBe(true);
+    expect(beat('pressed').when(w)).toBe(false);
+    put(w, x + 2, z);
+    run(w, DT);
+    run(w, DT, { use: true });
+    expect(beat('button').when(w)).toBe(false);
+    expect(beat('pressed').when(w)).toBe(true);
+    // What only makes sense before the button is said by one of the two moments before it.
+    const before = [...beat('control').lines, ...beat('button').lines].map((l) => l.text);
+    for (const text of beat('pressed').drops!) expect(before).toContain(text);
+  });
   it('remembers whom it has met after a checkpoint', () => {
     const w = beside();
     run(w, 1);
