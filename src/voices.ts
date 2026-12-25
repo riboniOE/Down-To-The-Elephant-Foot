@@ -6,7 +6,7 @@ import index from './voices.json';
 /** Where a recording lies: number of the pack, first byte, bytes, and seconds it lasts. */
 type Clip = [pack: number, from: number, size: number, seconds: number];
 const INDEX = index as unknown as Record<string, { packs: string[]; clips: Record<string, Clip> }>;
-/** What the suit says about creatures and weapons, in every chapter. */
+/** What the suit says about creatures, weapons and its battery, in every chapter. */
 const COMMON = 'common';
 
 /** Some places that keep files write a tag (ID3) in front of the sound, which would shift every line. This takes it off again. */

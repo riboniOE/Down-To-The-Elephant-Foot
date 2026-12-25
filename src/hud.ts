@@ -4,7 +4,7 @@ import { handy } from './sim/devices';
 import type { Film } from './sim/act';
 import { Compass } from './sim/compass';
 import { switchAt } from './sim/tasks';
-import type { World } from './sim/world';
+import { RULES, type World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -79,6 +79,8 @@ export class Hud {
   cut(lines: Line[]): void { this.lines.unshift(...lines); if (!this.spoken) this.current = null; }
   /** Drops lines still waiting, for when events have overtaken them. */
   hush(): void { this.lines.length = 0; this.hurry(); }
+  /** Drops these lines if they are still waiting. */
+  forget(...texts: string[]): void { for (let i = this.lines.length; i--;) if (texts.includes(this.lines[i].text)) this.lines.splice(i, 1); }
   /** A line that is only written makes room for the next one soon. */
   private hurry(): void { if (!this.spoken) this.hold = Math.min(this.hold, 0.8); }
   toast(text: string): void { $('toast').textContent = text; this.toastTime = 2.4; }
@@ -131,7 +133,9 @@ export class Hud {
     ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
     $('shieldRow').hidden = w.suit.shield <= 0;
     bar('shield', w.suit.shield, false);
-    bar('power', w.suit.power, w.suit.power < 20);
+    bar('power', w.suit.power, w.suit.power < RULES.battery.low);
+    $('power').classList.toggle('charging', w.resting);
+    $('power').classList.toggle('calm', this.calm);
     bar('dose', w.suit.rads, w.suit.rads > 70);
     $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = w.weapon === 'skatert' ? ' / ∞' : ` / ${w.reserve}`;

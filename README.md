@@ -51,6 +51,11 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
 
+Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
+Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
+
+Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
+
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
 drags to look. Buttons fire, jump, switch the lamp, throw bolts, reload, change to the next weapon, and take or open things.
 
@@ -138,7 +143,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What can be jumped over or onto | `hop` on the block, in `src/level/`. Without it a block stops every jump, however low it is |
 | Damage, magazines and reach of each weapon | `src/sim/weapons.ts` |
 | How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
-| What the suit says about them | `src/bestiary.ts` |
+| What the suit says about them, and about its battery | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
 | The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |
