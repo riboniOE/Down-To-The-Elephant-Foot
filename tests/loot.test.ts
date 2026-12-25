@@ -103,7 +103,7 @@ describe('things to search', () => {
     const odd: string[] = [];
     for (const { id } of CHAPTERS) {
       const level = levels.get(id)!, w = new World(level, dice(5));
-      expect(w.stashes.length, id).toBe(level.entities.filter((e) => isItem(e.kind) || e.kind === 'car').length);
+      expect(w.stashes.length, id).toBeGreaterThanOrEqual(level.entities.filter((e) => isItem(e.kind) || e.kind === 'car').length);
       for (const s of w.stashes) {
         const at = `${id} ${s.kind} ${s.x.toFixed(1)} ${s.z.toFixed(1)}`;
         if (Math.abs(w.terrain.floorAt(s.x, s.z, s.y) - s.y) > 0.13) odd.push(`${at} floor`);
@@ -125,6 +125,35 @@ describe('things to search', () => {
         expect(w.terrain.isBlocked(w.x, w.z, w.y), at).toBe(false);
         expect(stashAt(w), at).toBe(s);
       }
+    }
+  }, 60_000);
+
+  it('include every bus, truck, fire engine, goods wagon and boat, and the cabinets of the houses', () => {
+    const KINDS = ['bus', 'truck', 'engine', 'wagon', 'boat'];
+    const hidden: string[] = [];
+    for (const { id } of CHAPTERS) {
+      const level = levels.get(id)!, w = new World(level, dice(5)), fixed = w.stashes.filter((s) => s.fixed);
+      for (const kind of KINDS) expect(fixed.filter((s) => s.kind === kind).length, `${id} ${kind}`).toBe(level.entities.filter((e) => e.kind === kind).length);
+      w.monsters.length = 0;
+      for (const s of fixed) {
+        // From straight ahead, or a step to the side of it.
+        const at = `${id} ${s.kind} ${s.x.toFixed(1)} ${s.z.toFixed(1)}`;
+        const seen = [0, -0.7, 0.7].some((side) => [0.9, 1.2].some((back) => {
+          w.x = s.x + Math.sin(s.turn) * back + Math.cos(s.turn) * side; w.z = s.z + Math.cos(s.turn) * back - Math.sin(s.turn) * side;
+          w.y = w.terrain.floorAt(w.x, w.z, s.y); w.yaw = Math.atan2(w.x - s.x, w.z - s.z);
+          return !w.terrain.isBlocked(w.x, w.z, w.y) && stashAt(w) === s;
+        }));
+        if (!seen) hidden.push(at);
+      }
+    }
+    expect(hidden).toEqual([]);
+  }, 60_000);
+
+  it('fill the buildings with furniture that stands against a wall, with room before it', () => {
+    for (const id of ['city', 'jupiter', 'yaniv', 'duga', 'five', 'inside'] as const) {
+      const w = new World(levels.get(id)!, dice(5)), list = w.stashes.filter((s) => ['drawers', 'fridge', 'wardrobe', 'suitcase', 'locker', 'cupboard'].includes(s.kind) && !s.fixed);
+      expect(list.length, id).toBeGreaterThan(5);
+      expect(new World(levels.get(id)!, dice(9)).stashes.map((s) => [s.kind, s.x, s.z]), id).toEqual(w.stashes.map((s) => [s.kind, s.x, s.z]));
     }
   }, 60_000);
 

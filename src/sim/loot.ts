@@ -14,8 +14,8 @@ const ITEMS: string[] = ['medkit', 'iodine', 'power', ...Object.keys(FILLS), ...
 export const isItem = (kind: string): kind is Item => ITEMS.includes(kind);
 const isGun = (item: Item): item is Exclude<WeaponId, 'eagle'> => (WEAPONS as string[]).includes(item);
 
-/** What can be searched. The first five are furniture, then come cars and three kinds of bodies, and the last three always hold the same. */
-export type Holder = 'chest' | 'crate' | 'toolbox' | 'cupboard' | 'locker' | 'car' | 'person' | 'creature' | 'volot' | 'case' | 'armour' | 'picnic';
+/** What can be searched. The first nine are furniture, then come vehicles and three kinds of bodies, and the last three always hold the same. */
+export type Holder = 'chest' | 'crate' | 'toolbox' | 'cupboard' | 'locker' | 'drawers' | 'fridge' | 'wardrobe' | 'suitcase' | 'car' | 'bus' | 'truck' | 'engine' | 'wagon' | 'boat' | 'person' | 'creature' | 'volot' | 'case' | 'armour' | 'picnic';
 
 /**
  * How likely each item is, in percent, when something is opened. Every item is rolled on its own. The same table, to read and
@@ -27,7 +27,16 @@ export const LOOT: Record<Exclude<Holder, 'case' | 'armour' | 'picnic'>, Partial
   toolbox: { medkit: 5, power: 80, ammo: 20, scrap: 15, charge: 20 },
   cupboard: { medkit: 25, iodine: 20, power: 15, ammo: 35, scrap: 15, charge: 5, jars: 2, kuvalda: 1 },
   locker: { medkit: 20, iodine: 15, power: 40, rounds: 2, ammo: 35, scrap: 20, charge: 20, jars: 3, kuvalda: 1, groza: 1 },
+  drawers: { medkit: 10, iodine: 10, power: 5, rounds: 2, ammo: 10, scrap: 5 },
+  fridge: { medkit: 5, iodine: 5, power: 5, jars: 5 },
+  wardrobe: { medkit: 10, rounds: 2, ammo: 10, scrap: 10, kuvalda: 1 },
+  suitcase: { medkit: 20, iodine: 15, rounds: 2, ammo: 5 },
   car: { medkit: 15, iodine: 5, power: 20, rounds: 2, ammo: 15, scrap: 10, charge: 5, jars: 5, kuvalda: 1 },
+  bus: { medkit: 15, iodine: 10, power: 10, rounds: 1, ammo: 10, scrap: 5, charge: 5, jars: 2 },
+  truck: { medkit: 10, iodine: 5, power: 15, rounds: 5, ammo: 40, scrap: 25, charge: 15, jars: 5, kuvalda: 2, groza: 1 },
+  engine: { medkit: 40, iodine: 30, power: 25, ammo: 5, scrap: 5 },
+  wagon: { medkit: 5, power: 20, ammo: 25, scrap: 25, charge: 20, jars: 5 },
+  boat: { medkit: 5, power: 5, ammo: 25, scrap: 15 },
   person: { medkit: 20, iodine: 10, power: 15, rounds: 5, ammo: 40, scrap: 15, charge: 10, jars: 4, kuvalda: 4, groza: 2, samovar: 1 },
   creature: { medkit: 5, iodine: 3, power: 3, ammo: 10, scrap: 6, charge: 3, jars: 1 },
   volot: { medkit: 100, iodine: 20, power: 30, rounds: 10, ammo: 100, scrap: 100, charge: 40, jars: 25, kuvalda: 5, groza: 3, samovar: 2 },
@@ -55,6 +64,8 @@ export interface Stash {
   body?: number; since?: number;
   /** Where the car stands, if this is the boot of one. */
   car?: { x: number; z: number };
+  /** Part of something solid that stands there anyway: a vehicle, or a cabinet that the plan of the house knows. */
+  fixed?: boolean;
 }
 
 /** What kind of thing holds an item that a chapter puts somewhere. `n` is its number among all of them. */

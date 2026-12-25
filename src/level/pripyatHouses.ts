@@ -56,7 +56,7 @@ const HOSPITAL: HousePlan = {
       stairs: [flight(41, 125, 3, 7, true)],
       furniture: [
         ...grid('gear', [34.4, 35.8, 37.2, 38.6], [112.4, 113.8, 115.4], 0.4), put('gear', 39.5, 117, 1), put('pipes', 37, 134.4, 0), put('pipes', 33.6, 128, Math.PI / 2),
-        put('rubble', 34.8, 132.4, 0, 0.8), put('cabinet', 40.4, 119, Math.PI / 2), put('lamp', 44, 123.4), put('notice', 37, 122.3, Math.PI, 1, { up: 1.8, text: 'РАДІАЦІЯ' }),
+        put('rubble', 34.8, 132.4, 0, 0.8), put('cabinet', 40.4, 119, -Math.PI / 2), put('lamp', 44, 123.4), put('notice', 37, 122.3, Math.PI, 1, { up: 1.8, text: 'РАДІАЦІЯ' }),
       ],
     },
     {
@@ -75,7 +75,7 @@ const HOSPITAL: HousePlan = {
       ],
       stairs: [flight(41, 125, 3, 7, false)],
       furniture: [
-        put('counter', 34, 131.5, 0, 1.4), put('gurney', 38.6, 119, 0), put('gurney', 30, 118, 1.2), put('cabinet', 32.5, 112, -Math.PI / 2), put('desk', 35, 118, 0), put('chair', 35, 119.4, Math.PI),
+        put('counter', 34, 131.5, 0, 1.4), put('gurney', 38.6, 119, 0), put('gurney', 30, 118, 1.2), put('cabinet', 32.5, 112, Math.PI / 2), put('desk', 35, 118, 0), put('chair', 35, 119.4, Math.PI),
         ...grid('bed', [33.2], [136, 138.6, 141.2, 144], -Math.PI / 2), ...grid('chair', [27.9], [131, 132, 133, 135, 136], -Math.PI / 2), put('rubble', 46, 111.5, 0, 0.7), put('bath', 45.8, 144.6, 0), put('bath', 43.6, 144.6, 0),
         put('exit', 32.3, 128, -Math.PI / 2, 1, { up: 2.35 }), put('papers', 36, 126), put('papers', 40, 138), put('fallen', 45, 118.6, 0.3), put('notice', 33.6, 122.2, Math.PI, 1, { up: 1.7, text: 'РЕЄСТРАТУРА' }),
       ],
@@ -93,7 +93,7 @@ const HOSPITAL: HousePlan = {
       stairs: [flight(41, 125, 3, 7, true)],
       furniture: [
         ...grid('bed', [33.2], [111.4, 113.8, 116.4, 120.6, 125.4, 129.4, 134.6, 138.4, 144.2], -Math.PI / 2), ...grid('cot', [46, 44.2], [111, 112.6, 118.6, 120.4], 0),
-        put('gurney', 40.4, 121, 0), put('cabinet', 37.4, 122.2, Math.PI / 2), put('chair', 39, 143, 0.8), put('rubble', 39.4, 112, 0, 0.6), put('bath', 45.8, 137, 0), put('papers', 39.5, 135), put('tree', 36, 144.6, 0, 0.6),
+        put('gurney', 40.4, 121, 0), put('cabinet', 37.4, 122.2, -Math.PI / 2), put('chair', 39, 143, 0.8), put('rubble', 39.4, 112, 0, 0.6), put('bath', 45.8, 137, 0), put('papers', 39.5, 135), put('tree', 36, 144.6, 0, 0.6),
       ],
     },
     {
@@ -108,7 +108,7 @@ const HOSPITAL: HousePlan = {
       ],
       furniture: [
         // The operating theatre, with its round lamp.
-        put('gurney', 35, 114.6, 0), put('lamp', 35, 114.6, 0, 2), put('cabinet', 32.6, 111.4, -Math.PI / 2), put('machine', 37, 111, Math.PI), put('cabinet', 32.6, 118, -Math.PI / 2),
+        put('gurney', 35, 114.6, 0), put('lamp', 35, 114.6, 0, 2), put('cabinet', 32.6, 111.4, Math.PI / 2), put('machine', 37, 111, Math.PI), put('cabinet', 32.6, 118, Math.PI / 2),
         ...grid('bed', [33.2], [126, 128.6, 131.4, 134, 137, 140, 143], -Math.PI / 2), ...grid('desk', [45], [112, 117.4], Math.PI / 2), put('fallen', 39.5, 144.6, 0.4), put('papers', 39.5, 117), put('lockers', 44, 145.4, 0),
       ],
     },
@@ -136,7 +136,7 @@ const CAFE: HousePlan = {
     openings: [door(10, 0, 4, 2.8), ...row('v', 0, 5, 5, 1, 3, 0.4, 3.4), ...row('v', 0, 15, 15, 1, 3, 0.4, 3.4), ...row('u', 18, 2, 14, 3, 2.6, 0.3, 3.7), door(7, 17), door(15, 17, 3), ...row('v', 26, 14.5, 14.5, 1, 5, 0.3, 3.6), ...row('u', 18, 19, 25, 3, 2.6, 0.3, 3.6), ...row('u', 3, 21, 24, 3, 2, 1.2, 2.6), door(3, 5, 2)],
     furniture: [
       ...[2, 5, 8, 11, 14].map((v, i) => put('glasswork', 18, v, Math.PI / 2, i, { up: 0.3 })), put('counter', 5.5, 13.6, 0, 1.2), ...grid('table', [7, 12, 15.4], [4, 8.6, 12], 0.2), ...grid('chair', [8.6, 13.4], [4, 8.6, 12], 1.3),
-      put('column', 10.5, 5.5), put('column', 10.5, 12.4), put('machine', 3.8, 9.4, -Math.PI / 2), put('rubble', 16.4, 24.4, 0, 0.8), put('shelf', 4, 25.4, 0, 0.7), put('counter', 8.6, 22.6, 0, 0.8), put('papers', 12, 7),
+      put('column', 10.5, 5.5), put('column', 10.5, 12.4), put('machine', 3.8, 9.4, Math.PI / 2), put('rubble', 16.4, 24.4, 0, 0.8), put('shelf', 4, 25.4, 0, 0.7), put('counter', 8.6, 22.6, 0, 0.8), put('papers', 12, 7),
     ],
   }],
   things: [
@@ -189,7 +189,7 @@ const MUSIC: HousePlan = {
     openings: [door(25, 0, 4, 2.8), ...row('v', 0, 16, 16, 1, 3), ...row('v', 0, 35, 35, 1, 3), door(18, 9, 3), door(26, 9), door(34, 9), door(18, 20, 3), door(18, 26, 3), ...row('u', 38, 3, 17, 4, 2.6), ...row('u', 13, 3, 17, 5, 2.4),
       ...row('v', 20, 26, 35, 4.5, 2.4), ...row('u', 0, 29, 44, 5, 3, 1, 5), ...row('u', 24, 29, 44, 5, 3, 1, 5), door(12, 46, 3)],
     furniture: [
-      put('piano', 12, 41, 0.5, 1.2), put('chair', 13, 39.2, 0.4), ...[30, 32, 34].flatMap((v) => [put('seats', 6.5, v, Math.PI), put('seats', 18, v, Math.PI)]), put('piano', 28, 12, 1.6), put('cabinet', 37.4, 18, Math.PI / 2), put('chair', 35, 13, 0.4), put('chair', 33, 15, 2),
+      put('piano', 12, 41, 0.5, 1.2), put('chair', 13, 39.2, 0.4), ...[30, 32, 34].flatMap((v) => [put('seats', 6.5, v, Math.PI), put('seats', 18, v, Math.PI)]), put('piano', 28, 12, 1.6), put('cabinet', 37.4, 18, -Math.PI / 2), put('chair', 35, 13, 0.4), put('chair', 33, 15, 2),
       put('papers', 12, 37), put('papers', 20, 14), put('rubble', 22, 44.4, 0, 0.8), put('shelf', 14, 19.4, 0, 0.7), put('column', 19, 4.5), put('column', 31, 4.5),
       put('mural', 25.5, -0.24, 0, 2, { up: 3.9 }),
     ],
@@ -241,7 +241,7 @@ const HOTEL: HousePlan = {
       stairs: [wellOf(6)],
       furniture: [
         put('tree', 41, 5, 0, 0.75), put('tree', 48.6, 8.4, 1, 0.65), put('tree', 41.6, 13.4, 2, 0.7), put('tree', 40, 22, 2, 0.6), put('rubble', 49.6, 14.6, 0, 1), put('rubble', 40, 29.4, 0, 0.8), put('column', 45, 6), put('column', 45, 13),
-        put('bed', 39.2, 35.4, -Math.PI / 2), put('bed', 39.2, 41, -Math.PI / 2), put('bed', 50.8, 35, Math.PI / 2), put('bed', 50.8, 48, Math.PI / 2), put('cabinet', 43.4, 46, Math.PI / 2), put('chair', 48, 47, 0.5), put('papers', 45, 47), put('fallen', 41, 48.6, 0.3),
+        put('bed', 39.2, 35.4, -Math.PI / 2), put('bed', 39.2, 41, -Math.PI / 2), put('bed', 50.8, 35, Math.PI / 2), put('bed', 50.8, 48, Math.PI / 2), put('cabinet', 43.4, 46, -Math.PI / 2), put('chair', 48, 47, 0.5), put('papers', 45, 47), put('fallen', 41, 48.6, 0.3),
       ],
     },
     {
@@ -387,7 +387,7 @@ const SCHOOL: HousePlan = {
       openings: [...row('v', 18, 2.5, 48, 3.6, 2.8), door(8, 27), door(24, 27), door(42, 27), gap(55, 27, 8, 2.8), ...row('v', 31, 14, 44, 4, 2.6), ...row('u', 60, 20, 24, 4, 2.2, 1.6, 2.8), ...row('u', 0, 21, 29, 4, 2.2)],
       furniture: [
         ...grid('desk', [5, 8.2, 11.4], [20, 22, 24], -Math.PI / 2), ...grid('desk', [19, 22, 25, 28], [20, 22, 24], -Math.PI / 2), ...grid('desk', [36, 39, 42, 45], [20, 22, 24], -Math.PI / 2), put('board', 15.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }), put('board', 32.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }), put('board', 49.8, 22.5, -Math.PI / 2, 1, { up: 0.9 }),
-        put('cabinet', 0.6, 24, -Math.PI / 2), put('globe', 14, 26), put('masks', 20, 29, 0, 0.7), put('papers', 30, 29), put('papers', 8, 21), put('rubble', 1.6, 30, 0, 0.6), put('shelf', 36, 26.4, 0, 0.8), put('chair', 48, 29.8, 1),
+        put('cabinet', 0.6, 24, Math.PI / 2), put('globe', 14, 26), put('masks', 20, 29, 0, 0.7), put('papers', 30, 29), put('papers', 8, 21), put('rubble', 1.6, 30, 0, 0.6), put('shelf', 36, 26.4, 0, 0.8), put('chair', 48, 29.8, 1),
       ],
     },
   ],
@@ -418,7 +418,7 @@ const SHOPS: HousePlan = {
     furniture: [
       ...grid('shelf', [6, 12, 18, 24], [11, 15.5, 31, 36], 0, 1.4), ...[8, 16, 24].flatMap((u) => [put('column', u, 13.2), put('column', u, 23.5), put('column', u, 33.5)]), ...grid('counter', [31], [27, 30.5, 36, 39.5], Math.PI / 2, 0.7),
       put('trolley', 27, 24, 0.4), put('trolley', 28.4, 26, 1.4), put('trolley', 14, 21, 2.4), put('trolley', 39, 30, 0.9), put('trolley', 40.4, 38, 2), ...['ОВОЧІ', "М'ЯСО", 'МОЛОКО', 'ХЛІБ'].map((text, i) => put('hangsign', 6 + i * 6, 25.6, 0, 1, { up: 2.75, text })),
-      put('machine', 46.8, 25.4, Math.PI / 2), put('machine', 46.8, 40.6, Math.PI / 2), put('counter', 40, 9, 0, 1.4), put('rubble', 3, 39, 0, 1), put('rubble', 29, 9, 0, 0.8), put('fallen', 20, 27.4, 0.3), put('papers', 36, 34), put('papers', 11, 26),
+      put('machine', 46.8, 25.4, -Math.PI / 2), put('machine', 46.8, 40.6, -Math.PI / 2), put('counter', 40, 9, 0, 1.4), put('rubble', 3, 39, 0, 1), put('rubble', 29, 9, 0, 0.8), put('fallen', 20, 27.4, 0.3), put('papers', 36, 34), put('papers', 11, 26),
     ],
   }],
   things: [

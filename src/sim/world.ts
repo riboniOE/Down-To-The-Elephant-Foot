@@ -8,6 +8,7 @@ import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
 import { updateAnomalies, type Anomaly, type AnomalyKind, type Sensed } from './anomalies';
 import { SLIP, updateSlip, type Slip } from './slip';
+import { builtIn, furniture, vehicles } from './fittings';
 import { boot, bury, isItem, rummage, search, stashAt, stashFor, updateBodies, type Holder, type Item, type Stash } from './loot';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
@@ -406,6 +407,8 @@ export class World {
       else if (isItem(kind)) this.stashes.push(stashFor(this, kind, { x, z, y, housed: at !== undefined, sure }, this.stashes.length));
     }
     for (const { kind, x, z, turn, gives } of level.entities) if (kind === 'car') this.stashes.push(boot(this, x, z, turn, gives));
+    this.stashes.push(...vehicles(this), ...builtIn(this));
+    this.stashes.push(...furniture(this));
     summon(this, true);
     // What walks out of the last room sees without it.
     this.lamp = !level.source.act || level.source.act === 'end';

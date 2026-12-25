@@ -794,7 +794,7 @@ export const CAR = { scale: 1.25, bonnet: 1.1, cabin: [-0.8, 1.45, 2.35], cabinW
 export const isEstate = (x: number, z: number): boolean => Math.abs(Math.round(x * 7 + z * 13)) % 10 < 3;
 
 /** Length, width and height of what stands on the road, in metres. All but the car have the sizes of the real ones. */
-const SIZE: Record<Vehicle | 'car', { long: number; wide: number; high: number }> = { car: { long: 5.12, wide: 2.02, high: 1.73 }, bus: { long: 9.2, wide: 2.5, high: 2.95 }, truck: { long: 7, wide: 2.5, high: 2.6 },
+export const SIZE: Record<Vehicle | 'car', { long: number; wide: number; high: number }> = { car: { long: 5.12, wide: 2.02, high: 1.73 }, bus: { long: 9.2, wide: 2.5, high: 2.95 }, truck: { long: 7, wide: 2.5, high: 2.6 },
   engine: { long: 7.6, wide: 2.5, high: 2.95 }, wagon: { long: 13.9, wide: 3.2, high: 4.7 }, transformer: { long: 7, wide: 4, high: 4.4 },
 };
 

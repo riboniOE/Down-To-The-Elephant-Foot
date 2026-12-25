@@ -404,6 +404,8 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
 
   const m = new THREE.Matrix4(), desks: { at: THREE.Matrix4; lit: number }[] = [], chairs: typeof desks = [];
   (plan.floors[n].furniture ?? []).forEach((f, i) => {
+    // Cabinets can be opened, and render/stash.ts draws them.
+    if (f.kind === 'cabinet') return;
     if (f.kind === 'desk' && isReal(plan.name, n, f.at[0])) { pair(f, i); return; }
     const g = build(f, i), foot = (floorOn(h, n, ...f.at) ?? y) + (f.up ?? 0) + 0.01, [x, z] = place(...f.at), where = room(...f.at), hung = (f.up ?? 0) > 0, s = Math.sin(f.turn ?? 0), c = Math.cos(f.turn ?? 0);
     // A thing on the wall gets the light of the place before it.

@@ -38,7 +38,7 @@ export function setUp(id: Chapter['id']) {
   const misplaced = () => {
     const w = makeWorld(), bad: string[] = [], [x, z] = source.start.at;
     const from = source.lifts && source.start.y ? source.lifts[0].at : [x, z], dist = w.terrain.distancesTo(from[0], from[1]);
-    for (const p of [...w.stashes.filter((s) => !s.car), ...w.notes, ...w.monsters, ...w.anomalies, ...(source.tour ?? []).map(([a, b]) => ({ kind: 'stop', x: a, z: b, y: undefined }))]) {
+    for (const p of [...w.stashes.filter((s) => !s.car && !s.fixed), ...w.notes, ...w.monsters, ...w.anomalies, ...(source.tour ?? []).map(([a, b]) => ({ kind: 'stop', x: a, z: b, y: undefined }))]) {
       // What lies on a platform is reached with the lift.
       if (p.y !== undefined && p.y > level.ground.at(p.x, p.z) + 6) continue;
       const name = `${'kind' in p ? p.kind : 'note'} ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`;

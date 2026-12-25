@@ -53,7 +53,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
 
-Nothing lies about in the open. Medkits, ammunition and power cells are in crates, chests, cupboards, lockers, toolboxes and the boots of cars, and on bodies, those of
+Nothing lies about in the open. Medkits, ammunition and power cells are in crates, chests, cupboards, lockers, toolboxes, drawers, fridges, wardrobes and suitcases, in every vehicle, and on bodies, those of
 creatures too. E opens or searches, E once more takes all of it, and the number keys take single things. What you have no use for stays inside.
 What is in there is decided by chance, but the weapons that the story needs always wait in their cases, and the coil rifle in the first car on the road.
 
@@ -133,6 +133,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How much one box of ammunition holds | `box` and `found` in `src/sim/weapons.ts` |
 | Which kind of box stands where | `holderOf` in `src/sim/loot.ts`. The lists of items in each chapter say where there is something to open |
 | What boxes, cabinets and fallen people look like | `src/render/stash.ts`. The cars are in `src/render/car.ts` |
+| Which furniture stands along the walls of which building, and where vehicles open | `src/sim/fittings.ts` |
 | Where anomalies lie | `anomalies` (crushing) and `traps` (`shock`, `flame`, `spring`) in the file of each chapter. Springboards need open sky or a high ceiling |
 | What anomalies do: reach, damage, rest, how early the suit warns | `src/sim/anomalies.ts` |
 | What anomalies look like, and how they bend the picture | `src/render/anomalies.ts`, `lens` in `src/render/post.ts` |
