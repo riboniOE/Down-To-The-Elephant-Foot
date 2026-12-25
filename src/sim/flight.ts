@@ -125,7 +125,7 @@ export function eyeAt(t: number, start: Start): Eye {
     const s = t - PART.hover, ahead = mix(-2.6, 0, ease((s - (PART.fall - PART.hover) + 1) / 0.9));
     return {
       x: x - Math.sin(yaw) * ahead, y: heli.y + 0.35, z: z - Math.cos(yaw) * ahead,
-      yaw, pitch: mix(-0.3, -0.95, ease((s - 1) / 2.2)), roll: 0, fov: 74,
+      yaw, pitch: mix(-0.3, -0.95, ease((s - (PART.fall - PART.hover) + 3.4) / 2.2)), roll: 0, fov: 74,
     };
   }
   if (t < PART.land) {
