@@ -284,7 +284,7 @@ const CITY_BEATS: Beat[] = [
     cut: true,
     when: (w) => !!w.escape && w.escape.home > 1.4,
     lines: [
-      { who: 'SUIT', for: 5.4, text: 'Door sealed. Radiation received: deadly. Heartbeat: normal. These do not agree.' },
+      { who: 'SUIT', for: 6, text: 'Door sealed. Radiation received: deadly. Heartbeat: normal. These do not agree.' },
       { who: 'VERA', clear: true, for: 3.9, text: 'You are in. Good. Good. Give me a moment, my love.' },
       { who: 'VERA', clear: true, for: 3.8, text: 'I told you to put the stone there. That was me, Sapper. Not you.' },
       { who: 'VERA', clear: true, for: 7.8, text: 'You cannot go back into town. But the way out is still in there, under the laboratory. It goes down first. Do not ask me how I know.' },

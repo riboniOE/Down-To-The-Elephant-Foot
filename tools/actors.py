@@ -1,31 +1,54 @@
-"""Records the pilot and the hero with the open speech model Qwen3-TTS (Apache 2.0), which can be told how to act a line.
+"""Records everybody who is acted: the pilot, the hero and Vera's six friends. Uses the open speech model Qwen3-TTS (Apache 2.0).
 
   node tools/voice-lines.mjs lines.json
-  pip install qwen-tts                                          (and ffmpeg)
-  Download the models Qwen3-TTS-12Hz-1.7B-Base and Qwen3-TTS-12Hz-1.7B-VoiceDesign from https://huggingface.co/Qwen into MODEL and DESIGN
-  python tools/actors.py hero MODEL lines.json OUT 1            (everything found written down that has no take yet)
-  python tools/actors.py pilot DESIGN OUT 1                     (all of the pilot's lines)
+  pip install qwen-tts                                                    (and ffmpeg)
+  Download Qwen3-TTS-12Hz-1.7B-Base from https://huggingface.co/Qwen into MODEL
+  python tools/actors.py say MODEL lines.json OUT 1                       (every acted line that has no take yet)
+  python tools/actors.py say MODEL lines.json OUT 2 "Hold still"          (again, only the lines that contain these words)
 
-The last number changes the take. No two takes are alike, so record several and listen. Put the best one into tools/takes under
-the key of its line (hero: that is its name already), and then let tools/voices.py add the effects and pack it.
+The number changes the take. No two takes are alike, so record several and listen. Put the best one into tools/takes under the key
+of its line, which is its name already, and then let tools/voices.py add the effects and pack it.
+
+Everybody sounds like his sample in tools/takes, in voice and in mood. The samples were made with Qwen3-TTS-12Hz-1.7B-VoiceDesign, from
+the descriptions below:
+  python tools/actors.py design DESIGN pavel OUT 1
 """
-import json, os, re, subprocess, sys
+import ctypes, gc, io, json, os, subprocess, sys
 import soundfile as sf
 import voices as V
 
-HERO = f'{V.TAKES}/hero.mp3'
-HERO_SAYS = 'All seats taken. They were told three days, so they brought almost nothing. A girl asked who would feed the cat. I said I would drive back for it.'
-PILOT = 'A man of about fifty, a veteran helicopter pilot. Deep, rough, gravelly voice, American accent. '
-FLIGHT = [
-    ('Going down. That light behind us comes out of the dome. Do not look at it. I never do.', 'He speaks fairly quickly, quietly and tensely, uneasy, hiding his nerves, close to the microphone.'),
-    ('There is room beside the hotel. I will put you down like a tourist.', 'He forces a dry joke, but he is uneasy and wants to be gone.'),
-    ("They have one eye each, and they're all looking at us! I'm losing my instruments!", 'He is suddenly very frightened, shouting, talking very fast, breathless, his voice rising in alarm.'),
-    ('No, no, no! It has the tail! Hold on! Hold on!', 'He screams in sheer terror as the helicopter is hit. Panicked shouting, voice cracking, gasping for air.'),
-    ("I can't climb, and I can't stay! There, the crossroads, by the town sign! It's the best I can do!", 'He shouts in panic over the roaring engine, fighting the controls, desperate, out of breath, voice shaking.'),
-    ('This is as low as I go! The suit will take the fall! Go! Go!', 'He shouts at the top of his lungs, desperate and terrified, urging someone to jump right now.'),
-]
+# Whose sample it is, what is said in it, and how the voice was described.
+ACTORS = {
+    'hero': ('All seats taken. They were told three days, so they brought almost nothing. A girl asked who would feed the cat. I said I would drive back for it.',
+        'A tired man in his late forties, a former soldier. Low, worn, slightly hoarse voice, neutral American accent. He reads a note he has just found to himself, quietly, slowly, with restrained sadness, close to the microphone.'),
+    'pilot': ("Approaching Pripyat square. That light behind us comes out of the dome. Do not look at it, it's not natural. I never do. Never. The square. There is room beside the hotel. I will put you down like a tourist. What is that? Those aren't supposed to be out here, and they're all coming at us! I'm losing all instruments! No, no, no! It hit our tail! Hold on! Hold on! We need to move now! I can't go up, and I can't stay here! There, the crossroads, by the town sign! It's the best I can do! This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!",
+        'A man of about fifty, a veteran helicopter pilot. Deep, rough, gravelly voice, American accent. It is one man in one take: he begins tense and quiet, hiding his nerves. Then he is attacked, and from there on he shouts in rising terror over the roaring engine, breathless, his rough voice cracking, but it stays the same deep, gravelly voice.'),
+    'pavel': ('Vera? Is that you? It is so dark in here. You gave me this lamp. And you have forgotten me? But please stay. It is so dark.',
+        'A man of about thirty with a soft, light tenor voice. He speaks like a small child who is afraid of the dark: timid, trembling, pleading, close to tears, half whispering, with short frightened breaths.'),
+    'oksana': ('Everybody passes. Did I know you? I forget so much. I look at my watch every evening. It is always today. A garden. I think I had a garden.',
+        'A woman of about forty with a soft, airy, slightly hoarse voice. She has lost her memory: absent, dreamy, confused, searching for words, slow, with long uncertain pauses, gently sad.'),
+    'marko': ('Expedition calling. Is anybody on this line? Over. New station. Logged. Thank you for listening. Over. Calls: every night, at ten. Over.',
+        'A man of about thirty-five, a radio operator. He speaks like a machine: robotic, monotone, scripted, every word clipped and evenly spaced, no emotion at all, flat pitch, clear medium-low voice.'),
+    'taras': ('Friends know how many are asleep behind me. They are only asleep. Please do not shout. I build them a door wherever we sleep. Nobody gets in. I promised.',
+        'A big man of about fifty with a very deep, warm, slow bass voice. Extremely calm, gentle and patient, unhurried, quiet, like someone guarding sleeping friends.'),
+    'nina': ('Come closer. Hold still. You will be blurred. She smiled, that evening. People smile like that when they have already decided. I only saw it in the picture.',
+        'A young woman with an unusually dark, deep, low contralto voice. Slow, cold, menacing, quiet and close, like a voice in a horror film speaking out of the dark.'),
+    'doctor': ('Sit down. It does not hurt. Let me look at you. Stand still. Breathe in. You do not have to be afraid down there. That is my whole report.',
+        'An elderly doctor of about sixty-five with a warm, low, slightly worn voice, British accent. Kind, gentle and reassuring, speaking slowly and softly to a patient at the bedside.'),
+}
+
+
+def actor(line):
+    """Which sample a line is spoken after."""
+    who = line['who']
+    if who == 'PILOT': return 'pilot'
+    if who == 'THE DOCTOR': return 'doctor'
+    return who.lower() if who in V.FRIENDS else 'hero'
+
+
 # Numbers and signs, written the way they are read.
 FIX = [
+    ('01:23:40', 'one twenty-three and forty seconds'), ('AZ-5', 'ay zed five'), ('…', '...'),
     ('1.90 metres', 'one metre ninety'), ('01:22:30', 'One twenty-two and thirty seconds'), ('01:23', 'One twenty-three'), ('01:24', 'one twenty-four'),
     ('14:00', 'fourteen hundred hours'), ('4,000', 'four thousand'), ('3,112', 'three thousand one hundred and twelve'), ('392 of 808', 'three hundred ninety-two of eight hundred and eight'),
     ('1986', 'nineteen eighty-six'), ('1998', 'nineteen ninety-eight'), ('286', 'Two hundred and eighty-six'), ('195', 'one hundred and ninety-five'), ('300', 'three hundred'),
@@ -39,26 +62,33 @@ def words(text):
     return text
 
 
-def main(who, model, *rest):
+def main(what, model, *rest):
     import torch
     from qwen_tts import Qwen3TTSModel
     m = Qwen3TTSModel.from_pretrained(model, dtype=torch.bfloat16, device_map='auto' if torch.cuda.is_available() else 'cpu')
-    out, take = rest[-2], int(rest[-1]); os.makedirs(out, exist_ok=True); torch.manual_seed(take)
-    save = lambda name, x, sr: (sf.write(f'{out}/{name}.wav', x, sr), subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{out}/{name}.wav', '-b:a', '64k', f'{out}/{name}.mp3'], check=True))
-    if who == 'pilot':
-        sound, sr = m.generate_voice_design(text=[t for t, _ in FLIGHT], language=['English'] * len(FLIGHT), instruct=[PILOT + how for _, how in FLIGHT], max_new_tokens=130)
-        for i, x in enumerate(sound): save(f'pilot-{i + 1}', x, sr)
-        return
-    lines = [l for l in json.load(open(rest[0])) if l['who'] not in V.CAST and not os.path.exists(V.take(l))]
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', HERO, '-ar', '24000', '-ac', '1', '-f', 'wav', '-'], capture_output=True, check=True).stdout
-    import io
-    voice = m.create_voice_clone_prompt(ref_audio=sf.read(io.BytesIO(raw)), ref_text=HERO_SAYS)
-    lines.sort(key=lambda l: len(l['text']))
-    for i in range(0, len(lines), 8):
-        some = lines[i:i + 8]
-        sound, sr = m.generate_voice_clone(text=[words(l['text']) for l in some], language=['English'] * len(some), voice_clone_prompt=voice, max_new_tokens=int(max(len(l['text']) for l in some) * 1.35) + 40)
-        for l, x in zip(some, sound): save(l['key'], x, sr)
-        print(min(i + 8, len(lines)), 'of', len(lines), flush=True)
+    # Most processors are several times slower with bfloat16. Changed afterwards, piece by piece, it fits into 16 GB.
+    if not torch.cuda.is_available(): m.model.float()
+
+    def save(name, x, sr):
+        sf.write(f'{out}/{name}.wav', x, sr); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f'{out}/{name}.wav', '-b:a', '64k', f'{out}/{name}.mp3'], check=True)
+
+    if what == 'design':
+        name, out, take = rest; os.makedirs(out, exist_ok=True); torch.manual_seed(int(take)); text, how = ACTORS[name]
+        x, sr = m.generate_voice_design(text=text, language='English', instruct=how, max_new_tokens=700); save(name, x[0], sr); return
+    lines, out, take, *only = rest; os.makedirs(out, exist_ok=True)
+    lines = [l for l in json.load(open(lines)) if V.cast(l)[0] == 'actor' and (any(o in l['text'] for o in only) if only else not os.path.exists(V.take(l)))]
+    lines = [l for l in {l['key']: l for l in lines}.values() if only or not os.path.exists(f"{out}/{l['key']}.wav")]
+    for name in dict.fromkeys(actor(l) for l in lines):
+        mine = sorted((l for l in lines if actor(l) == name), key=lambda l: len(l['text']))
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{V.TAKES}/{name}.mp3', '-ar', '24000', '-ac', '1', '-f', 'wav', '-'], capture_output=True, check=True).stdout
+        voice = m.create_voice_clone_prompt(ref_audio=sf.read(io.BytesIO(raw)), ref_text=ACTORS[name][0])
+        for i in range(0, len(mine), 6):
+            some = mine[i:i + 6]; torch.manual_seed(int(take) * 100 + i)
+            sound, sr = m.generate_voice_clone(text=[words(l['text']) for l in some], language=['English'] * len(some), voice_clone_prompt=voice, max_new_tokens=int(max(len(l['text']) for l in some) * 1.5) + 45)
+            for l, x in zip(some, sound): save(f"{l['key']}", x, sr)
+            del sound; gc.collect()
+            if sys.platform == 'linux': ctypes.CDLL('libc.so.6').malloc_trim(0)
+            print(name, min(i + 6, len(mine)), 'of', len(mine), flush=True)
 
 
 if __name__ == '__main__': main(*sys.argv[1:])

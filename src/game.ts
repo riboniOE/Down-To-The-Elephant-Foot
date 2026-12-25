@@ -195,7 +195,7 @@ export class Game {
     this.body.scene.environment = this.weapon.scene.environment;
     this.renderer.localClippingEnabled = true;
     this.input = new Input(canvas);
-    this.hud.onLine = (line) => { if (!line.read) this.sound.radio(); return this.voices.say(line); };
+    this.hud.onLine = (line) => { if (!line.read && !line.by) this.sound.radio(); return this.voices.say(line); };
     this.hud.onQuiet = () => this.voices.quiet();
     this.hud.isSpeaking = () => this.voices.speaking;
     // Watches the picture itself: iPhones report a turned screen before its new size is known.

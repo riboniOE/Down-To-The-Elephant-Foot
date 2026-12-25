@@ -89,7 +89,7 @@ in Safari, tap Share, then "Add to Home Screen", keep "Open as Web App" on, and 
 ## Voices
 
 Every line, and every note you find, is spoken. The voices are synthetic, made with the open model
-[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The pilot, and the hero who reads the notes, are acted by
+[Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The pilot, Vera's six friends, and the hero who reads the notes, are acted by
 [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0). No take of these comes out twice the same, so the chosen ones are kept in `tools/takes`. The few
 Russian lines come from [Supertonic 3](https://github.com/supertone-inc/supertonic) (OpenRAIL-M, which asks to say that they are machine-made; the menu does). A line whose text has changed is only written until it is recorded again:
 `npm run voice-lines` lists what is said, and `tools/voices.py` explains the rest. `npm test` names the lines without a recording.
@@ -206,7 +206,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What the weapons look like | `src/render/weapon.ts` (rifle and gauntlets), `src/render/arsenal.ts` (the others) |
 | The clay all creatures are made of | `src/render/sculpt.ts` |
 | Sounds | `src/audio.ts` |
-| Voices: who sounds like what, pronunciation, radio and other effects | `tools/voices.py`, which also says how to record, and `tools/actors.py` for the pilot and the hero. `src/voices.ts` plays them |
+| Voices: who sounds like what, pronunciation, radio and other effects | `tools/voices.py`, which also says how to record, and `tools/actors.py` for the pilot, the hero and the six friends. `src/voices.ts` plays them |
 | Touch controls | `src/touch.ts` and the end of `src/style.css` |
 
 The rules of the game live in `src/sim/` and know nothing about graphics. That lets the tests play the whole level
