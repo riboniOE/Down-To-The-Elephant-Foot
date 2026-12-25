@@ -1,7 +1,7 @@
 /** Draws the buildings that can be walked into. Rooms are built floor by floor when somebody comes near. */
 import * as THREE from 'three';
 import { floorOn, rampAt, roomOn, storeyOf, within, without, type House, type HouseRoom, type Lining } from '../level/houses';
-import type { Spot, Surface } from '../level/shapes';
+import { middle, turning, type Spot, type Surface } from '../level/shapes';
 import { workshop } from './furniture';
 import { daylit, linings, shards } from './linings';
 import { TILE } from './textures';
@@ -26,6 +26,15 @@ class Lit {
     // Cut along the diagonal whose ends are more alike, or the light shows a zigzag.
     const odd = Math.abs(lit[0] - lit[2]) > Math.abs(lit[1] - lit[3]);
     for (const i of odd ? (front ? [0, 1, 3, 1, 2, 3] : [0, 3, 1, 1, 3, 2]) : (front ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2])) {
+      this.position.push(...p[i]); this.normal.push(...n); this.uv.push(...uv[i]); this.lit.push(lit[i]); this.color.push(tint, tint, tint);
+    }
+  }
+
+  /** Three corners in any order; `n` says which way they face. */
+  tri(p: P3[], n: P3, uv: [number, number][], lit: number[], tint = 1): void {
+    const [a, b, c] = p, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+    const front = (uy * wz - uz * wy) * n[0] + (uz * wx - ux * wz) * n[1] + (ux * wy - uy * wx) * n[2] > 0;
+    for (const i of front ? [0, 1, 2] : [0, 2, 1]) {
       this.position.push(...p[i]); this.normal.push(...n); this.uv.push(...uv[i]); this.lit.push(lit[i]); this.color.push(tint, tint, tint);
     }
   }
@@ -57,7 +66,7 @@ class Lit {
 }
 
 /** A hole that lets daylight into a room. (nu, nv) points into the room. */
-interface Source { u: number; y: number; v: number; nu: number; nv: number; area: number; power: number }
+interface Source { u: number; y: number; v: number; nu: number; nv: number; /** Up and down: -1 for a hole in the roof. */ ny?: number; area: number; power: number }
 
 /** Works out how much of the sky each room sees. */
 class Daylight {
@@ -86,6 +95,11 @@ class Daylight {
         }
       }
     });
+    for (const { hole, room, y0, at: [u0, v0, u1, v1] } of h.slabs) if (hole) {
+      const [u, v] = middle(hole), area = Math.abs(turning(hole)) / 2;
+      give(room, { u, v, y: y0, nu: 0, nv: 0, ny: -1, area, power: 1.6 });
+      bright.set(room, (bright.get(room) ?? 0) + (area * 2.6) / ((u1 - u0) * (v1 - v0)));
+    }
     // Light that has already crossed one room is weaker in the next.
     for (const { from, to, s } of links) {
       const power = Math.min(0.75, bright.get(from) ?? 0) * 0.7;
@@ -105,7 +119,7 @@ class Daylight {
     let sum = room.dim ?? 0.3;
     for (const s of this.sources.get(room) ?? []) {
       const du = s.u - u, dy = s.y - y, dv = s.v - v, d2 = du * du + dy * dy + dv * dv, d = Math.sqrt(d2) || 1;
-      const out = Math.max(0, -(du * s.nu + dv * s.nv) / d), here = Math.max(0, (du * nu + dy * ny + dv * nv) / d);
+      const out = Math.max(0, -(du * s.nu + dy * (s.ny ?? 0) + dv * s.nv) / d), here = Math.max(0, (du * nu + dy * ny + dv * nv) / d);
       sum += (s.power * s.area * (0.18 + out * 0.82) * (0.3 + here * 0.7)) / (d2 + 3) * 1.7;
     }
     return Math.min(1.15, sum);
@@ -113,6 +127,14 @@ class Daylight {
 }
 
 const cut = (from: number, to: number, step: number): number[] => { const n = Math.max(1, Math.ceil((to - from) / step - 0.01)); return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n); };
+
+/** The triangles of a rectangle with a hole in it. Its sides are cut where its neighbours are, so that the light meets. */
+function pierced([u0, v0, u1, v1]: Box, hole: Spot[], step = Infinity): Spot[][] {
+  const us = step < Infinity ? cut(u0, u1, step) : [u0, u1], vs = step < Infinity ? cut(v0, v1, step) : [v0, v1];
+  const edge: Spot[] = [...us.slice(0, -1).map((u): Spot => [u, v0]), ...vs.slice(0, -1).map((v): Spot => [u1, v]), ...us.slice(1).reverse().map((u): Spot => [u, v1]), ...vs.slice(1).reverse().map((v): Spot => [u0, v])];
+  const all = [...edge, ...hole], plane = (ring: Spot[]) => ring.map(([u, v]) => new THREE.Vector2(u, v));
+  return THREE.ShapeUtils.triangulateShape(plane(edge), [plane(hole)]).map((f) => f.map((i) => all[i]));
+}
 
 export interface HousesView {
   root: THREE.Group;
@@ -198,7 +220,20 @@ function drawShell(h: House, surfaces: Record<Surface, THREE.MeshLambertMaterial
     c.quad([at(...spot(from, -h2), y0), at(...spot(to, -h2), y0), at(...spot(to, h2), y0), at(...spot(from, h2), y0)], [0, -1, 0], [[from / 3, 0], [to / 3, 0], [to / 3, 0.1], [from / 3, 0.1]], [1, 1, 1, 1], tone * 0.5);
     for (const [e, k] of [[from, -1], [to, 1]]) c.quad([at(...spot(e, -h2), y0), at(...spot(e, h2), y0), at(...spot(e, h2), y1), at(...spot(e, -h2), y1)], way(flip ? 0 : k, flip ? k : 0), [[0, y0 / 3], [0.1, y0 / 3], [0.1, y1 / 3], [0, y1 / 3]], [1, 1, 1, 1], tone * 0.75);
   }
-  for (const { at: [u0, v0, u1, v1], y1, roof } of h.slabs) if (roof) {
+  for (const { at: [u0, v0, u1, v1], y0, y1, roof, hole } of h.slabs) if (roof) {
+    if (hole) {
+      const t = skin('concrete'), [mu, mv] = middle(hole);
+      for (const f of pierced([u0, v0, u1, v1], hole)) skin('roof').tri(f.map(([u, v]) => at(u, v, y1)), [0, 1, 0], f.map(([u, v]) => [u / 3, v / 3]), [1, 1, 1], 0.9);
+      // The torn edge, and the bars that held it together.
+      hole.forEach(([pu, pv], i) => {
+        const [qu, qv] = hole[(i + 1) % hole.length], l = Math.hypot(qu - pu, qv - pv), s = (qv - pv) * (mu - pu) - (qu - pu) * (mv - pv) > 0 ? 1 : -1;
+        t.quad([at(pu, pv, y0), at(qu, qv, y0), at(qu, qv, y1), at(pu, pv, y1)], way(((qv - pv) / l) * s, (-(qu - pu) / l) * s), [[0, 0], [l / 3, 0], [l / 3, 0.12], [0, 0.12]], [1, 1, 1, 1], 0.95);
+        const d = Math.hypot(mu - pu, mv - pv), k = (0.45 + ((i * 7) % 5) * 0.14) / d, [eu, ev] = [pu + (mu - pu) * k, pv + (mv - pv) * k], y = (y0 + y1) / 2, w = 0.025;
+        const nu = (-(mv - pv) / d) * w, nv = ((mu - pu) / d) * w;
+        for (const f of [1, -1]) skin('metal').quad([at(pu - nu, pv - nv, y), at(eu - nu, ev - nv, y - 0.08), at(eu + nu, ev + nv, y - 0.08), at(pu + nu, pv + nv, y)], [0, f, 0], [[0, 0], [0.4, 0], [0.4, 0.05], [0, 0.05]], [1, 1, 1, 1], 0.45);
+      });
+      continue;
+    }
     skin('roof').quad([at(u0, v0, y1), at(u1, v0, y1), at(u1, v1, y1), at(u0, v1, y1)], [0, 1, 0], [[u0 / 3, v0 / 3], [u1 / 3, v0 / 3], [u1 / 3, v1 / 3], [u0 / 3, v1 / 3]], [1, 1, 1, 1], 0.9);
   }
   // Wooden frames, seen from both sides.
@@ -227,6 +262,11 @@ function drawBlinds(h: House, material: THREE.Material): THREE.Group {
     const four = [corner(a, y0), corner(b, y0), corner(b, y1), corner(a, y1)], d = [four[1][0] - four[0][0], four[1][2] - four[0][2]], l = Math.hypot(d[0], d[1]) || 1, k = 0.7 + ((i * 37) % 11) * 0.09;
     for (const s of [1, -1]) t.quad(four, [(-d[1] / l) * s, 0, (d[0] / l) * s], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1], k);
   });
+  // From above, the holes in the roof are as dark as the windows.
+  for (const { hole, y0 } of h.slabs) if (hole) {
+    const us = hole.map((p) => p[0]), vs = hole.map((p) => p[1]), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+    t.quad(([[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as Spot[]).map((p) => { const [x, z] = h.place(...p); return [x, y0, z]; }), [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1], 1);
+  }
   if (t.position.length) g.add(t.mesh(material, true));
   return g;
 }
@@ -285,7 +325,26 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     };
     for (const piece of without(r.at, floor.holes)) level(r, piece, r.floor ?? 'lino', true, height);
   }
-  for (const s of h.slabs) if (s.floor === n) level(s.room, s.at, s.room.wall === 'raw' ? 'raw' : s.room.wall === 'wood' ? 'wood' : 'whitewash', false, () => s.y0);
+  for (const s of h.slabs) if (s.floor === n) {
+    const lining = s.room.wall === 'raw' ? 'raw' : s.room.wall === 'wood' ? 'wood' : 'whitewash';
+    if (!s.hole) { level(s.room, s.at, lining, false, () => s.y0); continue; }
+    // Only the middle of the ceiling is torn. The strips around it are like any other.
+    const us = s.hole.map((p) => p[0]), vs = s.hole.map((p) => p[1]), [a0, b0, a1, b1] = s.at;
+    const torn: Box = [Math.max(a0, Math.min(...us) - 1), Math.max(b0, Math.min(...vs) - 1), Math.min(a1, Math.max(...us) + 1), Math.min(b1, Math.max(...vs) + 1)];
+    for (const strip of without(s.at, [torn])) level(s.room, strip, lining, false, () => s.y0);
+    const { material, metres: [mw, mh] } = lined[lining];
+    for (const f of pierced(torn, s.hole, PATCH)) into(material).tri(f.map(([u, v]) => at(u, v, s.y0)), [0, -1, 0], f.map(([u, v]) => [u / mw, v / mh]), f.map(([u, v]) => light.at(s.room, u, s.y0, v, 0, -1, 0)));
+    debris(s.room, s.hole);
+  }
+  /** What fell in: flat pieces on the floor below the hole, low enough to step over. */
+  function debris(r: HouseRoom, hole: Spot[]): void {
+    const [mu, mv] = middle(hole), t = into(lined.raw.material);
+    hole.forEach(([hu, hv], i) => {
+      const odd = (k: number) => Math.abs(Math.sin(i * 12.9 + k * 78.2 + mu) * 9137) % 1, k = 0.15 + odd(1) * 0.75, u = mu + (hu - mu) * k, v = mv + (hv - mv) * k;
+      const g = new THREE.BoxGeometry(0.3 + odd(2) * 0.9, 0.07 + odd(3) * 0.12, 0.25 + odd(4) * 0.6), [x, z] = place(u, v);
+      t.add(g, new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.08, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((odd(5) - 0.5) * 0.25, odd(6) * 6, (odd(7) - 0.5) * 0.25)), new THREE.Vector3(1, 1, 1)), Math.min(1.1, light.at(r, u, y + 0.2, v, 0, 1, 0)));
+    });
+  }
 
   const steel = lined.raw.material, stone = lined.stone, room = (u: number, v: number) => roomOn(h, n, u, v) ?? floor.rooms[0];
   for (const r of floor.ramps) {

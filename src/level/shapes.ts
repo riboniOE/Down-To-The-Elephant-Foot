@@ -1,3 +1,5 @@
+import type { Break } from './roofs';
+
 /** A spot on the ground: metres east and metres south of the central square. */
 export type Spot = [x: number, z: number];
 
@@ -22,6 +24,10 @@ export interface Prism {
   unseen?: boolean;
   /** Storeys of flats, which get balconies, entrances and things on the roof. */
   floors?: number;
+  /** Where the roof has fallen in. */
+  breaks?: Break[];
+  /** Openings in its top, below a hole in a block that lies on it. */
+  opened?: Spot[][];
   /** Part of a building with rooms, which has its own squares for path-finding. */
   house?: boolean;
   /** Part of the shelter over reactor four, which is not there on the night of the accident. */
@@ -93,6 +99,12 @@ export const square = (x: number, z: number, size: number): Spot[] => {
   const h = size / 2;
   return [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
 };
+
+/** The longest side of an outline. */
+export function longest(p: Spot[]): [Spot, Spot] {
+  return p.map((a, i): [Spot, Spot] => [a, p[(i + 1) % p.length]])
+    .reduce((m, e) => (Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) > Math.hypot(m[1][0] - m[0][0], m[1][1] - m[0][1]) ? e : m));
+}
 
 /** Twice the area of an outline; the sign tells which way round it runs. */
 export function turning(outline: Spot[]): number {
