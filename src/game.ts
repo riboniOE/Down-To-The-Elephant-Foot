@@ -823,8 +823,9 @@ export class Game {
   /** What one of the six does, heard and seen. */
   private befriend({ who, what, at, n = 0, said: id }: Extract<GameEvent, { type: 'friend' }>): void {
     const w = this.world, s = this.sound, fx = this.effects, near = Math.max(0, 1 - Math.hypot(at.x - w.x, at.z - w.z) / 18);
-    s.friend(what === 'looms' && who !== 'pavel' ? (who === 'oksana' ? 'roots' : 'pulse') : what, at);
-    if (what === 'looms') this.shake = Math.max(this.shake, who === 'marko' ? 0.7 : 0.3);
+    s.friend(what === 'looms' ? { oksana: 'roots', marko: 'pulse', taras: 'wall' }[who as string] ?? what : what, at);
+    if (what === 'looms' && who === 'taras') fx.burst({ ...at, y: at.y + 0.6 }, 45, 0xa89a84, 2.2, 0.07, 1.4, 3);
+    if (what === 'looms') this.shake = Math.max(this.shake, who === 'marko' ? 0.7 : 0.35);
     // Sapper taps on the steel, too.
     if (id === 'M2b') s.friend('knocks', { x: w.x, z: w.z });
     const said = reply(who, what, n, id);

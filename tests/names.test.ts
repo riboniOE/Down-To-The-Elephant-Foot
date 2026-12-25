@@ -20,7 +20,7 @@ test('nobody but the friends says a name, and Vera only once she answers Marko',
     'OKSANA: Oksana. Yes. That is me. I had a garden, and six good friends.',
     'PAVEL: Pavel. I came in here with Vera. We were seven, and all friends.',
     'SUIT: This one is not a plant. It says: Oksana. Hang it back on her branch.',
-    'TARAS: Taras. Night watch. Nobody gets in. They are asleep behind me.',
+    'TARAS: Taras. I build the walls. There are six of us, and Vera makes seven.',
     'VERA: Marko? This is Vera. I hear you. I heard you every time.',
   ]);
   for (const { story, source } of CHAPTERS) expect(JSON.stringify([story.opening, story.ending, story.sights, source.notes])).not.toMatch(/Pavel|Oksana|Marko|Taras|Nina/);
@@ -36,11 +36,10 @@ test('goals, options and buttons give no name away', () => {
 
 test('the name stands above a line only after it has been told', () => {
   const known = new Set<Friend>(), above = (l: Line) => { const who = speaker(l, known); for (const kind of told(l)) known.add(kind); return who; };
-  const of = (kind: Friend) => (TALKS[kind] as Open).asks;
-  const [who, ahead] = of('taras');
-  expect(above(ahead.lines[0])).toBe('THE WALL THAT BREATHES');
-  expect(above(who.lines[0])).toBe('THE WALL THAT BREATHES');
-  expect(above(ahead.lines[0])).toBe('TARAS');
+  const of = (kind: Friend) => (TALKS[kind] as Open).asks, wall = TALKS.taras as Steps;
+  expect(above(wall.hello[0])).toBe('THE WALL THAT BREATHES');
+  expect(above(wall.says.T4.lines[0])).toBe('THE WALL THAT BREATHES');
+  expect(above(wall.says.T5a.lines[0])).toBe('TARAS');
   expect(above(of('doctor')[1].lines[0])).toBe('MAN IN A WHITE COAT');
   above(of('doctor')[0].lines[0]);
   expect(above(of('doctor')[1].lines[0])).toBe('THE DOCTOR');

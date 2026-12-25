@@ -45,6 +45,13 @@ export const PATHS: Partial<Record<Friend, Path>> = {
     },
     fights: ['M3c', 'M3d', 'M3g', 'M5b'], helps: 'M6a', silent: ['M2c'], missed: { '': 'M2c', M2c: 'M3c' },
   },
+  taras: {
+    next: {
+      '': ['T2a', 'T2b', 'T2c'], T2a: ['T3a', 'T3e', 'T3d'], T2b: ['T3b', 'T3f', 'T3g'], T2c: ['T2a', 'T2b', 'T3c'],
+      T3a: ['T4'], T3b: ['T4'], T3e: ['T4'], T3f: ['T4'], T4: ['T5a', 'T5b'], T5a: ['T6a'],
+    },
+    fights: ['T3c', 'T3d', 'T3g', 'T5b'], helps: 'T6a', silent: ['T2c'],
+  },
 };
 export const TALK = {
   /** How near one has to stand to begin, and how far one may step back without breaking off. */
@@ -65,6 +72,8 @@ export const TALK = {
   listens: 10,
   /** Seconds in which a friend who has been helped still speaks, before the light. */
   farewell: { pavel: 6.5, oksana: 5, marko: 4.5, taras: 3.5, nina: 1.4, doctor: 1.2 } as Record<Friend, number>,
+  /** How far Taras comes when somebody knocks on him. */
+  step: 0.9,
   /** Seconds between Marko's beats when nobody fights, and how long he listens after ten of them. Whoever is speaking does not use that up. */
   taps: 0.36, pause: 8,
   /** How far away the thing lies that Oksana or Taras miss, and how near one has to come to take it. */
@@ -91,7 +100,7 @@ export const choices = (m: Monster): string[] => pathOf(m)?.next[m.bond!.said] ?
 export const offered = (w: World, m: Monster): string[] => { const p = pathOf(m); return (p?.still && w.still < TALK.stands[1]) || (p?.missed && m.bond!.act !== 'pause') ? [] : choices(m); };
 /** 1 to 0: how much is left of the pause in which something can be said. */
 export const patience = (m: Monster): number => (pathOf(m)?.missed && m.bond!.act === 'pause' ? m.bond!.clock / TALK.pause : 0);
-/** Sapper has said nothing, and the friend warns him: Pavel stands up to his full height, the leaves of the birch stop moving, and Marko makes the floor shake. */
+/** Sapper has said nothing, and the friend warns him: Pavel stands up to his full height, the leaves of the birch stop moving, Marko makes the floor shake, and Taras comes one step closer. */
 export const looms = (m: Monster): boolean => !!pathOf(m)?.silent.includes(m.bond!.said);
 /** Whether they have turned round to Sapper. */
 export const turned = ({ bond: b, kind }: Monster): boolean => !!b && (b.aid >= 0 || (PATHS[kind as Friend] ? !!b.said : b.talks || b.asked.length > 0));
@@ -248,6 +257,9 @@ export function peace(w: World, m: Monster, d: number, dt: number): void {
     b.clock += dt;
     if (b.clock > TALK.last[1] || (b.clock > TALK.last[0] && !w.voiced)) rouse(w, m, true);
     return;
+  }
+  if (m.kind === 'taras' && looms(m) && d > 2.4 && Math.hypot(m.x - b.home.x, m.z - b.home.z) < TALK.step) {
+    Object.assign(m, w.terrain.move(m.x, m.z, ((w.x - m.x) / d) * dt, ((w.z - m.z) / d) * dt, PERSON.taras.radius, m.y), { moving: true });
   }
   const path = pathOf(m);
   if (path?.missed && b.aid < 0) { if (rhythm(w, m, path, d < TALK.hears && sees(w, m))) b.clock -= dt; return; }

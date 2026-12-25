@@ -219,6 +219,18 @@ describe('a talk with Oksana', () => {
   });
 });
 
+describe('a talk with Taras', () => {
+  it('brings him one step closer when somebody knocks, and no further', () => {
+    const { w, m } = greeted('taras');
+    stand(w, m, 4);
+    expect(say(w, m, 'T2c')).toContain('looms');
+    run(w, 6, () => aim(w, m));
+    expect(w.distance(m)).toBeGreaterThan(2.9);
+    expect(w.distance(m)).toBeLessThan(3.3);
+    expect(m.bond!.roused).toBe(-1);
+  });
+});
+
 describe('a talk with Marko', () => {
   it('begins after ten beats, and goes on in the pauses between them', () => {
     const { w, m } = visit('marko');
