@@ -538,6 +538,9 @@ export class World {
     return seen ?? this.terrain.nextStep(this.x, this.z, this.route, this.y) ?? goal;
   }
 
+  /** How many squares are left to the goal from a place on the way, or less than 0 if no way is known. */
+  wayLeft(p: { x: number; z: number; y?: number }): number { return this.route[this.terrain.cellAt(p.x, p.z, p.y)] ?? -1; }
+
   /** The next 40 metres or so of the way to the goal, starting at the player. */
   way(): [number, number, number?][] {
     const path: [number, number, number?][] = [[this.x, this.z, this.y]], { goal, guide } = this;

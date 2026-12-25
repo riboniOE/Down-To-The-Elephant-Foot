@@ -110,6 +110,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The two halves of chapter seven, the tunnel with Reactor Five and the walk | `src/level/five.ts`, `src/level/walk.ts` |
 | What is said in those two chapters | `src/story/duga.ts`, `src/story/five.ts` |
 | Lifts, the crane, the counter and the stops on the way | `src/sim/devices.ts` |
+| How steady the dot in the compass is | `src/sim/compass.ts` (`COMPASS`) |
 | The trolley on the two long ways: speed, creatures that stop it, and what only walkers find | `src/sim/trolley.ts` (`TROLLEY`), its line and its `finds` in `src/level/pipe.ts` and `src/level/five.ts` |
 | What the trolley, the meal, the campfire and the broken armour look like | `src/render/finds.ts` |
 | What only those two chapters show | `src/render/south.ts`, `src/render/antenna.ts`, `src/render/longWay.ts` (pipe and tunnel), `src/render/lookout.ts` (what a hatch shows), `src/render/five.ts` (what the builders left) |
