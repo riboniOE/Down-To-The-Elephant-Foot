@@ -55,6 +55,8 @@ export type GameEvent =
   | { type: 'siren' | 'night' | 'day' | 'flash' }
   /** Off the ground, and back on it after a jump. A long fall ends with `landed` instead. */
   | { type: 'jump' | 'touchdown' }
+  /** The battery of the suit is running down, or empty. */
+  | { type: 'powerLow' | 'powerGone' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
   /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
   | { type: 'switch' | 'task'; id: string }
@@ -180,6 +182,11 @@ export const RULES = {
   /** Seconds of standing still that it takes to look at something, and how slow that is, in metres per second. */
   gaze: 2,
   still: 1.2,
+  /** Standing still charges the suit: after how many seconds, and how much in each one after that. */
+  rest: 1.5,
+  recharge: 5,
+  /** The suit warns below `low`, and only warns again once it has been back above `fine`. */
+  battery: { low: 20, fine: 40 },
   /** Seconds between two remarks about what the player looks at. */
   views: 9,
   /** How near a shy creature lets the player come, how far it runs, and how fast. */
@@ -217,6 +224,8 @@ export class World {
   spared = false;
   /** Seconds since the player last took a step. */
   still = 0;
+  /** What the suit has said about its battery since that was last in order. */
+  private warned: 'nothing' | 'low' | 'gone' = 'nothing';
   /** The night shift: who has spoken to the player already, and when each spoke last. */
   ghosts: { x: number; z: number; met: boolean; spoke: number }[] = [];
   readonly door: { x: number; z: number; open: number; opening: boolean };
@@ -700,7 +709,7 @@ export class World {
     this.yaw = c.yaw;
     this.pitch = c.pitch;
     this.updateLamp(c);
-    if (this.ride) { this.travel(dt); this.updateSuit(dt); return; }
+    if (this.ride) { this.still = 0; this.travel(dt); this.updateSuit(dt); return; }
     if (this.act?.film) {
       this.speed = 0;
       this.act.update(dt, c);
@@ -795,7 +804,7 @@ export class World {
     this.z = z;
     this.floor = this.terrain.floorAt(x, z, this.y);
     this.y += Math.max(-0.1, Math.min(0.1, this.floor + up - this.y));
-    this.speed = this.drop = this.wish = 0;
+    this.speed = this.drop = this.wish = this.still = 0;
     this.sprinting = this.airborne = this.perched = false;
     this.push = { x: 0, z: 0 };
   }
@@ -1637,7 +1646,20 @@ export class World {
     }
   }
 
+  /** Whether the suit gets its power back because the player stands still. */
+  get resting(): boolean { return this.still > RULES.rest && this.suit.power < 100; }
+
+  /** Notices when the battery runs down. */
+  private watchBattery(): void {
+    const { power } = this.suit;
+    if (power >= RULES.battery.fine) this.warned = 'nothing';
+    else if (power <= 0 && this.warned !== 'gone') { this.warned = 'gone'; this.events.push({ type: 'powerGone' }); }
+    else if (power > 0 && power < RULES.battery.low && this.warned === 'nothing') { this.warned = 'low'; this.events.push({ type: 'powerLow' }); }
+  }
+
   private updateSuit(dt: number, cloud = 0): void {
+    this.watchBattery();
+    if (this.resting) this.suit.charge(RULES.recharge * dt);
     this.dose = this.doseAt(this.x, this.z) + cloud;
     // The artefact feeds the suit, and slowly poisons whoever wears it.
     const { carried, hush, night } = this.level.source;

@@ -25,7 +25,7 @@ import { Post } from './render/post';
 import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
 import { WeaponView } from './render/weapon';
-import { BEAST_NOTES, WEAPON_NOTES } from './bestiary';
+import { BEAST_NOTES, POWER_NOTES, WEAPON_NOTES } from './bestiary';
 import { isBeast } from './sim/beasts';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
@@ -504,6 +504,16 @@ export class Game {
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
       case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
+      case 'powerLow':
+        s.powerDown(0.5);
+        if (this.played.has('power')) this.hud.say([{ who: 'SUIT', clear: true, text: POWER_NOTES.again }], true);
+        else this.log('power', POWER_NOTES.low);
+        break;
+      case 'powerGone':
+        s.powerDown(1);
+        this.hud.forget(POWER_NOTES.low, POWER_NOTES.again);
+        this.hud.say([{ who: 'SUIT', clear: true, text: POWER_NOTES.gone }], true);
+        break;
       case 'jarOpen': s.jarOpen(e.at); fx.burst(e.at, 14, 0xbfe0d8, 4, 0.05, 0.6); break;
       case 'jarCrush':
         s.anomalyCrush(e.at);

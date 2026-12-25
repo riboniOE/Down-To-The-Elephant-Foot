@@ -8,6 +8,12 @@ export const BEAST_NOTES: Record<Beast, string> = {
   volot: 'Volot. Concrete in front, open sores behind. It runs in straight lines, so let it hit a wall. Then get behind it.',
   anchutka: 'Anchutkas. Small, quick and full of gas. They burst next to you. Shoot one early and it takes its friends along.',
 };
+/** What it says about its own battery. `low` is explained once in every chapter, and only called out after that. */
+export const POWER_NOTES = {
+  low: 'Power is low. Without it you cannot run, and wounds and radiation reach deeper. Stand still, and it comes back.',
+  again: 'Power is low. Stand still for a while.',
+  gone: 'Power is gone. You can walk, but not run, and I cannot protect you. Stand still, and it comes back.',
+};
 export const WEAPON_NOTES: Record<Exclude<WeaponId, 'gvozd'>, string> = {
   kuvalda: 'Kuvalda, a scatter gun made of water pipe. Terrible within ten steps, a waste of scrap beyond that.',
   groza: 'Groza, an arc thrower. Hold the trigger. The lightning finds its own way and jumps to whatever stands near.',
