@@ -16,7 +16,7 @@ const PASSES = 22;
 /** What the cloud does to somebody inside it, per second and before shielding. */
 const DOSE = 60;
 /** Seconds that somebody has behind the gate before the chapter ends: time for four lines. */
-export const REST = 20.5;
+export const REST = 22.4;
 
 export interface Escape {
   /** Seconds since the box got its current. */
