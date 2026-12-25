@@ -58,7 +58,7 @@ describe('plant level', () => {
     const dist = w.terrain.distancesTo(w.x, w.z);
     const spots = [...PLANT.ambush, ...PLANT.khortAmbush!, ...PLANT.hagAmbush!, ...PLANT.way!].map(([x, z]) => ({ x, z }));
     const bad: string[] = [];
-    for (const p of [...w.stashes, ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
+    for (const p of [...w.stashes.filter((s) => !s.car), ...w.notes, ...w.monsters, ...w.anomalies, w.artefact, w.exit, ...spots]) {
       if (w.terrain.isBlocked(p.x, p.z)) bad.push(`${JSON.stringify(p)} is in a wall`);
       if (!w.terrain.nextStep(p.x, p.z, dist)) bad.push(`${JSON.stringify(p)} is out of reach`);
     }

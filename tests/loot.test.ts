@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
-import { LOOT, REACH, isItem, type Item, type Stash } from '../src/sim/loot';
+import { LOOT, REACH, isItem, stashAt, type Item, type Stash } from '../src/sim/loot';
 import { IDLE, World, type Controls } from '../src/sim/world';
 
 const levels = new Map(CHAPTERS.map((c) => [c.id, buildCity(c.map, c.source)]));
@@ -103,7 +103,7 @@ describe('things to search', () => {
     const odd: string[] = [];
     for (const { id } of CHAPTERS) {
       const level = levels.get(id)!, w = new World(level, dice(5));
-      expect(w.stashes.length, id).toBe(level.entities.filter((e) => isItem(e.kind)).length);
+      expect(w.stashes.length, id).toBe(level.entities.filter((e) => isItem(e.kind) || e.kind === 'car').length);
       for (const s of w.stashes) {
         const at = `${id} ${s.kind} ${s.x.toFixed(1)} ${s.z.toFixed(1)}`;
         if (Math.abs(w.terrain.floorAt(s.x, s.z, s.y) - s.y) > 0.13) odd.push(`${at} floor`);
@@ -112,6 +112,20 @@ describe('things to search', () => {
       }
     }
     expect(odd).toEqual([]);
+  }, 60_000);
+
+  it('include every car, from behind it and from beside its boot', () => {
+    for (const { id } of CHAPTERS) {
+      const w = new World(levels.get(id)!, dice(5));
+      w.stashes = w.stashes.filter((s) => s.kind === 'car');
+      for (const s of w.stashes) for (const [back, side] of [[1.2, 0], [0, 1.6], [0, -1.6]]) {
+        w.x = s.x + Math.sin(s.turn) * back + Math.cos(s.turn) * side; w.z = s.z + Math.cos(s.turn) * back - Math.sin(s.turn) * side;
+        w.y = w.terrain.floorAt(w.x, w.z); w.yaw = Math.atan2(w.x - s.x, w.z - s.z);
+        const at = `${id} ${s.x.toFixed(1)} ${s.z.toFixed(1)} ${back} ${side}`;
+        expect(w.terrain.isBlocked(w.x, w.z, w.y), at).toBe(false);
+        expect(stashAt(w), at).toBe(s);
+      }
+    }
   }, 60_000);
 
   it('are certain where the story counts on them', () => {

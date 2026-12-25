@@ -22,6 +22,7 @@ const HOLDERS: Record<Holder, [name: string, use: string]> = {
   chest: ['Medicine chest', 'Open the medicine chest'], crate: ['Ammo crate', 'Open the crate'], toolbox: ['Toolbox', 'Open the toolbox'],
   cupboard: ['Cupboard', 'Open the cupboard'], locker: ['Locker', 'Open the locker'], case: ['Weapon case', 'Open the weapon case'],
   person: ['Bag of the dead', 'Search the body'], creature: ['Dead creature', 'Search the creature'], volot: ['Dead Volot', 'Search the Volot'],
+  car: ['Car', 'Search the car'],
   armour: ['Broken armour', 'Search the broken armour'], picnic: ['What was left behind', 'Search the picnic'],
 };
 /** What can be in there: its name, and what it does. */

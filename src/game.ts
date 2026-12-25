@@ -345,7 +345,7 @@ export class Game {
   private stash(s: Stash): StashView {
     let view = this.stashes.get(s);
     if (!view) {
-      this.stashes.set(s, (view = new StashView(s, this.stashes.size)));
+      this.stashes.set(s, (view = new StashView(s, this.stashes.size, s.car && this.scenery.hatches?.find(({ x, z }) => x === s.car!.x && z === s.car!.z)?.lid)));
       this.scene.add(view.root);
     }
     return view;

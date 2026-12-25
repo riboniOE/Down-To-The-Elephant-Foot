@@ -69,7 +69,7 @@ describe('city', () => {
     const w = makeWorld();
     w.terrain.doorShut = false;
     const dist = w.terrain.distancesTo(w.x, w.z, [], 60000);
-    const things = [...w.stashes, ...w.notes, ...w.monsters.filter((m) => m.mood !== 'shy'), ...w.anomalies, ...w.beacons, w.artefact, w.exit,
+    const things = [...w.stashes.filter((s) => !s.car), ...w.notes, ...w.monsters.filter((m) => m.mood !== 'shy'), ...w.anomalies, ...w.beacons, w.artefact, w.exit,
       ...[...PRIPYAT.ambush, ...PRIPYAT.khortAmbush!].map(([x, z]) => ({ x, z }))];
     for (const p of things as { x: number; z: number; y?: number }[]) {
       expect(w.terrain.isBlocked(p.x, p.z, p.y), `${JSON.stringify(p)} is in a wall`).toBe(false);
@@ -252,7 +252,7 @@ describe('ground', () => {
 
   it('carries everything that lies on it', () => {
     const w = makeWorld();
-    for (const p of [...w.stashes, ...w.monsters]) {
+    for (const p of [...w.stashes.filter((s) => !s.car), ...w.monsters]) {
       expect(p.y).toBeCloseTo(w.terrain.floorAt(p.x, p.z, p.y));
       const hit = w.terrain.raycast(p.x, p.y + 1.8, p.z, 0, -1, 0, 5);
       expect(hit!.y).toBeCloseTo(p.y, 1);

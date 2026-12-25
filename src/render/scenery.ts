@@ -503,6 +503,8 @@ export interface Scenery {
   yellow?: number;
   /** No ash in the air, for a camera that sits inside a cabin. */
   still?: boolean;
+  /** The lids of the cars, and where each car stands. */
+  hatches?: { x: number; z: number; lid: THREE.Object3D }[];
   /** Lights the reactor's column for a moment. */
   flash(): void;
 }
@@ -516,6 +518,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const still = new THREE.Group();
   /** What is only drawn within some distance of the viewer. */
   const parts: { x: number; z: number; far: number; o: THREE.Object3D }[] = [];
+  const hatches: Scenery['hatches'] = [];
   const place = (o: THREE.Object3D, e: { x: number; z: number }, turn = 0, y = floor(e.x, e.z)) => {
     o.position.set(e.x, y, e.z);
     o.rotation.y = turn;
@@ -537,7 +540,15 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
 
   const trefoil = new THREE.MeshLambertMaterial({ map: warningTexture(), side: THREE.DoubleSide });
   for (const e of level.entities) {
-    if (e.kind === 'car') lay(car(rnd, isEstate(e.x, e.z)), e, e.turn, 2);
+    if (e.kind === 'car') {
+      const { root, lid } = car(rnd, isEstate(e.x, e.z));
+      lay(root, e, e.turn, 2);
+      // Everything else is joined into large pieces, which could not open.
+      root.updateMatrixWorld(true);
+      scene.attach(lid);
+      hatches.push({ x: e.x, z: e.z, lid });
+      parts.push({ x: e.x, z: e.z, far: LOST, o: lid });
+    }
     if (e.kind === 'bus') lay(bus(rnd), e, e.turn, 3);
     if (e.kind === 'truck') lay(truck(), e, e.turn, 2.4);
     if (e.kind === 'engine') lay(fireEngine(), e, e.turn, 2.4);
@@ -734,7 +745,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   const uniforms = (sky.material as THREE.ShaderMaterial).uniforms;
   let last = 0;
   return {
-    dark: 0,
+    dark: 0, hatches,
     flash() { uniforms.flash.value = 1; },
     update(time, camera) {
       uniforms.time.value = time;

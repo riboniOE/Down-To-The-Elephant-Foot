@@ -203,11 +203,12 @@ const GUNS = { kuvalda, groza, samovar, skatert };
 export class StashView {
   readonly root = new THREE.Group();
   private readonly lid: THREE.Object3D | null = null;
-  private readonly turn = new THREE.Vector3();
+  private readonly turn: THREE.Vector3 = new THREE.Vector3();
   private readonly gun: THREE.Object3D | null = null;
   private wide = 0;
 
-  constructor(s: Stash, n: number) {
+  /** `lid` is what opens on something that is drawn elsewhere: a car. */
+  constructor(s: Stash, n: number, lid?: THREE.Object3D) {
     const { kind } = s;
     const parts = kind === 'person' ? shape(`person${n % 3}${s.wall}`, (g, lid) => { g.add(person(n, s.wall)); bag(g, lid, s.wall); return v(-2.1, 0, 0); }) : MAKE[kind] && shape(kind, MAKE[kind]);
     if (parts) {
@@ -215,6 +216,7 @@ export class StashView {
       this.turn = parts.turn;
       this.root.add(parts.base.clone(), this.lid);
     }
+    if (lid) { this.lid = lid; this.turn = v(-1.25, 0, 0); }
     if (s.only && s.only in GUNS) {
       this.gun = GUNS[s.only as keyof typeof GUNS]().root;
       this.gun.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = false; });

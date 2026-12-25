@@ -1,7 +1,7 @@
 /** The small saloon and estate of the 1970s that stood in every yard. Drawn at its true size, 4.07 metres long, 1.61 wide and 1.44 high, and then enlarged by `CAR.scale`. */
 import * as THREE from 'three';
 import { CAR } from '../level/city';
-import { MAT, box, rod, v } from './scenery';
+import { MAT, box, freeze, rod, v } from './scenery';
 
 /** The middle of the front and rear wheels along the car, and how large they are. The nose points to minus z. */
 const FRONT = -1.25, REAR = 1.174, WHEEL = 0.3;
@@ -21,7 +21,11 @@ function tapered(parent: THREE.Object3D, material: THREE.Material, [w0, y0, a0, 
   parent.add(new THREE.Mesh(g, material));
 }
 
-export function car(rnd: () => number, estate: boolean): THREE.Group {
+/** Where the boot of the saloon begins and ends along the car, how deep it is, and half the width of its lid. */
+const BOOT = { from: 1.25, to: 1.96, floor: 0.7, half: 0.6 };
+
+/** `lid` is the boot lid, or the tailgate of the estate. Its only child is what turns when it opens: around x, to minus. */
+export function car(rnd: () => number, estate: boolean): { root: THREE.Group; lid: THREE.Group } {
   const root = new THREE.Group(), g = new THREE.Group();
   const paint = [MAT.blue, MAT.white, MAT.red, MAT.olive, MAT.rust][Math.floor(rnd() * 5)];
   root.add(g);
@@ -29,8 +33,9 @@ export function car(rnd: () => number, estate: boolean): THREE.Group {
   // The body from the side, with an arch over each wheel.
   const side = new THREE.Shape();
   side.moveTo(-1.99, 0.24);
-  side.lineTo(-2.02, 0.5); side.lineTo(-1.98, 0.78); side.lineTo(-1.88, 0.84); side.lineTo(-0.74, 0.93); side.lineTo(1.2, 0.94);
-  side.lineTo(1.9, 0.88); side.lineTo(2.0, 0.8); side.lineTo(2.01, 0.45); side.lineTo(1.97, 0.26);
+  side.lineTo(-2.02, 0.5); side.lineTo(-1.98, 0.78); side.lineTo(-1.88, 0.84); side.lineTo(-0.74, 0.93); side.lineTo(BOOT.from - 0.05, 0.94);
+  if (estate) { side.lineTo(1.9, 0.88); side.lineTo(2.0, 0.8); } else { side.lineTo(BOOT.from - 0.05, BOOT.floor); side.lineTo(2.01, BOOT.floor); }
+  side.lineTo(2.01, 0.45); side.lineTo(1.97, 0.26);
   for (const z of [REAR, FRONT]) { side.lineTo(z + 0.37, 0.24); side.absarc(z, WHEEL, 0.375, -0.16, Math.PI + 0.16, false); }
   side.closePath();
   const shell = new THREE.ExtrudeGeometry(side, { depth: 1.52, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelOffset: -0.03, bevelSegments: 1, curveSegments: 7 });
@@ -40,11 +45,43 @@ export function car(rnd: () => number, estate: boolean): THREE.Group {
 
   // Glass all round, with the roof and its pillars over it.
   const back = estate ? 1.9 : 1.22, top = estate ? 1.72 : 0.86, roof = 1.39;
-  tapered(g, MAT.dark, [0.71, 0.9, -0.76, back], [0.585, roof, -0.2, top]);
+  tapered(g, MAT.dark, [0.71, 0.9, -0.76, estate ? 1.12 : back], [0.585, roof, -0.2, estate ? 1.08 : top]);
   tapered(g, paint, [0.62, roof - 0.02, -0.25, top + 0.05], [0.56, roof + 0.045, -0.12, top - 0.06]);
   const pillar = (z0: number, z1: number, wide: number) => { for (const s of [-1, 1]) rod(g, paint, v(s * 0.715, 0.9, z0), v(s * 0.595, roof, z1), wide, wide, 4); };
   pillar(-0.76, -0.2, 0.03); pillar(0.28, 0.3, 0.035); pillar(back, top, estate ? 0.045 : 0.075);
   if (estate) pillar(1.16, 1.12, 0.05);
+
+  const lid = new THREE.Group(), leaf = new THREE.Group();
+  if (estate) {
+    // Behind the seats there is room up to the tailgate, with glass on both sides.
+    for (const s of [-1, 1]) box(g, MAT.dark, [0.015, 0.5, 0.68], [s * 0.645, 1.15, 1.46], [0, 0, s * 0.25]);
+    lid.position.set(0, roof, top + 0.02);
+    const lean = -Math.atan2(back - top, roof - 0.88), high = Math.hypot(back - top, roof - 0.88), pane = new THREE.Group();
+    pane.rotation.x = lean;
+    box(pane, MAT.dark, [1.14, high * 0.7, 0.02], [0, -high * 0.42, 0]);
+    box(pane, paint, [1.16, 0.07, 0.04], [0, -0.03, 0]); box(pane, paint, [1.34, 0.12, 0.045], [0, -high + 0.05, 0]);
+    for (const s of [-1, 1]) rod(pane, paint, v(s * 0.57, -0.02, 0), v(s * 0.66, -high + 0.04, 0), 0.035, 0.035, 4);
+    box(pane, MAT.steel, [0.16, 0.03, 0.03], [0, -high + 0.05, 0.035]);
+    leaf.add(pane);
+  } else {
+    // The wings and the sill around the boot. What is between them is dark.
+    const { from, to, floor, half } = BOOT, wing = new THREE.Shape();
+    wing.moveTo(from - 0.06, floor - 0.02); wing.lineTo(from - 0.06, 0.94); wing.lineTo(1.9, 0.88); wing.lineTo(2.0, 0.8); wing.lineTo(2.01, floor - 0.02); wing.closePath();
+    for (const s of [-1, 1]) g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(wing, { depth: 0.79 - half, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(s > 0 ? 0.79 : -half, 0, 0), paint));
+    box(g, paint, [half * 2, 0.1, 0.05], [0, floor + 0.03, 1.98]);
+    box(g, MAT.dark, [half * 2, 0.01, to - from], [0, floor + 0.035, (from + to) / 2]);
+    lid.position.set(0, 0.94, from);
+    const long = 2.0 - from;
+    box(leaf, paint, [half * 2 - 0.015, 0.028, long], [0, -0.028, long / 2], [0.085, 0, 0]);
+    box(leaf, paint, [half * 2 - 0.015, 0.1, 0.03], [0, -0.1, long + 0.005]);
+    box(leaf, MAT.steel, [0.16, 0.03, 0.03], [0, -0.09, long + 0.025]);
+  }
+  // What was packed for three days: a suitcase and a blanket.
+  const y = estate ? 0.93 : BOOT.floor + 0.04, z = estate ? 1.5 : 1.6;
+  box(g, MAT.bark, [0.46, 0.14, 0.32], [-0.26, y + 0.07, z], [0, 0.12, 0]); box(g, MAT.steel, [0.1, 0.03, 0.02], [-0.24, y + 0.09, z + 0.17], [0, 0.12, 0]);
+  box(g, MAT.olive, [0.36, 0.1, 0.3], [0.28, y + 0.05, z - 0.04], [0, -0.2, 0]);
+  lid.add(freeze(leaf));
+  g.add(lid);
 
   // Chrome, lamps and the seams of the doors.
   for (const s of [-1, 1]) {
@@ -79,5 +116,5 @@ export function car(rnd: () => number, estate: boolean): THREE.Group {
   g.scale.setScalar(CAR.scale);
   g.position.y = -0.05 * CAR.scale;
   if (gone >= 0) { g.rotation.z = gone % 2 ? -0.045 : 0.045; g.rotation.x = gone < 2 ? -0.03 : 0.03; }
-  return root;
+  return { root, lid };
 }
