@@ -370,10 +370,12 @@ export function groundTextures(): Record<keyof typeof soil, THREE.CanvasTexture>
   return Object.fromEntries(Object.entries(soil).map(([name, draw]) => [name, canvas(G, G, draw, seed++)])) as Record<keyof typeof soil, THREE.CanvasTexture>;
 }
 
-export function surfaceMaterials(): Record<Surface, THREE.MeshLambertMaterial> {
+/** `only` leaves out the pictures that nobody needs. */
+export function surfaceMaterials(only?: Surface[]): Record<Surface, THREE.MeshLambertMaterial> {
   const out = {} as Record<Surface, THREE.MeshLambertMaterial>;
   let seed = 41;
   for (const [name, [w, h, draw]] of Object.entries(painters) as [Surface, (typeof painters)[Surface]][]) {
+    if (only && !only.includes(name)) { seed++; continue; }
     const map = canvas(w, h, draw, seed++);
     out[name] = new THREE.MeshLambertMaterial({ map, vertexColors: true });
     if (name === 'sludge') {

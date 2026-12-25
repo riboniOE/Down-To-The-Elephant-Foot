@@ -3,12 +3,15 @@ import * as THREE from 'three';
 import type { Spot } from '../level/shapes';
 import { seeded } from '../random';
 import { MAT, box, glow, rod, v } from './scenery';
-import { grimeTexture, signTexture } from './textures';
+import { canvas, grime, grimeTexture, signTexture, streaks } from './textures';
+
+/** Concrete that somebody has washed. */
+const washed = () => canvas(64, 64, (g, r) => { grime(g, r, [206, 202, 190], 16, 26, 0.05); streaks(g, r, 7, 'rgba(70,56,40,.16)'); }, 43);
 
 /** The stone sign at the road, with the name of the town and its year, and flowers that somebody still brings. */
-export function stele(): THREE.Group {
-  const g = new THREE.Group(), white = new THREE.MeshLambertMaterial({ map: grimeTexture([196, 192, 180], 41) }), rnd = seeded(1970);
-  box(g, MAT.concrete, [9.6, 0.7, 2.4], [0, 0, 0]);
+export function stele(clean = false): THREE.Group {
+  const g = new THREE.Group(), white = new THREE.MeshLambertMaterial(clean ? { map: washed() } : { map: grimeTexture([196, 192, 180], 41) }), rnd = seeded(1970);
+  box(g, clean ? white : MAT.concrete, [9.6, 0.7, 2.4], [0, 0, 0]);
   // A long low slab that rises towards the year.
   const slab = new THREE.Shape([[-4.6, 0], [4.6, 0], [4.6, 1.9], [-2.4, 1.9], [-3, 3.5], [-4.6, 3.5]].map(([x, y]) => new THREE.Vector2(x, y)));
   const body = new THREE.Mesh(new THREE.ExtrudeGeometry(slab, { depth: 0.7, bevelEnabled: false }).translate(0, 0.35, -0.35), white);

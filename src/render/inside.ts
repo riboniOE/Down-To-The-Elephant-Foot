@@ -450,7 +450,7 @@ function drawProp(prop: Prop, g: THREE.Group, kit: Kit): void {
       for (let i = 0; i < 15; i++) {
         const x = (rnd() - 0.5) * 2.2, z = (rnd() - 0.5) * 1.6, long = 0.5 + rnd() * 1.5, thick = 0.012 + rnd() * 0.03;
         let a = v(x, kit.ceiling + 0.05, z);
-        for (let k = 1; k <= 4; k++) { const b = v(x + (rnd() - 0.5) * 0.28 * k, kit.ceiling - (long * k) / 4, z + (rnd() - 0.5) * 0.28 * k); rod(g, MAT.bark, a, b, thick * (1.2 - k * 0.24), thick * (1 - k * 0.22), 4); a = b; }
+        const lean = rnd() * 6.28, far = 0.2 + rnd() * 0.3; for (let k = 1; k <= 9; k++) { const s = k / 9, b = v(x + Math.cos(lean + s * 2.2) * far * s + (rnd() - 0.5) * 0.05, kit.ceiling - long * s, z + Math.sin(lean + s * 2.2) * far * s + (rnd() - 0.5) * 0.05); rod(g, MAT.bark, a, b, thick * (1.12 - s * 0.95), thick * (1.01 - s * 0.95), 5); a = b; }
       }
       break;
     case 'rungs': {

@@ -23,7 +23,7 @@ const WINDOW: Partial<Record<Surface, number>> = { panel: 3, glass: 4, office: 3
 /** End walls of flats up to this width have no windows. */
 const GABLE = 15;
 
-function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: Surface, tint: number[], shade: number): void {
+export function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: Surface, tint: number[], shade: number): void {
   const [tw, th] = TILE[surface];
   for (const face of THREE.ShapeUtils.triangulateShape(outline.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
     const [a, b, c] = face.map((i) => outline[i]);
@@ -35,7 +35,7 @@ function flat(out: Triangles, outline: Spot[], y: number, up: boolean, surface: 
 }
 
 /** The walls of a block. `pick` finds the triangles that a surface belongs to. */
-function sides(pick: (surface: Surface) => Triangles, b: Omit<Prism, 'open'>): void {
+export function sides(pick: (surface: Surface) => Triangles, b: Omit<Prism, 'open'>): void {
   const ring = turning(b.outline) > 0 ? [...b.outline].reverse() : b.outline;
   let u = 0;
   for (let i = 0; i < ring.length; i++) {

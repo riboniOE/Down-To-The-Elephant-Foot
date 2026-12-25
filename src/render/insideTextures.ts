@@ -103,7 +103,9 @@ const paints: Record<Finish | 'instruments' | 'desk' | 'mimic' | 'lava' | 'bark'
   }],
   steel: [N, N, [3, 3], (g, r) => {
     grime(g, r, [86, 84, 80], 24, 30, 0.2);
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.fillStyle = (x + y) % 2 ? 'rgba(200,196,180,.2)' : 'rgba(0,0,0,.25)'; g.fillRect(x * 8 + 2, y * 8 + 3, 5, 2); }
+    // Tread plate: short raised strokes, each across the next.
+    g.lineWidth = 1.3;
+    for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) { const k = (x + y) % 2 ? 1 : -1, c = N / 21, px = (x + 0.5) * c, py = (y + 0.5) * c, l = c * 0.3; g.strokeStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.moveTo(px - l, py - l * k + 1); g.lineTo(px + l, py + l * k + 1); g.stroke(); g.strokeStyle = 'rgba(206,202,188,.2)'; g.beginPath(); g.moveTo(px - l, py - l * k); g.lineTo(px + l, py + l * k); g.stroke(); }
     g.fillStyle = 'rgba(14,12,10,.8)'; g.fillRect(0, 0, N, 2); g.fillRect(0, 0, 2, N);
     for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(116,62,30,${r() * 0.6})`; speck(g, r() * N, r() * N, 3 + r() * 16, 2 + r() * 8); }
   }],

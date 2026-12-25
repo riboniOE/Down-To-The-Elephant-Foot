@@ -12,7 +12,7 @@ export interface PlantView {
 }
 
 /** The striped stack in its frame. */
-function stack(): THREE.Group {
+export function stack(): THREE.Group {
   const g = new THREE.Group(), { y0, y1, r } = STACK, BANDS = 9, high = (y1 - y0) / BANDS;
   for (let i = 0; i < BANDS; i++) rod(g, i % 2 ? MAT.white : MAT.red, v(0, y0 + i * high, 0), v(0, y0 + (i + 1) * high, 0), r - i * 0.1, r - (i + 1) * 0.1, 14);
   const wide = (y: number) => 9.5 - ((y - y0) / (y1 - y0)) * 3.6, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];

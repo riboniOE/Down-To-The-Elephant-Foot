@@ -110,7 +110,7 @@ export interface Monster {
   cooldown: number;
   moving: boolean;
   /** What a guard still carries, and for how long the lamp stays out. */
-  gear?: { lamp: boolean; radio: boolean; out?: number };
+  gear?: { lamp: boolean; radio: boolean; out?: number; /** 1 on the way down a rope, -1 on the way up. */ rope?: number };
 }
 
 export interface Anomaly { x: number; z: number; y: number; state: 'armed' | 'firing' | 'dormant'; timer: number }

@@ -7,7 +7,7 @@ import type { Controls, Monster } from './world';
 export const TEAM = {
   /** Men in each wave. */
   waves: [4, 5, 6],
-  walk: 2.6, run: 6.4,
+  walk: 2.6, run: 6.4, slide: 6, climb: 3.6,
   /** How far a lamp shines, and how far a man sees without one. */
   sight: 19, blind: 5,
   /** Whoever moves this little for this long is overlooked. */
@@ -23,7 +23,7 @@ export const TEAM = {
   tear: 2.4, fuse: 60,
 };
 
-export interface Man { lamp: boolean; radio: boolean; flees: boolean; /** Seconds for which he has seen the player. */ sure: number; next: number; post: Spot; /** For how long he does not see, and for how long his lamp stays out. */ dazed: number; out: number }
+export interface Man { lamp: boolean; radio: boolean; flees: boolean; /** Seconds for which he has seen the player. */ sure: number; next: number; post: Spot; /** For how long he does not see, and for how long his lamp stays out. */ dazed: number; out: number; /** 1 on the way down the rope, -1 on the way up. */ rope: number }
 
 const spot = ([x, z]: Spot) => ({ x, z });
 
@@ -152,9 +152,10 @@ export class Defence extends Act {
       // A ring around the charge, leaving out the places that are not free.
       for (let k = 0; k < 24; k++) {
         const a = (i / n) * Math.PI * 2 + k * 0.7, r = 2.4 + (k % 4) * 1.2, x = charge[0] + Math.cos(a) * r, z = charge[1] + Math.sin(a) * r;
-        if (w.level.inside!.roomAt(x, z)?.storey !== (wave ? 1 : 0) || w.terrain.isBlocked(x, z) || w.level.posts.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.7) || !w.terrain.clear(charge[0], charge[1], x, z, w.y) || w.monsters.some((m) => Math.hypot(m.x - x, m.z - z) < 1)) continue;
-        const m = this.bring('guard', x, z);
-        const man: Man = { lamp: true, radio: true, flees: false, sure: 0, next: 1 + i * 0.3, post: [x, z], dazed: 0, out: 0 };
+        if (w.level.inside!.roomAt(x, z)?.storey !== (wave ? 1 : 0) || w.terrain.isBlocked(x, z) || w.level.posts.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.7) || !w.terrain.clear(charge[0], charge[1], x, z, w.y) || [...this.men.values()].some((o) => Math.hypot(o.post[0] - x, o.post[1] - z) < 1) || w.monsters.some((m) => Math.hypot(m.x - x, m.z - z) < 1)) continue;
+        // They come down a rope, one after the other, and then each goes to a place of their own.
+        const [rx, rz] = ROPES[wave], m = this.bring('guard', rx, rz, w.level.inside!.roomAt(rx, rz)!.top + 0.3 + i * 3.4);
+        const man: Man = { lamp: true, radio: true, flees: false, sure: 0, next: 1 + i * 0.3, post: [x, z], dazed: 0, out: 0, rope: 1 };
         this.men.set(m.id, man);
         m.gear = man;
         break;
@@ -234,7 +235,7 @@ export class Defence extends Act {
   /** Men who hold out near the player, the nearest first. */
   private around(reach: number): Monster[] {
     const { w } = this;
-    return w.monsters.filter((m) => this.men.get(m.id)?.flees === false && w.distance(m) < reach && Math.abs(m.y - w.y) < 4).sort((a, b) => w.distance(a) - w.distance(b));
+    return w.monsters.filter((m) => this.men.get(m.id)?.flees === false && !this.men.get(m.id)!.rope && w.distance(m) < reach && Math.abs(m.y - w.y) < 4).sort((a, b) => w.distance(a) - w.distance(b));
   }
 
   /** Somebody loses the lamp, or else the radio. */
@@ -266,10 +267,23 @@ export class Defence extends Act {
     const { w } = this;
     man.dazed = Math.max(0, man.dazed - dt);
     man.out = Math.max(0, man.out - dt);
+    if (man.rope) {
+      const room = w.level.inside!.roomAt(m.x, m.z)!, floor = w.terrain.floorAt(m.x, m.z, room.y + 1);
+      if (man.flees) man.rope = -1;
+      m.y = man.rope > 0 ? Math.max(floor, m.y - TEAM.slide * dt) : m.y + TEAM.climb * dt;
+      if (man.rope > 0 && m.y <= floor) man.rope = 0;
+      // Only when he is out of sight he is gone.
+      if (m.y > room.top + 0.2 && man.rope < 0) { w.monsters = w.monsters.filter((o) => o !== m); this.men.delete(m.id); this.cue('gone', { x: m.x, y: m.y, z: m.z }); }
+      return;
+    }
     if (man.flees) {
-      const storey = w.level.inside!.roomAt(m.x, m.z)?.storey, out = spot(storey === 0 ? ROPES[0] : m.x > D(16, 0)[0] && m.z > 3 ? ROPES[2] : ROPES[1]), to = this.towards(m, out);
-      if (to) this.walk(m, to, TEAM.run, dt);
-      if (!to || Math.hypot(out.x - m.x, out.z - m.z) < 1.3) { w.monsters = w.monsters.filter((o) => o !== m); this.men.delete(m.id); this.cue('gone', { x: m.x, y: m.y + 1, z: m.z }); }
+      const storey = w.level.inside!.roomAt(m.x, m.z)?.storey, out = spot(storey === 0 ? ROPES[0] : m.x > D(16, 0)[0] && m.z > 3 ? ROPES[2] : ROPES[1]), left = Math.hypot(out.x - m.x, out.z - m.z), to = this.towards(m, out);
+      // The last steps lead straight to the rope, whoever else stands there.
+      if (left < 2.4 && w.terrain.clear(m.x, m.z, out.x, out.z, m.y)) { const k = Math.min(1, (TEAM.run * dt) / left); m.x += (out.x - m.x) * k; m.z += (out.z - m.z) * k; this.face(m, out.x, out.z, dt * 8); m.moving = true; }
+      else if (to) this.walk(m, to, TEAM.run, dt);
+      if (Math.hypot(out.x - m.x, out.z - m.z) < 0.9) { man.rope = -1; m.x = out.x; m.z = out.z; }
+      // Whoever finds no way to a rope takes another one.
+      else if (!to) this.walk(m, out, TEAM.run, dt);
       return;
     }
     if (man.dazed) return;
@@ -290,7 +304,11 @@ export class Defence extends Act {
       return;
     }
     // Back to the post, and round about it with the lamp.
-    if (Math.hypot(man.post[0] - m.x, man.post[1] - m.z) > 0.8) { this.walk(m, spot(man.post), TEAM.walk, dt); return; }
+    if (Math.hypot(man.post[0] - m.x, man.post[1] - m.z) > 0.8) {
+      const near = w.terrain.clear(m.x, m.z, ...man.post, m.y), to = near ? spot(man.post) : this.towards(m, spot(CHARGES[Math.max(0, this.wave)]));
+      if (to) this.walk(m, to, near ? TEAM.walk : TEAM.walk * 1.5, dt);
+      return;
+    }
     m.yaw += Math.sin(this.clock * 0.7 + m.id * 1.9) * dt * 0.9;
   }
 
@@ -306,7 +324,7 @@ export class Defence extends Act {
     const storey = w.level.inside!.roomAt(m.x, m.z)?.storey, mine = w.level.inside!.roomAt(w.x, w.z)?.storey;
     if (storey !== mine) return;
     let prey: Monster | null = null, near = 26;
-    for (const o of w.monsters) if (this.men.has(o.id) && !this.men.get(o.id)!.flees) {
+    for (const o of w.monsters) if (this.men.has(o.id) && !this.men.get(o.id)!.flees && !this.men.get(o.id)!.rope) {
       const l = Math.hypot(o.x - m.x, o.z - m.z);
       if (l < near && w.level.inside!.roomAt(o.x, o.z)?.storey === storey) { near = l; prey = o; }
     }

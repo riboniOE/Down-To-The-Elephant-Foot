@@ -80,7 +80,7 @@ export function freeze(group: THREE.Object3D): THREE.Group {
 }
 
 /** The wheel of the Pripyat amusement park, which never opened: yellow tubs under canopies on heavy brown legs. */
-function ferrisWheel(): THREE.Group {
+export function ferrisWheel(): THREE.Group {
   const g = new THREE.Group();
   const R = 12, hub = 14.5, TUBS = 20;
   for (const z of [-0.9, 0.9]) {
@@ -241,7 +241,7 @@ function bus(rnd: () => number): THREE.Group {
 }
 
 /** An army lorry with bows for a canvas that has rotted away. */
-function truck(): THREE.Group {
+export function truck(): THREE.Group {
   const g = new THREE.Group();
   box(g, MAT.olive, [2.2, 1.1, 1.5], [0, 1.75, 1.5]);
   box(g, MAT.dark, [2.05, 0.5, 1.52], [0, 1.98, 1.52]);
@@ -262,7 +262,7 @@ function truck(): THREE.Group {
 }
 
 /** A fire engine of the eighties, with its ladder on the roof. */
-function fireEngine(): THREE.Group {
+export function fireEngine(): THREE.Group {
   const g = new THREE.Group();
   box(g, MAT.red, [2.3, 1.2, 1.9], [0, 1.7, 2.2]);
   box(g, MAT.dark, [2.15, 0.6, 1.92], [0, 2, 2.22]);
@@ -285,7 +285,7 @@ function fireEngine(): THREE.Group {
 }
 
 /** One of the transformers that took the plant's current out into the country. */
-function transformer(): THREE.Group {
+export function transformer(): THREE.Group {
   const g = new THREE.Group();
   box(g, MAT.concrete, [4.4, 0.5, 7.6], [0, 0, 0]);
   box(g, MAT.steel, [2.4, 3, 5.4], [0, 1.75, 0]);
@@ -318,7 +318,7 @@ function bogies(g: THREE.Group): void {
   }
 }
 
-function boxcar(): THREE.Group {
+export function boxcar(): THREE.Group {
   const g = new THREE.Group();
   bogies(g);
   box(g, MAT.rust, [3.1, 3.05, 13.8], [0, 2.87, 0]);
@@ -341,7 +341,7 @@ function tanker(): THREE.Group {
 }
 
 /** One of the towers that carried the plant's power to the country. */
-function pylon(): THREE.Group {
+export function pylon(): THREE.Group {
   const g = new THREE.Group(), at = (y: number) => 3.2 * (1 - y / 34) + 0.5;
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   for (const [x, z] of corners) rod(g, MAT.steel, v(x * at(0), -1, z * at(0)), v(x * 0.5, 32, z * 0.5), 0.16, 0.1, 4);

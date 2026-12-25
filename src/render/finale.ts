@@ -1,6 +1,6 @@
 /** Pictures of the last chapters: whatever the rooms and the creatures do not show by themselves. */
 import * as THREE from 'three';
-import { CHARGES, LIGHT, MIRROR } from '../level/defence';
+import { CHARGES, LIGHT, MIRROR, ROPES } from '../level/defence';
 import { CRANE, LAST, ROOMS_OF_DOME, SLOTS, STACK, roofAt } from '../level/dome';
 import { MARKS, along } from '../level/end';
 import { floorOf } from '../level/rooms';
@@ -13,8 +13,18 @@ import { Likho, halo } from './actors';
 import type { Effects } from './effects';
 import { figure } from './inside';
 import { insideTexture } from './insideTextures';
-import { buildOutside, gables, shell, steps, type Outside } from './outside';
-import { MAT, box, freeze, glow, rod, v } from './scenery';
+import { rigOf } from './creatures';
+import { buildMeadow, buildStork } from './meadow';
+import { SIGN, WHEEL, buildOutside, buildings, gables, shell, steps, type Outside } from './outside';
+import { vera } from './people';
+import { setOut } from './air';
+import { NOISE, skinOf } from './sculpt';
+import { buildWild } from './wild';
+import { MAT, box, boxcar, fireEngine, freeze, glow, rod, transformer, truck, v } from './scenery';
+import { Blast, buildHands } from './blast';
+import { buildBlockFour } from '../level/blockFour';
+import { block, middle, type Prism, type Slope, type Surface } from '../level/shapes';
+import { surfaceMaterials } from './textures';
 import { stele } from './visit';
 
 type P = { x: number; y: number; z: number };
@@ -53,6 +63,7 @@ export class DefenceView implements ActView {
   private readonly charges: { root: THREE.Group; led: THREE.Mesh; shine: THREE.Sprite }[];
   private readonly leaving = Array.from({ length: 5 }, (_, i) => ({ ...figure(), late: i * 1.5 }));
   private readonly mirror = { scene: new THREE.Scene(), likho: new Likho(), target: new THREE.WebGLRenderTarget(512, 288), sheet: new THREE.Mesh() as THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>, trail: [] as { t: number; x: number; z: number; yaw: number; moving: boolean }[], on: false };
+  private readonly ropes: THREE.Group[];
   private readonly day = new THREE.Group();
   private readonly shaft = beamMaterial(0xfff0d0, 0);
 
@@ -65,19 +76,40 @@ export class DefenceView implements ActView {
     sky.groundColor.set(0x3a4a40);
     this.charges = CHARGES.map(([x, z]) => {
       const root = new THREE.Group(), g = new THREE.Group(), y = w.terrain.floorAt(x, z);
-      box(g, MAT.dark, [0.7, 0.42, 0.42], [0, 0.95, 0]);
-      for (const k of [-0.2, 0, 0.2]) rod(g, MAT.red, v(k, 0.78, 0.26), v(k, 1.12, 0.26), 0.07, 0.07, 7);
-      for (const k of [-0.3, 0.3]) rod(g, MAT.steel, v(k, 0, 0.2), v(k * 0.6, 0.8, 0), 0.025);
+      // Sticks of explosive in a frame, tied together with tape, with wires and a clock.
+      for (const k of [-0.24, -0.12, 0, 0.12, 0.24]) for (const [dy, dz] of [[0, 0.06], [0.11, 0.005], [0, -0.06]]) { rod(g, MAT.red, v(k, 0.74 + dy, dz - 0.2), v(k, 0.74 + dy, dz + 0.2), 0.055, 0.055, 9); rod(g, MAT.steel, v(k, 0.74 + dy, dz + 0.2), v(k, 0.74 + dy, dz + 0.215), 0.03, 0.03, 7); }
+      for (const z0 of [-0.12, 0.1]) box(g, MAT.dark, [0.64, 0.25, 0.035], [0, 0.79, z0]);
+      box(g, MAT.steel, [0.7, 0.03, 0.46], [0, 0.665, 0]);
+      box(g, MAT.dark, [0.26, 0.13, 0.17], [0, 0.975, 0.02], [-0.25, 0, 0]);
+      for (let i = 0; i < 5; i++) { const k = -0.24 + i * 0.12, mid = v(k * 0.8, 0.95 + (i % 2) * 0.05, 0.26); rod(g, i % 2 ? MAT.yellow : MAT.red, v(k * 0.4, 0.97, 0.08), mid, 0.008, 0.008, 4); rod(g, i % 2 ? MAT.yellow : MAT.red, mid, v(k, 0.76, 0.27), 0.008, 0.008, 4); }
+      for (const kx of [-0.3, 0.3]) for (const kz of [-0.18, 0.18]) rod(g, MAT.steel, v(kx * 1.25, 0, kz * 1.5), v(kx, 0.66, kz), 0.018, 0.018, 6);
       root.add(freeze(g));
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), glow(0xff3018, 2)), shine = halo(0xff3018, 1.6);
-      led.position.set(0, 1.2, 0);
-      shine.position.set(0, 1.2, 0);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.01), glow(0xff3018, 2)), shine = halo(0xff3018, 0.42);
+      led.position.set(0, 0.99, 0.107);
+      led.rotation.x = -0.25;
+      shine.position.set(0, 1, 0.14);
       root.add(led, shine);
       root.position.set(x, y, z);
       scene.add(root);
       return { root, led, shine };
     });
     for (const f of this.leaving) scene.add(f.root);
+    // The holes that the team has blown into the ceilings, and what they come down on.
+    this.ropes = ROPES.map(([x, z]) => {
+      const root = new THREE.Group(), g = new THREE.Group(), y = w.terrain.floorAt(x, z, w.level.inside!.roomAt(x, z)!.y + 1), top = w.level.inside!.roomAt(x, z)!.top, edge = new THREE.Shape();
+      for (let i = 0; i < 17; i++) { const a = (i / 17) * 6.283, r = 0.72 + ((i * 7) % 5) * 0.075; if (i) edge.lineTo(Math.cos(a) * r, Math.sin(a) * r); else edge.moveTo(r, 0); }
+      const hole = new THREE.Mesh(new THREE.ShapeGeometry(edge).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x020303, side: THREE.DoubleSide }));
+      hole.position.y = top - y - 0.03;
+      for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 0.86; rod(g, MAT.rust, v(Math.cos(a) * r, top - y, Math.sin(a) * r), v(Math.cos(a) * (0.5 + (i % 3) * 0.1), top - y - 0.18 - (i % 4) * 0.09, Math.sin(a) * 0.6), 0.014, 0.014, 4); }
+      for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.35 + (i % 5) * 0.24; box(g, MAT.concrete, [0.12 + (i % 3) * 0.1, 0.1 + (i % 2) * 0.07, 0.14], [Math.cos(a) * r, 0.05, Math.sin(a) * r], [i, i * 2, i * 0.5]); }
+      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, top - y - 0.25, 6), MAT.dark);
+      rope.position.y = (top - y) / 2 + 0.1;
+      root.add(hole, freeze(g), rope);
+      root.position.set(x, y, z);
+      root.visible = false;
+      scene.add(root);
+      return root;
+    });
 
     const { mirror } = this, [x0, z0] = MIRROR.from, [x1, z1] = MIRROR.to;
     // The picture in the water is another creature, standing on its head under the floor.
@@ -124,6 +156,8 @@ export class DefenceView implements ActView {
       if (i === 2) root.position.y = w.terrain.floorAt(...CHARGES[2]) + 0.15;
       led.visible = shine.visible = Math.sin(time * (i === 2 && act.fuse < 20 ? 22 : 9)) > 0;
     });
+    // A rope hangs from the moment the wave comes.
+    this.ropes.forEach((r, i) => { r.visible = act.torn > i || (act.wave === i && act.set); });
     // The shift goes home, up the corridor and past the player.
     this.leaving.forEach(({ root, power, late }) => {
       const t = w.time - late, k = act.stage === 0 && t > 0 ? rise(t, 0, 1) * (1 - rise(t, 8, 11)) : 0;
@@ -196,23 +230,6 @@ class Stream {
   }
 }
 
-/** A figure in a coat, for the one who comes with flowers. */
-function visitor(): THREE.Group {
-  const g = new THREE.Group(), coat = new THREE.MeshLambertMaterial({ color: 0x5a4a42 }), hair = new THREE.MeshLambertMaterial({ color: 0xb8b4ac }), skin = new THREE.MeshLambertMaterial({ color: 0xc8a48a }), boots = new THREE.MeshLambertMaterial({ color: 0x2a2624 }), scarf = new THREE.MeshLambertMaterial({ color: 0x9a3a34 });
-  for (const k of [-0.1, 0.1]) rod(g, boots, v(k, 0, 0), v(k, 0.5, 0), 0.075, 0.08, 7);
-  rod(g, coat, v(0, 0.4, 0), v(0, 1.05, 0), 0.27, 0.2, 10);
-  rod(g, coat, v(0, 1.05, 0), v(0, 1.42, -0.06), 0.2, 0.19, 10);
-  rod(g, scarf, v(0, 1.4, -0.06), v(0, 1.52, -0.07), 0.14, 0.1, 9);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 9), skin), back = new THREE.Mesh(new THREE.SphereGeometry(0.128, 12, 9), hair);
-  head.position.set(0, 1.63, -0.12);
-  back.position.set(0, 1.655, -0.085);
-  g.add(head, back);
-  for (const k of [-1, 1]) { rod(g, coat, v(k * 0.2, 1.38, -0.06), v(k * 0.2, 1.1, -0.22), 0.07, 0.06, 7); rod(g, coat, v(k * 0.2, 1.1, -0.22), v(k * 0.06, 0.98, -0.42), 0.06, 0.05, 7); }
-  const colors = [0xe8485a, 0xf2ead8, 0xf0b23a];
-  for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.02 + (i % 5) * 0.022, f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshLambertMaterial({ color: colors[i % 3], emissive: colors[i % 3], emissiveIntensity: 0.25 })); f.position.set(Math.cos(a) * r, 1.16 + (i % 3) * 0.03, -0.46 + Math.sin(a) * r); g.add(f); }
-  return g;
-}
-
 export class DomeView implements ActView {
   noise = 0;
   tint = 0;
@@ -231,8 +248,8 @@ export class DomeView implements ActView {
   private readonly spare: THREE.Mesh[] = [];
   private readonly eyes: THREE.Sprite[] = [];
   private readonly mark: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly storks: THREE.Group[] = [];
-  private readonly vera = visitor();
+  private readonly storks: ReturnType<typeof buildStork>[] = [];
+  private readonly vera = rigOf(vera, skinOf(0xffffff, 120, 0.002));
   private readonly farewell = new THREE.Group();
 
   constructor(private readonly kit: Kit) {
@@ -246,17 +263,26 @@ export class DomeView implements ActView {
     const near = (x: number, y: number, z: number) => 1 / (1 + (Math.hypot(x, y - 85, z + 65) / 34) ** 2);
     // Green light on the steel around the hole. After the last plate only the lamps of the dome are left.
     this.skin = new THREE.MeshBasicMaterial({ map: steel, vertexColors: true });
+    // Every plate has a shade of its own, water has run down over them, and dark seams lie between them.
+    this.skin.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb *= vec3(0.34, 0.36, 0.36) * (0.8 + 0.4 * soft3(vAt * 2.7));').replace('#include <common>', `#include <common>\nvarying vec3 vAt; ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 q = vec2(vAt.x, abs(vAt.x) > 80.9 ? vAt.y : vAt.z * 0.72 - vAt.y * 0.7 * sign(vAt.z)); vec2 cell = floor(q / vec2(4.0, 2.6)), f = abs(fract(q / vec2(4.0, 2.6)) - 0.5) * vec2(4.0, 2.6);
+        float own = hash3(vec3(cell, 3.0)), fine = smoothstep(0.7, 0.1, fwidth(q.x) + fwidth(q.y)), seam = smoothstep(0.07, 0.02, min(2.0 - f.x, 1.3 - f.y)) * fine, run = soft3(vec3(q.x * 1.7, q.y * 0.07, 1.0)) * soft3(vec3(q * 0.12, 7.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.34))) * vec3(0.9, 1.15, 0.95), 0.25) * (0.93 + 0.5 * (own - 0.5) * (0.3 + 0.7 * fine)) * (1.0 - seam * 0.65) * (1.12 - run * 1.1); }`);
+    };
     const roof = shell(xs, zs, true, (x, y, z) => { const k = near(x, y, z), s = Math.abs((x + 81) % 12) < 1 ? 0.7 : 1; return [(0.11 + k * 0.5) * s, (0.15 + k * 1.05) * s, (0.13 + k * 0.5) * s]; }, inHole);
     this.inner.add(new THREE.Mesh(roof, this.skin), new THREE.Mesh(gables(true, (x, y, z) => { const k = near(x, y, z) + 0.05; return [0.07 + k * 0.4, 0.1 + k * 0.8, 0.09 + k * 0.4]; }), this.skin));
     // Ribs of the arch, and the rails that the cranes hang from.
     const ribs = new THREE.Group(), iron = new THREE.MeshLambertMaterial({ color: 0x5e6a64 }), zr = steps(-126, 126, 26);
     for (let x = -78; x <= 78; x += 12) for (let i = 1; i < zr.length; i++) { const a = v(x, roofAt(zr[i - 1]) - 1.3, zr[i - 1]), b = v(x, roofAt(zr[i]) - 1.3, zr[i]); if (Math.abs(x) < 11 && a.z > -78 && a.z < -56) continue; rod(ribs, iron, a, b, 0.42, 0.42, 4); }
     for (const z of [-88, -54, -20, 20, 54, 88]) rod(ribs, iron, v(-80, roofAt(z) - 2.4, z), v(80, roofAt(z) - 2.4, z), 0.5, 0.5, 4);
-    // The old shelter, small as a toy.
-    const old = new THREE.MeshLambertMaterial({ color: 0x5c5a50 }), rust = new THREE.MeshLambertMaterial({ color: 0x5a4032 });
-    for (const [sx, sy, sz, px, py, pz] of [[74, 34, 58, 0, 17, 4], [48, 52, 40, -4, 26, 0], [30, 62, 26, 10, 31, 2], [78, 18, 20, 0, 9, -32], [60, 22, 26, 4, 11, 46]] as const) box(ribs, old, [sx, sy, sz], [px, py, pz]);
-    for (let i = 0; i < 9; i++) box(ribs, i % 2 ? rust : old, [3, 40 - i, 2], [-36 + i * 9, 20, -27 + (i % 2)]);
-    for (let i = 0; i < 12; i++) rod(ribs, rust, v(-34 + i * 6, 53, -20), v(-34 + i * 6, 53, 20), 1.3, 1.3, 6);
+    // The old shelter as it stands, far below.
+    const prisms: Prism[] = [], slopes: Slope[] = [];
+    buildBlockFour(0, prisms, slopes);
+    const old = prisms.filter((o) => { const [x, z] = middle(o.outline); return Math.abs(x) < 76 && Math.abs(z) < 118 && o.y1 < roofAt(z) - 6; }), paint = surfaceMaterials([...new Set([...old.map((o) => o.side), ...slopes.map((o) => o.side), 'roof' as const])]);
+    for (const m of Object.values(paint)) m.color.setRGB(0.1, 0.125, 0.11);
+    this.inner.add(buildings(old, slopes.filter((o) => o.p.every(([x, , z]) => Math.abs(x) < 78 && Math.abs(z) < 118)), [0, 0], paint));
     box(ribs, new THREE.MeshLambertMaterial({ color: 0x35382f }), [170, 1, 262], [0, -0.6, 0]);
     // Undersides and posts of the walkways, which the rooms do not have.
     for (const r of ROOMS_OF_DOME) {
@@ -272,6 +298,14 @@ export class DomeView implements ActView {
     scene.add(this.inner);
 
     const metal = this.metal;
+    // Brushed steel with a row of rivets along each edge, and a stamp of the works in one corner.
+    metal.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; ${NOISE}`).replace('#include <map_fragment>', `
+        { vec2 q = abs(vAt.xz), edge = vec2(2.48, 2.275) - q; float d = min(edge.x, edge.y), along = edge.x < edge.y ? vAt.z : vAt.x, row = length(vec2(d - 0.16, (fract(along / 0.32) - 0.5) * 0.32));
+        float brushed = soft3(vec3(vAt.x * 1.3, vAt.z * 46.0, 1.0)) * 0.5 + soft3(vec3(vAt.x * 0.8, vAt.z * 0.9, 4.0)) * 0.5, rib = smoothstep(0.05, 0.02, abs(q.x - 0.82));
+        diffuseColor.rgb *= vec3(0.42, 0.44, 0.45) * (0.7 + 0.55 * brushed) * (1.0 + smoothstep(0.045, 0.03, row) * 0.5 - smoothstep(0.03, 0.06, row) * smoothstep(0.085, 0.06, row) * 0.5) * (1.0 - smoothstep(0.05, 0.0, d) * 0.6) * (1.0 - rib * 0.35); }`);
+    };
     const plateShape = new THREE.BoxGeometry(4.96, 0.22, 4.55);
     this.plates = SLOTS.map(([x, z]) => {
       const m = new THREE.Mesh(plateShape, metal), slope = Math.atan2(roofAt(z + 2.25) - roofAt(z - 2.25), 4.5);
@@ -293,7 +327,7 @@ export class DomeView implements ActView {
     scene.add(this.outside.root);
 
     this.beams = SLOTS.map(([x, z]) => {
-      const h = 60, m = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.1, h, 14, 1, true), beamMaterial(0x7dff8a, 0.2)), from = v(x * 0.4, 40, -14), to = v(x, roofAt(z) + 5, z);
+      const h = 60, m = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 1.1, h, 28, 1, true), beamMaterial(0x7dff8a, 0.2)), from = v(x * 0.4, 40, -14), to = v(x, roofAt(z) + 5, z);
       m.position.copy(from).add(to).multiplyScalar(0.5);
       m.scale.y = from.distanceTo(to) / h;
       m.quaternion.setFromUnitVectors(v(0, 1, 0), to.sub(from).normalize());
@@ -325,24 +359,17 @@ export class DomeView implements ActView {
     }
 
     // The last picture: storks, the sign of the town, and who stands there.
-    const wing = new THREE.MeshLambertMaterial({ color: 0xf4efe4, emissive: 0x6a6258, side: THREE.DoubleSide }), tip = new THREE.MeshLambertMaterial({ color: 0x24211e, side: THREE.DoubleSide }), beak = new THREE.MeshLambertMaterial({ color: 0xd04a28 });
-    for (let i = 0; i < 15; i++) {
-      const g = new THREE.Group();
-      rod(g, wing, v(0, 0, 0.5), v(0, 0, -0.4), 0.12, 0.16, 6);
-      rod(g, wing, v(0, 0, -0.4), v(0, 0.05, -1), 0.07, 0.05, 5);
-      rod(g, beak, v(0, 0.05, -1), v(0, 0, -1.45), 0.04, 0.01, 4);
-      rod(g, beak, v(0, 0, 0.5), v(0, -0.05, 1.3), 0.03, 0.02, 4);
-      for (const k of [-1, 1]) { const arm = new THREE.Group(), a = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.55).rotateX(-Math.PI / 2), wing), b = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.5).rotateX(-Math.PI / 2), tip); a.position.x = k * 0.55; b.position.x = k * 1.32; arm.add(a, b); arm.name = k < 0 ? 'l' : 'r'; g.add(arm); }
-      this.storks.push(g);
-      this.farewell.add(g);
-    }
-    const sign = freeze(stele());
-    sign.position.set(-270, 0, -426);
-    sign.rotation.y = Math.PI * 0.86;
+    for (let i = 0; i < 13; i++) { const stork = buildStork(); this.storks.push(stork); this.farewell.add(stork.root); }
+    const sign = new THREE.Group().add(freeze(stele(true))), turn = Math.atan2(SIGN[0], SIGN[1]) + 0.62;
+    sign.position.set(SIGN[0], 0, SIGN[1]);
+    sign.rotation.y = turn;
     // In front of the flowers, and looking at them.
-    this.vera.position.set(0.5, 0, 2.05);
-    sign.add(this.vera);
-    this.farewell.add(sign);
+    this.vera.mesh.position.set(0.7, 0, 2.5);
+    sign.add(this.vera.mesh);
+    this.farewell.add(setOut(sign, this.outside.air), buildMeadow(this.outside.air, [SIGN[0] + 6, SIGN[1] + 5], 38, (x, z) => {
+      const dx = x - SIGN[0], dz = z - SIGN[1], c = Math.cos(turn), n = Math.sin(turn), lx = dx * c - dz * n, lz = dx * n + dz * c;
+      return !(Math.abs(lx) < 5 && lz > -1.4 && lz < 3.4) && this.outside.plan.at(x, z)[0] < 0.4;
+    }));
     this.farewell.visible = false;
     scene.add(this.farewell);
   }
@@ -367,19 +394,23 @@ export class DomeView implements ActView {
     const shine = (0.3 + 0.7 * open) * lit * (0.85 + 0.15 * pulse);
     this.skin.color.setRGB(0.12 + shine * 0.9, 0.14 + shine * 0.95, 0.15 + shine * 0.9);
     this.metal.color.setRGB(0.3 + shine * 0.5, 0.34 + shine * 0.85, 0.34 + shine * 0.55).multiplyScalar(0.12 + 0.88 * lit);
-    sky.intensity = 0.3 + 0.8 * lit * (0.55 + 0.45 * open);
-    sun.intensity = 0;
+    sky.intensity = 0.5 + 1.5 * lit * (0.65 + 0.35 * open);
+    // What light falls through the hole shows who comes in.
+    sun.intensity = open > 0 ? 4.5 * lit : 0;
+    sun.color.setRGB(0.72, 0.95, 0.8);
+    sun.position.set(-26, 150, -100);
+    sun.target.position.set(0, 78, -62);
+    sun.target.updateMatrixWorld();
     fog.density = 0.0032;
     fog.color.setRGB(0.012 + 0.02 * open * lit, 0.02 + 0.055 * open * lit, 0.018 + 0.03 * open * lit);
     city.visible = true;
-    this.beams.forEach((m, i) => { m.visible = !act.closed[i]; m.material.uniforms.power.value = 0.13 * pulse; m.material.uniforms.time.value = time % 1000; });
+    this.beams.forEach((m, i) => { m.visible = !act.closed[i]; m.material.uniforms.power.value = 0.085 * pulse; m.material.uniforms.time.value = time % 1000; });
     this.stream.points.visible = open > 0.01;
     this.stream.update(time);
     (this.stream.points.material as THREE.PointsMaterial).opacity = 0.25 + 0.6 * open;
+    // From in here nothing but the sky can be seen.
     this.outside.root.visible = open > 0;
-    this.outside.sky.uniforms.low.value.setRGB(0.5, 0.42, 0.36);
-    this.outside.sky.uniforms.high.value.setRGB(0.12, 0.18, 0.26);
-    this.outside.sky.uniforms.shine.value = 0.2;
+    for (const o of this.outside.root.children) o.visible = o.name === 'sky';
 
     this.plates.forEach((m, i) => {
       const working = act.riveting === i || (i === LAST && act.carrying > 0 && act.plates === 11 && act.bolts > 0), on = act.closed[i];
@@ -404,49 +435,83 @@ export class DomeView implements ActView {
     for (const e of this.eyes) { e.visible = act.done > e.userData.late && Math.sin(time * 0.8 + e.userData.late * 9) > -0.97; e.material.opacity = Math.min(1, (act.done - e.userData.late) * 1.4) * 0.9; }
   }
 
-  /** From the roof backwards over the land, down to the sign of the town. */
+  /** From the closed roof backwards over the land, past the wheel of the town, and down to the sign at the road. */
   private film(t: number, time: number, camera: THREE.PerspectiveCamera): void {
-    const { kit: { scene, sky, sun, city }, outside } = this, fog = scene.fog as THREE.FogExp2;
+    const { kit: { scene, sky, sun, city }, outside: { root, dome, air } } = this, fog = scene.fog as THREE.FogExp2;
     this.noise = 0;
     this.inner.visible = city.visible = this.stream.points.visible = this.crane.visible = this.mark.visible = false;
     for (const m of [...this.beams, ...this.plates, ...this.spare, ...this.eyes]) m.visible = false;
-    outside.root.visible = outside.dome.visible = this.farewell.visible = true;
-    outside.root.position.y = 0;
-    outside.green(rise(t, 4, 24));
-    const morning = rise(t, 1, 16);
-    outside.sky.uniforms.low.value.setRGB(1.2, 0.56 + morning * 0.14, 0.26 + morning * 0.2);
-    outside.sky.uniforms.high.value.setRGB(0.2 + morning * 0.12, 0.34 + morning * 0.16, 0.56 + morning * 0.18);
-    outside.sky.uniforms.shine.value = 1;
-    fog.density = 0.00052;
-    fog.color.setRGB(0.9, 0.52, 0.32);
-    sky.color.set(0xb8cce0);
-    sky.groundColor.set(0x6a6448);
-    sky.intensity = 1.5;
-    sun.color.set(0xffc890);
-    sun.intensity = 2.6;
-    sun.position.set(760, 190, -520);
+    for (const o of root.children) o.visible = true;
+    root.visible = dome.visible = this.farewell.visible = true;
+    root.position.y = 0;
+    const morning = rise(t, 0, 20);
+    air.time.value = time % 1000;
+    air.fresh.value = rise(t, 6, 24);
+    air.sun.value.set(0.9, 0.085 + morning * 0.075, 0.42).normalize();
+    air.light.value.setRGB(1.75 + morning * 0.4, 0.7 + morning * 0.46, 0.2 + morning * 0.38);
+    air.low.value.setRGB(0.72, 0.32 + morning * 0.13, 0.14 + morning * 0.17);
+    air.high.value.setRGB(0.085 + morning * 0.04, 0.17 + morning * 0.09, 0.34 + morning * 0.14);
+    air.mist.value.setRGB(0.24 + morning * 0.1, 0.14 + morning * 0.13, 0.13 + morning * 0.15);
+    air.thick.value = 0.0034 - morning * 0.0024;
+    air.thin.value = 0.00017;
+    fog.density = 0;
+    sky.color.copy(air.high.value).lerp(air.low.value, 0.35);
+    sky.groundColor.set(0x3a3226);
+    sky.intensity = 3.4;
+    sun.color.copy(air.light.value);
+    sun.intensity = 1.9;
+    sun.position.copy(air.sun.value).multiplyScalar(900);
     sun.target.position.set(0, 0, 0);
     sun.target.updateMatrixWorld();
-    // Where the camera is, and what it looks at.
-    const path = new THREE.CatmullRomCurve3([v(-34, 132, -108), v(-110, 210, -190), v(-240, 290, -360), v(-330, 190, -520), v(-296, 34, -476), v(-279.5, 4.4, -441)], false, 'centripetal');
-    const k = rise(t, -3, 24), look = v(0, 60, 0).lerp(v(-226, 20, -380), rise(t, 15, 25));
-    camera.position.copy(path.getPoint(k));
+    // Three pictures: the dome, the town, the sign.
+    const cut = FILM.town < t ? (FILM.sign < t ? 2 : 1) : 0, from = [-1, FILM.town, FILM.sign][cut], k = (t - from) / ([FILM.town, FILM.sign, 36][cut] - from), ease = k * k * (3 - 2 * k) * 0.5 + k * 0.5;
+    const [wx, wz] = WHEEL, [sx, sz] = SIGN, a = v(0, 0, 0), look = v(0, 0, 0);
+    if (cut === 0) { a.copy(new THREE.CatmullRomCurve3([v(-6, 105, -84), v(-34, 118, -112), v(-104, 142, -190), v(-226, 168, -300), v(-345, 172, -392)], false, 'centripetal').getPoint(ease)); look.set(2, 84, -58).lerp(v(20, 52, 0), rise(k, 0.05, 0.55)); }
+    if (cut === 1) { a.set(wx - 66 + k * 16, 25 + k * 9, wz - 66 - k * 14); look.set(-120, 48, -230); }
+    if (cut === 2) { a.set(sx - 9.8 + ease * 2.4, 2.7 - ease * 0.85, sz - 3.4 + ease * 0.9); look.set(sx + 40, 7.2 - ease * 1.2, sz + 33 - ease * 2); }
+    camera.position.copy(a);
     camera.lookAt(look);
+    lens(camera, [58, 27, 46][cut], 0.4, 7000);
     camera.updateMatrixWorld();
-    this.storks.forEach((g, i) => {
-      const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), s = time * 9 + i * 0.3;
-      g.position.set(-560 + t * 17 - Math.abs(row) * 3.4, 118 + Math.sin(time + i) * 1.2 - t * 2.2, -470 + row * 3.2 + t * 3.4);
-      g.rotation.set(0, -Math.PI / 2 - 0.2, 0);
-      g.scale.setScalar(1.7);
-      const flap = Math.sin(s * 0.55) * (Math.sin(time * 0.6 + i) > -0.2 ? 0.5 : 0.08);
-      g.getObjectByName('l')!.rotation.z = -flap;
-      g.getObjectByName('r')!.rotation.z = flap;
+    this.storks.forEach(({ root: bird, flap }, i) => {
+      const row = Math.ceil(i / 2) * (i % 2 ? 1 : -1), beat = Math.sin(time * 5.2 + i * 1.7) * (Math.sin(time * 0.7 + i * 0.4) > -0.1 ? 1 : 0.12);
+      const lead = cut === 1 ? v(wx + 28 + (t - FILM.town) * 7, 35 + (t - FILM.town) * 0.5, wz + 52 - (t - FILM.town) * 5.4) : cut === 2 ? v(sx - 20 + (t - FILM.sign) * 9, 17 + (t - FILM.sign) * 1.1, sz + 34 + (t - FILM.sign) * 1.6) : v(-150 + t * 9, 122, -170 - t * 3);
+      const dir = cut === 1 ? Math.atan2(7, -5.4) : cut === 2 ? Math.atan2(9, 1.6) : Math.atan2(9, -3), back = Math.abs(row) * 2.1, side = row * 1.75;
+      bird.position.set(lead.x - Math.sin(dir) * back + Math.cos(dir) * side, lead.y + Math.sin(time * 0.9 + i) * 0.35 + beat * -0.12, lead.z - Math.cos(dir) * back - Math.sin(dir) * side);
+      bird.rotation.set(0, dir + Math.PI, 0);
+      bird.scale.setScalar(1.25);
+      flap(beat * 0.8);
     });
-    // She bends down with the flowers, and stands up again.
-    const bow = rise(t, 24, 26) * (1 - rise(t, 28.5, 31));
-    this.vera.rotation.x = -bow * 0.6;
+    // She stands for a while, bends down with the flowers, and looks up at the birds.
+    const bow = rise(t, FILM.sign + 4, FILM.sign + 6.5) * (1 - rise(t, FILM.sign + 9, FILM.sign + 11.5)), up = rise(t, FILM.sign + 11.5, FILM.sign + 13.5), breath = Math.sin(time * 1.5) * 0.012;
+    this.vera.turn('hips', -bow * 0.42 + breath);
+    this.vera.turn('chest', -bow * 0.5 + breath);
+    this.vera.turn('head', bow * 0.1 - 0.12 * (1 - up) + up * 0.34, up * -0.5);
+    for (const n of ['L', 'R']) this.vera.turn(`arm${n}`, bow * 0.5);
   }
 }
+
+/** When the pictures of the closing film change, and when the dome bursts in the other one. */
+const FILM = { town: WORK.cuts[0], sign: WORK.cuts[1], burst: 7 };
+/** Sets how wide the camera sees, how near and how far. */
+function lens(camera: THREE.PerspectiveCamera, fov: number, near: number, far: number): void {
+  if (camera.fov === fov && camera.near === near && camera.far === far) return;
+  Object.assign(camera, { fov, near, far });
+  camera.updateProjectionMatrix();
+}
+
+/** Broken pieces of concrete slab. */
+const RUBBLE = new THREE.MeshLambertMaterial({ map: insideTexture('burnt').map, color: 0xd8d2c4, emissive: 0x0c0b0a, flatShading: true });
+const LUMPS = [0, 1, 2, 3].map((n) => {
+  const g = new THREE.BoxGeometry(1.7, 0.95, 1.4, 4, 2, 4), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const a = v(p.getX(i), p.getY(i), p.getZ(i)), own = Math.sin(a.x * 5.3 + n * 9) * Math.sin(a.y * 7.1 + n * 4) + Math.sin(a.z * 6.7 + n * 2) * 0.6;
+    a.multiplyScalar(0.84 + own * 0.14).multiplyScalar(1 - Math.max(0, a.length() - 0.95) * 0.35);
+    p.setXYZ(i, a.x, a.y, a.z);
+  }
+  g.computeVertexNormals();
+  return g;
+});
 
 export class RunView implements ActView {
   noise = 0;
@@ -461,14 +526,13 @@ export class RunView implements ActView {
   private readonly wild = new THREE.Group();
   private readonly outside: Outside;
   private readonly facade: THREE.Group;
-  private readonly shards: { m: THREE.Mesh; v: THREE.Vector3; r: THREE.Vector3 }[] = [];
-  private readonly fire: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly hands = new THREE.Group();
+  private readonly blast: Blast;
+  private readonly skies: THREE.Mesh[] = [];
+  private readonly hands = buildHands();
   private readonly look = { yaw: 0, pitch: 0, set: false };
   private bang = false;
   /** Where the middle of the dome is, seen from the yard. */
-  private readonly middle = v(-236, 0, -12);
+  private readonly middle = v(-258, 0.04, 20);
 
   constructor(private readonly kit: Kit) {
     const { scene, world: w } = kit;
@@ -489,70 +553,67 @@ export class RunView implements ActView {
     this.wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 40, 1, 1), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { time: { value: 0 } },
       vertexShader: 'varying vec3 w; void main() { w = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }',
-      fragmentShader: `varying vec3 w; uniform float time; void main() { float n = sin(w.x * 1.3 + time * 7.0 + sin(w.y * 2.1 - time * 5.0)) * sin(w.y * 1.9 + time * 6.0 + w.z) * 0.5 + 0.5;
-        gl_FragColor = vec4(mix(vec3(2.2, 1.35, 0.25), vec3(3.2, 2.8, 1.8), n), 0.96); }`,
+      fragmentShader: `varying vec3 w; uniform float time; ${NOISE}
+        void main() { vec3 q = vec3(w.xz * 0.7, w.y * 0.55 - time * 1.7); q += soft3(q * 0.7 + time * 0.3) * 1.6; float n = soft3(q) * 0.55 + soft3(q * 2.3) * 0.3 + soft3(q * 5.1) * 0.15, k = smoothstep(0.3, 0.72, n);
+        gl_FragColor = vec4(mix(vec3(1.5, 0.5, 0.05), vec3(3.4, 2.5, 1.2), k), 0.97); }`,
     }));
     scene.add(this.wall, this.heat);
     this.rain = new Stream(240, 0xa8e0c0, 0.09, (s, k, out) => { const a = (s * 7919) % 1, b = (s * 104729) % 1; out.set(70 + a * 36, 6.3 + k * 4.7, 50 + b * 30); }, 0.34);
     scene.add(this.rain.points);
 
     // A year in which nobody is left to cut anything down.
-    const bark = MAT.bark, leaf = new THREE.MeshLambertMaterial({ color: 0x35522a, emissive: 0x0a1206, flatShading: true }), fern = new THREE.MeshLambertMaterial({ color: 0x46662e, emissive: 0x0a1206, side: THREE.DoubleSide }), rnd = (n: number) => Math.abs(Math.sin(n * 91.7) * 4371.3) % 1;
-    const still = new THREE.Group();
-    const tree = (x: number, z: number, y: number, high: number, n: number) => {
-      rod(still, bark, v(x, y - 0.1, z), v(x + rnd(n) * 0.5 - 0.25, y + high, z + rnd(n + 1) * 0.5 - 0.25), 0.17, 0.07, 6);
-      for (let i = 0; i < 11; i++) { const c = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24 + rnd(n + i) * 0.26, 0), leaf); c.position.set(x + (rnd(n + i * 3) - 0.5) * 1.7, y + high * (0.7 + (i % 5) * 0.075), z + (rnd(n + i * 5) - 0.5) * 1.7); c.rotation.set(i, i * 2, 0); c.scale.y = 0.7; still.add(c); }
-    };
-    const { floorAt } = { floorAt: (x: number, z: number) => w.terrain.floorAt(x, z) };
-    for (let i = 0; i < 17; i++) tree(i % 2 ? -199.4 : -196.6, 27 + i * 3.7, 10, 2.5 + rnd(i) * 0.6, i);
-    for (let i = 0; i < 260; i++) { const x = -199.8 + rnd(i) * 3.6, z = 23 + rnd(i + 0.5) * 66, f = new THREE.Mesh(new THREE.PlaneGeometry(0.045, 0.5 + rnd(i * 2) * 0.5).translate(0, 0.28, 0), fern); f.position.set(x, 10, z); f.rotation.set(0.35, rnd(i * 3) * 6, 0); still.add(f); }
-    for (let i = 0; i < 9; i++) { const x = -190 - rnd(i * 7) * 80, z = 110 + rnd(i * 11) * 40; if (w.level.inside!.roomAt(x, z)) tree(x, z, floorAt(x, z), 5 + rnd(i) * 3, i * 13); }
-    this.wild.add(freeze(still));
+    const odd = (n: number) => Math.abs(Math.sin(n * 91.7) * 4371.3) % 1, trees: Parameters<typeof buildWild>[0] = [], inside = w.level.inside!;
+    for (let i = 0; i < 17; i++) trees.push({ x: i % 2 ? -199.4 : -196.6, y: 10, z: 25 + i * 3.8, high: 2.5 + odd(i) * 0.7 });
+    // In the hall they stand off the way, and well inside the walls.
+    for (let i = 0; i < 40 && trees.length < 28; i++) {
+      const x = -190 - odd(i * 7) * 84, z = 111 + odd(i * 11) * 40, free = (r: number) => [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => inside.roomAt(x + a, z + b)?.top === 26 && !w.terrain.isBlocked(x + a, z + b));
+      let near = 99;
+      for (let s = MARKS[12]; s < MARKS[15]; s += 2) { const p = along(s); near = Math.min(near, Math.hypot(p.x - x, p.z - z)); }
+      if (free(1.6) && near > 3 && trees.every((t) => Math.hypot(t.x - x, t.z - z) > 6)) trees.push({ x, y: w.terrain.floorAt(x, z), z, high: 5.5 + odd(i) * 4 });
+    }
+    this.wild.add(buildWild(trees, { x0: -200, x1: -196, z0: 23, z1: 89, y: 10, top: 13.6 }));
     scene.add(this.wild);
 
-    this.outside = buildOutside();
-    this.outside.root.position.copy(this.middle);
-    // The forest here is in the way of nothing: the yard lies between the hall and the channel.
-    scene.add(this.outside.root);
-    const f = new THREE.Group(), plaster = new THREE.MeshLambertMaterial({ color: 0x8c8474 }), pane = new THREE.MeshLambertMaterial({ color: 0x33383a, emissive: 0x2a2410 });
-    const part = (x0: number, x1: number, y0: number, y1: number) => box(f, plaster, [x1 - x0, y1 - y0, 0.5], [(x0 + x1) / 2, (y0 + y1) / 2, 163.6]);
-    part(-420, -272.2, 0, 30); part(-267.8, -120, 0, 30); part(-272.2, -267.8, 4, 30);
-    for (let x = -414; x < -124; x += 12) box(f, pane, [7, 11, 0.7], [x, 17, 163.6]);
-    this.facade = freeze(f);
+    kit.city.updateMatrixWorld(true);
+    kit.city.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial) { o.geometry.computeBoundingBox(); const b = (o.geometry.boundingBox as THREE.Box3).clone().applyMatrix4(o.matrixWorld); if (b.max.y > 26 && b.max.y < 32 && b.max.y - b.min.y < 0.1) this.skies.push(o); } });
+    this.outside = buildOutside(false);
+    const { air, root, paint } = this.outside, [mx, , mz] = this.middle.toArray();
+    root.position.copy(this.middle);
+    air.middle.value.copy(this.middle);
+    // It is neither day nor night, and what light there is comes from the wrong side.
+    air.sun.value.set(-0.62, 0.3, 0.72).normalize();
+    air.light.value.setRGB(1.15, 0.52, 0.12);
+    air.low.value.setRGB(0.52, 0.23, 0.045);
+    air.high.value.setRGB(0.085, 0.062, 0.035);
+    air.mist.value.setRGB(0.26, 0.13, 0.03);
+    air.disc.value = 0.25;
+    air.cloud.value = 0.74;
+    air.thick.value = 0.0016;
+    air.thin.value = 0.0005;
+    air.fire.value.set(mx, 60, mz, 0);
+    scene.add(root);
+    // The front of the turbine hall, with the door in it, and the fence around the yard.
+    const HALL = 163.5, X0 = -440, X1 = 200, slab = (x0: number, x1: number, y0: number, y1: number, side: Surface, z0 = HALL, z1 = HALL + 0.9, tint: Prism['tint'] = [1.15, 1.12, 1.05]) => block([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, side, tint, 0);
+    const front = [slab(X0, -272.2, -1, 4, 'cast'), slab(-267.8, X1, -1, 4, 'cast'), slab(X0, X1, 4, 7, 'cast'), slab(X0, X1, 7, 14, 'sash'), slab(X0, X1, 14, 16, 'ribs'), slab(X0, X1, 16, 21.5, 'sash'), slab(X0, X1, 21.5, 24, 'ribs')];
+    for (let x = X0 + 5; x < X1; x += 12) if (Math.abs(x + 270) > 3) front.push(slab(x - 0.6, x + 0.6, -1, 23, 'concrete', HALL + 0.9, HALL + 1.7, [1.2, 1.18, 1.1]));
+    front.push(slab(-273.2, -266.8, 4, 4.5, 'concrete', HALL + 0.9, HALL + 2.6, [1.1, 1.1, 1.05]));
+    const near = new THREE.Group(), put = (o: THREE.Group, x: number, z: number, turn: number) => { o.position.set(x, 0, z); o.rotation.y = turn; near.add(o); };
+    // Pipes on the wall, and a lamp over the door.
+    for (const x of [-300, -251, -222]) rod(near, MAT.rust, v(x, 0, HALL + 1.5), v(x, 23, HALL + 1.5), 0.22, 0.22, 7);
+    rod(near, MAT.steel, v(X0, 6.2, HALL + 1.9), v(X1, 6.2, HALL + 1.9), 0.4, 0.4, 8);
+    // Nobody can go where these stand: they are behind the fence, or against it.
+    for (const x of [-322, -344, -218, -196, -174]) put(transformer(), x, 178, 0);
+    put(boxcar(), -314, 214, 0.02); put(boxcar(), -314.4, 229, -0.02); put(fireEngine(), -226, 206, 2.8); put(truck(), -229, 232, 0.4);
+    this.facade = new THREE.Group().add(buildings(front, [], [0, 0], paint), setOut(freeze(near), air));
     scene.add(this.facade);
-
-    this.fire = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 26), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, power: { value: 1 } },
-      vertexShader: 'varying vec3 p; varying vec3 n; varying vec3 e; void main() { p = position; vec3 q = position * (1.0 + 0.08 * sin(position.x * 9.0 + position.y * 7.0) * sin(position.z * 8.0)); vec4 m = modelViewMatrix * vec4(q, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
-      fragmentShader: `varying vec3 p; varying vec3 n; varying vec3 e; uniform float time; uniform float power;
-        void main() { float a = sin(p.x * 9.0 + time * 1.4 + sin(p.y * 11.0 - time * 2.2) * 1.6) * sin(p.z * 10.0 + p.y * 5.0 - time) * 0.5 + 0.5, face = max(0.0, dot(n, e));
-        vec3 c = mix(vec3(0.9, 0.16, 0.01), vec3(2.3, 1.25, 0.2), a * 0.6 + face * 0.4); gl_FragColor = vec4(c * power, smoothstep(0.0, 0.35, face)); }`,
-    }));
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 90, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.5, 1.1), transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    this.fire.position.copy(this.middle);
-    this.ring.position.copy(this.middle).setY(6);
-    this.fire.visible = this.ring.visible = false;
-    scene.add(this.fire, this.ring);
-    const silver = new THREE.MeshLambertMaterial({ color: 0x9aa09e, side: THREE.DoubleSide }), concrete = new THREE.MeshLambertMaterial({ color: 0x5c564a });
-    for (let i = 0; i < 150; i++) {
-      const plate = i % 3 > 0, size = 4 + rnd(i) * 15, m = new THREE.Mesh(plate ? new THREE.BoxGeometry(size, 0.6, size * (0.5 + rnd(i + 3) * 0.5)) : new THREE.IcosahedronGeometry(size * 0.35, 0), plate ? silver : concrete), z = (rnd(i + 7) - 0.5) * 230, x = (rnd(i + 9) - 0.5) * 150;
-      m.position.set(this.middle.x + x, roofAt(z) * (0.4 + rnd(i + 2) * 0.6), this.middle.z + z);
-      m.visible = false;
-      scene.add(m);
-      this.shards.push({ m, v: v(x * (0.4 + rnd(i) * 0.7), 36 + rnd(i + 4) * 84, z * 0.5 + 26 * (rnd(i + 5) + 0.2)), r: v(rnd(i) * 3 - 1.5, rnd(i + 1) * 3 - 1.5, rnd(i + 2) * 3 - 1.5) });
-    }
-    // The hands of the armour, against the light.
-    const black = new THREE.MeshBasicMaterial({ color: 0x120d06, fog: false, transparent: true });
-    for (const k of [-1, 1]) {
-      const g = new THREE.Group();
-      rod(g, black, v(k * 0.44, -0.62, -0.1), v(k * 0.2, -0.2, -0.62), 0.1, 0.07, 9);
-      box(g, black, [0.13, 0.14, 0.06], [k * 0.19, -0.13, -0.64], [0, 0, k * -0.2]);
-      for (let i = 0; i < 4; i++) rod(g, black, v(k * (0.24 - i * 0.034), -0.07, -0.64), v(k * (0.27 - i * 0.045), 0.06 + (i % 3) * 0.015, -0.66), 0.016, 0.013, 6);
-      rod(g, black, v(k * 0.13, -0.15, -0.64), v(k * 0.06, -0.06, -0.65), 0.018, 0.014, 6);
-      this.hands.add(g);
-    }
-    this.hands.visible = false;
-    scene.add(this.hands);
+    const fence: Prism[] = [], pane = (x0: number, z0: number, x1: number, z1: number) => fence.push(block([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], -0.5, 2.7, 'fence', [1.05, 1.02, 0.95], 0));
+    for (const x of [-303.4, -236.8]) for (let z = 168; z < 260; z += 2.7) if (Math.sin(z * 3 + x) > -0.93) pane(x, z, x + 0.16, z + 2.6);
+    for (let x = -303; x < -237; x += 2.7) if (Math.abs(x + 270) > 6) pane(x, 263, x + 2.6, 263.16);
+    scene.add(buildings(fence, [], [0, 0], paint));
+    this.blast = new Blast(air, { x0: -430 - mx, x1: 60 - mx, high: 24, z: HALL - mz });
+    this.blast.root.position.copy(this.middle);
+    this.hands.root.visible = false;
+    scene.add(this.blast.root, this.hands.root);
   }
 
   cue(name: string, at?: P): number {
@@ -568,7 +629,7 @@ export class RunView implements ActView {
     return 0;
   }
 
-  update(dt: number, time: number, camera: THREE.PerspectiveCamera): void {
+  update(_: number, time: number, camera: THREE.PerspectiveCamera): void {
     const { act, kit: { world: w, scene, sky, sun, city } } = this, fog = scene.fog as THREE.FogExp2, film = act.film?.time ?? -1;
     const split = rise(w.door.open, 0, 1);
     for (const m of this.crack) { const k = m.userData.side as number; m.position.z = 8 + k * split * 1.7; m.rotation.x = -split * 0.12; m.position.y = 6.4 - split * 0.5; m.visible = act.progress < 40; }
@@ -588,23 +649,26 @@ export class RunView implements ActView {
       ids.add(p.id);
       let g = this.falls.get(p.id);
       if (!g) {
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(p.size, 0), MAT.concrete), mark = new THREE.Mesh(new THREE.CircleGeometry(RUN.fall.near * 0.8, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, opacity: 0 }));
+        const rock = new THREE.Mesh(LUMPS[p.id % LUMPS.length], RUBBLE), mark = new THREE.Mesh(new THREE.CircleGeometry(RUN.fall.near * 0.8, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, opacity: 0 }));
         mark.position.set(p.x, p.y + 0.06, p.z);
         this.falls.set(p.id, (g = { rock, mark }));
         scene.add(rock, mark);
       }
       const k = Math.max(0, 1 + p.time / 0.45);
       g.rock.position.set(p.x, p.time < 0 ? p.y + p.size * 0.5 + (p.from - p.y) * (1 - k * k) : p.y + p.size * 0.45, p.z);
+      g.rock.scale.setScalar(p.size);
       g.rock.rotation.set(p.id + Math.min(0, p.time) * 5, p.id * 2, Math.min(0, p.time) * 3);
       (g.mark.material as THREE.MeshBasicMaterial).opacity = p.time < 0 ? 0.55 * (1 + p.time / RUN.fall.warn) : 0.35;
     }
-    for (const [id, { rock, mark }] of this.falls) if (!ids.has(id)) { scene.remove(rock, mark); rock.geometry.dispose(); mark.geometry.dispose(); this.falls.delete(id); }
+    for (const [id, { rock, mark }] of this.falls) if (!ids.has(id)) { scene.remove(rock, mark); mark.geometry.dispose(); this.falls.delete(id); }
     this.rain.points.visible = act.progress > MARKS[2] && act.progress < MARKS[6];
     if (this.rain.points.visible && !frozen) this.rain.update(time);
     this.wild.visible = act.progress > MARKS[11] - 60 && act.progress < MARKS[16];
 
     const open = w.z > 146 && w.x < -230, out = act.outside >= 0 || film >= 0;
     this.outside.root.visible = this.facade.visible = open;
+    // The daylight above the hall is a plane without a back. From the yard it would stand over the roof.
+    for (const m of this.skies) m.visible = w.z < 165;
     if (!open) { fog.density = 0.0135; fog.color.set(0x0b0c0d); sky.intensity = 0.36; sun.intensity = 0; return; }
     // Outside it is neither day nor night.
     const k = out ? 1 : 0.5;
@@ -613,50 +677,50 @@ export class RunView implements ActView {
     sky.groundColor.set(0x5a4a2a);
     sun.intensity = 1.6 * k;
     sun.color.set(0xffd070);
-    sun.position.set(-520, 190, 420);
+    sun.position.set(-520, 190, 520);
     sun.target.position.set(-250, 0, 60);
     sun.target.updateMatrixWorld();
-    fog.density = 0.0009;
-    fog.color.setRGB(0.42, 0.28, 0.08);
-    const s = this.outside.sky.uniforms;
-    s.low.value.setRGB(0.8, 0.47, 0.1);
-    s.high.value.setRGB(0.24, 0.24, 0.13);
-    s.shine.value = 0;
+    fog.density = 0.0016;
+    fog.color.setRGB(0.3, 0.15, 0.035);
+    this.outside.air.time.value = time % 1000;
+    // The light inside the dome already shows through its joints.
+    const heat = film < 0 ? 0.2 + 0.05 * Math.sin(time * 3) : 0.24 + 0.76 * rise(film, 2.5, 7);
+    this.outside.skin.uniforms.heat.value = heat;
+    this.outside.air.fire.value.w = heat * 0.9;
     if (film < 0) return;
-    this.finish(film, dt, time, camera, city);
+    this.finish(film, time, camera, city);
   }
 
-  private finish(t: number, dt: number, time: number, camera: THREE.PerspectiveCamera, city: THREE.Group): void {
-    const { kit: { world: w, effects: fx }, look, middle } = this;
+  private finish(t: number, time: number, camera: THREE.PerspectiveCamera, city: THREE.Group): void {
+    const { kit: { world: w, effects: fx, sky }, look, middle } = this;
     if (!look.set) { look.set = true; look.yaw = w.yaw; look.pitch = w.pitch; }
     // Turned round slowly, whether the player wants it or not.
     const to = Math.atan2(-(middle.x - w.x), -(middle.z - w.z)), k = rise(t, 0.6, 5), d = Math.atan2(Math.sin(to - look.yaw), Math.cos(to - look.yaw));
     const tremble = t > 7 ? Math.min(0.012, (t - 7) * 0.002) : 0;
     camera.position.set(w.x, w.y + 1.75, w.z);
-    camera.rotation.set(look.pitch + (0.17 - look.pitch) * k + (Math.random() - 0.5) * tremble, look.yaw + d * k + (Math.random() - 0.5) * tremble, 0, 'YXZ');
+    camera.rotation.set(look.pitch + (0.24 - look.pitch) * k + (Math.random() - 0.5) * tremble, look.yaw + d * k + (Math.random() - 0.5) * tremble, 0, 'YXZ');
     camera.updateMatrixWorld();
-    const { dome, skin } = this.outside, swell = rise(t, 4.6, 7);
-    dome.scale.set(1 + swell * 0.12, 1 + swell * 0.22 + Math.sin(t * 2.4) * 0.012, 1 + swell * 0.09);
-    skin.emissive.setRGB(1, 0.62, 0.12).multiplyScalar(swell ** 2 * 1.5);
-    const burst = t - 7;
-    dome.visible = burst < 0;
-    this.fire.visible = this.ring.visible = burst > 0;
+    const { dome, skin, air } = this.outside, burst = t - FILM.burst;
+    // The plates bend outwards, sink back once more, and then they give way.
+    skin.uniforms.swell.value = rise(t, 4.2, 5.4) * 0.45 - rise(t, 5.4, 6.1) * 0.25 + rise(t, 6.1, FILM.burst) ** 2 * 1.5;
+    dome.visible = burst < 0.05;
+    air.whole.value = burst < 0 ? 1 : 0;
     if (burst > 0) {
-      if (!this.bang) { this.bang = true; fx.flash({ x: w.x, y: w.y + 8, z: w.z - 6 }, 0xffe0a0, 900); }
-      const r = 60 + 210 * (1 - Math.exp(-burst * 0.36));
-      this.fire.scale.set(r, r * 1.12, r);
-      this.fire.position.y = 20 + burst * 14;
-      this.fire.material.uniforms.time.value = time % 1000;
-      this.ring.scale.setScalar(40 + burst * burst * 26 + burst * 60);
-      for (const { m, v: speed, r: spin } of this.shards) { m.visible = true; speed.y -= 13 * dt; m.position.addScaledVector(speed, dt); m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; }
-      this.facade.visible = burst < 1.6;
+      if (!this.bang) { this.bang = true; fx.flash({ x: w.x, y: w.y + 8, z: w.z - 6 }, 0xffc070, 90); fx.burst({ x: w.x, y: w.y + 1, z: w.z - 5 }, 40, 0x2c2118, 9, 0.022, 1.6, 3, { x: 0, y: 1.5, z: 5 }); }
+      this.facade.visible = burst < 0.95;
+      sky.intensity = 1.3 + 2.4 * Math.exp(-burst * 0.4);
+      sky.color.set(0xffb060);
       city.visible = true;
     }
+    this.blast.update(burst, camera.position.clone().sub(middle));
     // The hands come up in front of the face. Then only their outline is left.
-    this.hands.visible = t > 10.5 && t < 19;
-    this.hands.position.copy(camera.position);
-    this.hands.quaternion.copy(camera.quaternion);
-    this.hands.translateY(-0.55 * (1 - rise(t, 10.5, 13)));
+    const { root, light } = this.hands, up = rise(t, 9.2, 11.2);
+    root.visible = t > 9.2 && t < 19;
+    light.value = 0.35 + rise(t, 10, 15) * 0.9;
+    root.position.copy(camera.position);
+    root.quaternion.copy(camera.quaternion);
+    root.translateY(-0.5 * (1 - up) + 0.035 + Math.sin(time * 9) * 0.0016);
+    root.translateX(Math.sin(time * 7.3) * 0.0014);
   }
 }
 
