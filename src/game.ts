@@ -402,7 +402,7 @@ export class Game {
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
         if (beat.burst) { this.burst = 3; this.shake = 1; }
-        if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start');
+        if (beat.cut) this.hud.cut(beat.lines); else this.hud.say(beat.lines, beat.id !== 'start' && !beat.waits);
         if (beat.hint) this.hud.toast(beat.hint[+this.touch], 6);
         if (beat.lines[0].who === 'LOUDSPEAKER') this.announce();
       }

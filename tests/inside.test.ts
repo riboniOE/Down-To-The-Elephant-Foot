@@ -3,6 +3,7 @@ import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { INSIDE, PLAN } from '../src/level/inside';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
+import { ofFriend } from './friend';
 
 const DT = 1 / 60;
 const { map, source, story } = CHAPTERS.find((c) => c.id === 'inside')!;
@@ -262,7 +263,7 @@ describe('the fifth chapter', () => {
   it('can be finished in both ways, and every line is spoken', () => {
     const { spoken, happened, time } = play('give');
     spoken.delete('light');
-    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'light').sort());
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'light' && !ofFriend(id)).sort());
     for (const e of ['button', 'climb', 'fall', 'landed', 'checkpoint']) expect(happened).toContain(e);
     play('keep');
     console.log('walk', Math.round(time), 's');

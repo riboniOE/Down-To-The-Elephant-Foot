@@ -15,14 +15,14 @@ export const WORK = {
   /** When the closing film goes from the dome to the town, and from there to the sign. */
   cuts: [11, 18],
 };
-/** Who comes home, and when. The five of the expedition come near the end, and then the leshy. */
+/** Who comes home, and when. Near the end the six friends pass, made of light, and then the leshy. */
 const HOME: [at: number, kind: Monster['kind']][] = [
   [0, 'nav'], [0.7, 'nav'], [1.6, 'khort'], [2.4, 'khort'], [3.2, 'likho'], [4.4, 'nav'], [5.2, 'kikimora'], [6.2, 'khort'], [7.2, 'likho'], [8.4, 'hag'], [9.6, 'anchutka'], [10.3, 'anchutka'],
   [11.4, 'vodyanoy'], [12.6, 'nav'], [13.4, 'khort'], [14.4, 'likho'], [15.6, 'kikimora'], [16.8, 'volot'], [18.6, 'nav'],
-  [20.5, 'likho'], [21.7, 'likho'], [22.9, 'likho'], [24.1, 'likho'], [25.3, 'likho'], [31.5, 'leshy'],
+  [31.5, 'leshy'],
 ];
-/** The last of the five stops beside Sapper. */
-const FRIEND = HOME.length - 2;
+/** When the first of the six comes down through the gap, how long after each other they come, and how long the last one stays beside Sapper. */
+const SIX = { count: 6, from: 20, every: 1.15, stays: 3.2 };
 const KNOCK_AFTER = 34;
 
 const spot = ([x, z]: Spot) => ({ x, z });
@@ -50,6 +50,8 @@ export class DomeWork extends Act {
   bolts = 0;
   /** Their number in the list, and where each is on its way. */
   readonly guests = new Map<number, { n: number; t: number; /** Metres per second upwards, once it has leapt over the rail. */ fall?: number }>();
+  /** The six, on their way past. `reach` is how far the last one holds out a hand. */
+  spirits: { x: number; y: number; z: number; yaw: number; t: number; power: number; reach: number; moving: boolean }[] = [];
   private came = 0;
   private shots = 2;
 
@@ -74,6 +76,8 @@ export class DomeWork extends Act {
     this.done = -1;
     this.dark = 1;
     this.guests.clear();
+    this.spirits = [];
+    this.beside = 0;
     for (const at of MEN) this.bring('guard', ...at).gear = { lamp: true, radio: true };
   }
 
@@ -212,6 +216,7 @@ export class DomeWork extends Act {
       const [x, z] = SLOTS[LAST], m = this.bring(HOME[this.came][1], x, z, roofAt(z) + 1);
       this.guests.set(m.id, { n: this.came++, t: 0 });
     }
+    this.pass(dt);
     if (this.confessing < 0 && this.homing > 5 + WORK.stream) this.confessing = 0;
     if (this.confessing >= 0) this.confessing += dt;
     if (this.knocked >= 0) {
@@ -228,12 +233,6 @@ export class DomeWork extends Act {
     g.t += dt;
     const sz = SLOTS[LAST][1], deck = 78, roof = roofAt(sz) + 1, flies = m.kind === 'nav';
     if (g.t < 0.9) { m.y = deck + (flies ? 3 : 0) + (roof - deck - (flies ? 3 : 0)) * (1 - (g.t / 0.9) ** 2); return; }
-    // One lays a hand on the shoulder of Sapper before it goes.
-    if (g.n === FRIEND && g.t < 5.6) {
-      const l = w.distance(m);
-      if (l > 1.5) this.go(m, w, 4.2, dt); else if (g.t < 5) { this.face(m, w.x, w.z, dt * 6); if (!this.touched) { this.touched = true; this.cue('hand'); } }
-      return;
-    }
     // To the rail, beside the platform of the men, over it with one leap, and down into the dark, where they live.
     const side = (m.id % 2 ? 1 : -1) * (11.4 + (m.id % 3)), speed = m.kind === 'khort' ? 7 : m.kind === 'volot' || m.kind === 'leshy' ? 3.4 : 4.6;
     if (g.fall === undefined) {
@@ -249,7 +248,34 @@ export class DomeWork extends Act {
     g.fall = Math.max(flies ? -7 : -40, g.fall - (flies ? 4 : 14) * dt);
     if (m.y < 6) { w.monsters = w.monsters.filter((o) => o !== m); this.guests.delete(m.id); }
   }
-  private touched = false;
+  /** How long the last of the six has stood beside Sapper. */
+  private beside = 0;
+
+  /** The six walk by, and nobody hears them. The last one lays a hand on the shoulder of Sapper, and goes after the others. */
+  private pass(dt: number): void {
+    const { w } = this, [sx, sz] = SLOTS[LAST], deck = 78;
+    if (this.spirits.length < SIX.count && this.homing > 5 + SIX.from + this.spirits.length * SIX.every && this.homing < 5 + WORK.stream) this.spirits.push({ x: sx, y: roofAt(sz), z: sz, yaw: 0, t: 0, power: 0, reach: 0, moving: false });
+    this.spirits.forEach((s, i) => {
+      s.t += dt;
+      s.y = deck + (roofAt(sz) - deck) * (1 - rise(s.t, 0, 1.5));
+      s.moving = false;
+      if (s.t < 1.5) { s.power = rise(s.t, 0, 1); return; }
+      const near = Math.hypot(w.x - s.x, w.z - s.z), last = i === SIX.count - 1 && this.beside < SIX.stays, to = last ? w : { x: (i % 2 ? 1 : -1) * (6 + i), z: -56.5 };
+      if (last && near < 0.95) {
+        if (!this.beside) this.cue('hand');
+        this.beside += dt;
+        s.reach = rise(this.beside, 0, 0.7) * (1 - rise(this.beside, SIX.stays - 0.7, SIX.stays));
+        s.yaw = Math.atan2(s.x - w.x, s.z - w.z);
+        return;
+      }
+      const dx = to.x - s.x, dz = to.z - s.z, l = Math.hypot(dx, dz) || 1, step = Math.min(l, 2.3 * dt);
+      s.x += (dx / l) * step;
+      s.z += (dz / l) * step;
+      s.yaw = Math.atan2(-dx, -dz);
+      s.moving = true;
+      s.power = last ? 1 : Math.min(1, l / 2.5);
+    });
+  }
 
   private go(m: Monster, to: { x: number; z: number }, speed: number, dt: number): void {
     const dx = to.x - m.x, dz = to.z - m.z, l = Math.hypot(dx, dz) || 1, step = Math.min(l, speed * dt);

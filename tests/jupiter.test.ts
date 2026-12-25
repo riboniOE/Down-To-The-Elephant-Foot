@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLOUD, WINDOWS, alongCloud, cloudAt } from '../src/level/jupiter';
 import { did, stepOf } from '../src/sim/tasks';
 import { RULES } from '../src/sim/world';
+import { friendOf } from '../src/sim/friends';
 import { DT, setUp } from './tasks';
 
 const { level, source, story, makeWorld, run, put, quiet, play, misplaced, roam, use } = setUp('jupiter');
@@ -75,6 +76,8 @@ describe('the Jupiter factory', () => {
     put(w, 125, 74);
     run(w, 0.1);
     expect(did(w, 'lab')).toBe(true);
+    // The cloud waits for as long as the meeting with Pavel.
+    Object.assign(friendOf(w)!, { state: 'dead', timer: 0 });
     const save = w.saved;
     expect(save).not.toBeNull();
     run(w, 60);

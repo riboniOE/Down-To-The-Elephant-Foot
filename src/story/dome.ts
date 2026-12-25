@@ -38,7 +38,7 @@ export const DOME_STORY: Story = {
     ] },
     { id: 'vera', when: (w) => act(w).confessing > 4 && act(w).knocked < 0, lines: [
       { who: 'VERA', text: 'Sapper. That is you. It was you the whole time.' },
-      { who: 'VERA', text: 'I was the sixth. I took the only suit and I left them there. I told myself that I was going for help.' },
+      { who: 'VERA', text: 'I was the seventh. I took the only suit and I left six friends there. I told myself that I was going for help.' },
       { who: 'VERA', text: 'And when I had to go back, I sent you. My oldest friend, who never asks. I knew what it does. I knew it on the day you landed.' },
       { who: 'VERA', text: 'It was the easy way for me. You paid for it. I am not asking you to forgive me.' },
       { who: 'VERA', text: 'If you can hear me, do something. Anything.' },

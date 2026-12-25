@@ -35,7 +35,7 @@ export const DEFENCE_STORY: Story = {
       { who: 'THE VOICE', clear: true, text: 'Now you know why I could talk to you. I cannot talk to people.' },
       { who: 'THE VOICE', clear: true, text: 'I did not do it to be cruel. I called, and you came, and coming takes time.' },
     ] },
-    { id: 'five', when: (w) => act(w).stage === 1 && act(w).mirrored > 6 && w.monsters.some((m) => m.kind === 'likho' && w.distance(m) < 8), lines: [{ who: 'SUIT', clear: true, text: 'The doctor. The one by the door. The others. Five of them. They are not angry.' }] },
+    { id: 'five', when: (w) => act(w).stage === 1 && act(w).mirrored > 6 && w.monsters.some((m) => m.kind === 'likho' && w.distance(m) < 8), lines: [{ who: 'SUIT', clear: true, text: 'And six people made of light. The doctor. Pavel. Oksana. Marko. Taras. Nina. They are not angry.' }] },
     { id: 'vera', when: (w) => act(w).called >= 0 && act(w).stage === 2, lines: [
       { who: 'VERA', text: 'Sapper! The hum has stopped. You did it. We are on the roof, we are coming in through the hole.' },
       { who: 'VERA', text: 'I brought people this time, and enough explosives to bury that thing for ever. Say something!' },

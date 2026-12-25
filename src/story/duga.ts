@@ -3,6 +3,7 @@ import { after, toured } from '../sim/devices';
 import { ARMOUR, PICNIC } from '../level/pipe';
 import type { World } from '../sim/world';
 import type { Beat, Line, Story } from '../story';
+import { meeting, remembering } from './friends';
 
 const suit = (text: string): Line => ({ who: 'SUIT', clear: true, text });
 const vera = (text: string): Line => ({ who: 'VERA', text });
@@ -48,7 +49,7 @@ const DUGA_BEATS: Beat[] = [
   { id: 'volot', cut: true, when: (w) => w.monsters.some((m) => m.kind === 'volot' && (m.state === 'chase' || m.state === 'attack') && w.distance(m) < 40), lines: [suit('Volot. It is wearing the cabinets. The back is open.')] },
   { id: 'plea', when: (w) => !w.hidden && !w.artefact.taken && w.distance(w.artefact) < 9, lines: [voice('If you pull that, you will be alone. I know what alone is. Please do not.')] },
   // For five seconds after the switch there is no sound at all, and nobody speaks.
-  {
+  ...remembering('oksana', {
     id: 'after', when: (w) => after(w, 'artefact', 6.5), lines: [
       vera('…apper? Sapper! The line is terrible. It is wonderful. I can hear you breathe.'),
       vera('You found the antenna. You switched it off. Then it is over, it cannot talk to you any more.'),
@@ -60,7 +61,19 @@ const DUGA_BEATS: Beat[] = [
       suit('Source found. It is inside the armour.'),
       vera('There is a cable tunnel, from the days when the plant fed that monster. It comes out by the reactors. Whatever you just heard, do not answer it.'),
     ],
-  },
+  }, 1, [
+    vera('Your suit has sent me its log. You found Oksana. She knew the name of every flower in that forest. I told her I would be back by supper.'),
+    vera('Thank you for not leaving her there. I did.'),
+  ]),
+  ...meeting('marko', {
+    found: [
+      suit('Figure at the tunnel door. Headphones. He is tapping on the steel. Ten beats, then a pause.'),
+      vera('That is Marko, our radio man. He could find any voice in the world. He never found me again.'),
+      vera('He is still calling, Sapper. Nobody will ever answer him. Please make it stop.'),
+    ],
+    fight: [suit('He strikes on the eleventh beat. Count.')],
+    end: [vera('I heard him, back then. He called me every night. I switched my radio off.')],
+  }, true),
 ];
 
 /** The second leg: the town, the antenna and the hall. */

@@ -2,6 +2,7 @@
 import type { World } from '../sim/world';
 import { did, during, objectiveOf, since } from '../sim/tasks';
 import type { Beat, Story } from '../story';
+import { meeting, quietSince } from './friends';
 
 const TAPES = ['tape1', 'tape2', 'tape3'];
 const hider = (w: World) => w.monsters.find((m) => m.mood === 'calm');
@@ -125,23 +126,32 @@ const JUPITER_BEATS: Beat[] = [
   { id: 'unheard', when: (w) => did(w, 'lab') && !TAPES.some((id) => did(w, id)), lines: [{ who: 'VERA', text: 'You did not listen to them. Thank you. No. You should have.' }] },
   {
     id: 'yard',
-    when: (w) => did(w, 'lab') && w.x < 117,
+    when: (w) => did(w, 'lab') && w.x < 117 && quietSince(w, 2.5),
     lines: [
       { who: 'SUIT', text: 'Factory yard: full of trees, forty years old. Nothing could ever land there.' },
       { who: 'VERA', text: 'No. I never called him.' },
       { who: 'VERA', text: 'There is a way out here, that part was true. It was mine. I came up through that drain, in that suit, and I walked away. For you it is the way down.' },
     ],
   },
-  { id: 'imps', when: (w) => did(w, 'lab') && w.x < 100, lines: [{ who: 'VERA', text: 'They want up, you want down. Let them pass, if they let you.' }] },
+  { id: 'imps', when: (w) => did(w, 'lab') && w.x < 100 && quietSince(w, 3), lines: [{ who: 'VERA', text: 'They want up, you want down. Let them pass, if they let you.' }] },
   {
     id: 'drain',
     hush: true,
-    when: (w) => did(w, 'lab') && near(w, 86, 75, 5.5),
+    when: (w) => did(w, 'lab') && near(w, 86, 75, 5.5) && quietSince(w, 1.6),
     lines: [
       { who: 'VERA', text: 'Sapper. Six jobs, and I never lied to you. I should have told you before this one. If I had, you would not have gone.' },
       { who: 'VERA', text: 'I will lose you under the concrete. Go south, with the water.' },
     ],
   },
+  ...meeting('pavel', {
+    found: [
+      { who: 'SUIT', text: 'One creature, by the washroom. It wears a head lamp. The lamp is broken, and it does not need it.' },
+      { who: 'VERA', text: 'Oh no. That is Pavel. He came in here with me. He always went first, so that the rest of us did not have to.' },
+      { who: 'VERA', text: 'He knows that suit. He thinks I have come back. Do it, Sapper. Please. Do not let him walk down here for another year.' },
+    ],
+    fight: [{ who: 'SUIT', text: 'He is slower in the light. Keep the lamp on him.' }],
+    end: [{ who: 'VERA', text: 'Is it over? Thank you. He was afraid of the dark, you know. He never told the others. He told me.' }],
+  }),
 ];
 
 export const JUPITER_STORY: Story = {

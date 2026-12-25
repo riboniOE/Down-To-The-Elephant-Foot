@@ -283,3 +283,38 @@ describe('every fight', () => {
     }
   });
 });
+
+describe('what is said', () => {
+  const beatsOf = (kind: Friend) => CHAPTERS.find((c) => c.source.friend?.kind === kind)!.story.beats;
+  it('names the friend, warns of the fight, and ends it, in this order', () => {
+    for (const kind of FRIENDS) {
+      const level = chapterOf(kind), w = new World(level, () => 0.5), order: string[] = [], [x, z] = level.source.friend!.at;
+      w.monsters.length = 0;
+      w.time = 100;
+      const m = place(w, kind, x, z, 0), now = () => { for (const b of beatsOf(kind)) if (b.id.startsWith(`${kind}-`) && !order.includes(b.id) && b.when(w)) order.push(b.id); };
+      now();
+      expect(order, kind).toEqual([]);
+      m.bond!.met = w.time;
+      now();
+      m.bond!.roused = w.time - 4;
+      now();
+      Object.assign(m, { state: 'dead', timer: 2 });
+      now();
+      expect(order, kind).toEqual([`${kind}-found`, `${kind}-fight`, `${kind}-end`]);
+    }
+  });
+
+  it('comes back to Oksana and the doctor only if Sapper has met them', () => {
+    for (const [kind, chapter, id] of [['oksana', 'duga', 'after'], ['doctor', 'inside', 'foot']] as const) {
+      const c = CHAPTERS.find((o) => o.id === chapter)!, plain = c.story.beats.find((b) => b.id === id)!, full = c.story.beats.find((b) => b.id === `${id}-${kind}`)!;
+      expect(full.lines.length).toBeGreaterThan(plain.lines.length);
+      expect(full.lines.filter((l) => !plain.lines.includes(l)).some((l) => l.who === 'VERA')).toBe(true);
+      const w = new World(levels[CHAPTERS.indexOf(c)], () => 0.5);
+      Object.assign(w, { time: 99, reached: 9 });
+      w.marks.artefact = 1;
+      expect([plain.when(w), full.when(w)]).toEqual([true, false]);
+      w.laid = [kind];
+      expect([plain.when(w), full.when(w)]).toEqual([false, true]);
+    }
+  });
+});

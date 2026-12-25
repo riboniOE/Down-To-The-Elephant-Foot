@@ -22,6 +22,8 @@ export interface FriendPlan {
   reach?: number;
   near?: number;
   patience?: number;
+  /** Until then they take no notice of anybody who leaves them in peace, because something else is still being said. */
+  busy?: (w: World) => boolean;
 }
 
 /** Strength, size of the target, and how much of the top counts as the head. */
@@ -127,7 +129,7 @@ export function mindFriend(w: World, m: Monster, d: number, dt: number): void {
   const sees = d < 34 && near && w.terrain.canSee(m.x, m.y + 1.7, m.z, w.x, w.y + 1.6, w.z);
   settle(w, m, dt);
   if (b.roused < 0) {
-    if (b.met < 0 && sees && d < (plan?.reach ?? (w.level.inside ? MEET.inside : MEET.out))) { b.met = w.time; tell(w, m, 'found'); }
+    if (b.met < 0 && sees && !plan?.busy?.(w) && d < (plan?.reach ?? (w.level.inside ? MEET.inside : MEET.out))) { b.met = w.time; tell(w, m, 'found'); }
     if (b.met >= 0 && sees && (d < (plan?.near ?? MEET.near) || w.time - b.met > (plan?.patience ?? MEET.patience))) rouse(w, m);
     return;
   }

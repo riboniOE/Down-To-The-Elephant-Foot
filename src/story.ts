@@ -1,6 +1,7 @@
 import { inDome } from './level/blockFour';
 import { WAKE, left } from './sim/escape';
 import { RULES, type World } from './sim/world';
+import { meeting, remembering } from './story/friends';
 
 export interface Line {
   who: string;
@@ -14,7 +15,7 @@ export interface Line {
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
-export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean }
+export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean }
 
 /** Everything a chapter says. */
 export interface Story {
@@ -376,7 +377,7 @@ const SEWER_BEATS: Beat[] = [
     when: (w) => w.visited.includes(0) || w.tuned > 0,
     lines: [
       { who: 'SUIT', text: 'Camp of the expedition. No bodies. Their log stands beside the bedroll.' },
-      { who: 'SUIT', text: 'Six places to sleep. Five have been used until the end. One is rolled up and tied, very neatly.' },
+      { who: 'SUIT', text: 'Seven places to sleep. Six have been used until the end. One is rolled up and tied, very neatly.' },
     ],
   },
   {
@@ -553,6 +554,16 @@ const ROAD_BEATS: Beat[] = [
       { who: 'THE VOICE', clear: true, text: 'Oh. That is the long way. Never mind. I have time.' },
     ],
   },
+  // Vera cannot hear any of this. She learns of it in the next chapter.
+  ...meeting('oksana', {
+    found: [
+      { who: 'SUIT', text: 'Red dot, twenty metres. I see only a birch. The birch is wearing a wristwatch.' },
+      { who: 'THE VOICE', clear: true, text: 'That is Oksana. She waited for Vera longer than the others. Look, she has grown roots.' },
+      { who: 'SUIT', text: 'There are labels on her branches. Names of plants, in neat writing. The last label says: me.' },
+    ],
+    fight: [{ who: 'SUIT', text: 'Roots under you. Do not stand still.' }],
+    end: [{ who: 'SUIT', text: 'The watch has stopped. I will tell Vera, when she can hear us.' }],
+  }),
 ];
 
 export const ROAD_STORY: Story = {
@@ -672,6 +683,18 @@ const PLANT_BEATS: Beat[] = [
     when: (w) => w.door.opening,
     lines: [{ who: 'VERA', text: 'I can hear them on your radio, Sapper. The whole night shift. They are still trying to save it.' }, { who: 'VERA', text: 'I stood at that door once. In my time it was only a wall. I was so glad that it was a wall.' }],
   },
+  ...meeting('nina', {
+    found: [
+      { who: 'SUIT', text: 'One of the hags has a camera around her neck. The flash still works.' },
+      { who: 'VERA', text: 'Nina. She was twenty-two, and she took pictures of everything. She took one of me on my last evening there. I was smiling.' },
+      { who: 'VERA', text: 'Do it quickly, Sapper. She never liked to wait.' },
+    ],
+    fight: [{ who: 'SUIT', text: 'With every flash she is closer. Move when it flashes.' }],
+    end: [
+      { who: 'SUIT', text: 'One picture is left in the camera. Seven people around a fire. All of them are smiling.' },
+      { who: 'VERA', text: 'Leave it with her. Please.' },
+    ],
+  }),
 ];
 
 export const PLANT_STORY: Story = {
@@ -778,7 +801,19 @@ const INSIDE_BEATS: Beat[] = [
       { who: 'SUIT', text: 'It goes to the loudest thing. Throw a bolt far away, let it pass, and walk.' },
     ],
   },
-  {
+  ...meeting('doctor', {
+    found: [
+      { who: 'SUIT', text: 'White coat. One heartbeat a minute. He is holding a tape recorder, and it is running.' },
+      { who: 'THE DOCTOR', clear: true, text: 'Day. Day. Ah, suit seven. You are late, Vera. No. You are not her.' },
+      { who: 'SUIT', text: 'She cannot hear this. I will keep it for her.' },
+    ],
+    fight: [
+      { who: 'THE DOCTOR', clear: true, text: 'Sit down. It does not hurt. Let me look at you.' },
+      { who: 'SUIT', text: 'His voice is slowing you down. Shoot the recorder.' },
+    ],
+    end: [{ who: 'THE DOCTOR', clear: true, text: 'Good. That is good. Tell her we are not angry.' }],
+  }),
+  ...remembering('doctor', {
     id: 'foot',
     hush: true,
     when: (w) => w.reached >= 8,
@@ -792,7 +827,11 @@ const INSIDE_BEATS: Beat[] = [
       { who: 'THE VOICE', clear: true, text: 'Forty years I have talked to a wall. You are the first who came all the way. We could be two.' },
       { who: 'THE VOICE', clear: true, text: 'She will not take you home. She has not told you why.' },
     ],
-  },
+  }, 3, [
+    { who: 'SUIT', text: 'Vera, I have a message from the doctor. He said: tell her we are not angry.' },
+    { who: 'VERA', text: '…' },
+    { who: 'VERA', text: 'He was always the last one to go to sleep. He wanted to be sure that we were all right. Let him sleep now.' },
+  ]),
 ];
 
 export const INSIDE_STORY: Story = {

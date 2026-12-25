@@ -104,7 +104,7 @@ const PROPS: Prop[] = [
   p('spout', [20, 2.05], 0, 1, 1), p('spout', [33, 5.95], Math.PI, 1, 1), p('spout', [51.95, 30], EAST, 1, 1), p('spout', [48.05, 46], -EAST, 1, 1), p('spout', [40.05, -1], -EAST, 1.4, 1.8), p('spout', [55.95, -30], EAST, 1.6, 1.9),
   p('spout', [32.05, 94], -EAST, 1.8, 2.4), p('spout', [60, 72.05], 0, 1.8, 2.6), p('spout', [84, 84.05], 0, 1, 1), p('spout', [123.95, 90], EAST, 2, 3), p('spout', [124, 144.05], 0, 1.5, 1.7), p('spout', [144, 149.95], Math.PI, 1.5, 1.7), p('spout', [166, 144.05], 0, 1.5, 1.7),
   // The camp of the expedition.
-  p('crates', [41.2, 16.6], 0.2), ...[12.7, 13.6, 14.5, 15.4].map((z) => p('bedroll', [41.2, z], 0.05 * z)), p('bedroll', [43.6, 17.1], 1.57), p('tied', [45, 15.6], 0.3), p('lantern', [42.9, 15.4]), p('desk', [44.9, 13.4], 1.57),
+  p('crates', [41.2, 16.6], 0.2), ...[12.5, 13.27, 14.04, 14.81, 15.58].map((z) => p('bedroll', [41.2, z], 0.04 * z)), p('bedroll', [43.6, 17.1], 1.57), p('tied', [45, 15.6], 0.3), p('lantern', [42.9, 15.4]), p('desk', [44.9, 13.4], 1.57),
   p('rubble', [54, -36], 0, 0.8), p('rubble', [37.6, -25.6], 1, 0.7), ...[[41, -28], [51, -28], [41, -35], [51, -35]].map(([x, z]) => p('column', [x, z])), p('cables', [46, -36]),
   // The settling tank: rows of columns that stand in black water.
   ...[38, 45, 59, 66].flatMap((x) => [77, 84, 91, 98].map((z) => p('column', [x, z]))), p('raft', [55, 94], 0.7), p('rubble', [70, 74], 0, 0.8), p('rubble', [34, 100], 2, 0.9), p('cables', [52, 76]), p('cables', [62, 88]),
@@ -170,13 +170,13 @@ export const SEWER: LevelSource = {
   notes: [
     { at: [42.6, 13.6], title: 'Expedition log, day three', text: 'The sluice in the pump hall holds the water back, and the way south lies behind it. It will not turn without pressure. '
       + 'Two valves: one north of this camp, one in the shelter west of the settling tank. We opened neither. Something in the tank listens.' },
-    { at: [44.8, 16.6], title: 'Under the tied bedroll', text: 'Six names, written in the same hand. The last one is crossed out so hard that the paper is torn. Only the first letter can be read: V.' },
+    { at: [44.8, 16.6], title: 'Under the tied bedroll', text: 'Seven names, written in the same hand. The last one is crossed out so hard that the paper is torn. Only the first letter can be read: V.' },
     { at: [34.4, 86], title: 'Scratched into the brick', text: 'IT IS BLIND. Walk. Do not run, do not shoot. Throw something, and go the other way.' },
     { at: [6.4, 95.4], title: 'Shelter register', text: 'Places for 300 people. Water for three days. Checked every spring and always in order. On 26 April the keys were asked for at noon. '
       + 'At one o’clock a voice on the telephone said they would not be needed.' },
     { at: [121, 77], title: 'Pump operator’s book, 27 April', text: 'Everybody has gone to the buses. I shut the sluice, so that nothing from the plant comes up into the town. '
       + 'The water behind it is warm. It hums.' },
-    { at: [240 + LONG, 148.6], title: 'Chalk beside the last ladder', text: 'By my map it is a kilometre and a half. By my watch it was half an hour. Both are right. But six of us walked, and I counted the steps of seven.' },
+    { at: [240 + LONG, 148.6], title: 'Chalk beside the last ladder', text: 'By my map it is a kilometre and a half. By my watch it was half an hour. Both are right. But seven of us walked, and I counted the steps of eight.' },
   ],
   signs: [
     { lines: ['СХОВИЩЕ', '300 МІСЦЬ'], at: [32.06, 86], y: 4.3, width: 3, height: 1.1, turn: Math.PI / 2, ink: '#c23a2a' },

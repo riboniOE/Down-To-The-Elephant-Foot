@@ -1,3 +1,4 @@
+import { after } from '../sim/devices';
 import type { LevelSource } from './city';
 import type { Furniture, FurnitureKind, HousePlan, Opening, Thing } from './houses';
 import type { Spot } from './shapes';
@@ -134,7 +135,7 @@ export const DUGA: LevelSource = {
   station: { corner: hall(52, 57), along: hall(36, 57) },
   monsters: [[352, -44], [420, -190], [300, -190], [170, -176], [88, -148], [-10, -100], [-140, -40], [-196, 2]],
   /** Marko taps on the door of the cable tunnel, which stays shut as long as he does. */
-  friend: { kind: 'marko', at: hall(44, 55.4), yaw: WARM.turn + Math.PI, after: (w) => w.artefact.taken, reach: 10.5, near: 4, patience: 16 },
+  friend: { kind: 'marko', at: hall(44, 55.4), yaw: WARM.turn + Math.PI, after: (w) => w.artefact.taken, reach: 10.5, near: 4, patience: 16, busy: (w) => !after(w, 'artefact', 50) },
   ambush: [],
   khorts: [[228, -190], [234, -184], [224, -180], [-262, 40], [-268, 46], [-260, 50], [456, -118], [462, -124]],
   carries: ['kuvalda', 'groza'],

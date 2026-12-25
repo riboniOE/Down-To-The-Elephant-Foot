@@ -3,6 +3,7 @@ import { after, toured } from '../sim/devices';
 import { FIRE } from '../level/five';
 import type { World } from '../sim/world';
 import type { Beat, Line, Story } from '../story';
+import { meeting } from './friends';
 
 const suit = (text: string): Line => ({ who: 'SUIT', clear: true, text });
 const vera = (text: string): Line => ({ who: 'VERA', text });
@@ -75,6 +76,15 @@ export const WALK_STORY: Story = {
     { id: 'tower', when: (w) => toured(w) >= 1, lines: [suit('Painting on the tower. A man in a mask, with a camera. He was here before you.')] },
     { id: 'fish', when: (w) => toured(w) >= 5, lines: [suit('Large fish in the water. They are coming to the bank as you pass.')] },
     { id: 'hum', when: (w) => toured(w) >= 7, lines: [voice('There you are. You were so quiet. I thought I had lost you.')] },
+    ...meeting('taras', {
+      found: [
+        suit('There is a wall here that is not on the plan. The wall is breathing.'),
+        vera('Taras. Wherever we slept, he built us a door. In the end the others shut themselves in, and he stood guard outside.'),
+        vera('He is still on guard, and there is nobody left to guard. Let him rest, Sapper.'),
+      ],
+      fight: [suit('He is building a wall around you. Get out before he comes through it.')],
+      end: [vera('He carried my bag the whole way in. I never asked him to. Go on, Sapper. I need a moment.')],
+    }),
   ],
   objective: (w) => (toured(w) < 1 && w.y > w.level.ground.at(w.x, w.z) + 3 ? 'Take the hoist down from the roof' : 'Walk to Block Four'),
   ending: 'Behind you stands the reactor where nothing happened. In front of you stands the other one. Between them it is a walk of five minutes, and the counter does not stop once.',

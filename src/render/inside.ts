@@ -248,8 +248,8 @@ function foot(high: number): THREE.BufferGeometry {
   return g;
 }
 
-/** A person made of light: one of the night shift. The right arm is apart, so that it can point. */
-function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material): void {
+/** A person made of light, such as one of the night shift. The right arm is apart, so that it can point. */
+export function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material, cap = true): void {
   rod(g, m, v(-0.12, 0, 0), v(-0.1, 0.85, 0), 0.08, 0.1, 7);
   rod(g, m, v(0.12, 0, 0), v(0.1, 0.85, 0), 0.08, 0.1, 7);
   rod(g, m, v(0, 0.8, 0), v(0, 1.45, 0), 0.19, 0.23, 9);
@@ -262,7 +262,7 @@ function person(g: THREE.Group, arm: THREE.Group, m: THREE.Material): void {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), m);
   head.position.y = 1.68;
   g.add(head);
-  rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
+  if (cap) rod(g, m, v(0, 1.74, 0), v(0, 1.86, 0), 0.13, 0.12, 9);
 }
 
 export interface Kit { surface(s: InsideSurface): THREE.MeshLambertMaterial; rnd(): number; ceiling: number; floor: number }

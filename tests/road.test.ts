@@ -6,6 +6,7 @@ import railsMap from '../src/level/rails-map.json';
 import roadMap from '../src/level/road-map.json';
 import { inside } from '../src/level/shapes';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
+import { ofFriend } from './friend';
 
 const DT = 1 / 60;
 const { map, source, story } = CHAPTERS.find((c) => c.id === 'road')!;
@@ -216,7 +217,7 @@ describe('the third chapter', () => {
     expect(w.status).toBe('won');
     expect(w.suit.rads).toBeGreaterThan(12);
     expect(w.suit.rads).toBeLessThan(90);
-    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'leshy' && id !== 'waiting').sort());
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'leshy' && id !== 'waiting' && !ofFriend(id)).sort());
     console.log('walk', Math.round(w.time), 's, dose', Math.round(w.suit.rads), 'health', Math.round(w.suit.health), 'speed', RULES.walk);
   }, 30_000);
 });

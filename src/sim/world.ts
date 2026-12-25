@@ -681,7 +681,7 @@ export class World {
       const at = ([x, z]: [number, number], r: number) => this.distance({ x, z }) < r;
       if (this.ladder) return 'climb';
       if (plan.finale && at(plan.finale.give, 1.9)) return 'give';
-      if (plan.out && (this.door.opening || finished(this)) && at(plan.out, 1.9)) return 'out';
+      if (plan.out && !this.level.source.tasks?.holds?.(this) && (this.door.opening || finished(this)) && at(plan.out, 1.9)) return 'out';
     }
     if (handy(this)) return 'device';
     if (this.notes.some((n) => !n.read && near(n))) return 'note';

@@ -2,6 +2,7 @@
 import { CHAPTERS, type Chapter } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { IDLE, World } from '../src/sim/world';
+import { lay } from './friend';
 
 export function setUp(id: Chapter['id']) {
   const { map, source, story } = CHAPTERS.find((c) => c.id === id)!, level = buildCity(map, source);
@@ -11,14 +12,15 @@ export function setUp(id: Chapter['id']) {
     const w = makeWorld(), spoken = new Set<string>(), goals: string[] = [], happened = new Set<string>(), track: [number, number][] = [];
     w.pickups.length = w.anomalies.length = 0;
     let t = 0, still = 0, metres = 0, px = w.x, pz = w.z;
-    for (; t < limit && still < 25 && w.status === 'playing'; t += dt) {
-      w.monsters = w.monsters.filter((m) => m.mood === 'calm');
+    for (; t < limit && still < 60 && w.status === 'playing'; t += dt) {
+      w.monsters = w.monsters.filter((m) => m.mood === 'calm' || m.bond);
       Object.assign(w.suit, { health: 100, power: 100, rads: 0 });
       const { usable, goal, guide } = w, d = w.distance(guide);
       // A lift is only taken if the way leads there, and what nobody has to use is left alone.
       const lift = source.lifts?.some((l) => w.distance({ x: l.at[0], z: l.at[1] }) < 1.6) && Math.abs((goal.y ?? w.level.ground.at(goal.x, goal.z)) - w.y) < 0.1 && w.distance(goal) < 1.6 && !w.ride;
       const use = usable === 'beacon' || usable === 'artefact' || usable === 'door' || usable === 'out' || (usable === 'device' && (lift || w.distance(goal) < 1.6)) || (usable === 'climb' && w.artefact.taken && w.distance(goal) < 1.4 && w.distance(w.exit) > 20);
       w.update(dt, { ...IDLE, yaw: Math.atan2(-(guide.x - w.x), -(guide.z - w.z)), forward: d < 0.5 ? 0 : 1, sprint: d > 3, use });
+      lay(w);
       const step = Math.hypot(w.x - px, w.z - pz);
       metres += step; px = w.x; pz = w.z;
       still = step > 0.01 || w.ride ? 0 : still + dt;

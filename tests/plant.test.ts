@@ -6,6 +6,7 @@ import { PLANT } from '../src/level/plant';
 import plantMap from '../src/level/plant-map.json';
 import { inside } from '../src/level/shapes';
 import { IDLE, World, type Controls } from '../src/sim/world';
+import { ofFriend } from './friend';
 
 const DT = 1 / 60;
 const { map, source, story } = CHAPTERS.find((c) => c.id === 'plant')!;
@@ -231,7 +232,7 @@ describe('the fourth chapter', () => {
     walkTo(w.exit, 0.5);
     expect(w.status).toBe('won');
     expect(w.suit.rads).toBeLessThan(90);
-    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'hag' && id !== 'knows').sort());
+    expect([...spoken].sort()).toEqual(story.beats.map((b) => b.id).filter((id) => id !== 'hag' && id !== 'knows' && !ofFriend(id)).sort());
     console.log('walk', Math.round(w.time), 's, last dose', Math.round(w.suit.rads));
   }, 30_000);
 });
