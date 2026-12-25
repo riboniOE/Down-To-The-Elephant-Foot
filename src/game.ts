@@ -9,7 +9,8 @@ import { LANDING, buildCity, type Level } from './level/city';
 import { within } from './level/houses';
 import { nearestOn } from './level/shapes';
 import { beastActor, type BeastActor } from './render/beastActors';
-import { AnomalyView, Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
+import { AnomalyField, CrushView } from './render/anomalies';
+import { Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { SouthView } from './render/south';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { AlarmView } from './render/alarm';
@@ -27,7 +28,8 @@ import { Post } from './render/post';
 import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildPickup, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
 import { WeaponView } from './render/weapon';
-import { BEAST_NOTES, POWER_NOTES, WEAPON_NOTES } from './bestiary';
+import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
+import { ANOMALIES } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
@@ -114,7 +116,9 @@ export class Game {
   /** Seconds since the player went down a manhole or up a ladder, out of the chapter. */
   private leaving = 0;
   private pickups: THREE.Group[] = [];
-  private anomalies: AnomalyView[] = [];
+  private anomalies!: AnomalyField;
+  /** Seconds until the nearest anomaly makes itself heard again. */
+  private hum = 0;
   private creatures = new Map<number, Creature>();
   private bolts = new Map<number, THREE.Mesh>();
   /** Jars in the air and what has come out of them, and what the kikimoras spit. */
@@ -270,11 +274,7 @@ export class Game {
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
     this.pickups = [];
     w.pickups.forEach((_, i) => this.pickup(i));
-    this.anomalies = w.anomalies.map((a) => {
-      const view = new AnomalyView(a, a.y);
-      scene.add(view.root);
-      return view;
-    });
+    this.anomalies = new AnomalyField(scene, w.anomalies);
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
     this.intro = !opening || !way ? null : way === 'flight' ? new Briefing((line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
     if (this.intro) scene.add(this.intro.root);
@@ -389,6 +389,18 @@ export class Game {
     if (this.works) { this.works.announce(this.world, !this.voices.volume); return; }
     const w = this.world, horns = this.level.entities.filter((e) => e.kind === 'horn').sort((a, b) => w.distance(a) - w.distance(b));
     if (!this.voices.volume) for (const { x, z } of horns.slice(0, 2)) this.sound.murmur({ x, z });
+  }
+
+  /** 1 at this place, and 0 from `reach` metres on. */
+  private near(at: { x: number; z: number }, reach: number): number { return Math.max(0, 1 - this.world.distance(at) / reach); }
+
+  /** An anomaly can be heard before it goes off, each kind in its own way. */
+  private murmur(dt: number): void {
+    const w = this.world;
+    this.hum -= dt;
+    if (this.hum > 0 || w.hushed || w.status !== 'playing' || this.intro) return;
+    const a = w.anomalies.filter((o) => o.state === 'armed' && Math.abs(o.y - w.y) < 4 && w.distance(o) < 14).sort((p, q) => w.distance(p) - w.distance(q))[0];
+    this.hum = a ? this.sound.murmurOf(a.kind, a) : 0.3;
   }
 
   /** The suit explains something new, once. */
@@ -584,7 +596,33 @@ export class Game {
       case 'step': if (this.level.inside?.roomAt(w.x, w.z)?.water) s.wade(); else s.step(); this.second(); this.stepSide *= -1; this.shake = Math.max(this.shake, w.sprinting ? 0.1 : 0.04); break;
       case 'hurt': s.hurt(); this.hurt = 1; this.shake = 0.8; break;
       case 'clink': s.clink(e.at); fx.burst(e.at, 3, 0xffd080, 1.2, 0.03, 0.3); break;
-      case 'anomalyFire': s.anomalyFire(e.at); break;
+      case 'anomalyFire': s.anomalyFire(e.kind, e.at); break;
+      case 'discharge':
+        s.discharge(e.at);
+        fx.arc(e.struck.length ? [e.at, ...e.struck] : [e.at, { ...e.at, y: e.at.y + 3 }], this.camera.position);
+        fx.burst(e.at, 40, 0x9ad0ff, 8, 0.045, 0.6, 7);
+        fx.flash(e.at, 0x8ac4ff, 130);
+        this.shake = Math.max(this.shake, this.near(e.at, 14));
+        break;
+      case 'jet':
+        s.jet(e.at);
+        fx.burst(e.at, 40, 0xff8a30, 6, 0.06, 1, -2, { x: 0, y: 7, z: 0 });
+        this.shake = Math.max(this.shake, 0.7 * this.near(e.at, 12));
+        break;
+      case 'launch':
+        s.launch(e.at);
+        fx.burst(e.at, 50, 0x9a8f78, 4, 0.1, 1.2, 9, { x: 0, y: 9, z: 0 });
+        this.shake = Math.max(this.shake, e.player ? 1 : 0.6 * this.near(e.at, 12));
+        break;
+      case 'detected': {
+        const note = e.kind === 'crush' || w.escape || this.played.has(e.kind) ? null : ANOMALY_NOTES[e.kind];
+        if (!e.again) s.warning();
+        if (note) this.played.add(e.kind);
+        this.hud.say([...e.again ? [] : [WARNING], ...note ? [note] : []].map((text) => ({ who: 'SUIT', clear: true, text })), true);
+        break;
+      }
+      // Nobody needs a warning of what lies behind them.
+      case 'undetected': this.hud.forget(WARNING); break;
       case 'anomalyCrush':
         s.anomalyCrush(e.at);
         fx.burst(e.at, 45, 0x9a8f78, 9, 0.1, 0.9, 7);
@@ -681,9 +719,10 @@ export class Game {
       if (view && !!view.open !== j.open) { this.scene.remove(view.root); view = undefined; }
       if (!view) {
         if (j.open) {
-          const anomaly = { x: j.x, z: j.z, y: j.y, state: 'firing' as const, timer: 0.9 }, bent = new AnomalyView(anomaly, j.y - 1.6);
+          const { fuse } = ANOMALIES.crush, anomaly = { kind: 'crush' as const, x: j.x, z: j.z, y: j.y, state: 'firing' as const, timer: fuse }, bent = new CrushView();
+          bent.root.position.set(j.x, j.y - 1.6, j.z);
           bent.root.scale.setScalar(1.7);
-          view = { root: bent.root, open: true, update: (time, step) => { anomaly.timer = (j.timer / JAR.open) * 0.9; bent.update(anomaly, step, time); } };
+          view = { root: bent.root, open: true, update: (time, step) => { anomaly.timer = (j.timer / JAR.open) * fuse; bent.update(anomaly, step, time, this.camera.position.clone().sub(bent.root.position)); } };
         } else { const { root, update } = jarModel(); view = { root, update }; }
         this.thrown.set(j.id, view);
         this.scene.add(view.root);
@@ -854,10 +893,8 @@ export class Game {
     }
     this.guide?.update(t, dt, w.led && !!inside?.plan.ghosts.length, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
     this.shift?.update(t, dt, w, this.dark, away);
-    w.anomalies.forEach((a, i) => {
-      this.anomalies[i].update(a, dt, t);
-      this.anomalies[i].root.visible = w.distance(a) < SEEN && !away(a);
-    });
+    this.anomalies.update(w, dt, t, cam.position, (a) => w.distance(a) < SEEN && !away(a));
+    this.murmur(dt);
     w.pickups.forEach((p, i) => {
       const g = this.pickup(i);
       g.visible = !p.taken && w.distance(p) < SMALL && !away(p);
@@ -928,6 +965,7 @@ export class Game {
     const noise = flying ? flying.noise : Math.max(w.interference, Math.min(0.9, this.burst), this.view?.noise ?? 0);
     u.noise.value = this.calm ? noise * 0.2 : noise;
     u.hurt.value = this.hurt * (this.calm ? 0.5 : 1);
+    this.post.bend(flying ? [] : this.anomalies.bends, cam);
     this.view?.before?.(this.renderer, cam);
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.clear();

@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import type { Anomaly, Monster } from '../sim/world';
+import type { Monster } from '../sim/world';
 import { ashes, hag, khort, leshy, likho, rigOf, vodyanoy } from './creatures';
 import { glow } from './scenery';
 import { skinOf, type Rig } from './sculpt';
-import { grimeTexture } from './textures';
 
 type Glow = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
@@ -366,66 +365,5 @@ export class Vodyanoy {
       ring.scale.setScalar(0.5 + k * (m.moving ? 2 : 1.5));
       ring.material.opacity = (1 - k) * (m.moving ? 0.5 : 0.28);
     });
-  }
-}
-
-const grit = new THREE.MeshLambertMaterial({ map: grimeTexture([52, 48, 42], 22) });
-
-/** Nearly invisible: turning grit, bent air and a dark patch give it away. */
-export class AnomalyView {
-  readonly root = new THREE.Group();
-  private readonly bits: THREE.Mesh[] = [];
-  private readonly shell: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private burst = 0;
-
-  constructor(a: Anomaly, floor: number) {
-    this.root.position.set(a.x, floor, a.z);
-    const patch = new THREE.Mesh(
-      new THREE.CircleGeometry(1.5, 20),
-      new THREE.MeshBasicMaterial({ color: 0x0b0a08, transparent: true, opacity: 0.5, depthWrite: false }),
-    );
-    patch.rotation.x = -Math.PI / 2;
-    patch.position.y = 0.04;
-    this.root.add(patch);
-    for (let i = 0; i < 16; i++) {
-      const s = 0.05 + Math.random() * 0.11;
-      const bit = new THREE.Mesh(new THREE.TetrahedronGeometry(s), grit);
-      this.root.add(bit);
-      this.bits.push(bit);
-    }
-    this.shell = new THREE.Mesh(
-      new THREE.SphereGeometry(1.35, 20, 14),
-      new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        uniforms: { time: { value: 0 }, power: { value: 0 } },
-        vertexShader: `varying vec3 n; varying vec3 e; varying vec3 p; void main() { p = position;
-          vec4 m = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); e = normalize(-m.xyz);
-          gl_Position = projectionMatrix * m; }`,
-        fragmentShader: `varying vec3 n; varying vec3 e; varying vec3 p; uniform float time; uniform float power;
-          void main() { float rim = pow(1.0 - abs(dot(n, e)), 2.5);
-          float wave = 0.5 + 0.5 * sin(p.y * 9.0 - time * 5.0 + atan(p.x, p.z) * 3.0);
-          gl_FragColor = vec4(vec3(0.45, 0.62, 0.75) * rim * (0.12 + 0.22 * wave + power * 2.0), 1.0); }`,
-      }),
-    );
-    this.shell.position.y = 1.3;
-    this.root.add(this.shell);
-  }
-
-  update(a: Anomaly, dt: number, time: number): void {
-    const firing = a.state === 'firing';
-    const charge = firing ? 1 - a.timer / 0.9 : 0;
-    if (a.state === 'dormant' && a.timer > 4.9) this.burst = 1;
-    this.burst = Math.max(0, this.burst - dt * 2.5);
-    const awake = a.state === 'dormant' ? Math.max(0, 1 - a.timer) : 1;
-    this.bits.forEach((bit, i) => {
-      const spin = time * (firing ? 9 : 1.1) * (0.6 + (i % 5) * 0.15) + i * 2.4;
-      const r = (0.35 + (i % 4) * 0.33) * (1 - charge * 0.85) + this.burst * 1.5;
-      bit.position.set(Math.cos(spin) * r, (0.25 + (i % 7) * 0.32 + Math.sin(time + i) * 0.12) * awake + 0.05, Math.sin(spin) * r);
-      bit.rotation.set(spin, spin * 1.3, 0);
-    });
-    this.shell.visible = awake > 0;
-    this.shell.scale.setScalar(awake * (1 - charge * 0.6));
-    this.shell.material.uniforms.time.value = time;
-    this.shell.material.uniforms.power.value = charge;
   }
 }

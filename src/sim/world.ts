@@ -6,6 +6,7 @@ import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
+import { updateAnomalies, type Anomaly, type AnomalyKind } from './anomalies';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
@@ -48,8 +49,16 @@ export type GameEvent =
   | { type: 'jarOpen' | 'jarCrush'; at: Point }
   | { type: 'spit' | 'splat' | 'chitter' | 'screech' | 'flap' | 'stomp' | 'roar' | 'slam' | 'fizz' | 'giggle' | 'burst' | 'clang'; at: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
-  | { type: 'clink' | 'anomalyFire' | 'anomalyCrush' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
+  | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
   | { type: 'pickup'; kind: PickupKind }
+  | { type: 'anomalyFire'; kind: AnomalyKind; at: Point }
+  /** An electric anomaly lets go, at everything in reach. */
+  | { type: 'discharge'; at: Point; struck: Point[] }
+  /** A springboard throws up whatever is on it, `player` included or not. */
+  | { type: 'launch'; at: Point; player: boolean }
+  /** The suit notices an anomaly of a kind that was not near before. `again` if it has warned of another one just now. */
+  | { type: 'detected'; kind: AnomalyKind; again: boolean }
+  | { type: 'undetected' }
   | { type: 'note'; index: number }
   | { type: 'checkpoint' | 'artefact' | 'doorLocked' | 'doorOpen' | 'dead' | 'won' }
   | { type: 'siren' | 'night' | 'day' | 'flash' }
@@ -115,7 +124,6 @@ export interface Monster {
   gear?: { lamp: boolean; radio: boolean; out?: number; /** 1 on the way down a rope, -1 on the way up. */ rope?: number };
 }
 
-export interface Anomaly { x: number; z: number; y: number; state: 'armed' | 'firing' | 'dormant'; timer: number }
 export interface Bolt extends Point { id: number; vx: number; vy: number; vz: number; life: number }
 export interface Pickup { kind: PickupKind; x: number; z: number; y: number; taken: boolean }
 
@@ -170,11 +178,6 @@ export const RULES = {
   ashHeight: 0.8,
   /** Half the angle in which the player keeps an eye on things, in radians. */
   watch: 0.9,
-  anomalyTrigger: 1.5,
-  anomalyPull: 2.8,
-  anomalyFuse: 0.9,
-  anomalyRest: 5,
-  anomalyDamage: 70,
   useRange: 3.8,
   /** How near the night shift notices the player, and how near it can be asked. */
   hail: 5,
@@ -300,6 +303,10 @@ export class World {
   dose = 0;
   /** 0 to 1, how badly the Zone disturbs the suit's electronics. */
   interference = 0;
+  /** 0 to 1, how close the nearest anomaly is and how wild. It shakes the readouts. */
+  unrest = 0;
+  /** The kinds the suit has warned of since the player was last clear of all of them. */
+  readonly warnedOf: AnomalyKind[] = [];
   events: GameEvent[] = [];
 
   /** Thumbs aim less finely: shots may miss by this much per metre and still hit. */
@@ -345,11 +352,11 @@ export class World {
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
     for (const [x, z] of level.source.still ?? []) this.spawn(x, z).mood = 'calm';
     if (level.source.knows) this.spawn(...level.source.knows, 'hag').mood = 'calm';
-    for (const { kind, x, z, y: at } of level.entities) {
+    for (const { kind, x, z, y: at, trap } of level.entities) {
       const y = at ?? this.terrain.floorAt(x, z);
       if (kind === 'monster') this.spawn(x, z, 'likho', y);
       else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort' || isBeast(kind as Beast)) this.spawn(x, z, kind as Monster['kind'], y);
-      else if (kind === 'anomaly') this.anomalies.push({ x, z, y, state: 'armed', timer: 0 });
+      else if (kind === 'anomaly') this.anomalies.push({ kind: trap ?? 'crush', x, z, y, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, y, read: false });
       else if (PICKUPS.includes(kind)) {
         this.pickups.push({ kind: kind as PickupKind, x, z, y, taken: false });
@@ -731,7 +738,7 @@ export class World {
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);
     this.updateBolts(dt);
     this.updateJars(dt);
-    this.updateAnomalies(dt);
+    updateAnomalies(this, dt);
     this.updateMonsters(dt);
     updateSpits(this, dt);
     this.slide(dt);
@@ -837,6 +844,17 @@ export class World {
     this.events.push({ type: 'jump' });
   }
 
+  /** Thrown up by something else, even out of a jump, and on in the direction of the last steps. */
+  launch(up: number, on: number): void {
+    if (this.trolley?.riding || this.ride) return;
+    if (!this.airborne && !this.perched) this.floor = this.terrain.floorAt(this.x, this.z, this.y);
+    this.airborne = true;
+    this.perched = false;
+    this.drop = -up;
+    const { x, z } = this.drift, v = Math.hypot(x, z);
+    if (v > 0.5) this.shove(x / v, z / v, on);
+  }
+
   private leap(dt: number, wanted: boolean): void {
     this.wish = wanted ? RULES.eager : Math.max(0, this.wish - dt);
     if (!this.wish || this.airborne) return;
@@ -852,7 +870,7 @@ export class World {
   private get aloft(): Aloft { return { y: this.y, last: this.floor, below: this.terrain.floorAt(this.x, this.z, this.y), most: this.terrain.ceilingAt(this.x, this.z, RULES.radius, this.footing) - HEAD }; }
 
   /** Where a step takes the player, on foot or in the air. */
-  private glide(dx: number, dz: number): { x: number; z: number } {
+  glide(dx: number, dz: number): { x: number; z: number } {
     const up = this.airborne || this.perched;
     return this.terrain.move(this.x, this.z, dx, dz, RULES.radius, up ? this.footing : this.y, up ? this.aloft : undefined);
   }
@@ -967,7 +985,7 @@ export class World {
   }
 
   /** Tells the blind ones where something was loud. */
-  private noise(p: { x: number; z: number }, reach: number): void {
+  noise(p: { x: number; z: number }, reach: number): void {
     let dist: Int16Array | null = null;
     for (const m of this.monsters) {
       if (m.kind !== 'vodyanoy' || m.state === 'dead' || m.state === 'attack') continue;
@@ -1360,48 +1378,8 @@ export class World {
     remove(this.bolts, (b) => b.life <= 0);
   }
 
-  private updateAnomalies(dt: number): void {
-    const near = (a: Anomaly, p: { x: number; z: number; y: number }, r: number) => Math.hypot(a.x - p.x, a.z - p.z) < r && Math.abs(a.y - p.y) < 3;
-    for (const a of this.anomalies) {
-      a.timer -= dt;
-      if (a.state === 'armed') {
-        // A bolt lying on the ground no longer counts: only movement wakes it.
-        const touched = near(a, this, RULES.anomalyTrigger)
-          || this.bolts.some((b) => (b.vx || b.vy || b.vz) && Math.abs(b.y - a.y) < 3 && near(a, b, RULES.anomalyTrigger))
-          || this.jars.some((j) => !j.open && Math.abs(j.y - a.y) < 3 && near(a, j, RULES.anomalyTrigger))
-          || this.monsters.some((m) => m.state !== 'dead' && !this.flies(m) && near(a, m, RULES.anomalyTrigger));
-        if (!touched) continue;
-        a.state = 'firing';
-        a.timer = RULES.anomalyFuse;
-        this.events.push({ type: 'anomalyFire', at: { x: a.x, y: a.y + 1, z: a.z } });
-      } else if (a.state === 'firing') {
-        const pull = (p: { x: number; z: number; y: number }, r: number, strength: number) => {
-          const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
-          if (d > RULES.anomalyPull || d < 0.1 || Math.abs(a.y - p.y) > 3) return;
-          const step = Math.min(d, strength * dt);
-          const to = p === this ? this.glide((dx / d) * step, (dz / d) * step) : this.terrain.move(p.x, p.z, (dx / d) * step, (dz / d) * step, r, p.y);
-          p.x = to.x; p.z = to.z;
-        };
-        pull(this, RULES.radius, 3.4);
-        for (const m of this.monsters) if (m.state !== 'dead' && !this.flies(m)) pull(m, 0.5, 5);
-        for (const b of this.bolts) if (near(a, b, RULES.anomalyPull)) { b.vx = b.vz = 0; b.vy = 3; b.x = a.x; b.z = a.z; }
-        if (a.timer > 0) continue;
-        a.state = 'dormant';
-        a.timer = RULES.anomalyRest;
-        this.events.push({ type: 'anomalyCrush', at: { x: a.x, y: a.y + 1.2, z: a.z } });
-        this.noise(a, RULES.loud.crush);
-        if (near(a, this, 2)) {
-          this.suit.hurt(RULES.anomalyDamage);
-          this.events.push({ type: 'hurt' });
-        }
-        for (const m of this.monsters) if (near(a, m, 2) && !this.flies(m)) this.damageMonster(m, 200, false);
-        remove(this.bolts, (b) => near(a, b, 2));
-      } else if (a.timer <= 0) a.state = 'armed';
-    }
-  }
-
   /** High enough to pass over an anomaly. */
-  private flies(m: Monster): boolean { return m.kind === 'nav' && m.y > this.terrain.floorAt(m.x, m.z, m.y) + 3; }
+  flies(m: Monster): boolean { return m.kind === 'nav' && m.y > this.terrain.floorAt(m.x, m.z, m.y) + 3; }
 
   private updateMonsters(dt: number): void {
     for (const m of this.monsters) {
@@ -1686,9 +1664,7 @@ export class World {
       if (m.state === 'dead' || m.mood || m.kind === 'leshy' || (m.kind === 'hag' && !this.dark) || Math.abs(m.y - this.y) > (this.level.inside ? 6 : 4)) continue;
       noise = Math.max(noise, 0.7 * (1 - this.distance(m) / 13));
     }
-    if (!this.hushed) for (const a of this.anomalies) if (Math.abs(a.y - this.y) < 6) {
-      noise = Math.max(noise, (a.state === 'firing' ? 0.9 : 0.35) * (1 - this.distance(a) / 7));
-    }
+    noise = Math.max(noise, this.unrest * 0.8);
     this.interference += (noise - this.interference) * Math.min(1, dt * 4);
   }
 }

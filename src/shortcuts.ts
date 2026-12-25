@@ -8,6 +8,8 @@ import type { World } from './sim/world';
 const STARTS: { name: string; at: Spot; set?: (w: World) => void }[] = [
   { name: 'Checkpoint', at: walk(LONG - 40) },
   { name: 'Central square', at: [14, 58] },
+  { name: 'Springboard and electric anomaly', at: [44, 26] },
+  { name: 'Fire anomaly', at: [-92, -122] },
   { name: 'Wheel, all posts on', at: [-70, -150], set: tuned },
   { name: 'Factory box, siren', at: [-790, 178], set: (w) => { tuned(w); w.artefact.taken = true; w.sealed = true; w.door.open = 1; seal(w); } },
 ];

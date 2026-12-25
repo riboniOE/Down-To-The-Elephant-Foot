@@ -51,6 +51,10 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | M / Esc | Sound / pause |
 | Enter | Skip the opening of a chapter, or go on to the next |
 
+There are four kinds of anomalies. A funnel of turning dirt crushes whatever steps in. Floating scrap with sparks between it empties
+the battery. Ground with glowing cracks sends up a jet of fire. Dust and stones that fall upwards throw you into the air.
+A bolt sets each of them off, and then it rests for a few seconds. The suit warns you, and its readouts break up as you come near.
+
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
 
@@ -95,6 +99,9 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | To change | Edit |
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
+| Where anomalies lie | `anomalies` (crushing) and `traps` (`shock`, `flame`, `spring`) in the file of each chapter. Springboards need open sky or a high ceiling |
+| What anomalies do: reach, damage, rest, how early the suit warns | `src/sim/anomalies.ts` |
+| What anomalies look like, and how they bend the picture | `src/render/anomalies.ts`, `lens` in `src/render/post.ts` |
 | Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
 | The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
 | What Vera says about the places you look at | `sights` in `src/level/pripyat.ts` (where) and `CITY_SIGHTS` in `src/story.ts` (what) |

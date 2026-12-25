@@ -231,7 +231,8 @@ export const INSIDE: LevelSource = {
   button: true,
   carried: { power: 1.4, dose: 0.08 },
   night: { at: B(10, 4.5), y: 30.6, first: 16, day: 20, siren: 6, dark: 9, rate: 7, held: 7, stays: true },
-  anomalies: [A(40, 88), A(70, 80), A(76, 62), A(-1, 62), A(-19, 33), B(3, -14), B(20, 14), C(33, 13), D(12, 27), D(5, -12)],
+  anomalies: [A(40, 88), A(76, 62), A(-19, 33), D(5, -12)],
+  traps: { shock: [A(-1, 62), B(3, -14), C(33, 13)], flame: [A(70, 80), B(20, 14), D(12, 27)] },
   station: { corner: A(-25, 52), along: A(-25, 54) },
   monsters: [A(70, 88), A(-20, 118), A(20, 56), A(8, 80), A(50, 62), B(14, 18), B(24, -10), C(28, 3), C(41, 17)],
   /** They came in from the cold, through the burnt roof. */

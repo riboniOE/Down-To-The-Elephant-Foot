@@ -1,3 +1,4 @@
+import type { Trap } from './level/city';
 import type { Beast } from './sim/beasts';
 import type { WeaponId } from './sim/weapons';
 
@@ -7,6 +8,13 @@ export const BEAST_NOTES: Record<Beast, string> = {
   kikimora: 'Kikimora. It keeps its distance and spits something radioactive. The throat glows before it does. Do not stand still.',
   volot: 'Volot. Concrete in front, open sores behind. It runs in straight lines, so let it hit a wall. Then get behind it.',
   anchutka: 'Anchutkas. Small, quick and full of gas. They burst next to you. Shoot one early and it takes its friends along.',
+};
+/** What it says as soon as any anomaly is near, and about each new kind the first time. Vera explains the crushing one. */
+export const WARNING = 'Warning: anomaly detected.';
+export const ANOMALY_NOTES: Record<Trap, string> = {
+  shock: 'This one is electric. One stroke takes half my battery. Throw a bolt, let it discharge, then cross.',
+  flame: 'This one is fire. Whatever steps on it sets off a jet. Throw a bolt, and wait until it has burned out.',
+  spring: 'This one is a springboard. It throws up whatever steps on it. The way up is free. The way down is not.',
 };
 /** What it says about its own battery. `low` is explained once in every chapter, and only called out after that. */
 export const POWER_NOTES = {

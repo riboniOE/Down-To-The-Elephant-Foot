@@ -40,6 +40,11 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #alarm.burning { border-color: var(--bad); color: #fff; background: rgba(120, 26, 8, .8); }
 #toast { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); color: #fff3cf; opacity: 0; transition: opacity .3s; }
 #toast.on { opacity: 1; }
+/* Near an anomaly. --torn is 0 to 1. */
+#hud.torn { text-shadow: calc(var(--torn) * 5px) 0 rgba(255, 40, 30, .8), calc(var(--torn) * -5px) 0 rgba(60, 200, 255, .8); }
+#hud.torn::after { content: ''; position: absolute; inset: 0; opacity: calc(var(--torn) * .55);
+  background: repeating-linear-gradient(0deg, rgba(255, 190, 100, .16) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, transparent 0 46%, rgba(255, 200, 120, .3) 47%, transparent 52%) 0 var(--slip) / 100% 220px; }
 .panel { position: absolute; bottom: 48px; padding: 12px 16px; background: rgba(18, 13, 7, .66); border: 1px solid #4d3a1f; border-radius: 6px; }
 .left { left: 58px; width: 300px; }
 .right { right: 58px; width: 220px; text-align: right; }

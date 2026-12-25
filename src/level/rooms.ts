@@ -1,5 +1,5 @@
 /** Turns a plan of rooms on several floors into walls, ceilings, stairs and shafts. Knows nothing about one certain building. */
-import { extras, type Level, type LevelSource } from './city';
+import { extras, trapsOf, type Level, type LevelSource } from './city';
 import { Ground } from './ground';
 import { WORKS_ROUND, WORKS_SOLID, type WorksKind } from './works';
 import { gateWall } from '../sim/tasks';
@@ -251,6 +251,7 @@ export function buildInside(source: LevelSource, plan: InsidePlan): Level {
   const put = (kind: Level['entities'][number]['kind'], list: Spot[] = []) => { for (const p of list) level.entities.push({ kind, x: p[0], z: p[1], turn: 0, size: 1 }); };
   put('monster', source.monsters);
   put('anomaly', source.anomalies);
+  for (const [trap, [tx, tz]] of trapsOf(source)) level.entities.push({ kind: 'anomaly', trap, x: tx, z: tz, turn: 0, size: 1 });
   put('medkit', source.medkits);
   put('ammo', source.ammo);
   put('iodine', source.iodine);

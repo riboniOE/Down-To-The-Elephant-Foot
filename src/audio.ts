@@ -1,3 +1,4 @@
+import { FLAME, type AnomalyKind } from './sim/anomalies';
 type P = { x: number; z: number };
 
 /** Every sound but the voices is synthesised here. The voices are in `voices.ts`. */
@@ -403,7 +404,29 @@ export class Sound {
     this.tone('sawtooth', 270, 38, 1.2, 0.45, at);
     this.burst('bandpass', 1000, 150, 1.1, 0.5, at, 0, 3);
   }
-  anomalyFire(at: P): void { this.tone('sine', 55, 420, 0.9, 0.7, at); this.burst('bandpass', 180, 2300, 0.9, 0.6, at, 0, 4); }
+  anomalyFire(kind: AnomalyKind, at: P): void {
+    if (kind === 'crush') { this.tone('sine', 55, 420, 0.9, 0.7, at); this.burst('bandpass', 180, 2300, 0.9, 0.6, at, 0, 4); }
+    if (kind === 'shock') { this.tone('sawtooth', 90, 1500, 0.45, 0.35, at); this.crackle(at, 9, 0.6); }
+    if (kind === 'flame') this.burst('bandpass', 300, 1500, 0.32, 0.8, at, 0, 2);
+    if (kind === 'spring') this.tone('sine', 60, 150, 0.09, 0.9, at);
+  }
+  /** Small sparks, one after the other. */
+  private crackle(at: P, count: number, level: number): void { for (let i = 0; i < count; i++) this.burst('highpass', 2500 + Math.random() * 3500, 1800, 0.025, level * (0.4 + Math.random() * 0.6), at, Math.random() * 0.4); }
+  /** The electric one lets go. */
+  discharge(at: P): void { this.burst('highpass', 6500, 900, 0.35, 1.2, at); this.burst('lowpass', 2400, 60, 0.7, 1.1, at, 0.02); this.tone('sawtooth', 1300, 45, 0.3, 0.5, at); this.crackle(at, 12, 0.5); }
+  /** Fire that comes out of the ground, for as long as it burns. */
+  jet(at: P): void { this.tone('sine', 90, 32, 0.5, 1.1, at); this.burst('lowpass', 1500, 420, FLAME.burn, 1.1, at, 0, 0.8); this.burst('bandpass', 2600, 900, FLAME.burn, 0.35, at, 0.03, 0.7); }
+  launch(at: P): void { this.tone('sine', 48, 260, 0.35, 1.2, at); this.burst('bandpass', 240, 2600, 0.6, 0.9, at, 0, 1.2); }
+  /** What each kind sounds like while it waits. Returns the seconds until the next time. */
+  murmurOf(kind: AnomalyKind, at: P): number {
+    if (kind === 'crush') { this.burst('bandpass', 210, 330, 1.5, 0.35, at, 0, 5); this.tone('sine', 52, 61, 1.5, 0.3, at); return 1.3; }
+    if (kind === 'shock') { this.crackle(at, 2 + Math.floor(Math.random() * 5), 0.4); this.tone('sawtooth', 100, 100, 0.25, 0.09, at); return 0.25 + Math.random() * 0.7; }
+    if (kind === 'flame') { this.burst('bandpass', 800, 500, 1, 0.2, at, 0, 0.8); this.crackle(at, 2, 0.12); return 0.8; }
+    this.tone('sine', 70, 118, 0.35, 0.5, at); this.burst('bandpass', 420, 1400, 0.5, 0.22, at, 0.05, 2);
+    return 1.82;
+  }
+  /** Two notes before the suit speaks up. */
+  warning(): void { [0, 0.16].forEach((d) => this.tone('square', 1240, 1240, 0.09, 0.07, undefined, d)); }
   anomalyCrush(at: P): void { this.tone('sine', 160, 24, 0.8, 1.2, at); this.burst('lowpass', 3000, 70, 0.6, 1, at); }
   pickup(): void { this.tone('square', 520, 520, 0.07, 0.1); this.tone('square', 780, 780, 0.1, 0.1, undefined, 0.07); }
   denied(): void { this.tone('square', 160, 150, 0.12, 0.2); this.tone('square', 130, 120, 0.18, 0.2, undefined, 0.14); }

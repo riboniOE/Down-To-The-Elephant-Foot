@@ -179,7 +179,7 @@ const CITY_BEATS: Beat[] = [
   },
   {
     id: 'anomaly',
-    when: (w) => w.anomalies.some((a) => w.distance(a) < 13),
+    when: (w) => w.anomalies.some((a) => a.kind === 'crush' && w.distance(a) < 13),
     lines: [
       { who: 'VERA', text: 'Stop. See the grit turning in the air? That will fold you in half, armour and all.' },
       { who: 'VERA', text: 'Throw a bolt into it. Once it has fired it sleeps for five seconds. Then run.' },

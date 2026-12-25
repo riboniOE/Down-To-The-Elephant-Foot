@@ -25,6 +25,13 @@ export class Hud {
   private pace = 42;
   private toastTime = 0;
   private hitTime = 0;
+  /** How badly an anomaly disturbs the readouts just now, and seconds until they look different again. */
+  private torn = 0;
+  private tick = 0;
+  /** Numbers that show nonsense for the moment. */
+  private lies: HTMLElement[] = [];
+  private readonly blocks = [...this.root.querySelectorAll<HTMLElement>('.panel, .top, .crosshair')];
+  private readonly numbers = ['healthNumber', 'shieldNumber', 'powerNumber', 'doseNumber', 'magazine'].map((id) => $(id));
   private readonly compass = new Compass();
   calm = false;
   story: Story = CITY_STORY;
@@ -127,7 +134,7 @@ export class Hud {
       const el = $(id);
       (el.firstElementChild as HTMLElement).style.width = `${value}%`;
       el.classList.toggle('low', low);
-      $(`${id}Number`).textContent = String(Math.ceil(value));
+      if (!this.lies.includes($(`${id}Number`))) $(`${id}Number`).textContent = String(Math.ceil(value));
     };
     bar('health', w.suit.health, w.suit.health < 30);
     ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
@@ -137,7 +144,7 @@ export class Hud {
     $('power').classList.toggle('charging', w.resting);
     $('power').classList.toggle('calm', this.calm);
     bar('dose', w.suit.rads, w.suit.rads > 70);
-    $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
+    if (!this.lies.includes($('magazine'))) $('magazine').textContent = w.reloading > 0 ? '--' : String(w.magazine);
     $('reserve').textContent = w.weapon === 'skatert' ? ' / ∞' : ` / ${w.reserve}`;
     $('gun').textContent = ARMS[w.weapon].name;
     const owned = WEAPONS.filter((id) => w.arms[id].owned), next = w.nextWeapon;
@@ -185,6 +192,7 @@ export class Hud {
     this.root.style.transform = n > 0.3 && Math.random() < n * 0.35
       ? `translate(${(Math.random() - 0.5) * 9 * n}px, ${(Math.random() - 0.5) * 6 * n}px)` : '';
     this.root.style.opacity = String(1 - (n > 0.5 && Math.random() < 0.08 ? 0.45 : 0));
+    this.disturb(w.unrest, dt);
 
     const { night } = w, dark = w.dark, alarm = $('alarm');
     alarm.classList.toggle('on', !!night && night.phase !== 'day');
@@ -219,6 +227,29 @@ export class Hud {
     this.hitTime -= dt;
     $('crosshair').classList.toggle('hit', this.hitTime > 0);
     this.updateRadio(w, dt);
+  }
+
+  /** Near an anomaly the readouts come apart: colours split, blocks slip sideways, numbers lie. `k` is 0 to 1. */
+  private disturb(k: number, dt: number): void {
+    // Quick to come, and a little slower to go.
+    this.torn += (k - this.torn) * Math.min(1, dt * (k > this.torn ? 6 : 3));
+    const t = this.torn < 0.04 ? 0 : this.torn, still = this.calm ? 0.25 : 1;
+    if (!t && !this.root.classList.contains('torn')) return;
+    this.root.classList.toggle('torn', t > 0);
+    this.root.style.setProperty('--torn', (t * still).toFixed(2));
+    if ((this.tick -= dt) > 0) return;
+    // Not on every frame, or it would only look blurred.
+    this.tick = 0.05 + Math.random() * 0.09;
+    this.root.style.setProperty('--slip', `${Math.round(Math.random() * 200)}px`);
+    for (const el of this.blocks) {
+      const off = t > 0 && Math.random() < t * 0.75 * still, by = (Math.random() - 0.5) * 46 * t;
+      el.style.translate = off ? `${by.toFixed(0)}px ${((Math.random() - 0.5) * 8 * t).toFixed(0)}px` : '';
+      const cut = Math.random() * 70;
+      // Now and then only a strip of a block is left.
+      el.style.clipPath = off && t > 0.45 && Math.random() < 0.3 ? `inset(${cut.toFixed(0)}% 0 ${(70 - cut).toFixed(0)}% 0)` : '';
+    }
+    this.lies = t > 0.2 && !this.calm ? this.numbers.filter(() => Math.random() < t * 0.6) : [];
+    for (const el of this.lies) el.textContent = String(Math.floor(Math.random() * 100));
   }
 
   private updateRadio(w: World, dt: number): void {

@@ -4,6 +4,7 @@ import { PRIPYAT } from '../src/level/pripyat';
 import { PRIPYAT_MAP as mapData } from '../src/level/pripyatMap';
 import { LONG, RISE, walk } from '../src/level/roadIn';
 import { distanceTo, inside } from '../src/level/shapes';
+import { ANOMALIES } from '../src/sim/anomalies';
 import { Suit } from '../src/sim/suit';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
 import { COUNT, REST, WAKE, cloudAt, gateAt, left, onTheWay } from '../src/sim/escape';
@@ -398,7 +399,7 @@ describe('anomaly', () => {
     run(w, 1.8);
     expect(gate.state).toBe('dormant');
     run(w, 2.2, { forward: 1 });
-    expect(w.z).toBeLessThan(gate.z - RULES.anomalyTrigger);
+    expect(w.z).toBeLessThan(gate.z - ANOMALIES.crush.trigger);
     expect(w.suit.health).toBeGreaterThan(95);
     run(w, 5);
     expect(gate.state).toBe('armed');

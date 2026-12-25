@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LENSES, type Bend } from './anomalies';
 
 /** The most lines of picture height, and the fewest that still look clean. */
 const MOST = 1080, FEWEST = 330;
@@ -6,12 +7,25 @@ const MOST = 1080, FEWEST = 330;
 const FRAGMENT = `
 varying vec2 at; uniform sampler2D picture; uniform vec2 size;
 uniform float time, unit, noise, hurt, gain, dead;
+// Places where space is bent: middle, radius and trembling, then how much it turns and draws in.
+uniform vec4 lens[LENSES]; uniform vec2 bend[LENSES];
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float bayer(vec2 p) { ivec2 i = ivec2(mod(p, 4.0)); int n = i.x + i.y * 4;
   int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[n]) + 0.5) / 16.0 - 0.5; }
 void main() {
   vec2 uv = at;
   float tick = floor(time * 14.0);
+  float wide = size.x / size.y;
+  for (int i = 0; i < LENSES; i++) {
+    if (lens[i].z <= 0.0) continue;
+    vec2 d = (uv - lens[i].xy) * vec2(wide, 1.0);
+    float k = max(0.0, 1.0 - length(d) / lens[i].z);
+    k *= k;
+    float a = bend[i].x * k, s = sin(a), o = cos(a);
+    d = mat2(o, s, -s, o) * d * (1.0 + bend[i].y * k);
+    d += vec2(sin(at.y * 95.0 / lens[i].z * 0.35 - time * 13.0), cos(at.x * 70.0 / lens[i].z * 0.35 + time * 9.0)) * 0.022 * lens[i].z * lens[i].w * k;
+    uv = lens[i].xy + d / vec2(wide, 1.0);
+  }
   // Interference pulls bands of the picture sideways.
   float band = hash(vec2(floor(uv.y * 26.0), tick));
   float tear = step(1.0 - noise * noise * 0.35, band);
@@ -45,6 +59,7 @@ export class Post {
   readonly uniforms = {
     picture: { value: this.target.texture }, size: { value: new THREE.Vector2() }, time: { value: 0 }, unit: { value: 1 },
     noise: { value: 0 }, hurt: { value: 0 }, gain: { value: 1.25 }, dead: { value: 0 },
+    lens: { value: Array.from({ length: LENSES }, () => new THREE.Vector4()) }, bend: { value: Array.from({ length: LENSES }, () => new THREE.Vector2()) },
   };
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -53,7 +68,7 @@ export class Post {
     // With fractions, distances stay exact up to the horizon, so that walls close behind each other do not flicker far away.
     if (renderer.capabilities.reversedDepthBuffer) { this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType); this.target.resolveDepthBuffer = false; }
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: this.uniforms, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false,
+      uniforms: this.uniforms, defines: { LENSES }, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     }));
     quad.frustumCulled = false;
@@ -78,6 +93,19 @@ export class Post {
     this.target.setSize(w, h);
     this.uniforms.size.value.set(w, h);
     this.uniforms.unit.value = Math.max(1, h / 540);
+  }
+
+  /** Bends the picture around these places, as this camera sees them. */
+  bend(bends: Bend[], camera: THREE.PerspectiveCamera): void {
+    const { lens, bend } = this.uniforms, tall = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), ahead = camera.getWorldDirection(new THREE.Vector3());
+    lens.value.forEach((v, i) => {
+      const b = bends[i], depth = b ? b.at.clone().sub(camera.position).dot(ahead) : 0;
+      v.z = 0;
+      if (!b || depth < 0.8) return;
+      const p = b.at.clone().project(camera);
+      v.set(p.x / 2 + 0.5, p.y / 2 + 0.5, Math.min(0.8, b.lens.radius / (depth * tall)), b.lens.shimmer * b.strength);
+      bend.value[i].set(b.lens.swirl, b.lens.pinch).multiplyScalar(b.strength);
+    });
   }
 
   show(): void {
