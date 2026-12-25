@@ -871,11 +871,11 @@ const INSIDE_BEATS: Beat[] = [
       { who: 'THE VOICE', clear: true, text: 'She will not take you home. She has not told you why.' },
     ],
   }, 3, [
-    { who: 'SUIT', text: 'Vera, I have a message from the doctor. He said: tell her we are not angry.' },
+    { who: 'SUIT', text: 'Vera, I have a message from a man in a white coat. He said: tell her we are not angry.' },
     { who: 'VERA', text: '…' },
     { who: 'VERA', text: 'He was always the last one to go to sleep. He wanted to be sure that we were all right. Let him sleep now.' },
   ], [
-    { who: 'SUIT', text: 'Vera, I have a message from the doctor. He would have given you the suit. You only had to ask.' },
+    { who: 'SUIT', text: 'Vera, I have a message from a man in a white coat. He would have given you the suit. You only had to ask.' },
     { who: 'VERA', text: '…' },
     { who: 'VERA', text: 'That is the kindest thing anybody could say. I do not know how to carry it.' },
   ]),
