@@ -3,6 +3,7 @@ import { CLOUD, WINDOWS, alongCloud, cloudAt } from '../src/level/jupiter';
 import { did, stepOf } from '../src/sim/tasks';
 import { RULES } from '../src/sim/world';
 import { friendOf } from '../src/sim/friends';
+import { ofHelp } from './friend';
 import { DT, setUp } from './tasks';
 
 const { level, source, story, makeWorld, run, put, quiet, play, misplaced, roam, use } = setUp('jupiter');
@@ -17,7 +18,7 @@ describe('the Jupiter factory', () => {
     console.log('Jupiter: walk', Math.round(t), 's, highest dose', Math.round(dose));
     expect(w.status, `stuck at ${w.x.toFixed(1)}, ${w.z.toFixed(1)}: ${goals.at(-1)}`).toBe('won');
     // The tapes are left alone, and so is the frightened Likho, by somebody in a hurry.
-    expect(story.beats.map((b) => b.id).filter((id) => !spoken.has(id)).sort()).toEqual(['hiding', 'tape1', 'tape2', 'tape3']);
+    expect(story.beats.map((b) => b.id).filter((id) => !spoken.has(id) && !ofHelp(id)).sort()).toEqual(['hiding', 'tape1', 'tape2', 'tape3']);
     for (const e of ['switch', 'task', 'gate', 'checkpoint', 'won']) expect(happened).toContain(e);
     expect(goals.length).toBe(6);
   });

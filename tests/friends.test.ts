@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity, type Level } from '../src/level/city';
 import { DOCTOR, FRIENDS, friendOf, found, fights, MARKO, NINA, over, PAVEL, PERSON, place, recorder, TARAS, type Friend } from '../src/sim/friends';
+import type { Defence } from '../src/sim/defence';
+import { AID, aidOf, errand, FIGHT, framing, HELP, offer, TALK, talking } from '../src/sim/talk';
+import { TALKS } from '../src/story/talks';
 import { ARMS, WEAPONS, type WeaponId } from '../src/sim/weapons';
 import { IDLE, RULES, World, type Controls, type GameEvent, type Monster } from '../src/sim/world';
 
@@ -78,22 +81,25 @@ describe('the meeting', () => {
     expect(m.state).toBe('idle');
     expect(fights(w)).toBe(false);
   });
-  it('lasts until the player comes close, shoots, or has waited long enough', () => {
+  it('lasts until the player shoots at them, however near and however long', () => {
     const near = meet();
-    near.w.z = near.m.z + 5;
-    expect(what(run(near.w, 0.5))).toContain('roused');
+    near.w.z = near.m.z + 3;
+    expect(what(run(near.w, 40))).not.toContain('roused');
     const shot = meet();
     shot.w.z = shot.m.z + 20;
     run(shot.w, 0.3, aim(shot.w, shot.m));
+    // A shot that goes somewhere else is no reason to fight.
+    run(shot.w, 0.3, { yaw: aim(shot.w, shot.m).yaw + 2, fire: true });
+    expect(shot.m.bond!.roused).toBe(-1);
+    run(shot.w, 0.6);
     run(shot.w, 0.3, { ...aim(shot.w, shot.m), fire: true });
     expect(shot.m.bond!.roused).toBeGreaterThan(0);
-    const long = meet();
-    long.w.z = long.m.z + 20;
-    expect(what(run(long.w, 19))).toContain('roused');
   });
   it('starts again after a checkpoint, for whoever is still there', () => {
     const { w, m } = meet();
     w.z = m.z + 5;
+    run(w, 1);
+    w.wake(m);
     run(w, 3);
     m.hp = 100;
     const { x, z } = m;
@@ -112,6 +118,160 @@ describe('the meeting', () => {
     after.load(w.saved!);
     expect(after.monsters.filter((o) => o.kind === 'taras')).toHaveLength(1);
     expect(friendOf(after)!.state).toBe('dead');
+  });
+});
+
+/** In front of one of the six, in their own chapter, once they have recognised Sapper. */
+const visit = (kind: Friend) => {
+  const w = new World(chapterOf(kind), () => 0.5), { at, yaw } = w.level.source.friend!;
+  w.time = 100;
+  w.monsters.length = 0;
+  w.terrain.doorShut = false;
+  const m = friendOf(w) ?? place(w, kind, ...at, yaw);
+  stand(w, m, 2.6);
+  m.bond!.met = w.time;
+  run(w, 0.1, () => aim(w, m));
+  return { w, m };
+};
+/** Puts the player on free ground this far from somebody. */
+const stand = (w: World, m: { x: number; z: number; y: number }, r: number) => {
+  for (let a = 0; a < 6.3; a += 0.1) {
+    const x = m.x + Math.cos(a) * r, z = m.z + Math.sin(a) * r;
+    if (w.terrain.isBlocked(x, z) || !w.terrain.clear(m.x, m.z, x, z, m.y) || !w.terrain.canSee(m.x, m.y + 1.5, m.z, x, m.y + 1.6, z)) continue;
+    Object.assign(w, { x, z, y: w.terrain.floorAt(x, z, m.y) });
+    return;
+  }
+  throw new Error(`No room ${r} m away`);
+};
+const press = (w: World, m: Monster, c: Partial<Controls>) => what(run(w, DT, { ...aim(w, m), ...c }));
+
+describe('a talk', () => {
+  it('answers three questions with the number keys, in any order and more than once', () => {
+    for (const kind of FRIENDS) {
+      const { w, m } = visit(kind), { weapon } = w;
+      expect(offer(w), kind).toBe('talk');
+      press(w, m, { use: true });
+      expect(talking(w)).toBe(m);
+      expect(press(w, m, { pick: 2 })).toContain('answers');
+      expect(press(w, m, { pick: 1 })).toContain('asked');
+      expect(press(w, m, { pick: 2 })).toContain('asked');
+      expect(m.bond!.asked).toEqual([2, 1]);
+      expect(w.weapon).toBe(weapon);
+      // Nobody shoots by mistake while they talk.
+      run(w, 1, { ...aim(w, m), fire: true });
+      expect(m.bond!.roused, kind).toBe(-1);
+    }
+  });
+  it('is a pause for everything else, and ends when the player walks away', () => {
+    const { w, m } = visit('taras'), dog = w.spawn(w.x + 6, w.z, 'khort');
+    press(w, m, { use: true });
+    dog.state = 'chase';
+    const { x, z } = dog;
+    run(w, 2, () => aim(w, m));
+    expect([dog.x, dog.z]).toEqual([x, z]);
+    stand(w, m, TALK.leaves + 1);
+    expect(what(run(w, DT))).toContain('left');
+    expect(talking(w)).toBeUndefined();
+    run(w, 1);
+    expect([dog.x, dog.z]).not.toEqual([x, z]);
+    expect(m.bond!.roused).toBe(-1);
+  });
+  it('can lead to the fight', () => {
+    for (const kind of FRIENDS) {
+      const { w, m } = visit(kind);
+      press(w, m, { use: true });
+      expect(press(w, m, { pick: FIGHT })).toEqual(expect.arrayContaining(['fight', 'roused']));
+      expect(talking(w)).toBeUndefined();
+      expect(m.state).toBe('chase');
+    }
+  });
+});
+
+describe('help', () => {
+  const start = (kind: Friend) => { const v = visit(kind); press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
+  /** Whoever does what the goal on the screen says. */
+  const help = (kind: Friend) => {
+    const { w, m } = start(kind);
+    for (let i = 0; i < 400 && m.state !== 'dead'; i++) {
+      const step = aidOf(w)?.step, goal = errand(w);
+      if (step === 'find') { stand(w, { ...goal!, y: goal!.y }, 1); }
+      else if (step === 'brick') stand(w, goal!, 1.5);
+      else if (step === 'picture') stand(w, m, 5);
+      else if (step) stand(w, m, 2.6);
+      if (offer(w) === 'aid') press(w, m, { use: true }); else run(w, 0.4, () => aim(w, m));
+    }
+    return { w, m };
+  };
+  it('turns each of them into light, and hurts nobody', () => {
+    for (const kind of FRIENDS) {
+      const { w, m } = help(kind);
+      expect(m.bond!.freed, kind).toBe(true);
+      expect(w.helped).toEqual([kind]);
+      expect(w.laid).toEqual([]);
+      expect(w.kills).toBe(0);
+      run(w, 2);
+      // For the way on it is the same as the end of the fight.
+      expect(over(w), kind).toBe(true);
+    }
+  });
+  it('lays what is missing where one can walk to it', () => {
+    for (const kind of ['oksana', 'taras'] as const) {
+      const { w, m } = start(kind), { x, z } = m.bond!.item!;
+      expect(w.terrain.isBlocked(x, z)).toBe(false);
+      expect(Math.hypot(x - m.x, z - m.z)).toBeGreaterThan(2);
+      expect(w.terrain.clear(m.x, m.z, x, z, m.y)).toBe(true);
+    }
+  });
+  it('costs power at Pavel, and waits until there is enough', () => {
+    const { w, m } = start('pavel');
+    w.suit.power = 10;
+    expect(press(w, m, { use: true })).toContain('weak');
+    w.suit.power = 60;
+    expect(press(w, m, { use: true })).toContain('power');
+    expect(w.suit.power).toBeLessThan(36);
+  });
+  it('begins the count again when the player leaves Marko', () => {
+    const { w, m } = start('marko');
+    press(w, m, { use: true });
+    run(w, TALK.beat * 4.5, () => aim(w, m));
+    expect(m.bond!.n).toBe(4);
+    stand(w, m, TALK.cable + 0.6);
+    expect(what(run(w, 0.1))).toContain('lost');
+    expect(m.bond!.n).toBe(0);
+  });
+  it('needs all of Nina in the picture', () => {
+    const { w, m } = start('nina');
+    press(w, m, { use: true });
+    expect(framing(w)).toBe('near');
+    stand(w, m, 5);
+    run(w, DT, { yaw: aim(w, m).yaw + 1 });
+    expect(framing(w)).toBe('off');
+    expect(offer(w)).toBe(null);
+    run(w, DT, aim(w, m));
+    expect(offer(w)).toBe('aid');
+  });
+  it('is over as soon as somebody shoots', () => {
+    const { w, m } = start('doctor');
+    run(w, 3, () => aim(w, m));
+    w.damageMonster(m, 30, true);
+    expect(aidOf(w)).toBe(null);
+    expect(m.bond!.roused).toBeGreaterThan(0);
+    m.hp = 1;
+    w.damageMonster(m, 50, true);
+    expect([w.laid, w.helped]).toEqual([['doctor'], []]);
+  });
+});
+
+describe('those who were helped', () => {
+  it('put out one lamp each in chapter ten: four in the first wave, and the rest in the second', () => {
+    const level = levels[CHAPTERS.findIndex((c) => c.id === 'defence')];
+    for (const n of [0, 2, 4, 6]) for (const wave of [0, 1]) {
+      const w = new World(level, () => 0.5), act = w.act as Defence;
+      act.begin(3 + wave);
+      w.helped = FRIENDS.slice(0, n);
+      (act as unknown as { land(): void }).land();
+      expect([...act.men.values()].filter((o) => o.dims)).toHaveLength(wave ? Math.max(0, n - 4) : Math.min(4, n));
+    }
   });
 });
 
@@ -301,6 +461,19 @@ describe('what is said', () => {
       Object.assign(m, { state: 'dead', timer: 2 });
       now();
       expect(order, kind).toEqual([`${kind}-found`, `${kind}-fight`, `${kind}-end`]);
+      order.length = 0;
+      Object.assign(m.bond!, { roused: -1, freed: true });
+      now();
+      expect(order, kind).toEqual([`${kind}-freed`]);
+    }
+  });
+
+  it('has three questions, short options, and a text for every step that needs the use button', () => {
+    for (const kind of FRIENDS) {
+      const { asks, help, fight, use } = TALKS[kind];
+      expect(asks).toHaveLength(3);
+      for (const { option, lines } of [...asks, help, fight]) { expect(option.length).toBeLessThan(45); expect(lines.length).toBeGreaterThan(0); }
+      expect(Object.keys(use).sort()).toEqual(AID[kind].filter((s) => s !== 'wait' && s !== 'listen').sort());
     }
   });
 
@@ -309,12 +482,17 @@ describe('what is said', () => {
       const c = CHAPTERS.find((o) => o.id === chapter)!, plain = c.story.beats.find((b) => b.id === id)!, full = c.story.beats.find((b) => b.id === `${id}-${kind}`)!;
       expect(full.lines.length).toBeGreaterThan(plain.lines.length);
       expect(full.lines.filter((l) => !plain.lines.includes(l)).some((l) => l.who === 'VERA')).toBe(true);
+      const freed = c.story.beats.find((b) => b.id === `${id}-${kind}-helped`)!;
+      expect(freed.lines).not.toEqual(full.lines);
       const w = new World(levels[CHAPTERS.indexOf(c)], () => 0.5);
       Object.assign(w, { time: 99, reached: 9 });
       w.marks.artefact = 1;
       expect([plain.when(w), full.when(w)]).toEqual([true, false]);
       w.laid = [kind];
-      expect([plain.when(w), full.when(w)]).toEqual([false, true]);
+      expect([plain.when(w), full.when(w), freed.when(w)]).toEqual([false, true, false]);
+      w.laid = [];
+      w.helped = [kind];
+      expect([plain.when(w), full.when(w), freed.when(w)]).toEqual([false, false, true]);
     }
   });
 });

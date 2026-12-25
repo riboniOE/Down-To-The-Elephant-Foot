@@ -26,7 +26,7 @@ abstract class Person extends Actor {
   }
 
   /** How far the end has come, from 0 to 1, and slowly enough to be seen. */
-  protected end(m: Monster, seconds = 2.2): number { if (m.state !== 'dead') return 0; const t = Math.min(1, m.timer / seconds); return t * t * (3 - 2 * t); }
+  protected end(m: Monster, seconds = 2.2): number { if (m.state !== 'dead' || m.bond?.freed) return 0; const t = Math.min(1, m.timer / seconds); return t * t * (3 - 2 * t); }
   /** 0 to 1 while an arm goes back, and then a short time in which it comes down. */
   protected swing(m: Monster, windup: number, dt: number): { back: number; down: number } {
     const now = m.bond?.act === 'blow';
@@ -105,7 +105,7 @@ class Pavel extends Person {
       rig.turn(`arm${n}`, s * long * 0.8 + low * 0.45 + shield * 1.9 + strike, shield * k * 0.35, k * (0.05 + back * 0.4 * i - shield * 0.35));
       rig.turn(`fore${n}`, 0.12 + low * 0.35 + shield * 1.5 + (i ? back * 1.2 : 0), 0, -k * shield * 0.4);
       // With one hand he feels his way along the wall.
-      if (wait && i) { rig.turn(`arm${n}`, 1.35 + Math.sin(t * 0.7) * 0.06, 0, 0.1); rig.turn(`fore${n}`, 0.25 + Math.sin(t * 0.7 + 1) * 0.06); }
+      if (wait && i && !(b && (b.talks || b.asked.length || b.aid >= 0))) { rig.turn(`arm${n}`, 1.35 + Math.sin(t * 0.7) * 0.06, 0, 0.1); rig.turn(`fore${n}`, 0.25 + Math.sin(t * 0.7 + 1) * 0.06); }
       rig.turn(`hand${n}`, down * 0.3);
     });
     this.rest(end, 1);
@@ -115,7 +115,7 @@ class Pavel extends Person {
 
 const NAMES = ['Betula pendula', 'Salix alba', 'Viola odorata', 'Paris quadrifolia', 'Caltha palustris', 'Я'];
 /** A paper label on a thread, written by hand. */
-function label(i: number): THREE.Group {
+export function label(i: number): THREE.Group {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 72;
   const g = c.getContext('2d')!;
@@ -188,7 +188,7 @@ class Marko extends Person {
   protected pose(m: Monster, dt: number, time: number): void {
     const { rig, walk } = this, t = time + this.phase, b = m.bond, wait = !b || b.roused < 0, end = this.end(m), rest = b?.act === 'rest' ? 1 : 0;
     // Before the fight he taps on the door in the same time.
-    const count = wait ? Math.floor(((time * 1000) % (MARKO.beat * 1000 * 14)) / (MARKO.beat * 1000)) : b?.act === 'again' ? 99 : b?.act === 'tap' ? b.n : 0;
+    const count = wait && b?.aid === 1 ? b.n : wait ? Math.floor(((time * 1000) % (MARKO.beat * 1000 * 14)) / (MARKO.beat * 1000)) : b?.act === 'again' ? 99 : b?.act === 'tap' ? b.n : 0;
     if (count !== this.count) { this.count = count; if (count && (!wait || count <= MARKO.beats)) this.beat = 1; }
     this.beat = Math.max(0, this.beat - dt * 5);
     this.phase += dt * walk * 6;
@@ -242,11 +242,11 @@ class Taras extends Person {
     this.step(p, long, brace * 0.35 + stun * 0.4 + build * 0.55);
     // Three strokes of the trowel, and there is a wall.
     const stroke = build * Math.sin(t * 16);
-    // On guard he stands with his arms crossed over the bricks.
-    rig.turn('armR', wait ? 0.55 : -Math.sin(p) * long * 0.7 + build * (1.1 + stroke * 0.35) + brace * -0.5 + run * 0.7 + stun * 0.2, 0, wait ? -0.35 : -build * 0.4 + 0.05);
-    rig.turn('foreR', wait ? 1.55 : 0.2 + build * 0.5 + run * 1.1 + brace * 0.7, 0, wait ? 0.7 : 0);
-    rig.turn('armL', wait ? 0.55 : Math.sin(p) * long * 0.7 + build * 0.8 + run * 1.15 - brace * 0.3 + stun * 0.2, 0, wait ? 0.35 : -0.05);
-    rig.turn('foreL', wait ? 1.5 : 0.2 + build * 0.7 + run * 1.2 + brace * 0.6, 0, wait ? -0.7 : 0);
+    // On guard he stands with his arms at his sides.
+    rig.turn('armR', wait ? 0.12 + breath * 0.02 : -Math.sin(p) * long * 0.7 + build * (1.1 + stroke * 0.35) + brace * -0.5 + run * 0.7 + stun * 0.2, 0, wait ? 0.04 : -build * 0.4 + 0.05);
+    rig.turn('foreR', wait ? 0.3 : 0.2 + build * 0.5 + run * 1.1 + brace * 0.7, 0, 0);
+    rig.turn('armL', wait ? 0.12 - breath * 0.02 : Math.sin(p) * long * 0.7 + build * 0.8 + run * 1.15 - brace * 0.3 + stun * 0.2, 0, wait ? -0.04 : -0.05);
+    rig.turn('foreL', wait ? 0.3 : 0.2 + build * 0.7 + run * 1.2 + brace * 0.6, 0, 0);
     rig.turn('handR', stroke * 0.3);
     rig.turn('handL', 0);
     this.rest(end, 1);
@@ -289,7 +289,7 @@ class Nina extends Person {
     rig.turn('chest', -0.08 - down * 0.35 + this.flinch * 0.2, back * 0.5 - down * 0.6);
     // Her head lies on one side, as when somebody looks for the right picture.
     rig.turn('head', 0.05 - lift * 0.12, Math.sin(t * 0.6) * 0.18 * (1 - lift), 0.18 + Math.sin(t * 0.9) * 0.1 - lift * 0.3);
-    for (const { thing, y, z } of this.held) { thing.position.y = y + lift * 0.42; thing.position.z = z - lift * 0.16; }
+    for (const { thing, y, z } of this.held) { thing.visible = !b || b.aid < 1; thing.position.y = y + lift * 0.42; thing.position.z = z - lift * 0.16; }
     for (const [k, n] of SIDES) {
       rig.turn(`thigh${n}`, 0); rig.turn(`shin${n}`, 0);
       const strike = k > 0 ? back * 1 - down * 0.2 : back * 0.6;
@@ -421,6 +421,9 @@ export class RingView {
 export class WallView {
   readonly root = new THREE.Group();
   private readonly bricks: THREE.InstancedMesh;
+  /** The place that is still empty, and what belongs into it. */
+  private filled = false;
+  private readonly gap: { n: number; m: THREE.Matrix4 } | null = null;
   constructor(wall: Wall) {
     const rows = 7, across = Math.round(wall.long / 0.3), high = TARAS.wall / rows, m = new THREE.Matrix4(), turn = new THREE.Quaternion(), color = new THREE.Color();
     this.bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.285, high * 0.9, 0.36), solid(0xffffff, 0.95), rows * across);
@@ -428,17 +431,20 @@ export class WallView {
       const n = r * across + i, off = Math.sin(n * 12.9) * 0.02;
       turn.setFromEuler(new THREE.Euler(0, off * 2, off));
       m.compose(new THREE.Vector3((i - (across - 1) / 2 + (r % 2 ? 0.25 : -0.25)) * 0.3, (r + 0.5) * high, off), turn, new THREE.Vector3(1, 1, 1));
+      if (wall.keeps && r === 5 && i === Math.floor(across / 2)) { this.gap = { n, m: m.clone() }; m.makeScale(0, 0, 0); }
       this.bricks.setMatrixAt(n, m);
       this.bricks.setColorAt(n, color.setRGB(0.36, 0.13, 0.08).multiplyScalar(0.8 + 0.4 * Math.abs(Math.sin(n * 7.7))));
     }
     this.bricks.castShadow = this.bricks.receiveShadow = true;
     const mortar = box(wall.long, TARAS.wall * 0.97, 0.3, solid(0x7a756a, 1));
     mortar.position.y = TARAS.wall * 0.485;
+    if (this.gap) { const hole = box(0.27, high * 0.86, 0.372, new THREE.MeshBasicMaterial({ color: 0x0c0908 })); hole.position.setFromMatrixPosition(this.gap.m); hole.name = 'hole'; this.root.add(hole); }
     this.root.add(this.bricks, mortar);
     this.root.rotation.y = wall.turn;
   }
   update(wall: Wall): void {
-    const up = Math.min(1, wall.age * 7), old = Math.max(0, wall.age - TARAS.stands + 1.2);
+    const up = wall.keeps ? 1 : Math.min(1, wall.age * 7), old = wall.keeps ? 0 : Math.max(0, wall.age - TARAS.stands + 1.2);
+    if (this.gap && wall.whole && !this.filled) { this.filled = true; this.root.getObjectByName('hole')!.visible = false; this.bricks.setMatrixAt(this.gap.n, this.gap.m); this.bricks.instanceMatrix.needsUpdate = true; }
     this.root.position.set(wall.x + Math.sin(wall.age * 60) * 0.012 * old, wall.y - TARAS.wall * (1 - up), wall.z);
   }
 }

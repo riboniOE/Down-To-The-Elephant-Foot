@@ -217,7 +217,7 @@ export const JUPITER: LevelSource = {
   monsters: [[-82, 84], [-56, 94], [13, 81], L(12, 82)],
   ambush: [],
   /** Pavel, with his face to the wall, where the corridor ends at the washroom. */
-  friend: { kind: 'pavel', at: L(-16.5, 73.2), yaw: 0, after: (w) => during(w, 'lab'), near: 5 },
+  friend: { kind: 'pavel', at: L(-16.5, 73.2), yaw: 0, after: (w) => during(w, 'lab') },
   beasts: { kikimora: [[-25, 62], [20, 81]], anchutka: [L(37, 65), L(35, 71)] },
   carries: ['kuvalda', 'groza'],
   arms: { scrap: [[-6, 14], [-36, 101], [38, 84], L(38, 78)], charge: [[-42, 62.6], [23, 73.4], L(10, 84)], jars: [[-100, 86], L(38, 63.6)] },

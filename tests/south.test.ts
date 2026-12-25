@@ -4,6 +4,7 @@ import { MASTS, beside } from '../src/level/duga';
 import { handy } from '../src/sim/devices';
 import { IDLE, type World } from '../src/sim/world';
 import { friendOf } from '../src/sim/friends';
+import { ofHelp } from './friend';
 import { setUp } from './south';
 
 const run = (w: World, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) w.update(1 / 30, { ...IDLE, yaw: w.yaw }); };
@@ -16,7 +17,7 @@ describe('the town and the antenna', () => {
     const p = s.play(600);
     expect(p.w.status, `stuck at ${p.w.x.toFixed(1)}, ${p.w.z.toFixed(1)}: ${p.goals.at(-1)}`).toBe('won');
     // Nobody lives there in this test, so nobody can be spoken about.
-    expect(p.silent.sort()).toEqual(['after-oksana', 'imps', 'volot']);
+    expect(p.silent.filter((id) => !ofHelp(id)).sort()).toEqual(['after-oksana', 'imps', 'volot']);
     expect(p.goals.length).toBe(8);
     expect(p.metres).toBeGreaterThan(1400);
   });
@@ -60,7 +61,7 @@ describe('the walk to Block Four', () => {
   it('leads from the roof to the place where the next chapter begins', () => {
     const p = s.play(500), four = CHAPTERS.find((c) => c.id === 'plant')!.source;
     expect(p.w.status, `stuck at ${p.w.x.toFixed(1)}, ${p.w.z.toFixed(1)}`).toBe('won');
-    expect(p.silent).toEqual([]);
+    expect(p.silent.filter((id) => !ofHelp(id))).toEqual([]);
     expect(p.metres).toBeGreaterThan(1600);
     // Both places, counted from reactor four.
     const [x, z] = four.start.at, [rx, rz] = s.source.reactor;

@@ -64,6 +64,9 @@ const DUGA_BEATS: Beat[] = [
   }, 1, [
     vera('Your suit has sent me its log. You found Oksana. She knew the name of every flower in that forest. I told her I would be back by supper.'),
     vera('Thank you for not leaving her there. I did.'),
+  ], [
+    vera('Your suit has sent me its log. You found Oksana, and you gave her back her name. I told her I would be back by supper.'),
+    vera('She waited. Of course she waited. Thank you, Sapper.'),
   ]),
   ...meeting('marko', {
     found: [
@@ -73,6 +76,7 @@ const DUGA_BEATS: Beat[] = [
     ],
     fight: [suit('He strikes on the eleventh beat. Count.')],
     end: [vera('I heard him, back then. He called me every night. I switched my radio off.')],
+    freed: [suit('Eleventh beat: none.'), vera('I should have said that when it could still save him. Thank you for making me say it.')],
   }, true),
 ];
 

@@ -10,7 +10,7 @@ export interface Spirit { kind: Friend; root: THREE.Group; /** 0 to 1: the right
 
 const SIZE: Record<Friend, number> = { pavel: 1.03, oksana: 0.97, marko: 0.96, taras: 1.1, nina: 0.92, doctor: 1 };
 
-function spirit(kind: Friend): Spirit {
+export function spirit(kind: Friend): Spirit {
   const root = new THREE.Group(), body = new THREE.Group(), arm = new THREE.Group(), limb = new THREE.Group(), m = ghostly();
   person(body, limb, m, kind === 'taras');
   if (kind === 'pavel') { rod(body, m, v(0, 1.75, 0), v(0, 1.79, 0), 0.124, 0.124, 14); rod(body, m, v(0, 1.75, -0.1), v(0, 1.75, -0.17), 0.035, 0.05, 10); }

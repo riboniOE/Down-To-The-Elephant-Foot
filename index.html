@@ -30,6 +30,7 @@
     <div class="crosshair" id="crosshair"></div>
     <div id="prompt"></div>
     <div id="radio"><b></b><span></span></div>
+    <div id="lens" hidden></div>
     <div id="alarm"><b></b><span></span></div>
     <div id="toast"></div>
     <div class="panel left">
@@ -57,6 +58,13 @@
     <button id="jump" data-key="Space">Jump</button>
     <button id="lamp" data-key="KeyL">Lamp</button>
     <button id="fire">Fire</button>
+  </div>
+  <div id="talk" role="group" aria-label="What to say" hidden>
+    <button data-key="Digit1"><b>1</b><span></span></button>
+    <button data-key="Digit2"><b>2</b><span></span></button>
+    <button data-key="Digit3"><b>3</b><span></span></button>
+    <button data-key="Digit4"><b>4</b><span></span></button>
+    <button data-key="Digit5"><b>5</b><span></span></button>
   </div>
   <button id="pause" aria-label="Pause"></button>
   <button id="fill" aria-label="Full screen"></button>
@@ -99,7 +107,7 @@
         <div><dt>1 2 3 4</dt><dd>Choose a weapon (or F, or the wheel)</dd></div>
         <div><dt>R</dt><dd>Reload</dd></div>
         <div><dt>L</dt><dd>Lamp on or off</dd></div>
-        <div><dt>E</dt><dd>Take, read, open</dd></div>
+        <div><dt>E</dt><dd>Take, read, open, talk</dd></div>
         <div><dt>M</dt><dd>Sound on or off</dd></div>
         <div><dt>Esc</dt><dd>Pause</dd></div>
       </dl>

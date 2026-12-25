@@ -1,3 +1,4 @@
+import { crumbles, peace } from './talk';
 import { angleTo, apart, approach, between, face, go, settle } from './beasts';
 import type { Monster, World } from './world';
 
@@ -18,10 +19,8 @@ export interface FriendPlan {
   yaw: number;
   /** They are not there before this. */
   after?: (w: World) => boolean;
-  /** Changes to MEET for a place with less room. */
+  /** From where they are recognised, in a place with less room. */
   reach?: number;
-  near?: number;
-  patience?: number;
   /** Until then they take no notice of anybody who leaves them in peace, because something else is still being said. */
   busy?: (w: World) => boolean;
 }
@@ -37,8 +36,8 @@ export const PERSON: Record<Friend, { hp: number; height: number; radius: number
 };
 /** No single shot may end what somebody has waited for so long: this part of the whole is the most that one can take. */
 const MOST = 0.15;
-/** From how far away they are recognised, outdoors and inside, and how long they only stand there. */
-export const MEET = { out: 20, inside: 15, patience: 17, near: 6.5 };
+/** From how far away they are recognised, outdoors and inside. After that they stand there until the player decides. */
+export const MEET = { out: 20, inside: 15 };
 
 export const PAVEL = { dark: 7.4, lit: 1.9, beam: 0.36, reach: 17, windup: 0.4, damage: 20, away: 1.7 };
 export const OKSANA = { speed: 2.6, every: 3.2, still: 0.9, warn: 0.8, r: 1.25, damage: 17, windup: 0.65, sweep: 22, stems: 8 };
@@ -66,15 +65,25 @@ export interface Bond {
   glare: number;
   /** What the tape recorder still holds out. */
   tape: number;
+  /** The player is talking to them, and has asked these questions. */
+  talks: boolean;
+  asked: number[];
+  /** How far the player has come in helping them, or below zero; see talk.ts. */
+  aid: number;
+  /** What they miss, and the hole in the wall that it belongs to. */
+  item?: Point;
+  gap?: Point;
+  /** They were helped, and are not dead but gone. */
+  freed: boolean;
   way?: number;
 }
 
 /** Something a friend does to a place: a root that breaks out of it, or a ring that runs outwards from it. */
 export interface Hazard extends Point { id: number; kind: 'root' | 'ring'; age: number; /** Seconds until it does harm, or how far it goes. */ at: number; done: boolean }
 /** A low wall that Taras has thrown up. */
-export interface Wall { id: number; x: number; z: number; y: number; turn: number; long: number; age: number }
+export interface Wall { id: number; x: number; z: number; y: number; turn: number; long: number; age: number; /** It stands until somebody tears it down, and one brick is missing in it. */ keeps?: boolean; /** The last brick is in it. */ whole?: boolean }
 
-const bondOf = (m: Monster, yaw: number): Bond => ({ home: { x: m.x, y: m.y, z: m.z, yaw }, met: -1, roused: -1, act: '', clock: 0, n: 0, hurt: 0, open: false, glare: 0, tape: DOCTOR.tape });
+const bondOf = (m: Monster, yaw: number): Bond => ({ home: { x: m.x, y: m.y, z: m.z, yaw }, met: -1, roused: -1, act: '', clock: 0, n: 0, hurt: 0, open: false, glare: 0, tape: DOCTOR.tape, talks: false, asked: [], aid: -1, freed: false });
 
 /** The friend of this chapter, once they are there. */
 export const friendOf = (w: World): Monster | undefined => w.monsters.find((m) => m.bond);
@@ -102,13 +111,13 @@ export function place(w: World, kind: Friend, x: number, z: number, yaw: number)
   return m;
 }
 
-/** After a checkpoint whoever is still there stands in their old place, unhurt. */
+/** After a checkpoint whoever is still there stands in their old place, unhurt, and remembers what was said. */
 export function settleDown(w: World): void {
   const m = friendOf(w);
   if (!m || m.state === 'dead') return;
-  const { home, met } = m.bond!;
+  const { home, met, asked } = m.bond!;
   Object.assign(m, { x: home.x, y: home.y, z: home.z, yaw: home.yaw, hp: PERSON[m.kind as Friend].hp, state: 'idle', timer: 0, cooldown: 0 });
-  m.bond = { ...bondOf(m, home.yaw), home, met: met < 0 ? -1 : w.time };
+  m.bond = { ...bondOf(m, home.yaw), home, met: met < 0 ? -1 : w.time, asked };
 }
 
 export function rouse(w: World, m: Monster): void {
@@ -116,6 +125,9 @@ export function rouse(w: World, m: Monster): void {
   if (b.roused >= 0 || m.state === 'dead') return;
   if (b.met < 0) b.met = w.time;
   b.roused = w.time;
+  b.talks = false;
+  b.act = '';
+  b.n = b.clock = 0;
   m.state = 'chase';
   m.cooldown = 1;
   w.events.push({ type: 'friend', what: 'roused', who: m.kind as Friend, at: chest(m) });
@@ -132,7 +144,7 @@ export function mindFriend(w: World, m: Monster, d: number, dt: number): void {
   settle(w, m, dt);
   if (b.roused < 0) {
     if (b.met < 0 && sees && !plan?.busy?.(w) && d < (plan?.reach ?? (w.level.inside ? MEET.inside : MEET.out))) { b.met = w.time; tell(w, m, 'found'); }
-    if (b.met >= 0 && sees && (d < (plan?.near ?? MEET.near) || w.time - b.met > (plan?.patience ?? MEET.patience))) rouse(w, m);
+    if (b.met >= 0) peace(w, m, d, dt);
     return;
   }
   b.clock -= dt;
@@ -402,5 +414,5 @@ export function updateHazards(w: World, dt: number): void {
     w.suit.drain(MARKO.drain);
   }
   w.hazards = w.hazards.filter((h) => (h.kind === 'root' ? h.age < h.at + 1.6 : h.age * MARKO.wave < h.at));
-  for (const wall of [...w.walls]) { wall.age += dt; if (wall.age > TARAS.stands) w.raze(wall); }
+  for (const wall of [...w.walls]) { wall.age += dt; if (crumbles(wall)) w.raze(wall); }
 }

@@ -148,10 +148,14 @@ const JUPITER_BEATS: Beat[] = [
     found: [
       { who: 'SUIT', text: 'One creature, by the washroom. It wears a head lamp. The lamp is broken, and it does not need it.' },
       { who: 'VERA', text: 'Oh no. That is Pavel. He came in here with me. He always went first, so that the rest of us did not have to.' },
-      { who: 'VERA', text: 'He knows that suit. He thinks I have come back. Do it, Sapper. Please. Do not let him walk down here for another year.' },
+      { who: 'VERA', text: 'He knows that suit. He thinks I have come back. But he is not attacking. Try to talk to him. And if you cannot help him, end it, Sapper. Please. Do not let him walk down here for another year.' },
     ],
     fight: [{ who: 'SUIT', text: 'He is slower in the light. Keep the lamp on him.' }],
     end: [{ who: 'VERA', text: 'Is it over? Thank you. He was afraid of the dark, you know. He never told the others. He told me.' }],
+    freed: [
+      { who: 'SUIT', text: 'Minus twenty-five power. He has turned into light. I have no other word for it.' },
+      { who: 'VERA', text: 'He always waited until the last of us was through. Thank you, Sapper. I could not have looked him in the face.' },
+    ],
   }),
 ];
 

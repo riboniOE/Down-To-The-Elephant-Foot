@@ -36,6 +36,9 @@ import { WeaponView } from './render/weapon';
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
+import type { Step } from './sim/talk';
+import { TALKS } from './story/talks';
+import { AidView } from './render/aid';
 import { friendOf, isFriend, type Friend } from './sim/friends';
 import { ARMS, JAR } from './sim/weapons';
 import { RULES, World, type GameEvent } from './sim/world';
@@ -139,6 +142,9 @@ export class Game {
   onKnown: () => void = () => {};
   /** Those of Vera's friends who have been laid to rest, in whatever chapter. The last chapters come back to them. */
   laid = new Set<Friend>();
+  /** Those whom the player has helped. */
+  helped = new Set<Friend>();
+  private aid: AidView | null = null;
   /** Called when that changes. */
   onLaid: () => void = () => {};
   /** The friend of this chapter, made ready before they come, and what stands or breaks out of the ground when they fight. */
@@ -321,6 +327,8 @@ export class Game {
     for (const m of w.monsters) this.creature(m);
     const { friend } = this.level.source;
     this.guest = friend && !friendOf(w) ? friendActor(friend.kind) : null;
+    this.aid = friend ? new AidView(friend.kind) : null;
+    if (this.aid) scene.add(this.aid.root);
     if (this.guest) { this.guest.root.visible = false; scene.add(this.guest.root); }
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.compile(scene, this.camera);
@@ -350,8 +358,10 @@ export class Game {
   /** Tells the new world which of the six are at rest. The one of this chapter only is if a checkpoint says so. */
   private recall(): void {
     const w = this.world, here = this.level.source.friend?.kind;
-    if (here) { this.laid.delete(here); if (friendOf(w)?.state === 'dead') this.laid.add(here); }
+    const m = friendOf(w);
+    if (here) { this.laid.delete(here); this.helped.delete(here); if (m?.state === 'dead') (m.bond!.freed ? this.helped : this.laid).add(here); }
     w.laid = [...this.laid];
+    w.helped = [...this.helped];
     this.onLaid();
   }
 
@@ -804,9 +814,15 @@ export class Game {
   }
 
   /** What one of the six does, heard and seen. */
-  private befriend({ who, what, at }: Extract<GameEvent, { type: 'friend' }>): void {
+  private befriend({ who, what, at, n = 0 }: Extract<GameEvent, { type: 'friend' }>): void {
     const w = this.world, s = this.sound, fx = this.effects, near = Math.max(0, 1 - Math.hypot(at.x - w.x, at.z - w.z) / 18);
     s.friend(what, at);
+    const talk = TALKS[who], said = what === 'asked' || what === 'answers' ? [...talk.asks[n - 1].lines, ...what === 'answers' ? talk.first ?? [] : []] : what === 'help' ? talk.help.lines : what === 'fight' ? talk.fight.lines : talk.done[what === 'taken' ? 'find' : what as Step];
+    if (said) this.hud.converse(said);
+    if (what === 'weak') this.hud.toast('Not enough power. Stand still for a while');
+    else if (what === 'picture') { fx.flash({ x: w.x, y: w.y + 1.6, z: w.z }, 0xffffff, this.calm ? 40 : 220); w.blinded = 0.45; }
+    else if (what === 'power') fx.flash(at, 0x9ad0ff, 60);
+    else if (what === 'freed') { fx.flash(at, 0xfff0d0, 90); fx.burst(at, 70, 0xffe6b0, 2.4, 0.045, 2.4, -1.2); this.helped.add(who); this.onLaid(); }
     if (what === 'root') { fx.burst(at, 16, 0x4a3524, 5, 0.09, 0.8); this.shake = Math.max(this.shake, 0.6 * near); }
     else if (what === 'pulse') { fx.flash(at, 0x9ad0ff, 90); this.shake = Math.max(this.shake, 0.5 * near); }
     else if (what === 'wall') { fx.burst({ ...at, y: at.y + 0.2 }, 40, 0x7a4a38, 6, 0.09, 0.9); this.shake = Math.max(this.shake, 0.5); }
@@ -823,7 +839,7 @@ export class Game {
   /** As long as one of the six only stands there, they can be heard from afar. */
   private attend(dt: number): void {
     const w = this.world, m = friendOf(w);
-    if (!m || m.state === 'dead' || m.bond!.roused >= 0 || w.distance(m) > 32 || (this.hush -= dt) > 0) return;
+    if (!m || m.state === 'dead' || m.bond!.roused >= 0 || m.bond!.talks || (m.kind === 'marko' && m.bond!.aid >= 0) || w.distance(m) > 32 || (this.hush -= dt) > 0) return;
     this.heard++;
     const at = { x: m.x, y: m.y + 1.4, z: m.z };
     if (m.kind === 'marko') { this.sound.friend('tap', at); this.hush = this.heard % 10 ? 0.42 : 2.4; }
@@ -1043,7 +1059,7 @@ export class Game {
       const view = this.creature(m);
       view.update(m, dt, t, m.kind === 'hag' && m.mood ? w.known > 0 && w.known < 6 : w.dark || !!w.act);
       // The opening brings its own creatures.
-      if (flying || w.distance(m) > SEEN || away(m)) view.root.visible = false;
+      if (flying || w.distance(m) > SEEN || away(m) || !AidView.stays(m)) view.root.visible = false;
       else if (m.state !== 'dead' || m.bond) view.root.visible = true;
       view.far(w.distance(m) > FINE);
     }
@@ -1071,6 +1087,7 @@ export class Game {
     }
     this.drawThrown(dt);
     this.drawHazards();
+    this.aid?.update(w, t, cam.position);
     for (const [id, mesh] of this.bolts) if (!seen.has(id)) { this.scene.remove(mesh); this.bolts.delete(id); }
 
     this.artefact.position.set(w.artefact.x, w.terrain.floorAt(w.artefact.x, w.artefact.z) + 1.15 + Math.sin(t * 1.4) * 0.12, w.artefact.z);

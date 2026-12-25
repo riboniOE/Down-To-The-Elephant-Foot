@@ -1,3 +1,4 @@
+import { FRIENDS } from './friends';
 import { CRANE, LAST, MEN, SLOTS, STACK, roofAt } from '../level/dome';
 import type { Spot } from '../level/shapes';
 import { Act, rise } from './act';
@@ -45,6 +46,8 @@ export class DomeWork extends Act {
   homing = -1;
   /** Seconds since the leshy has gone, since the knock, and since the last bolt. */
   confessing = -1;
+  /** Vera has one more thing to say if all six of her friends were helped. */
+  private get heard(): boolean { return this.confessing > KNOCK_AFTER + (this.w.helped.length === FRIENDS.length ? 7 : 0); }
   knocked = -1;
   done = -1;
   bolts = 0;
@@ -131,7 +134,7 @@ export class DomeWork extends Act {
     if (this.done >= 0 || this.riveting >= 0) return '';
     if (this.crane < 0) return w.y > 69 && this.at(CRANE, 2.6) ? 'Give the crane your current' : '';
     if (w.y < 77 || this.crane < 1) return '';
-    if (this.homing >= 0 && this.knocked < 0) return this.confessing > KNOCK_AFTER ? 'Knock on the steel' : '';
+    if (this.homing >= 0 && this.knocked < 0) return this.heard ? 'Knock on the steel' : '';
     if (this.homing >= 0 && this.knocked < 7) return '';
     if (!this.carrying) return this.at(STACK, 3) ? (this.plates === 11 ? 'Take the last plate' : 'Hook two plates') : '';
     const { slot } = this;
@@ -141,7 +144,7 @@ export class DomeWork extends Act {
 
   use(): void {
     if (this.crane < 0) { this.crane = 0; this.cue('crane', { x: CRANE[0], y: 71, z: CRANE[1] }); return; }
-    if (this.confessing > KNOCK_AFTER && this.knocked < 0) {
+    if (this.heard && this.knocked < 0) {
       this.knocked = 0;
       this.cue('knock');
       this.say({ who: 'SAPPER', clear: true, text: '(Three knocks.)' }, { who: 'VERA', text: 'Thank you.' }, { who: 'VERA', clear: true, text: 'Thank you, Sapper.' });

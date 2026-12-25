@@ -11,6 +11,7 @@ import { SLIP, updateSlip, type Slip } from './slip';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
+import { choose, errand, offer, talking, useFriend } from './talk';
 import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
@@ -74,7 +75,7 @@ export type GameEvent =
   | { type: 'powerLow' | 'powerGone' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
   /** One of the six who came in with Vera: `what` names a moment of the fight. */
-  | { type: 'friend'; who: Friend; what: string; at: Point }
+  | { type: 'friend'; who: Friend; what: string; at: Point; n?: number }
   /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
   | { type: 'switch' | 'task'; id: string }
   | { type: 'gate'; index: number; open: boolean }
@@ -237,8 +238,10 @@ export class World {
   /** Seconds that the player still sees nothing but white, and the part of the usual speed that is left under the doctor's voice. */
   blinded = 0;
   burden = 1;
-  /** Which of the six have found their rest, in this chapter or an earlier one. */
+  /** Which of the six have been laid to rest in a fight, in this chapter or an earlier one. */
   laid: Friend[] = [];
+  /** Which of them the player has helped. */
+  helped: Friend[] = [];
   pickups: Pickup[] = [];
   notes: { x: number; z: number; y: number; read: boolean }[] = [];
   /** Listening posts that have to be switched on, in any order. */
@@ -532,7 +535,7 @@ export class World {
   }
 
   /** Where the story wants the player to go next. */
-  get goal(): { x: number; z: number; y?: number } { return this.act ? this.act.goal : viaLift(this, this.target); }
+  get goal(): { x: number; z: number; y?: number } { return this.act ? this.act.goal : errand(this) ?? viaLift(this, this.target); }
 
   private get target(): { x: number; z: number; y?: number } {
     if (this.sealed) return this.refuge;
@@ -666,12 +669,13 @@ export class World {
   }
 
   /** What the use key would do right now. */
-  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'device' | 'act' | null {
-    if (this.ride || this.act?.film) return null;
+  get usable(): 'artefact' | 'door' | 'note' | 'climb' | 'give' | 'talk' | 'beacon' | 'out' | 'box' | 'switch' | 'device' | 'act' | 'friend' | null {
+    if (this.ride || this.act?.film || talking(this)) return null;
     if (this.trolley?.riding) return handy(this) && 'device';
     const near = (p: { x: number; z: number; y?: number }) => this.distance(p) < RULES.useRange && this.sameFloor(p);
     if (this.act) return this.act.prompt ? 'act' : this.ladder ? 'climb' : this.notes.some((n) => !n.read && near(n)) ? 'note' : null;
     if (this.sealed && !this.escape) { const [x, z] = this.level.source.escape!.box.at; if (this.distance({ x, z }) < 2.6) return 'box'; }
+    if (offer(this)) return 'friend';
     if (switchAt(this)) return 'switch';
     if (!this.artefact.taken && !this.hidden && this.distance(this.artefact) < 2.2) return 'artefact';
     if (this.beacons.some((b) => !b.on && near(b))) return 'beacon';
@@ -781,6 +785,8 @@ export class World {
     if (this.ride) return;
     this.updateNight(dt);
     updateSlip(this, dt);
+    // Whoever talks does not shoot, and the number keys choose what to say.
+    if (talking(this)) { choose(this, c); c = { ...c, fire: false, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);
@@ -1089,6 +1095,7 @@ export class World {
   private use(): void {
     const target = this.usable;
     if (target === 'act') this.act!.use();
+    else if (target === 'friend') useFriend(this);
     else if (target === 'switch') flip(this);
     else if (target === 'box') wakeTown(this);
     else if (target === 'artefact') {
@@ -1196,7 +1203,7 @@ export class World {
       this.events.push({ type: 'lob' });
     }
     this.noise(this, arm.loud);
-    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && m.state === 'idle' && !m.mood && this.near(m)) this.wake(m);
+    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && !m.bond && m.state === 'idle' && !m.mood && this.near(m)) this.wake(m);
   }
 
   /** Follows a shot to the first thing in its way. */
@@ -1462,6 +1469,7 @@ export class World {
 
   private updateMonsters(dt: number): void {
     this.burden = 1;
+    const parley = !!talking(this);
     this.blinded = Math.max(0, this.blinded - dt);
     for (const m of this.monsters) {
       m.timer += m.state === 'dead' ? dt : -dt;
@@ -1474,6 +1482,8 @@ export class World {
       const d = this.distance(m);
       if (this.act) { this.act.mind(m, d, dt); continue; }
       if (m.bond) { mindFriend(this, m, d, dt); continue; }
+      // Everything else waits while two people talk.
+      if (parley) continue;
       if (m.mood) { this.linger(m, d, dt); continue; }
       if (m.kind === 'hag' && !this.dark) {
         if (m.state === 'attack') m.state = 'chase';

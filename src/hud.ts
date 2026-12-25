@@ -2,6 +2,9 @@ import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
+import { aidOf, framing, offer, talking } from './sim/talk';
+import { AIMS, TALKS } from './story/talks';
+import type { Friend } from './sim/friends';
 import type { Film } from './sim/act';
 import { Compass } from './sim/compass';
 import { switchAt } from './sim/tasks';
@@ -89,6 +92,13 @@ export class Hud {
   }
   /** Says this now, or as soon as whoever is speaking has finished. */
   cut(lines: Line[]): void { this.lines.unshift(...lines); if (!this.spoken) this.current = null; }
+  /** The next thing in a talk. The player has asked for it, so whoever is speaking breaks off. */
+  converse(lines: Line[]): void {
+    if (this.current && this.spoken) this.onQuiet();
+    this.current = null;
+    this.spoken = false;
+    this.lines.splice(0, Infinity, ...lines);
+  }
   /** Drops lines still waiting, for when events have overtaken them. */
   hush(): void { this.lines.length = 0; this.hurry(); }
   /** Drops these lines if they are still waiting. */
@@ -134,6 +144,25 @@ export class Hud {
     });
   }
 
+  /** What there is to do for one of the six. */
+  private aim(w: World): string | null { const a = aidOf(w); return a && AIMS[a.step](Math.ceil(a.left), framing(w)); }
+
+  /** What Sapper could say. The keys 1 to 5 choose, and a thumb does it too. */
+  private talk(w: World): void {
+    const m = talking(w), box = $('talk');
+    document.body.classList.toggle('talking', !!m);
+    $('lens').hidden = !framing(w);
+    $('lens').classList.toggle('good', framing(w) === 'good');
+    box.hidden = !m;
+    if (!m) return;
+    const { asks, help, fight } = TALKS[m.kind as Friend];
+    [...asks, help, fight].forEach(({ option }, i) => {
+      const b = box.children[i] as HTMLElement, text = b.lastElementChild!;
+      if (text.textContent !== option) text.textContent = option;
+      b.classList.toggle('asked', m.bond!.asked.includes(i + 1));
+    });
+  }
+
   update(w: World, dt: number): void {
     const bar = (id: string, value: number, low: boolean) => {
       const el = $(id);
@@ -165,8 +194,8 @@ export class Hud {
     $('swap').hidden = !next;
     if (next) $('swap').lastElementChild!.textContent = Hud.short(next);
     const { goal: end } = w, up = (end.y ?? w.y) - w.y, above = w.distance(end) < 90 && Math.abs(up) > 2.2;
-    $('objective').textContent = this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
-    const prompt = w.usable === 'act' ? w.act!.prompt : w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' ? this.story.choice!.give : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable ? PROMPTS[w.usable] : '';
+    $('objective').textContent = this.aim(w) ?? this.story.objective(w) + (above ? (up > 0 ? ' (upstairs)' : ' (downstairs)') : '');
+    const aid = aidOf(w), prompt = w.usable === 'friend' ? (offer(w) === 'talk' ? 'Talk' : TALKS[aid!.kind].use[aid!.step] ?? '') : w.usable === 'act' ? w.act!.prompt : w.usable === 'switch' ? switchAt(w)!.prompt : w.usable === 'out' && this.story.out ? this.story.out : w.usable === 'door' && this.story.door ? this.story.door : w.usable === 'beacon' && this.story.beacon ? this.story.beacon.prompt : w.usable === 'artefact' ? this.story.artefact.prompt : w.usable === 'give' ? this.story.choice!.give : w.usable === 'device' ? handy(w)?.prompt ?? '' : w.usable ? PROMPTS[w.usable] : '';
     const other = w.usable === 'give' ? this.story.choice!.keep : '';
     $('prompt').textContent = prompt && `E  ${prompt}${other && `      K  ${other}`}`;
     $('keep').textContent = other;
@@ -174,6 +203,7 @@ export class Hud {
     $('use').textContent = prompt;
     $('use').hidden = !prompt;
 
+    this.talk(w);
     $('height').hidden = !w.level.inside;
     if (w.level.inside) $('depth').textContent = `${w.mark < -0.05 ? '−' : '+'}${Math.abs(w.mark).toFixed(1)} m`;
 

@@ -497,6 +497,17 @@ export class Sound {
     else if (what === 'tape') { this.tone('sawtooth', 180, 1900, 0.7, 0.3, at); this.burst('bandpass', 700, 5200, 0.8, 0.6, at, 0, 3); this.tone('sine', 70, 30, 0.5, 0.8, at, 0.7); }
     else if (what === 'bag') { this.tone('triangle', 2900, 2700, 0.09, 0.3, at); this.tone('triangle', 3500, 3300, 0.09, 0.25, at, 0.16); }
     else if (what === 'spilt') { this.burst('highpass', 3800, 6000, 0.3, 0.6, at); for (let i = 0; i < 5; i++) this.tone('triangle', 3200 + Math.random() * 2200, 2800, 0.07, 0.2, at, Math.random() * 0.25); }
+    // What is done to help: a battery that fills a lamp, a plug, a brick in its place, a heart, and a key pressed for the last time.
+    else if (what === 'power') { this.tone('sine', 110, 620, 1.3, 0.35, at); this.crackle(at, 6, 0.35); this.tone('triangle', 1240, 1238, 1.6, 0.12, at, 1.1); }
+    else if (what === 'plug') { this.burst('bandpass', 1900, 900, 0.05, 0.8, at, 0, 5); this.burst('highpass', 2600, 3600, 1.6, 0.16, at, 0.1); }
+    else if (what === 'taken' || what === 'hang') this.burst('highpass', 3000, 5200, 0.18, 0.4, at);
+    else if (what === 'brick') { this.burst('lowpass', 1500, 180, 0.16, 1, at); this.tone('sine', 130, 60, 0.2, 0.7, at); this.friend('trowel', at); }
+    else if (what === 'camera') this.friend('winder', at);
+    else if (what === 'picture') this.friend('flash', at);
+    else if (what === 'pulsed') { this.tone('sine', 62, 40, 0.2, 1.2, at); this.tone('sine', 54, 36, 0.24, 0.9, at, 0.26); }
+    else if (what === 'stop') { this.burst('bandpass', 1300, 700, 0.06, 1, at, 0, 5); this.tone('sawtooth', 96, 20, 0.5, 0.14, at); }
+    // The low note of the others, and this time a chord grows out of it.
+    else if (what === 'freed') [147, 220, 293.7, 370, 440, 587.3].forEach((f, i) => this.tone('sine', f, f * 1.002, 4.6 - i * 0.3, 0.26 - i * 0.03, at, i * 0.28));
     else if (what === 'dark') { this.burst('highpass', 4200, 1500, 0.12, 0.7, at); this.tone('sine', 120, 30, 0.6, 0.7, at); }
     else if (what === 'watch') { this.tone('square', 3400, 3300, 0.012, 0.35, at); this.tone('square', 2700, 2600, 0.012, 0.25, at, 0.5); }
     else if (what === 'breath') { this.burst('bandpass', 420, 760, 1.1, 0.3, at, 0, 3); this.burst('bandpass', 700, 300, 1.4, 0.3, at, 1.4, 3); }

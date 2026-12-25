@@ -31,6 +31,22 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
   background: rgba(15, 11, 6, .74); border-left: 3px solid var(--amber); font-size: 15px; color: #ffe2b4; opacity: 0; transition: opacity .25s; }
 #radio.on { opacity: 1; }
 #radio b { display: block; font-size: 12px; color: var(--amber); }
+/* What Sapper could say to one of the six. */
+#talk { display: none; }
+.playing.talking #talk { display: grid; gap: 6px; position: fixed; z-index: 2; right: max(5vw, env(safe-area-inset-right)); top: 30%; width: min(400px, 36vw); }
+#talk button { display: flex; gap: 12px; margin: 0; padding: 9px 14px; font-weight: 400; font-size: 15px; text-align: left; color: #ffe2b4; background: rgba(15, 11, 6, .8); border: 1px solid #6b4d22; border-radius: 3px; touch-action: none; }
+#talk button b { color: var(--amber); }
+#talk button.asked { color: #a08a68; }
+#talk button:nth-child(4) { margin-top: 8px; border-color: #6fc8e8; }
+#talk button:nth-child(5) { border-color: var(--bad); }
+#talk button:nth-child(4) b { color: #9fdcf4; } #talk button:nth-child(5) b { color: #ff8a6a; }
+#talk button:active { background: rgba(255, 179, 71, .4); }
+.talking #crosshair { opacity: 0; }
+.talking #touch button { visibility: hidden; }
+/* What is seen through Nina's camera. */
+#lens { position: absolute; left: 50%; top: 50%; width: min(54vw, 84vh); height: min(36vw, 56vh); transform: translate(-50%, -50%); border: 2px solid rgba(255, 226, 180, .55); box-shadow: 0 0 0 200vmax rgba(8, 6, 4, .5); }
+#lens::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border: 2px solid rgba(255, 226, 180, .55); border-radius: 50%; }
+#lens.good, #lens.good::after { border-color: #b8f0a0; }
 /* After a flash into the eyes. A calm picture turns grey instead of white. */
 #blind { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 46%, #fff 30%, #e9f0ff 75%, #c9d6f2); }
 #blind.calm { background: #6b675e; }
@@ -228,6 +244,9 @@ input { accent-color: var(--amber); }
 .touch #radio { bottom: calc(var(--b) + 4px); width: min(520px, calc(100vw - var(--l) - var(--r) - 390px)); min-width: 220px; margin-left: -22px; padding: 7px 11px; font-size: 13px; line-height: 1.35; }
 /* Makes room for the weapon button. */
 .touch:has(#swap:not([hidden])) #radio { width: min(520px, calc(100vw - var(--l) - var(--r) - 470px)); margin-left: -62px; }
+.touch.playing.talking #talk { top: 74px; right: calc(var(--r) + 8px); width: min(360px, 44vw); gap: 5px; }
+.touch.playing.talking #fill, .touch.talking .right { display: none; }
+.touch #talk button { min-height: 40px; padding: 6px 12px; font-size: 13px; line-height: 1.25; align-items: center; }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }
 .touch #introLine { font-size: 14px; }

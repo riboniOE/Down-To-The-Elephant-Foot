@@ -1,8 +1,18 @@
 import type { DomeWork } from '../sim/domeWork';
 import type { World } from '../sim/world';
-import type { Story } from '../story';
+import type { Line, Story } from '../story';
+import { FRIENDS } from '../sim/friends';
 
 const act = (w: World) => w.act as DomeWork;
+
+const confesses = (w: World) => act(w).confessing > 4 && act(w).knocked < 0;
+const CONFESSION: Line[] = [
+  { who: 'VERA', text: 'Sapper. That is you. It was you the whole time.' },
+  { who: 'VERA', text: 'I was the seventh. I took the only suit and I left six friends there. I told myself that I was going for help.' },
+  { who: 'VERA', text: 'And when I had to go back, I sent you. My oldest friend, who never asks. I knew what it does. I knew it on the day you landed.' },
+  { who: 'VERA', text: 'It was the easy way for me. You paid for it. I am not asking you to forgive me.' },
+  { who: 'VERA', text: 'If you can hear me, do something. Anything.' },
+];
 
 /** Chapter eleven: the last of the good ending. */
 export const DOME_STORY: Story = {
@@ -36,13 +46,8 @@ export const DOME_STORY: Story = {
     { id: 'leshy', when: (w) => act(w).homing > 38 && act(w).stage === 5, lines: [
       { who: 'SUIT', clear: true, text: 'Tree count: correct.' }, { who: 'SUIT', clear: true, text: 'The last plate has its bolts on the inside.' },
     ] },
-    { id: 'vera', when: (w) => act(w).confessing > 4 && act(w).knocked < 0, lines: [
-      { who: 'VERA', text: 'Sapper. That is you. It was you the whole time.' },
-      { who: 'VERA', text: 'I was the seventh. I took the only suit and I left six friends there. I told myself that I was going for help.' },
-      { who: 'VERA', text: 'And when I had to go back, I sent you. My oldest friend, who never asks. I knew what it does. I knew it on the day you landed.' },
-      { who: 'VERA', text: 'It was the easy way for me. You paid for it. I am not asking you to forgive me.' },
-      { who: 'VERA', text: 'If you can hear me, do something. Anything.' },
-    ] },
+    { id: 'vera', when: (w) => confesses(w) && w.helped.length < FRIENDS.length, lines: CONFESSION },
+    { id: 'vera-six', when: (w) => confesses(w) && w.helped.length === FRIENDS.length, lines: [...CONFESSION.slice(0, 3), { who: 'VERA', text: 'Your suit has sent me its log. You talked to them, all six. I did not even dare to say their names.' }, ...CONFESSION.slice(3)] },
     { id: 'closed', when: (w) => act(w).done > 2.5, hush: true, lines: [
       { who: 'SUIT', clear: true, text: 'Twelve of twelve. Dose outside: normal.' },
       { who: 'THE VOICE', clear: true, text: 'Are you staying?' },

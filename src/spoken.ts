@@ -3,6 +3,7 @@ import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WARNING, WEAPON_NOTES } from '
 import { CHAPTERS } from './chapters';
 import { buildCity } from './level/city';
 import { BRIEFING_LINES, INTRO_LINES, type Line } from './story';
+import { talkLines } from './story/talks';
 import { voiceKey } from './voiceKey';
 
 export interface Spoken { key: string; chapter: string; who: string; text: string; clear: boolean; /** Seconds there are for it, if its moment is fixed. */ room?: number }
@@ -23,6 +24,7 @@ export function spoken(sources: Record<string, string>): Spoken[] {
     if (id === 'city') for (const lines of [BRIEFING_LINES, INTRO_LINES]) lines.forEach((l, i) => add(l, (lines[i + 1]?.at ?? l.at + l.for + 0.6) - l.at - 0.1));
     for (const l of story.ladder ?? []) add(l, 3.3);
     for (const b of story.beats) b.lines.forEach((l) => add(l));
+    if (source.friend) for (const l of talkLines(source.friend.kind)) add(l);
     for (const lines of Object.values(story.sights ?? {})) lines.forEach((l) => add(l));
     const level = buildCity(map, source);
     for (const n of level.notes) add({ who: n.title.toUpperCase(), text: n.text });

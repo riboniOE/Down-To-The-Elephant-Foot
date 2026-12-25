@@ -84,6 +84,10 @@ export const WALK_STORY: Story = {
       ],
       fight: [suit('He is building a wall around you. Get out before he comes through it.')],
       end: [vera('He carried my bag the whole way in. I never asked him to. Go on, Sapper. I need a moment.')],
+      freed: [
+        { who: 'TARAS', clear: true, text: 'Then everybody is home. Then I can sit down.' },
+        vera('He thinks that I came back. Let him think it. Go on, Sapper. I need a moment.'),
+      ],
     }),
   ],
   objective: (w) => (toured(w) < 1 && w.y > w.level.ground.at(w.x, w.z) + 3 ? 'Take the hoist down from the roof' : 'Walk to Block Four'),

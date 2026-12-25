@@ -563,6 +563,10 @@ const ROAD_BEATS: Beat[] = [
     ],
     fight: [{ who: 'SUIT', text: 'Roots under you. Do not stand still.' }],
     end: [{ who: 'SUIT', text: 'The watch has stopped. I will tell Vera, when she can hear us.' }],
+    freed: [
+      { who: 'SUIT', text: 'It is only a birch now. The watch is still running.' },
+      { who: 'THE VOICE', clear: true, text: 'Where did she go? She was with me. Why did you do that?' },
+    ],
   }),
 ];
 
@@ -687,12 +691,16 @@ const PLANT_BEATS: Beat[] = [
     found: [
       { who: 'SUIT', text: 'One of the hags has a camera around her neck. The flash still works.' },
       { who: 'VERA', text: 'Nina. She was twenty-two, and she took pictures of everything. She took one of me on my last evening there. I was smiling.' },
-      { who: 'VERA', text: 'Do it quickly, Sapper. She never liked to wait.' },
+      { who: 'VERA', text: 'Whatever you do, Sapper, do it quickly. She never liked to wait.' },
     ],
     fight: [{ who: 'SUIT', text: 'With every flash she is closer. Move when it flashes.' }],
     end: [
       { who: 'SUIT', text: 'One picture is left in the camera. Seven people around a fire. All of them are smiling.' },
       { who: 'VERA', text: 'Leave it with her. Please.' },
+    ],
+    freed: [
+      { who: 'SUIT', text: 'Picture taken. It does not show a night hag. It shows a young woman, and she is laughing.' },
+      { who: 'VERA', text: 'Keep that picture, Sapper. Please. Do not let it get wet.' },
     ],
   }),
 ];
@@ -807,11 +815,9 @@ const INSIDE_BEATS: Beat[] = [
       { who: 'THE DOCTOR', clear: true, text: 'Day. Day. Ah, suit seven. You are late, Vera. No. You are not her.' },
       { who: 'SUIT', text: 'She cannot hear this. I will keep it for her.' },
     ],
-    fight: [
-      { who: 'THE DOCTOR', clear: true, text: 'Sit down. It does not hurt. Let me look at you.' },
-      { who: 'SUIT', text: 'His voice is slowing you down. Shoot the recorder.' },
-    ],
+    fight: [{ who: 'SUIT', text: 'His voice is slowing you down. Shoot the recorder.' }],
     end: [{ who: 'THE DOCTOR', clear: true, text: 'Good. That is good. Tell her we are not angry.' }],
+    freed: [{ who: 'SUIT', text: 'Recorder stopped. The tape is full. He has turned into light.' }],
   }),
   ...remembering('doctor', {
     id: 'foot',
@@ -831,6 +837,10 @@ const INSIDE_BEATS: Beat[] = [
     { who: 'SUIT', text: 'Vera, I have a message from the doctor. He said: tell her we are not angry.' },
     { who: 'VERA', text: '…' },
     { who: 'VERA', text: 'He was always the last one to go to sleep. He wanted to be sure that we were all right. Let him sleep now.' },
+  ], [
+    { who: 'SUIT', text: 'Vera, I have a message from the doctor. He would have given you the suit. You only had to ask.' },
+    { who: 'VERA', text: '…' },
+    { who: 'VERA', text: 'That is the kindest thing anybody could say. I do not know how to carry it.' },
   ]),
 ];
 

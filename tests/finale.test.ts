@@ -6,6 +6,7 @@ import { END } from '../src/level/end';
 import { NO_MAP } from '../src/level/inside';
 import { TEAM, type Defence } from '../src/sim/defence';
 import { IDLE, World, type Controls } from '../src/sim/world';
+import { ofHelp } from './friend';
 import { seeded } from '../src/random';
 import type { Story } from '../src/story';
 import { DEFENCE_STORY } from '../src/story/defence';
@@ -57,7 +58,7 @@ describe('the last defence', () => {
     });
     expect(w.status).toBe('won');
     expect(deaths).toBe(0);
-    expect(DEFENCE_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+    expect(DEFENCE_STORY.beats.filter((b) => !beats.has(b.id) && !ofHelp(b.id)).map((b) => b.id)).toEqual([]);
     expect(said.some((l) => l.startsWith('Three of three.'))).toBe(true);
   });
 });
@@ -100,7 +101,7 @@ describe('the dome', () => {
     const w = make(DOME), { beats, deaths } = play(w, DOME_STORY, 700);
     expect(w.status).toBe('won');
     expect(deaths).toBe(0);
-    expect(DOME_STORY.beats.filter((b) => !beats.has(b.id)).map((b) => b.id)).toEqual([]);
+    expect(DOME_STORY.beats.filter((b) => !beats.has(b.id) && !ofHelp(b.id)).map((b) => b.id)).toEqual([]);
   });
 });
 describe('the end of the world', () => {
