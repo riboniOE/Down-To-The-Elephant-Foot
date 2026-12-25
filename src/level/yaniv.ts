@@ -133,10 +133,10 @@ const TASKS: TaskPlan = {
     { id: 'leave', goal: 'Leave through the open tunnel mouth' },
   ],
   switches: [
-    { id: 'signal', at: [59, 21.2], turn: BACK, look: 'levers', prompt: 'Put the Everember to the board', toast: 'The signal room has current' },
+    { id: 'signal', at: [59, 21.2], turn: BACK, look: 'levers', prompt: 'Put the Omni-Charge to the board', toast: 'The signal room has current' },
     { id: 'points1', at: [71, -3], turn: 0, look: 'points', prompt: 'Turn the points by hand', toast: 'Points set' },
     { id: 'points2', at: [6, -3], turn: 0, look: 'points', prompt: 'Turn the points by hand', toast: 'Points set' },
-    { id: 'engine', at: [77, 2.4], turn: 0, look: 'engine', prompt: 'Start the engine with the Everember', toast: 'The engine runs' },
+    { id: 'engine', at: [77, 2.4], turn: 0, look: 'engine', prompt: 'Start the engine with the Omni-Charge', toast: 'The engine runs' },
   ],
   gates: [
     { id: 'engine', corner: [ENGINE.from, 0], along: [ENGINE.to, 0], thick: 3, high: 3.6, look: 'none', open: (w) => trainAt(w) > 12 },

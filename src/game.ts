@@ -123,6 +123,8 @@ export class Game {
   private anomalies!: AnomalyField;
   /** Seconds until the nearest anomaly makes itself heard again. */
   private hum = 0;
+  /** Seconds until the nearest creature is heard breathing again. */
+  private breath = 0;
   private creatures = new Map<number, Creature>();
   private bolts = new Map<number, THREE.Mesh>();
   /** Jars in the air and what has come out of them, and what the kikimoras spit. */
@@ -271,7 +273,7 @@ export class Game {
     this.door.position.set(w.door.x, w.level.door.base, w.door.z);
     this.door.rotation.y = w.level.door.turn;
     if (this.level.inside) this.door.scale.set(this.level.inside.plan.out ? 0.94 : 0.48, 0.83, 1);
-    const relic: Relic = this.level.source.night ? 'minute' : this.level.source.hush ? 'hush' : 'everember';
+    const relic: Relic = this.level.source.night ? 'minute' : this.level.source.ringer === 'here' ? 'deadringer' : 'omnicharge';
     const { button } = this.level.source;
     this.artefact = button ? new THREE.Group() : buildArtefact(relic);
     const hole = manholeOf(this.level.source);
@@ -379,6 +381,7 @@ export class Game {
       this.south?.play(w, dt);
       this.burst = Math.max(0, this.burst - dt);
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
+      this.sound.keen = w.ringing;
       this.sound.update(w, this.south?.dose(w) ?? w.dose, Math.max(w.interference, Math.min(1, this.burst), this.view?.noise ?? 0));
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : w.slip?.past ? 0.55 : 0);
       this.detect(dt);
@@ -416,11 +419,14 @@ export class Game {
   /** 1 at this place, and 0 from `reach` metres on. */
   private near(at: { x: number; z: number }, reach: number): number { return Math.max(0, 1 - this.world.distance(at) / reach); }
 
-  /** An anomaly can be heard before it goes off, each kind in its own way. */
+  /** An anomaly can be heard before it goes off, each kind in its own way. With the Deadringer, so can the nearest creature. */
   private murmur(dt: number): void {
     const w = this.world;
+    this.breath -= dt;
+    const [next] = this.breath > 0 || w.status !== 'playing' || this.intro ? [] : w.contacts;
+    if (next) { this.breath = 1.7 + Math.random() * 1.6; this.sound.cry('breath', next); }
     this.hum -= dt;
-    if (this.hum > 0 || w.hushed || w.status !== 'playing' || this.intro) return;
+    if (this.hum > 0 || w.status !== 'playing' || this.intro) return;
     const a = w.anomalies.filter((o) => o.state === 'armed' && Math.abs(o.y - w.y) < 4 && w.distance(o) < 14).sort((p, q) => w.distance(p) - w.distance(q))[0];
     this.hum = a ? this.sound.murmurOf(a.kind, a) : 0.3;
   }
@@ -580,11 +586,11 @@ export class Game {
         this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 20));
         break;
       case 'clang': s.clink(e.at); fx.burst(e.at, 6, 0xffd080, 3, 0.03, 0.35); fx.burst(e.at, 5, 0x9a958a, 2, 0.08, 0.7); break;
-      case 'spit': s.spit(e.at); break;
+      case 'spit': s.cry('spit', e.at); break;
       case 'splat': s.splat(e.at); fx.burst(e.at, 16, 0x9adf20, 3, 0.07, 0.6); break;
-      case 'chitter': if (!w.hushed) s.chitter(e.at); break;
-      case 'giggle': if (!w.hushed) s.giggle(e.at); break;
-      case 'fizz': s.fizz(e.at); break;
+      case 'chitter': s.cry('chitter', e.at); break;
+      case 'giggle': s.cry('giggle', e.at); break;
+      case 'fizz': s.cry('fizz', e.at); break;
       case 'burst':
         s.pop(e.at);
         fx.burst(e.at, 34, 0x9a9a30, 7, 0.1, 0.8);
@@ -592,10 +598,10 @@ export class Game {
         fx.flash(e.at, 0xd8e060, 50);
         this.shake = Math.max(this.shake, 0.8 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 10));
         break;
-      case 'screech': s.screech(e.at); break;
-      case 'flap': s.flap(e.at); fx.burst(e.at, 14, 0x9a8f78, 3, 0.08, 1, 3); break;
-      case 'stomp': s.stomp(e.at); fx.burst(e.at, 14, 0x9a8f78, 4, 0.12, 0.9); break;
-      case 'roar': if (!w.hushed) s.roarAt(e.at); break;
+      case 'screech': s.cry('screech', e.at); break;
+      case 'flap': s.cry('flap', e.at); fx.burst(e.at, 14, 0x9a8f78, 3, 0.08, 1, 3); break;
+      case 'stomp': s.cry('stomp', e.at); fx.burst(e.at, 14, 0x9a8f78, 4, 0.12, 0.9); break;
+      case 'roar': s.cry('roarAt', e.at); break;
       case 'sight': {
         const lines = this.chapter.story.sights?.[e.id];
         // What the player has stopped for is spoken at once; the rest waits for its turn.
@@ -621,7 +627,7 @@ export class Game {
         break;
       case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
       case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
-      case 'gurgle': s.gurgle(e.at); break;
+      case 'gurgle': s.cry('gurgle', e.at); break;
       case 'step': this.stepped(); this.second(); break;
       case 'hurt': s.hurt(); this.hurt = 1; this.shake = 0.8; break;
       case 'clink': s.clink(e.at); fx.burst(e.at, 3, 0xffd080, 1.2, 0.03, 0.3); break;
@@ -664,19 +670,19 @@ export class Game {
         fx.burst(e.at, 45, 0x9a8f78, 9, 0.1, 0.9, 7);
         this.shake = Math.max(this.shake, 0.9 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 16));
         break;
-      case 'alert': if (!w.hushed) s.alert(e.at); break;
-      case 'growl': if (!w.hushed) s.growl(e.at); break;
-      case 'howl': if (!w.hushed) s.howl(e.at); break;
-      case 'bark': if (!w.hushed) s.bark(e.at); break;
-      case 'yelp': s.yelp(e.at); break;
-      case 'wail': s.wail(e.at); break;
+      case 'alert': s.cry('alert', e.at); break;
+      case 'growl': s.cry('growl', e.at); break;
+      case 'howl': s.cry('howl', e.at); break;
+      case 'bark': s.cry('bark', e.at); break;
+      case 'yelp': s.cry('yelp', e.at); break;
+      case 'wail': s.cry('wail', e.at); break;
       case 'siren': s.siren(this.level.source.night!.siren); break;
       case 'flash': s.explosion(); this.shake = 0.5; this.scenery.flash(); break;
       case 'night': s.explosion(); this.shake = 1; this.scenery.flash(); break;
       case 'day': s.dawn(); break;
-      case 'creak': s.creak(e.at); break;
-      case 'monsterHurt': s.monsterHurt(e.at); break;
-      case 'monsterDead': s.monsterDead(e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
+      case 'creak': s.cry('creak', e.at); break;
+      case 'monsterHurt': s.cry('monsterHurt', e.at); break;
+      case 'monsterDead': s.cry('monsterDead', e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(PICKED[e.kind]); if (e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
       case 'note': {
         const note = this.level.notes[e.index];

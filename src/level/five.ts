@@ -98,6 +98,8 @@ const across = (z: number, side: number): Spot => [side ? 3.3 : 0.7, z];
 export const FIVE: LevelSource = {
   name: 'Reactor Five',
   south: 'five',
+  // No dose: the counter has to fall silent here when it is put down.
+  carried: { power: 1.4, dose: 0 }, ringer: 'carried',
   haze: 0x34332d,
   inside: plan,
   start: { at: [2, TUNNEL + 4], yaw: 0 },

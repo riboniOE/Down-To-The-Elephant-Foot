@@ -6,7 +6,7 @@ const act = (w: World) => w.act as Defence;
 
 /** Chapter ten, if the stones went back. The people who come are of today, and they mean well. */
 export const DEFENCE_STORY: Story = {
-  opening: 'You put the stones where they came from: the Everember, the Hush and the Minute. The clock on the wall moves. 01:24. Above you, one after another, the people of the night shift put down what they are holding, and go home.',
+  opening: 'You put the stones where they came from: the Omni-Charge, the Deadringer and the Minute. The clock on the wall moves. 01:24. Above you, one after another, the people of the night shift put down what they are holding, and go home.',
   ending: 'You have won. The Foot is quiet, and the people are gone. But the wind is blowing in, and something else is blowing out. High above you, where the sky should not be, there is sky.',
   late: 'The last charge went off. That night came back, a hundred times larger.',
   artefact: { prompt: '', toast: '' },

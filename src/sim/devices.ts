@@ -6,7 +6,7 @@ import type { World } from './world';
 /** Something that is used once. What it means is up to the story, which finds the moment under its name in `World.marks`. */
 export interface Device { id: string; at: Spot; prompt: string; reach?: number; /** Height above the ground there. */ y?: number; /** Only there once this has happened. */ needs?: string; /** The player rests at it. */ rests?: boolean }
 
-/** A platform that carries the player between heights. It has no current until the Everember is put to it. */
+/** A platform that carries the player between heights. It has no current until the Omni-Charge is put to it. */
 export interface Lift {
   id: string; at: Spot;
   /** Where it stops, in metres above the ground at `at`, from the lowest up. */

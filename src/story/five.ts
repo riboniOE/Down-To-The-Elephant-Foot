@@ -63,7 +63,7 @@ export const FIVE_STORY: Story = {
   artefact: { prompt: 'Lift the slab', toast: 'The crane takes the slab' },
   doorLocked: 'The slab lies in front of the ladder',
   door: 'Move the slab',
-  beacon: { prompt: 'Put the Everember to the crane', toast: () => 'The crane has current' },
+  beacon: { prompt: 'Put the Omni-Charge to the crane', toast: () => 'The crane has current' },
   out: 'Climb out onto the roof',
 };
 

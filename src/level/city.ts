@@ -210,9 +210,9 @@ export interface LevelSource {
   /** The chapter begins with the hero climbing out of the manhole behind the start. */
   climbs?: boolean;
   artefact: Spot;
-  /** The Hush swallows radiation, and with it every sound of warning. */
-  hush?: boolean;
-  /** An Everember in a lead box, brought along from an earlier chapter: what it gives and costs per second. */
+  /** The Deadringer makes creatures louder and shows them on the compass, and their blows harder. It lies here, or was brought along. */
+  ringer?: 'here' | 'carried';
+  /** An Omni-Charge in a lead box, brought along from an earlier chapter: what it gives and costs per second. */
   carried?: { power: number; dose: number };
   anomalies: Spot[];
   /** Electric ones, jets of fire and springboards. They need a high ceiling, or none, if they throw. */

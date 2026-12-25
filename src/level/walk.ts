@@ -38,7 +38,7 @@ export const WALK: LevelSource = {
   devices: [],
   radiation: [{ at: [143, -420], radius: 40, rate: 1.6 }],
   artefact: [-134, -533],
-  carried: { power: 1.6, dose: 0.08 },
+  carried: { power: 1.6, dose: 0.08 }, ringer: 'carried',
   anomalies: [[90, 14], [30, -549]],
   traps: { shock: [[138, -450]], flame: [[140, -200]], spring: [[150, -330]] },
   station: { corner: [-138, -526], along: [-124, -526] },

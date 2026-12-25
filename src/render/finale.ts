@@ -623,8 +623,8 @@ export class RunView implements ActView {
     if (name === 'fall') { fx.burst(at!, 18, 0x8a8478, 4, 0.12, 0.9, 6, { x: 0, y: 1.6, z: 0 }); return 0.9 * Math.max(0, 1 - far / 16); }
     if (name === 'mute') { fx.burst(at!, 10, 0x9fc8d8, 2, 0.08, 0.9, 2); return 0; }
     if (name === 'crack') { fx.burst({ ...at!, y: at!.y - 0.2 }, 5, 0x9a9484, 1, 0.07, 1.2, 9); return 0; }
-    if (name === 'ember') { fx.burst(me, 30, 0xffb040, 7, 0.05, 0.6, 0); return 0.4; }
-    if (name === 'hush') { fx.burst(me, 30, 0x9fe8ff, 6, 0.05, 0.8, 0); return 0; }
+    if (name === 'omni') { fx.burst(me, 30, 0xffb040, 7, 0.05, 0.6, 0); return 0.4; }
+    if (name === 'ringer') { fx.burst(me, 30, 0x9fe8ff, 6, 0.05, 0.8, 0); return 0; }
     if (name === 'jump') return 1.4;
     return 0;
   }

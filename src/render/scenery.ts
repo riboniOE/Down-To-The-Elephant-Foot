@@ -955,10 +955,10 @@ export class ValveView {
   }
 }
 
-export type Relic = 'everember' | 'hush' | 'minute';
+export type Relic = 'omnicharge' | 'deadringer' | 'minute';
 /** The light of each artefact: its stone, its rings and what it throws on the ground. */
 export const RELIC: Record<Relic, [stone: number, rings: number, light: number]> = {
-  everember: [0xff8a20, 0xffc060, 0xffa850], hush: [0x1c2c3a, 0x9ad8ff, 0x9ad8ff], minute: [0xf4f0ff, 0xb48aff, 0xc8a8ff],
+  omnicharge: [0xff8a20, 0xffc060, 0xffa850], deadringer: [0x1c2c3a, 0x9ad8ff, 0x9ad8ff], minute: [0xf4f0ff, 0xb48aff, 0xc8a8ff],
 };
 
 /** A stone wrapped in slow rings of light. */

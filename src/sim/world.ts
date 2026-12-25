@@ -195,6 +195,11 @@ export const RULES = {
   /** Standing still charges the suit: after how many seconds, and how much in each one after that. */
   rest: 1.5,
   recharge: 5,
+  /** What sprinting costs in a second. */
+  run: 2.5,
+  /** How far the Deadringer hears creatures, in metres, and how much harder they hit whoever carries it. */
+  hears: 45,
+  harder: 1.4,
   /** The suit warns below `low`, and only warns again once it has been back above `fine`. */
   battery: { low: 20, fine: 40 },
   /** After a start with an empty battery, this much is enough to go on. */
@@ -694,8 +699,16 @@ export class World {
     this.events.push({ type: 'talk', index, asked });
   }
 
-  /** Whether the player wears the Hush, which hides every warning. */
-  get hushed(): boolean { return this.artefact.taken && !!this.level.source.hush; }
+  /** Whether the player carries the Deadringer: creatures are louder, show on the compass and hit harder. */
+  get ringing(): boolean { const { ringer } = this.level.source; return ringer === 'carried' || (ringer === 'here' && this.artefact.taken); }
+
+  /** What the Deadringer hears: creatures nearby, the nearest first, even those that lie in wait. A heap of ash is no creature yet. */
+  get contacts(): Monster[] {
+    if (!this.ringing) return [];
+    const far = (m: Monster) => Math.hypot(m.x - this.x, m.y - this.y, m.z - this.z);
+    return this.monsters.filter((m) => m.state !== 'dead' && m.kind !== 'guard' && (m.kind !== 'hag' || this.dark) && (!this.level.inside || Math.abs(m.y - this.y) < 6) && far(m) < RULES.hears)
+      .sort((a, b) => far(a) - far(b));
+  }
 
   /** Whether it is the night of the accident. */
   get dark(): boolean { return this.night?.phase === 'dark'; }
@@ -817,7 +830,7 @@ export class World {
     this.still = this.speed < 0.2 ? this.still + dt : 0;
     this.stand(dt);
     // The town pays for the way out.
-    if (this.sprinting && moved > 0 && !this.escape) this.suit.drain(2.5 * dt);
+    if (this.sprinting && moved > 0 && !this.escape) this.suit.drain(RULES.run * dt);
     if (this.airborne) return;
     const before = Math.floor(this.gait);
     this.gait += moved / (this.sprinting ? RULES.stride.sprint : RULES.stride.walk);
@@ -1357,9 +1370,9 @@ export class World {
   }
 
   /** A blow from a creature. */
-  strike(m: Monster, damage: number): void {
-    this.hurtPlayer(damage);
-    this.events.push({ type: 'strike', at: { x: m.x, y: m.y + 1, z: m.z } });
+  strike(m: Monster, damage: number, up = 1): void {
+    this.hurtPlayer(damage * (this.ringing ? RULES.harder : 1));
+    this.events.push({ type: 'strike', at: { x: m.x, y: m.y + up, z: m.z } });
   }
 
   private push = { x: 0, z: 0 };
@@ -1440,11 +1453,7 @@ export class World {
         if (m.timer <= 0) {
           m.state = 'chase';
           m.cooldown = 0.8;
-          if (d < 2.7 && sees) {
-            this.suit.hurt(18);
-            this.events.push({ type: 'hurt' });
-            this.events.push({ type: 'strike', at: { x: m.x, y: eye, z: m.z } });
-          }
+          if (d < 2.7 && sees) this.strike(m, 18, eye - m.y);
         }
         continue;
       }
@@ -1533,10 +1542,7 @@ export class World {
       m.state = 'chase';
       m.cooldown = 1.3 + this.random() * 1.2;
       const off = Math.abs(Math.atan2(Math.sin(toPlayer - m.yaw), Math.cos(toPlayer - m.yaw)));
-      if (d < 1.9 && off < 0.8 && sees) {
-        this.suit.hurt(12);
-        this.events.push({ type: 'hurt' }, { type: 'strike', at: { x: m.x, y: m.y + 1, z: m.z } });
-      }
+      if (d < 1.9 && off < 0.8 && sees) this.strike(m, 12);
       return true;
     }
     if (!sees || d > RULES.khortRing + 2.5) return false;
@@ -1582,10 +1588,7 @@ export class World {
       m.state = 'chase';
       m.timer = 3;
       m.cooldown = 0.9;
-      if (d < 2.6 && touches) {
-        this.suit.hurt(24);
-        this.events.push({ type: 'hurt' }, { type: 'strike', at });
-      }
+      if (d < 2.6 && touches) this.strike(m, 24, at.y - m.y);
       return;
     }
     if (touches) {
@@ -1649,6 +1652,15 @@ export class World {
   /** Whether the suit gets its power back because the player stands still. */
   get resting(): boolean { return this.still > RULES.rest && this.suit.power < 100; }
 
+  /** Whether the Omni-Charge was taken in this very chapter, and is not in its lead box yet. */
+  private get stone(): boolean { return this.artefact.taken && !this.level.source.carried; }
+  /** What the Omni-Charge gives the suit in a second, standing or moving. */
+  private get stream(): number {
+    return this.level.source.carried?.power ?? (this.stone ? 2.5 : 0);
+  }
+  /** Whether the power goes up at the moment, for whatever reason. */
+  get charging(): boolean { return this.resting || (this.suit.power < 100 && this.stream > (this.sprinting ? RULES.run : 0)); }
+
   /** Notices when the battery runs down. */
   private watchBattery(): void {
     const { power } = this.suit;
@@ -1663,24 +1675,16 @@ export class World {
     if (this.resting) this.suit.charge(RULES.recharge * dt);
     this.dose = this.doseAt(this.x, this.z) + cloud;
     // The artefact feeds the suit, and slowly poisons whoever wears it.
-    const { carried, hush, night } = this.level.source;
+    const { carried, night } = this.level.source;
     if (night && this.burning) this.dose += this.artefact.taken ? night.held : night.rate;
-    if (carried) {
-      this.suit.charge(carried.power * dt);
-      this.dose += carried.dose;
-    }
-    if (this.artefact.taken) {
-      if (hush) this.dose *= 0.5;
-      else if (!night && !this.level.source.button) {
-        this.suit.charge(2.5 * dt);
-        // Whoever has to carry it all the way to the factory gets no worse a day than somebody who climbs down at once.
-        this.dose += this.sealed ? 0.25 : 0.5;
-      }
-    }
+    this.suit.charge(this.stream * dt);
+    if (carried) this.dose += carried.dose;
+    // Whoever has to carry it all the way to the factory gets no worse a day than somebody who climbs down at once.
+    if (this.stone) this.dose += this.sealed ? 0.25 : 0.5;
     this.suit.irradiate(this.dose, dt);
 
-    let noise = this.hushed ? 0 : Math.max(this.slip?.past ? 0.45 : 0, Math.min(0.75, this.dose / 8));
-    if (!this.hushed) for (const m of this.monsters) {
+    let noise = Math.max(this.slip?.past ? 0.45 : 0, Math.min(0.75, this.dose / 8));
+    for (const m of this.monsters) {
       if (m.state === 'dead' || m.mood || m.kind === 'leshy' || (m.kind === 'hag' && !this.dark) || Math.abs(m.y - this.y) > (this.level.inside ? 6 : 4)) continue;
       noise = Math.max(noise, 0.7 * (1 - this.distance(m) / 13));
     }

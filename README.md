@@ -58,9 +58,13 @@ It cannot tell which kind it is until you have been caught by one. After that it
 
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. It comes back when you stand still, and from power cells. The suit warns you when it runs low.
+With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
 The jump from the helicopter leaves it in the red, and on the road into town the suit explains all this.
 
 Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
+
+The Deadringer, the stone of chapter five, makes creatures louder and shows them as red dots on the compass, up to 45 metres away.
+In return their blows hurt more.
 
 On a phone or tablet, hold the screen sideways. The left thumb walks, and sprints when pushed far up. The right thumb
 drags to look. Buttons fire, jump, switch the lamp, throw bolts, reload, change to the next weapon, and take or open things.

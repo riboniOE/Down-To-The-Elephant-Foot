@@ -105,7 +105,7 @@ export const PIPE: LevelSource = {
   perimeter: [], fences: [], plazas: [], sludge: [],
   radiation: [{ at: near(3300), radius: 40, rate: 2.2 }, { at: near(6200), radius: 34, rate: 2.6 }],
   artefact: [5, LONG + 11],
-  carried: { power: 1.4, dose: 0.06 },
+  carried: { power: 1.4, dose: 0.06 }, ringer: 'carried',
   anomalies: [near(1500, 1), near(5300, 1)],
   traps: { shock: [near(3600, 3)], flame: [near(8300, 3)] },
   station: { corner: [7, LONG + 11.4], along: [9, LONG + 11.4] },

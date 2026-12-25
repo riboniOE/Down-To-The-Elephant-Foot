@@ -16,7 +16,7 @@ export const PIPE_STORY: Story = {
   opening: 'Almost ten kilometres of pipe. At the end of it stands a wall of steel, higher than any house in Pripyat. For years it knocked on every radio in the world, and nobody opened.',
   beats: [
     { id: 'start', when: () => true, lines: [suit('Hatch one of five. Distance to the end of the pipe: 9,700 metres.')] },
-    { id: 'rides', when: (w) => 'rides' in w.marks, lines: [suit('Rail trolley. It takes the Everember without asking. Noise: considerable. Everything in this pipe knows that you are coming.')] },
+    { id: 'rides', when: (w) => 'rides' in w.marks, lines: [suit('Rail trolley. It takes the Omni-Charge without asking. Noise: considerable. Everything in this pipe knows that you are coming.')] },
     { id: 'armour', when: (w) => beside(w, 'armour', 9), lines: [suit('Two suits of power armour, older than this one. Both broken. One of them is still holding up the other.'), suit('A field coil is running between them. It has been protecting nobody.')] },
     { id: 'armourGone', when: (w) => beside(w, 'armourGone', 9), lines: [suit('Two broken suits of power armour. There was a field coil between them. The wheels have shaken it to pieces.')] },
     { id: 'picnic', when: (w) => beside(w, 'picnic', 9), lines: [suit('Somebody has sat here and eaten. The grass is pressed flat from above. There are no tracks that lead here, and none that lead away.'), suit('What they left behind is not rubbish. Or it is, but not to us.')] },
@@ -39,7 +39,7 @@ const DUGA_BEATS: Beat[] = [
   { id: 'imps', when: (w) => w.monsters.some((m) => m.kind === 'anchutka' && m.state !== 'dead' && w.distance(m) < 24) && toured(w) < 4, lines: [suit('Anchutkas, in the classroom. They are sitting at the desks.')] },
   { id: 'street', when: (w) => toured(w) >= 5, lines: [suit('The hum of the stones and the tapping of the antenna have the same beat.')] },
   { id: 'under', when: (w) => toured(w) >= 7, lines: [suit('Height: 150 metres. Length: 500 metres. It has had no current for almost forty years. It is transmitting.')] },
-  { id: 'lift', hush: true, when: (w) => toured(w) >= 8, lines: [suit('The lift takes the Everember. Recommended: do not look down.')] },
+  { id: 'lift', hush: true, when: (w) => toured(w) >= 8, lines: [suit('The lift takes the Omni-Charge. Recommended: do not look down.')] },
   { id: 'line1', hush: true, when: (w) => w.tuned >= 1, lines: [suit('One feed line down. The tapping has lost a beat.'), suit('Navs, from above. They were sleeping in the noise. You are taking it away.')] },
   { id: 'line2', hush: true, when: (w) => w.tuned >= 2, lines: [voice('What are you doing, up there? You will fall.')] },
   { id: 'top', when: (w) => !w.ride && w.y > w.level.ground.at(w.x, w.z) + 110, lines: [suit('From here: the city, the forest, the dome. You have walked all of that.')] },

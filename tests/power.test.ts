@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { PRIPYAT } from '../src/level/pripyat';
 import { PRIPYAT_MAP } from '../src/level/pripyatMap';
@@ -48,6 +49,22 @@ describe('the power of the suit', () => {
     run(w, 3);
     expect(o.riding).toBe(true);
     expect(w.resting).toBe(false);
+  });
+
+  it('comes back on the move with the Omni-Charge, and running costs no more than it gives', () => {
+    const w = suited(50);
+    w.artefact.taken = true;
+    run(w, 4, { forward: 1 });
+    expect(w.charging).toBe(true);
+    expect(w.suit.power).toBeCloseTo(60, 0);
+    run(w, 4, { forward: 1, sprint: true });
+    expect(w.sprinting).toBe(true);
+    expect(w.suit.power).toBeCloseTo(60, 0);
+  });
+
+  it('gets current from the Omni-Charge in every later chapter, and less of it', () => {
+    const later = CHAPTERS.slice(CHAPTERS.findIndex((c) => c.id === 'city') + 1).filter((c) => !['defence', 'dome', 'end'].includes(c.id));
+    for (const c of later) { expect(c.source.carried?.power, c.id).toBeGreaterThan(1); expect(c.source.carried!.power, c.id).toBeLessThan(2.5); }
   });
 
   it('is announced once when it runs low and once when it is gone', () => {
