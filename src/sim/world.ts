@@ -11,7 +11,7 @@ import { SLIP, updateSlip, type Slip } from './slip';
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
-import { choose, errand, offer, talking, useFriend } from './talk';
+import { choose, errand, offer, PATHS, talking, useFriend } from './talk';
 import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
@@ -75,7 +75,7 @@ export type GameEvent =
   | { type: 'powerLow' | 'powerGone' }
   | { type: 'climb' | 'fall' | 'landed' | 'button' | 'lost' }
   /** One of the six who came in with Vera: `what` names a moment of the fight. */
-  | { type: 'friend'; who: Friend; what: string; at: Point; n?: number }
+  | { type: 'friend'; who: Friend; what: string; at: Point; n?: number; /** What Sapper has said, by its number in the script. */ said?: string }
   /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
   | { type: 'switch' | 'task'; id: string }
   | { type: 'gate'; index: number; open: boolean }
@@ -242,6 +242,8 @@ export class World {
   laid: Friend[] = [];
   /** Somebody is telling the player something that nobody should interrupt. */
   listening = false;
+  /** Somebody is speaking, or about to. */
+  voiced = false;
   /** Which of them the player has helped. */
   helped: Friend[] = [];
   pickups: Pickup[] = [];
@@ -787,8 +789,9 @@ export class World {
     if (this.ride) return;
     this.updateNight(dt);
     updateSlip(this, dt);
-    // Whoever talks does not shoot, and the number keys choose what to say.
-    if (talking(this)) { choose(this, c); c = { ...c, fire: false, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
+    // The number keys choose what to say. Where the talk goes step by step, a shot is an answer too; otherwise whoever talks does not shoot.
+    const partner = talking(this);
+    if (partner) { choose(this, c); c = { ...c, fire: c.fire && !!PATHS[partner.kind as Friend], bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
     if (this.act) this.act.update(dt, c); else this.updateWeapon(dt, c);

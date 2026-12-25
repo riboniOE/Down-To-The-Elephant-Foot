@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looms, turned } from '../sim/talk';
 import { DOCTOR, MARKO, NINA, OKSANA as ROOTED, PAVEL, TARAS, type Friend, type Hazard, type Wall } from '../sim/friends';
 import type { Monster } from '../sim/world';
 import { SIDES, ease } from './actors';
@@ -74,6 +75,7 @@ abstract class Person extends Actor {
 class Pavel extends Person {
   private low = 0;
   private shield = 0;
+  private tall = 0;
   constructor() {
     super(pavel, BUILDS.pavel);
     const { head, lean, r } = this.b, black = solid(0x1c1c1c, 0.5), band = solid(0x9a4a22, 0.9);
@@ -90,6 +92,9 @@ class Pavel extends Person {
     const { rig, walk } = this, t = time + this.phase, b = m.bond, lit = b?.glare ?? 0, wait = !b || b.roused < 0, { back, down } = this.swing(m, PAVEL.windup, dt), end = this.end(m);
     this.low = ease(this.low, wait ? 0 : 1 - lit * 0.7, dt * 5);
     this.shield = ease(this.shield, wait || back || m.state === 'dead' ? 0 : lit, dt * 6);
+    // Without an answer he stands up, until the head bends under the ceiling.
+    this.tall = ease(this.tall, wait && looms(m) ? 1 : 0, dt * 2.2);
+    this.root.scale.setScalar(1 + this.tall * 0.14);
     this.phase += dt * walk * (12.5 - lit * 8);
     const p = this.phase, { low, shield } = this, breath = Math.sin(t * 1.6) * 0.012, long = walk * (0.85 - lit * 0.5);
     rig.shift('pelvis', 0, -0.24 * low + Math.abs(Math.sin(p)) * 0.05 * walk, 0);
@@ -98,14 +103,14 @@ class Pavel extends Person {
     rig.turn('chest', -0.3 * low + breath - down * 0.4, back * 0.5 - down * 0.7 + this.flinch * 0.25);
     // He listens. The head turns in small jerks, and never quite to where one stands.
     const jerk = Math.floor(t * 1.7);
-    rig.turn('head', (wait ? -0.22 : 0.62 * low) - shield * 0.3 - this.flinch * 0.3, wait ? 0 : Math.sin(jerk * 12.9) * 0.3 + shield * 0.5, wait ? 0 : Math.sin(jerk * 7.7) * 0.22);
+    rig.turn('head', (wait ? (turned(m) ? 0.1 : -0.22) - this.tall * 0.45 : 0.62 * low) - shield * 0.3 - this.flinch * 0.3, wait ? 0 : Math.sin(jerk * 12.9) * 0.3 + shield * 0.5, wait ? 0 : Math.sin(jerk * 7.7) * 0.22);
     this.step(p, long, low * 0.45);
     SIDES.forEach(([k, n], i) => {
       const s = Math.sin(p + i * Math.PI + Math.PI), strike = i ? back * -0.8 + down * 2.1 : 0;
       rig.turn(`arm${n}`, s * long * 0.8 + low * 0.45 + shield * 1.9 + strike, shield * k * 0.35, k * (0.05 + back * 0.4 * i - shield * 0.35));
       rig.turn(`fore${n}`, 0.12 + low * 0.35 + shield * 1.5 + (i ? back * 1.2 : 0), 0, -k * shield * 0.4);
       // With one hand he feels his way along the wall.
-      if (wait && i && !(b && (b.talks || b.asked.length || b.aid >= 0))) { rig.turn(`arm${n}`, 1.35 + Math.sin(t * 0.7) * 0.06, 0, 0.1); rig.turn(`fore${n}`, 0.25 + Math.sin(t * 0.7 + 1) * 0.06); }
+      if (wait && i && !turned(m)) { rig.turn(`arm${n}`, 1.35 + Math.sin(t * 0.7) * 0.06, 0, 0.1); rig.turn(`fore${n}`, 0.25 + Math.sin(t * 0.7 + 1) * 0.06); }
       rig.turn(`hand${n}`, down * 0.3);
     });
     this.rest(end, 1);

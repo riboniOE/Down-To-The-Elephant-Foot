@@ -3,18 +3,31 @@ import type { Friend } from '../sim/friends';
 import { TALK, type framing, type Step } from '../sim/talk';
 import type { Line } from '../story';
 
-export interface Talk {
+interface Said { option: string; lines: Line[] }
+interface Deeds {
   /** Said after the first answer. */
   first?: Line[];
-  /** Three questions. Sapper only thinks them, and is answered. */
-  asks: { option: string; lines: Line[] }[];
-  help: { option: string; lines: Line[] };
-  fight: { option: string; lines: Line[] };
   /** What is said when a step is done. */
   done: Partial<Record<Step, Line[]>>;
   /** What the use button says for each step. */
   use: Partial<Record<Step, string>>;
 }
+/** Everything can be said from the start. */
+export interface Open extends Deeds {
+  /** Three questions. Sapper only thinks them, and is answered. */
+  asks: Said[];
+  help: Said;
+  fight: Said;
+}
+/** One thing leads to the next. The order is in sim/talk.ts, under the same numbers. */
+export interface Steps extends Deeds {
+  /** They speak first. */
+  hello: Line[];
+  says: Record<string, Said & { /** The button is marked as the way to help, or to the fight. */ helps?: boolean; fights?: boolean }>;
+  /** Sapper has shot instead of talking. */
+  shot: Line[];
+}
+export type Talk = Open | Steps;
 
 const suit = (text: string): Line => ({ who: 'SUIT', clear: true, text });
 const vera = (text: string): Line => ({ who: 'VERA', text });
@@ -24,15 +37,26 @@ const pavel = by('PAVEL', 'pavel'), oksana = by('OKSANA', 'oksana'), marko = by(
 
 export const TALKS: Record<Friend, Talk> = {
   pavel: {
+    hello: [pavel('Vera? Is that you?')],
     first: [suit('He answered you. You did not say anything.')],
-    asks: [
-      { option: 'Who are you?', lines: [pavel('I am the one who goes first. I look round the corner, and then I call: all clear. I have not called for a long time.')] },
-      { option: 'What is ahead?', lines: [pavel('Water, and a blind one in it. It hears everything, but it forgets. Stand still and count to seven. Then it no longer knows that you were there.')] },
-      { option: 'Do you know where Vera is?', lines: [pavel('In that suit. I can hear her voice in it. But you do not walk like her. She walked fast, and she did not look back.'), vera('What is he saying? Sapper, is he talking about me?')] },
-    ],
-    help: { option: 'Give him light', lines: [suit('There is a socket on his lamp. It fits our cable.')] },
-    fight: { option: 'Fight', lines: [pavel('Then you go first. I am tired of it.')] },
-    done: { power: [pavel('Light. So small, and so warm.'), pavel('All clear, Vera. You can all come now.')] },
+    says: {
+      P2a: { option: 'Yes.', lines: [pavel('Then say my name.')] },
+      P2b: { option: 'No. I am Sapper.', lines: [pavel('But that is her suit. I can hear her in it.')] },
+      P2c: { option: '(say nothing)', lines: [] },
+      P3a: { option: 'I have forgotten it.', lines: [pavel('You gave me this lamp. And you have forgotten me?')] },
+      P3e: { option: 'Sorry. To be honest, I don’t know your name.', lines: [pavel('Vera would know it. But thank you for not lying to me.')] },
+      P3d: { option: 'Your name is Alex.', lines: [pavel('No. That is not my name. You already forgot me.')] },
+      P3b: { option: 'Yes. She sent me here.', lines: [pavel('Then listen. Water ahead, and a blind one in it. Stand still, count to seven. It forgets you.')] },
+      P3f: { option: 'How do you know her?', lines: [pavel('She gave me this lamp. She knows that I hate the dark.')] },
+      P3g: { option: 'That is not your business.', lines: [pavel('She is my friend. And you took her suit.')] },
+      P3c: { option: '(say nothing again)', lines: [pavel('You are not her.')] },
+      P4: { option: 'Who are you?', lines: [pavel('Pavel. I came in here with Vera. We were seven, and all friends.'), vera('He is ill, Sapper. He mixes things up.')] },
+      P5a: { option: 'How can I help you?', lines: [pavel('Give me light. I held the lamp for Vera when she walked past me in that suit. She said: wait here. So I waited, until the lamp died.')] },
+      P5b: { option: 'Sorry, friend. I need to do this.', fights: true, lines: [pavel('She said that, too.')] },
+      P6a: { option: 'Help, give him light', helps: true, lines: [suit('There is a socket on his lamp. It fits our cable.')] },
+    },
+    shot: [pavel('Then you go first. I am tired of it.')],
+    done: { power: [pavel('Light. So small, and so warm.'), pavel('All clear. Tell her that I waited.')] },
     use: { power: 'Put power into his lamp' },
   },
   oksana: {
@@ -105,5 +129,25 @@ export const AIMS: Record<Step, (left: number, view: ReturnType<typeof framing>)
   listen: (left) => `Stand still beside him: ${left} s`,
   stop: () => 'Stop the recorder',
 };
+/** What is written on the buttons. `can` is what a talk that goes step by step has come to. */
+export const options = (kind: Friend, can: string[]): { option: string; helps?: boolean; fights?: boolean }[] => {
+  const t = TALKS[kind];
+  return 'says' in t ? can.map((id) => t.says[id]) : [...t.asks, { ...t.help, helps: true }, { ...t.fight, fights: true }];
+};
+/** What is said when something happens in a talk. `n` counts the questions, and `said` is a number of the script. */
+export function reply(kind: Friend, what: string, n = 0, said = ''): Line[] | undefined {
+  const t = TALKS[kind], { first = [] } = t;
+  if ('says' in t) {
+    if (what === 'hello') return t.hello;
+    if (what === 'roused' && !n) return t.shot;
+    if (said) return [...t.says[said].lines, ...what === 'replies' ? first : []];
+  } else if (what === 'asked' || what === 'answers') return [...t.asks[n - 1].lines, ...what === 'answers' ? first : []];
+  else if (what === 'help') return t.help.lines;
+  else if (what === 'fight') return t.fight.lines;
+  return t.done[what === 'taken' ? 'find' : what as Step];
+}
 /** Everything that is said in a talk, for the list of recordings. */
-export const talkLines = (kind: Friend): Line[] => { const { first = [], asks, help, fight, done = {} } = TALKS[kind]; return [...asks.flatMap((a) => a.lines), ...first, ...help.lines, ...fight.lines, ...Object.values(done).flat()]; };
+export const talkLines = (kind: Friend): Line[] => {
+  const t = TALKS[kind], said = 'says' in t ? [...t.hello, ...Object.values(t.says).flatMap((s) => s.lines), ...t.shot] : [...t.asks.flatMap((a) => a.lines), ...t.help.lines, ...t.fight.lines];
+  return [...said, ...t.first ?? [], ...Object.values(t.done).flat()];
+};

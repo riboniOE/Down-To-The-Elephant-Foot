@@ -3,8 +3,8 @@ import { CHAPTERS } from '../src/chapters';
 import { buildCity, type Level } from '../src/level/city';
 import { DOCTOR, FRIENDS, friendOf, found, fights, MARKO, NINA, over, PAVEL, PERSON, place, recorder, TARAS, type Friend } from '../src/sim/friends';
 import type { Defence } from '../src/sim/defence';
-import { AID, aidOf, errand, FIGHT, framing, HELP, offer, TALK, talking } from '../src/sim/talk';
-import { TALKS } from '../src/story/talks';
+import { AID, aidOf, choices, errand, FIGHT, framing, HELP, looms, offer, PATHS, TALK, talking } from '../src/sim/talk';
+import { options, reply, TALKS, type Steps } from '../src/story/talks';
 import { ARMS, WEAPONS, type WeaponId } from '../src/sim/weapons';
 import { IDLE, RULES, World, type Controls, type GameEvent, type Monster } from '../src/sim/world';
 
@@ -144,10 +144,14 @@ const stand = (w: World, m: { x: number; z: number; y: number }, r: number) => {
   throw new Error(`No room ${r} m away`);
 };
 const press = (w: World, m: Monster, c: Partial<Controls>) => what(run(w, DT, { ...aim(w, m), ...c }));
+/** Those whose questions are all there from the start. */
+const OPEN = FRIENDS.filter((kind) => !PATHS[kind]);
+/** Says these things, one after another. */
+const say = (w: World, m: Monster, ...ids: string[]) => ids.flatMap((id) => { expect(choices(m)).toContain(id); return press(w, m, { pick: choices(m).indexOf(id) + 1 }); });
 
 describe('a talk', () => {
   it('answers three questions with the number keys, in any order and more than once', () => {
-    for (const kind of FRIENDS) {
+    for (const kind of OPEN) {
       const { w, m } = visit(kind), { weapon } = w;
       expect(offer(w), kind).toBe('talk');
       press(w, m, { use: true });
@@ -177,7 +181,7 @@ describe('a talk', () => {
     expect(m.bond!.roused).toBe(-1);
   });
   it('can lead to the fight', () => {
-    for (const kind of FRIENDS) {
+    for (const kind of OPEN) {
       const { w, m } = visit(kind);
       press(w, m, { use: true });
       expect(press(w, m, { pick: FIGHT })).toEqual(expect.arrayContaining(['fight', 'roused']));
@@ -187,8 +191,92 @@ describe('a talk', () => {
   });
 });
 
+describe('a talk with Pavel', () => {
+  const begin = () => { const v = visit('pavel'); run(v.w, 0.1, () => aim(v.w, v.m)); expect(talking(v.w)).toBe(v.m); return v; };
+  it('is begun by him, once, when nobody else is speaking', () => {
+    const w = new World(chapterOf('pavel'), () => 0.5), { at, yaw } = w.level.source.friend!;
+    w.monsters.length = 0;
+    const m = place(w, 'pavel', ...at, yaw);
+    stand(w, m, 3);
+    m.bond!.met = 0;
+    w.voiced = true;
+    expect(what(run(w, 1))).not.toContain('hello');
+    // The use button does not wait for the others.
+    expect(offer(w)).toBe('talk');
+    w.voiced = false;
+    expect(what(run(w, 1)).filter((e) => e === 'hello')).toHaveLength(1);
+    stand(w, m, TALK.leaves + 1);
+    run(w, 0.1);
+    stand(w, m, 3);
+    run(w, 1);
+    expect(talking(w)).toBeUndefined();
+    press(w, m, { use: true });
+    expect(talking(w)).toBe(m);
+  });
+  it('only offers what the last answer has opened', () => {
+    const { w, m } = begin(), texts = () => options('pavel', choices(m)).map((o) => o.option);
+    expect(texts()).toEqual(['Yes.', 'No. I am Sapper.', '(say nothing)']);
+    expect(press(w, m, { pick: 5 })).toEqual([]);
+    expect(say(w, m, 'P2b')).toContain('replies');
+    expect(texts()).toEqual(['Yes. She sent me here.', 'How do you know her?', 'That is not your business.']);
+    expect(say(w, m, 'P3b')).toContain('says');
+    expect(texts()).toEqual(['Who are you?']);
+    say(w, m, 'P4');
+    expect(texts()).toEqual(['How can I help you?', 'Sorry, friend. I need to do this.']);
+    say(w, m, 'P5a');
+    expect(texts()).toEqual(['Help, give him light']);
+    expect(say(w, m, 'P6a')).toContain('says');
+    expect(aidOf(w)?.step).toBe('power');
+    expect(talking(w)).toBeUndefined();
+  });
+  it('has words for every step, and every step can be reached', () => {
+    const { next, helps, fights, silent } = PATHS.pavel!, { says } = TALKS.pavel as Steps, all = new Set(Object.values(next).flat());
+    expect([...all].sort()).toEqual(Object.keys(says).sort());
+    for (const id of all) expect(!!next[id] || id === helps || fights.includes(id), id).toBe(true);
+    for (const id of all) expect(says[id].lines.length > 0, id).toBe(!silent.includes(id));
+  });
+  it('takes silence for a threat, and only the second time for an answer', () => {
+    const { w, m } = begin();
+    expect(say(w, m, 'P2c')).toContain('looms');
+    expect(looms(m)).toBe(true);
+    run(w, 5, () => aim(w, m));
+    expect(m.bond!.roused).toBe(-1);
+    // The suit is astonished about the first answer, and there has been none yet.
+    expect(say(w, m, 'P2a')).toContain('replies');
+    expect(looms(m)).toBe(false);
+  });
+  it('leads to the fight as soon as he has answered', () => {
+    for (const way of [['P2c', 'P3c'], ['P2a', 'P3d'], ['P2b', 'P3g'], ['P2a', 'P3e', 'P4', 'P5b']]) {
+      const { w, m } = begin();
+      say(w, m, ...way);
+      w.voiced = true;
+      run(w, 3, () => aim(w, m));
+      expect(m.bond!.roused, way.join()).toBe(-1);
+      expect(offer(w)).toBe(null);
+      w.voiced = false;
+      const seen = run(w, 0.1, () => aim(w, m));
+      expect(what(seen)).toContain('roused');
+      // He has already said why.
+      expect(seen.flatMap((e) => (e.type === 'friend' ? reply(e.who, e.what, e.n, e.said) ?? [] : []))).toEqual([]);
+    }
+  });
+  it('is broken off by a shot at him, and he has something to say about that', () => {
+    const { w, m } = begin();
+    say(w, m, 'P2a');
+    const seen = run(w, 0.4, () => ({ ...aim(w, m), fire: true }));
+    expect(m.bond!.roused).toBeGreaterThan(0);
+    expect(seen.flatMap((e) => (e.type === 'friend' && e.what === 'roused' ? reply(e.who, e.what, e.n, e.said)! : [])).map((l) => l.text)).toEqual(['Then you go first. I am tired of it.']);
+  });
+  it('goes on after a checkpoint where it was, but not in the middle of a fight', () => {
+    const after = (...way: string[]) => { const { w, m } = begin(); say(w, m, ...way); (w as unknown as { save(): void }).save(); const again = new World(chapterOf('pavel'), () => 0.5); again.load(w.saved!); return friendOf(again)!.bond!.said; };
+    expect(after('P2a', 'P3a')).toBe('P3a');
+    expect(after('P2b', 'P3b', 'P4', 'P5a', 'P6a')).toBe('P5a');
+    expect(after('P2a', 'P3d')).toBe('');
+  });
+});
+
 describe('help', () => {
-  const start = (kind: Friend) => { const v = visit(kind); press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
+  const start = (kind: Friend) => { const v = visit(kind); if (PATHS[kind]) { run(v.w, 0.1, () => aim(v.w, v.m)); say(v.w, v.m, 'P2a', 'P3a', 'P4', 'P5a', 'P6a'); return v; } press(v.w, v.m, { use: true }); expect(press(v.w, v.m, { pick: HELP })).toContain('help'); return v; };
   /** Whoever does what the goal on the screen says. */
   const help = (kind: Friend) => {
     const { w, m } = start(kind);
@@ -468,11 +556,11 @@ describe('what is said', () => {
     }
   });
 
-  it('has three questions, short options, and a text for every step that needs the use button', () => {
+  it('has short options, and a text for every step that needs the use button', () => {
     for (const kind of FRIENDS) {
-      const { asks, help, fight, use } = TALKS[kind];
-      expect(asks).toHaveLength(3);
-      for (const { option, lines } of [...asks, help, fight]) { expect(option.length).toBeLessThan(45); expect(lines.length).toBeGreaterThan(0); }
+      const t = TALKS[kind], { use } = t;
+      if ('asks' in t) { expect(t.asks).toHaveLength(3); for (const { lines } of [...t.asks, t.help, t.fight]) expect(lines.length).toBeGreaterThan(0); }
+      for (const { option } of options(kind, 'says' in t ? Object.keys(t.says) : [])) expect(option.length).toBeLessThan(45);
       expect(Object.keys(use).sort()).toEqual(AID[kind].filter((s) => s !== 'wait' && s !== 'listen').sort());
     }
   });

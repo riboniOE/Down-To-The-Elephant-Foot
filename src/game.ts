@@ -36,8 +36,7 @@ import { WeaponView } from './render/weapon';
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
-import type { Step } from './sim/talk';
-import { TALKS } from './story/talks';
+import { reply } from './story/talks';
 import { AidView } from './render/aid';
 import { friendOf, isFriend, type Friend } from './sim/friends';
 import { ARMS, JAR } from './sim/weapons';
@@ -411,6 +410,7 @@ export class Game {
       for (const e of w.events) this.react(e);
       this.attend(dt);
       w.listening = this.hud.telling();
+      w.voiced = this.hud.voiced;
       for (const beat of this.chapter.story.beats) {
         // What must be heard to its end lets the others wait, for as long as their moment lasts.
         if (this.played.has(beat.id) || (w.listening && !beat.tells) || !beat.when(w)) continue;
@@ -821,10 +821,10 @@ export class Game {
   }
 
   /** What one of the six does, heard and seen. */
-  private befriend({ who, what, at, n = 0 }: Extract<GameEvent, { type: 'friend' }>): void {
+  private befriend({ who, what, at, n = 0, said: id }: Extract<GameEvent, { type: 'friend' }>): void {
     const w = this.world, s = this.sound, fx = this.effects, near = Math.max(0, 1 - Math.hypot(at.x - w.x, at.z - w.z) / 18);
     s.friend(what, at);
-    const talk = TALKS[who], said = what === 'asked' || what === 'answers' ? [...talk.asks[n - 1].lines, ...what === 'answers' ? talk.first ?? [] : []] : what === 'help' ? talk.help.lines : what === 'fight' ? talk.fight.lines : talk.done[what === 'taken' ? 'find' : what as Step];
+    const said = reply(who, what, n, id);
     if (said) this.hud.converse(said);
     if (what === 'weak') this.hud.toast('Not enough power. Stand still for a while');
     else if (what === 'picture') { fx.flash({ x: w.x, y: w.y + 1.6, z: w.z }, 0xffffff, this.calm ? 40 : 220); w.blinded = 0.45; }

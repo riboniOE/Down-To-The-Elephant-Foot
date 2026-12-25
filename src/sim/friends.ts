@@ -1,4 +1,4 @@
-import { crumbles, peace } from './talk';
+import { crumbles, peace, resumed } from './talk';
 import { angleTo, apart, approach, between, face, go, settle } from './beasts';
 import type { Monster, World } from './world';
 
@@ -67,6 +67,9 @@ export interface Bond {
   tape: number;
   /** The player is talking to them, and has asked these questions. */
   talks: boolean;
+  /** In a talk that goes step by step: what Sapper said last, and whether they have spoken first. */
+  said: string;
+  greeted?: boolean;
   asked: number[];
   /** How far the player has come in helping them, or below zero; see talk.ts. */
   aid: number;
@@ -83,7 +86,7 @@ export interface Hazard extends Point { id: number; kind: 'root' | 'ring'; age: 
 /** A low wall that Taras has thrown up. */
 export interface Wall { id: number; x: number; z: number; y: number; turn: number; long: number; age: number; /** It stands until somebody tears it down, and one brick is missing in it. */ keeps?: boolean; /** The last brick is in it. */ whole?: boolean }
 
-const bondOf = (m: Monster, yaw: number): Bond => ({ home: { x: m.x, y: m.y, z: m.z, yaw }, met: -1, roused: -1, act: '', clock: 0, n: 0, hurt: 0, open: false, glare: 0, tape: DOCTOR.tape, talks: false, asked: [], aid: -1, freed: false });
+const bondOf = (m: Monster, yaw: number): Bond => ({ home: { x: m.x, y: m.y, z: m.z, yaw }, met: -1, roused: -1, act: '', clock: 0, n: 0, hurt: 0, open: false, glare: 0, tape: DOCTOR.tape, talks: false, said: '', asked: [], aid: -1, freed: false });
 
 /** The friend of this chapter, once they are there. */
 export const friendOf = (w: World): Monster | undefined => w.monsters.find((m) => m.bond);
@@ -115,12 +118,13 @@ export function place(w: World, kind: Friend, x: number, z: number, yaw: number)
 export function settleDown(w: World): void {
   const m = friendOf(w);
   if (!m || m.state === 'dead') return;
-  const { home, met, asked } = m.bond!;
+  const { home, met, asked, said } = m.bond!;
   Object.assign(m, { x: home.x, y: home.y, z: home.z, yaw: home.yaw, hp: PERSON[m.kind as Friend].hp, state: 'idle', timer: 0, cooldown: 0 });
-  m.bond = { ...bondOf(m, home.yaw), home, met: met < 0 ? -1 : w.time, asked };
+  m.bond = { ...bondOf(m, home.yaw), home, met: met < 0 ? -1 : w.time, asked, said: resumed(m.kind as Friend, said) };
 }
 
-export function rouse(w: World, m: Monster): void {
+/** `told`: they have said why, and nothing more needs to be said. */
+export function rouse(w: World, m: Monster, told = false): void {
   const b = m.bond!;
   if (b.roused >= 0 || m.state === 'dead') return;
   if (b.met < 0) b.met = w.time;
@@ -130,7 +134,7 @@ export function rouse(w: World, m: Monster): void {
   b.n = b.clock = 0;
   m.state = 'chase';
   m.cooldown = 1;
-  w.events.push({ type: 'friend', what: 'roused', who: m.kind as Friend, at: chest(m) });
+  w.events.push({ type: 'friend', what: 'roused', who: m.kind as Friend, at: chest(m), n: +told });
 }
 
 const chest = (m: Monster): Point => ({ x: m.x, y: m.y + PERSON[m.kind as Friend].height * 0.6, z: m.z });

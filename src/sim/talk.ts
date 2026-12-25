@@ -5,11 +5,36 @@ import type { Controls, Monster, World } from './world';
 
 type Spot = { x: number; z: number };
 
-/** The number keys while somebody talks: three questions, and the two ways to go on. */
+/** The number keys in a talk where everything can be said from the start: three questions, and the two ways to go on. */
 export const HELP = 4, FIGHT = 5;
+
+/** A talk that goes step by step. Each thing Sapper can say is known by its number in the script, and opens the next ones. */
+export interface Path {
+  /** What can be said after what. It begins after an empty string. */
+  next: Record<string, string[]>;
+  /** The fight starts as soon as this has been answered. */
+  fights: string[];
+  /** From here on Sapper helps. */
+  helps: string;
+  /** Sapper says nothing, and that is a threat. */
+  silent: string[];
+}
+export const PATHS: Partial<Record<Friend, Path>> = {
+  pavel: {
+    next: {
+      '': ['P2a', 'P2b', 'P2c'], P2a: ['P3a', 'P3e', 'P3d'], P2b: ['P3b', 'P3f', 'P3g'], P2c: ['P2a', 'P2b', 'P3c'],
+      P3a: ['P4'], P3b: ['P4'], P3e: ['P4'], P3f: ['P4'], P4: ['P5a', 'P5b'], P5a: ['P6a'],
+    },
+    fights: ['P3c', 'P3d', 'P3g', 'P5b'], helps: 'P6a', silent: ['P2c'],
+  },
+};
 export const TALK = {
   /** How near one has to stand to begin, and how far one may step back without breaking off. */
   reach: 3.4, leaves: 5.5,
+  /** Who talks step by step hears steps from here, and speaks first. */
+  hears: 4.4,
+  /** The answer before a fight is heard to its end, but takes at least and at most this long. */
+  last: [1.2, 9] as [number, number],
   /** What Pavel's lamp needs. */
   power: 25,
   /** Marko's ten beats, and how far the cable reaches. */
@@ -34,7 +59,16 @@ export const AID: Record<Friend, Step[]> = {
 const calm = (w: World): Monster | undefined => { const m = friendOf(w); return m && m.state !== 'dead' && m.bond!.met >= 0 && m.bond!.roused < 0 ? m : undefined; };
 const facing = (w: World, m: Monster) => Math.abs(Math.sin((Math.atan2(-(m.x - w.x), -(m.z - w.z)) - w.yaw) / 2)) * 2;
 const sees = (w: World, m: Monster) => Math.abs(m.y - w.y) < 3 && w.terrain.canSee(m.x, m.y + 1.5, m.z, w.x, w.y + 1.6, w.z);
-const tell = (w: World, m: Monster, what: string, n?: number, at = { x: m.x, y: m.y + PERSON[m.kind as Friend].height * 0.6, z: m.z }) => { w.events.push({ type: 'friend', who: m.kind as Friend, what, at, n }); };
+const tell = (w: World, m: Monster, what: string, n?: number | string, at = { x: m.x, y: m.y + PERSON[m.kind as Friend].height * 0.6, z: m.z }) => { w.events.push({ type: 'friend', who: m.kind as Friend, what, at, ...typeof n === 'string' ? { said: n } : { n } }); };
+const pathOf = (m: Monster): Path | undefined => PATHS[m.kind as Friend];
+/** The last answer has been given, and the fight is next. */
+const doomed = (m: Monster): boolean => !!pathOf(m)?.fights.includes(m.bond!.said);
+/** What Sapper can say now, in a talk that goes step by step. */
+export const choices = (m: Monster): string[] => pathOf(m)?.next[m.bond!.said] ?? [];
+/** Sapper has said nothing, and the friend stands up to his full height. */
+export const looms = (m: Monster): boolean => !!pathOf(m)?.silent.includes(m.bond!.said);
+/** Whether they have turned round to Sapper. */
+export const turned = ({ bond: b, kind }: Monster): boolean => !!b && (b.aid >= 0 || (PATHS[kind as Friend] ? !!b.said : b.talks || b.asked.length > 0));
 
 /** Everything has been done, and only a few words are left. */
 const parting = (m: Monster): boolean => m.bond!.aid >= AID[m.kind as Friend].length;
@@ -59,7 +93,7 @@ export function framing(w: World): 'far' | 'near' | 'off' | 'good' | null {
 /** What the use button does with the friend of this chapter. */
 export function offer(w: World): 'talk' | 'aid' | null {
   const m = calm(w);
-  if (!m || m.bond!.talks || parting(m)) return null;
+  if (!m || m.bond!.talks || parting(m) || doomed(m)) return null;
   const b = m.bond!, step = aidOf(w)?.step, d = w.distance(m), at = (p: Spot | undefined, r: number) => !!p && w.distance(p) < r;
   if (step === 'find' && at(b.item, TALK.take)) return 'aid';
   if (step === 'brick' && at(b.gap, TALK.reach)) return 'aid';
@@ -74,7 +108,7 @@ export function useFriend(w: World): void {
   const m = calm(w), what = offer(w);
   if (!m || !what) return;
   const b = m.bond!;
-  if (what === 'talk') { b.talks = true; tell(w, m, 'hello'); return; }
+  if (what === 'talk') { greet(w, m); return; }
   const step = AID[m.kind as Friend][b.aid];
   if (step === 'power') {
     if (w.suit.power < TALK.power) { tell(w, m, 'weak'); return; }
@@ -84,6 +118,8 @@ export function useFriend(w: World): void {
   if (step === 'find') { tell(w, m, 'taken', b.aid, { ...b.item!, y: b.item!.y + 0.3 }); delete b.item; } else tell(w, m, step, b.aid);
   onward(m);
 }
+
+function greet(w: World, m: Monster): void { const b = m.bond!; b.talks = b.greeted = true; tell(w, m, b.said ? 'again' : 'hello'); }
 
 /** The next step. After the last one they say goodbye. */
 function onward(m: Monster): void {
@@ -107,17 +143,41 @@ export function choose(w: World, c: Controls): void {
   if (!m) return;
   const b = m.bond!;
   if (w.distance(m) > TALK.leaves || !sees(w, m)) { b.talks = false; tell(w, m, 'left'); return; }
-  const n = c.pick;
+  const n = c.pick, path = pathOf(m);
   if (!n) return;
+  if (path) { say(w, m, path, choices(m)[n - 1]); return; }
   if (n === FIGHT) { tell(w, m, 'fight'); rouse(w, m); return; }
-  if (n === HELP) {
-    b.talks = false;
-    tell(w, m, 'help');
-    if (b.aid < 0) { b.aid = 0; b.n = b.clock = 0; if (AID[m.kind as Friend][0] === 'find') lose(w, m); }
-    return;
-  }
+  if (n === HELP) { tell(w, m, 'help'); assist(w, m); return; }
   tell(w, m, b.asked.length ? 'asked' : 'answers', n);
   if (!b.asked.includes(n)) b.asked.push(n);
+}
+
+/** From here on there is something to do. */
+function assist(w: World, m: Monster): void {
+  const b = m.bond!;
+  b.talks = false;
+  if (b.aid >= 0) return;
+  b.aid = b.n = b.clock = 0;
+  if (AID[m.kind as Friend][0] === 'find') lose(w, m);
+}
+
+function say(w: World, m: Monster, path: Path, id: string | undefined): void {
+  if (!id) return;
+  const b = m.bond!;
+  b.said = id;
+  // Only what is answered counts as asked.
+  const first = !b.asked.length && !path.silent.includes(id) && !path.fights.includes(id);
+  tell(w, m, first ? 'replies' : path.silent.includes(id) ? 'looms' : 'says', id);
+  if (first) b.asked.push(1);
+  if (id === path.helps) assist(w, m);
+  else if (doomed(m)) { b.talks = false; b.clock = 0; }
+}
+
+/** Where a talk goes on after a checkpoint. */
+export function resumed(kind: Friend, said: string): string {
+  const path = PATHS[kind];
+  if (!path || path.fights.includes(said)) return '';
+  return said === path.helps ? Object.keys(path.next).find((id) => path.next[id].includes(said))! : said;
 }
 
 /** Puts what is missing on open ground nearby, on the side of the player first. */
@@ -136,7 +196,14 @@ function lose(w: World, m: Monster): void {
 export function peace(w: World, m: Monster, d: number, dt: number): void {
   const b = m.bond!;
   // Whoever is spoken to turns round, and stays so.
-  if (b.talks || b.asked.length || b.aid >= 0) face(m, angleTo(m, w.x, w.z), 2.2 * dt);
+  if (turned(m)) face(m, angleTo(m, w.x, w.z), 2.2 * dt);
+  if (doomed(m)) {
+    b.clock += dt;
+    if (b.clock > TALK.last[1] || (b.clock > TALK.last[0] && !w.voiced)) rouse(w, m, true);
+    return;
+  }
+  // Whoever speaks first does it once, and lets the others finish.
+  if (pathOf(m) && !b.greeted && !w.voiced && d < TALK.hears && sees(w, m)) greet(w, m);
   // The wall that Taras has not finished stands beside him.
   if (m.kind === 'taras' && !b.gap) build(w, m);
   if (parting(m)) { if ((b.clock += dt) > TALK.farewell[m.kind as Friend]) free(w, m); return; }

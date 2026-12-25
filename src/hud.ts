@@ -2,8 +2,8 @@ import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
-import { aidOf, framing, offer, talking } from './sim/talk';
-import { AIMS, TALKS } from './story/talks';
+import { aidOf, choices, framing, offer, PATHS, talking } from './sim/talk';
+import { AIMS, options, TALKS } from './story/talks';
 import { speaker, told } from './story/names';
 import type { Friend } from './sim/friends';
 import type { Film } from './sim/act';
@@ -159,6 +159,9 @@ export class Hud {
   /** What there is to do for one of the six. */
   private aim(w: World): string | null { const a = aidOf(w); return a && AIMS[a.step](Math.ceil(a.left), framing(w)); }
 
+  /** Whether anybody is speaking, or about to. */
+  get voiced(): boolean { return !!this.current || this.lines.length > 0; }
+
   /** What Sapper could say. The keys 1 to 5 choose, and a thumb does it too. */
   private talk(w: World): void {
     const m = talking(w), box = $('talk');
@@ -167,11 +170,15 @@ export class Hud {
     $('lens').classList.toggle('good', framing(w) === 'good');
     box.hidden = !m;
     if (!m) return;
-    const { asks, help, fight } = TALKS[m.kind as Friend];
-    [...asks, help, fight].forEach(({ option }, i) => {
-      const b = box.children[i] as HTMLElement, text = b.lastElementChild!;
-      if (text.textContent !== option) text.textContent = option;
-      b.classList.toggle('asked', m.bond!.asked.includes(i + 1));
+    const can = options(m.kind as Friend, choices(m)), old = !PATHS[m.kind as Friend];
+    [...box.children].forEach((el, i) => {
+      const b = el as HTMLElement, text = b.lastElementChild!, o = can[i];
+      b.hidden = !o;
+      if (!o) return;
+      if (text.textContent !== o.option) text.textContent = o.option;
+      b.classList.toggle('asked', old && m.bond!.asked.includes(i + 1));
+      b.classList.toggle('help', !!o.helps);
+      b.classList.toggle('fight', !!o.fights);
     });
   }
 
