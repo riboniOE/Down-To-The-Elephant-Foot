@@ -126,7 +126,7 @@ export class LastRun extends Act {
 
   private stones(dt: number, c: Controls): void {
     const { on, rest } = this;
-    const press = { omni: this.struck(c), ringer: c.bolt, minute: c.reload };
+    const press = { omni: this.struck(c), ringer: c.bolt, minute: c.use || c.reload };
     for (const k of ['omni', 'ringer', 'minute'] as const) {
       const was = on[k];
       on[k] = Math.max(0, on[k] - dt);
@@ -138,7 +138,7 @@ export class LastRun extends Act {
       rest[k] = RUN[k].rest;
       this.cue(k);
     }
-    this.powers = ([['fire', 'Omni-Charge', 'omni'], ['bolt', 'Deadringer', 'ringer'], ['reload', 'Minute', 'minute']] as const).map(([key, name, k]) => ({ key, name, ready: 1 - rest[k] / RUN[k].rest, on: on[k] > 0 }));
+    this.powers = ([['fire', 'Omni-Charge', 'omni'], ['bolt', 'Deadringer', 'ringer'], ['reload', 'Minute', 'minute']] as const).map(([key, name, k]) => ({ key, name, ...k === 'minute' && { letter: 'E' }, ready: 1 - rest[k] / RUN[k].rest, on: on[k] > 0 }));
   }
 
   /** Pieces of the ceiling come down ahead of the player, never quite where there is no way round. */

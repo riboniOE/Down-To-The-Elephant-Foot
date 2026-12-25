@@ -1,3 +1,5 @@
+// @ts-expect-error The game itself has no use for the types of Node.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildCity, type LevelSource } from '../src/level/city';
 import { CHARGES, DEFENCE } from '../src/level/defence';
@@ -132,6 +134,13 @@ describe('the last question', () => {
     expect(DOME_STORY.objective(w)).toBe('Close the last plate');
   });
 });
+describe('Sapper as one of the creatures', () => {
+  it('hears nothing from the armour any more', () => {
+    expect([make(DEFENCE), make(DOME), make(END)].map((w) => w.act!.changed)).toEqual([true, true, false]);
+    for (const story of [DEFENCE_STORY, DOME_STORY]) expect(story.beats.flatMap((b) => b.lines).filter((l) => l.who === 'SUIT')).toEqual([]);
+    for (const file of ['defence', 'domeWork']) expect(readFileSync(`src/sim/${file}.ts`, 'utf8')).not.toContain("'SUIT'");
+  });
+});
 describe('the end of the world', () => {
   it('can be outrun by following the compass', () => {
     const w = make(END), { beats, deaths } = play(w, END_STORY, 500);
@@ -143,6 +152,11 @@ describe('the end of the world', () => {
     const w = make(END, seed), { deaths } = play(w, END_STORY, 500, () => ({ bolt: true }));
     expect(w.status).toBe('won');
     expect(deaths).toBe(0);
+  });
+  it('uses the stones with the mouse, Q and E', () => {
+    const w = make(END), act = w.act as LastRun, on = (c: Partial<Controls>) => { act.begin(1); w.update(DT, IDLE); w.update(DT, { ...IDLE, ...c }); return Object.entries(act.on).filter(([, left]) => left > 0).map(([k]) => k); };
+    expect([on({ fire: true }), on({ bolt: true }), on({ use: true })]).toEqual([['omni'], ['ringer'], ['minute']]);
+    expect(act.powers.map((p) => p.letter)).toEqual([undefined, undefined, 'E']);
   });
   it('shows with the Deadringer where the ceiling breaks next, and lets it hit harder', () => {
     const w = make(END), act = w.act as LastRun, lands = (bolt: boolean) => {

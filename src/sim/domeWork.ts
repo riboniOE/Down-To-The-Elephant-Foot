@@ -32,6 +32,7 @@ const spot = ([x, z]: Spot) => ({ x, z });
 
 /** Stages: 0 the climb, 1 the crane, 2 to 4 the plates, 5 one gap is left, 6 the last plate. */
 export class DomeWork extends Act {
+  readonly changed = true;
   /** Which gaps have been closed. */
   closed: boolean[] = SLOTS.map(() => false);
   carrying = 0;

@@ -11,7 +11,7 @@ export type Point = { x: number; y: number; z: number };
 /** A moment in which the player only watches. All colours lie over the picture, from 0 to 1. */
 export interface Film { time: number; white: number; gold: number; black: number; /** Words in the middle of the picture. */ text: string; big: string }
 /** What the buttons for weapons do here. `ready` goes from 0 to 1, and `on` while it works. */
-export interface Power { key: 'fire' | 'bolt' | 'reload'; name: string; ready: number; on: boolean }
+export interface Power { key: 'fire' | 'bolt' | 'reload'; /** The letter on the keyboard, if it is not the usual one. */ letter?: string; name: string; ready: number; on: boolean }
 
 export abstract class Act {
   /** How many checkpoints lie behind the player. */
@@ -37,6 +37,8 @@ export abstract class Act {
   }
   abstract update(dt: number, c: Controls): void;
   abstract get goal(): { x: number; z: number; y?: number };
+  /** Whether Sapper is no longer a person in armour. Nothing of the armour steps or speaks then, and the Voice says what there is to say. */
+  readonly changed: boolean = false;
   use(): void { /* Nothing to use. */ }
   mind(m: Monster, _distance: number, _dt: number): void { m.moving = false; }
   /** Metres per second, if the usual speeds do not count here. */

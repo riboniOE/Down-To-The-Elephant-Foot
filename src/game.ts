@@ -623,11 +623,13 @@ export class Game {
         else s.act('hush');
         break;
       case 'powerLow':
+        if (w.act?.changed) break;
         s.powerDown(0.5);
         if (this.played.has('power')) this.hud.say([{ who: 'SUIT', clear: true, text: POWER_NOTES.again }], true);
         else this.log('power', POWER_NOTES.low);
         break;
       case 'powerGone':
+        if (w.act?.changed) break;
         s.powerDown(1);
         this.hud.forget(POWER_NOTES.low, POWER_NOTES.again);
         this.hud.say([{ who: 'SUIT', clear: true, text: POWER_NOTES.gone }], true);
@@ -670,8 +672,10 @@ export class Game {
       case 'dry': s.dry(); break;
       case 'reload': s.reload(); break;
       case 'throw': s.throwBolt(); this.weapon.thrown(); break;
-      case 'jump': s.jump(); break;
-      case 'touchdown': s.step(); s.touchdown(); this.shake = Math.max(this.shake, 0.3); fx.burst({ x: w.x, y: w.y + 0.1, z: w.z }, 8, 0x9a8f78, 2, 0.08, 0.6, 5); if (this.level.inside?.roomAt(w.x, w.z)?.water) s.splash(); break;
+      case 'jump': if (!w.act?.changed) s.jump(); break;
+      case 'touchdown':
+        if (w.act?.changed) { if (this.level.inside?.roomAt(w.x, w.z)?.water) s.splash(); break; }
+        s.step(); s.touchdown(); this.shake = Math.max(this.shake, 0.3); fx.burst({ x: w.x, y: w.y + 0.1, z: w.z }, 8, 0x9a8f78, 2, 0.08, 0.6, 5); if (this.level.inside?.roomAt(w.x, w.z)?.water) s.splash(); break;
       case 'climb': s.rung(); this.shake = Math.max(this.shake, 0.15); break;
       case 'fall': s.throwBolt(); break;
       case 'landed':
@@ -799,7 +803,9 @@ export class Game {
   private stepped(): void {
     const w = this.world, s = this.sound, room = this.level.inside?.roomAt(w.x, w.z), wet = !!room?.water, hard = w.sprinting ? 1 : 0.7;
     this.stepSide *= -1;
-    if (wet) s.wade(); else s.step(hard, this.stepSide, !!this.level.inside);
+    if (wet) s.wade();
+    if (w.act?.changed) return;
+    if (!wet) s.step(hard, this.stepSide, !!this.level.inside);
     this.trod = 0;
     this.weight = hard;
     this.shake = Math.max(this.shake, hard * 0.24);
@@ -1040,7 +1046,7 @@ export class Game {
     const shake = this.calm ? 0 : this.shake * this.shake * 0.06;
     // Every step presses the whole armour down, and it leans over the foot it stands on.
     this.trod += dt;
-    const dip = this.calm || w.airborne ? 0 : -tread(this.trod, 0.08) * this.weight * 0.075, lean = this.calm ? 0 : Math.sin(w.gait * Math.PI) * Math.min(1, w.speed / 5);
+    const dip = this.calm || w.airborne ? 0 : -tread(this.trod, 0.08) * this.weight * 0.075, lean = this.calm || w.act?.changed ? 0 : Math.sin(w.gait * Math.PI) * Math.min(1, w.speed / 5);
     const dead = w.status === 'dead' ? 1 : 0;
     const deadMix = this.post.uniforms.dead;
     deadMix.value += (dead - deadMix.value) * Math.min(1, dt * 2);
