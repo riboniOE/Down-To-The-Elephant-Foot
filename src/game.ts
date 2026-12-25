@@ -15,6 +15,7 @@ import { SouthView } from './render/south';
 import { Guide, Shift, buildInsideScenery, buildInsideView } from './render/inside';
 import { AlarmView } from './render/alarm';
 import { SlipView } from './render/slip';
+import { buildCrater } from './render/crater';
 import { TaskView } from './render/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
@@ -145,6 +146,8 @@ export class Game {
   private guide: Guide | null = null;
   private alarm: AlarmView | null = null;
   private slip: SlipView | null = null;
+  /** The hole in the road under the start. */
+  private crater: THREE.Object3D | null = null;
   /** Pictures of the last chapters. */
   private view: ActView | null = null;
   /** What moves in the chapters with ordered steps. */
@@ -255,6 +258,8 @@ export class Game {
     if (this.alarm) scene.add(this.alarm.root);
     this.slip = this.level.source.slip ? new SlipView(this.level, (x, z) => w.terrain.floorAt(x, z)) : null;
     if (this.slip) scene.add(this.slip.root);
+    this.crater = this.level.source.start.crater ? buildCrater(this.level) : null;
+    if (this.crater) scene.add(this.crater);
     this.yellow = w.sealed ? 1 : 0;
     this.sound.alarm(0);
     this.effects = new Effects(scene);
@@ -1024,6 +1029,8 @@ export class Game {
     const fog = this.scene.fog as THREE.FogExp2;
     if (this.alarm && this.intro instanceof Briefing) fog.density *= 0.42;
     this.scenery.still = this.intro instanceof Briefing;
+    // The road is whole until the suit hits it.
+    if (this.crater) this.crater.visible = !this.intro || (this.intro === this.flight && !!this.flight?.landed);
     this.scenery.update(t, cam.position);
     this.effects.update(dt);
     this.view?.update(dt, t, cam);
