@@ -138,7 +138,7 @@ export const DUGA: LevelSource = {
   friend: { kind: 'marko', at: hall(44, 55.4), yaw: WARM.turn + Math.PI, after: (w) => w.artefact.taken, reach: 10.5, busy: (w) => !after(w, 'artefact', 50) },
   ambush: [],
   khorts: [[228, -190], [234, -184], [224, -180], [-262, 40], [-268, 46], [-260, 50], [456, -118], [462, -124]],
-  carries: ['kuvalda', 'groza'],
+  carries: ['gvozd', 'kuvalda', 'groza'],
   beasts: { kikimora: [[140, -170], [-90, -60], [-400, 175]], anchutka: [[40, -196], [46, -190], [50, -198]] },
   arms: { scrap: [[110, -100], [-70, -80]], charge: [[-190, 20], [-420, 190]], samovar: [[104, 34]], jars: [beside(6, 14)] },
   medkits: [[246, 40], [250, -176], [-20, -110], beside(-6, 14)],

@@ -6,13 +6,13 @@ import type { Controls, Monster, World } from './world';
  * What is in there is decided by chance, at the moment it is opened for the first time.
  */
 
-/** Boxes of ammunition for the weapons that do not shoot nails. */
-export type Refill = 'scrap' | 'charge' | 'jars';
-export type Item = 'medkit' | 'iodine' | 'power' | 'ammo' | Refill | 'shield' | Exclude<WeaponId, 'gvozd'>;
-const FILLS: Record<'ammo' | Refill, WeaponId> = { ammo: 'gvozd', scrap: 'kuvalda', charge: 'groza', jars: 'samovar' };
+/** Ammunition for the weapons that do not shoot nails. `rounds` is a magazine for the pistol. */
+export type Refill = 'rounds' | 'scrap' | 'charge' | 'jars';
+export type Item = 'medkit' | 'iodine' | 'power' | 'ammo' | Refill | 'shield' | Exclude<WeaponId, 'eagle'>;
+const FILLS: Record<'ammo' | Refill, WeaponId> = { rounds: 'eagle', ammo: 'gvozd', scrap: 'kuvalda', charge: 'groza', jars: 'samovar' };
 const ITEMS: string[] = ['medkit', 'iodine', 'power', ...Object.keys(FILLS), ...WEAPONS.slice(1)];
 export const isItem = (kind: string): kind is Item => ITEMS.includes(kind);
-const isGun = (item: Item): item is Exclude<WeaponId, 'gvozd'> => (WEAPONS as string[]).includes(item);
+const isGun = (item: Item): item is Exclude<WeaponId, 'eagle'> => (WEAPONS as string[]).includes(item);
 
 /** What can be searched. The first five are furniture, then come cars and three kinds of bodies, and the last three always hold the same. */
 export type Holder = 'chest' | 'crate' | 'toolbox' | 'cupboard' | 'locker' | 'car' | 'person' | 'creature' | 'volot' | 'case' | 'armour' | 'picnic';
@@ -23,14 +23,14 @@ export type Holder = 'chest' | 'crate' | 'toolbox' | 'cupboard' | 'locker' | 'ca
  */
 export const LOOT: Record<Exclude<Holder, 'case' | 'armour' | 'picnic'>, Partial<Record<Item, number>>> = {
   chest: { medkit: 50, iodine: 40, power: 10, ammo: 5 },
-  crate: { medkit: 5, ammo: 50, scrap: 25, charge: 18, jars: 5, kuvalda: 2, groza: 1, samovar: 1 },
+  crate: { medkit: 5, rounds: 3, ammo: 50, scrap: 25, charge: 18, jars: 5, kuvalda: 2, groza: 1, samovar: 1 },
   toolbox: { medkit: 5, power: 80, ammo: 20, scrap: 15, charge: 20 },
   cupboard: { medkit: 25, iodine: 20, power: 15, ammo: 35, scrap: 15, charge: 5, jars: 2, kuvalda: 1 },
-  locker: { medkit: 20, iodine: 15, power: 40, ammo: 35, scrap: 20, charge: 20, jars: 3, kuvalda: 1, groza: 1 },
-  car: { medkit: 15, iodine: 5, power: 20, ammo: 15, scrap: 10, charge: 5, jars: 5, kuvalda: 1 },
-  person: { medkit: 20, iodine: 10, power: 15, ammo: 40, scrap: 15, charge: 10, jars: 4, kuvalda: 4, groza: 2, samovar: 1 },
+  locker: { medkit: 20, iodine: 15, power: 40, rounds: 2, ammo: 35, scrap: 20, charge: 20, jars: 3, kuvalda: 1, groza: 1 },
+  car: { medkit: 15, iodine: 5, power: 20, rounds: 2, ammo: 15, scrap: 10, charge: 5, jars: 5, kuvalda: 1 },
+  person: { medkit: 20, iodine: 10, power: 15, rounds: 5, ammo: 40, scrap: 15, charge: 10, jars: 4, kuvalda: 4, groza: 2, samovar: 1 },
   creature: { medkit: 5, iodine: 3, power: 3, ammo: 10, scrap: 6, charge: 3, jars: 1 },
-  volot: { medkit: 100, iodine: 20, power: 30, ammo: 100, scrap: 100, charge: 40, jars: 25, kuvalda: 5, groza: 3, samovar: 2 },
+  volot: { medkit: 100, iodine: 20, power: 30, rounds: 10, ammo: 100, scrap: 100, charge: 40, jars: 25, kuvalda: 5, groza: 3, samovar: 2 },
 };
 /** Every so many places it is a fallen person, and not a box. */
 const FALLEN = 5;
@@ -104,10 +104,10 @@ export function stashFor(w: World, item: Item, { x, z, y, housed, sure }: { x: n
 
 /** How far behind the middle of a car its boot is. */
 const BOOT = 2;
-/** The boot of a car that stands at `x`, `z`. The nose points to minus z, so the boot opens the way it is turned. */
-export function boot(w: World, x: number, z: number, turn: number): Stash {
+/** The boot of a car that stands at `x`, `z`. The nose points to minus z, so the boot opens the way it is turned. `only` is what the story has put in there. */
+export function boot(w: World, x: number, z: number, turn: number, only?: Item): Stash {
   const at = { x: x + Math.sin(turn) * BOOT, z: z + Math.cos(turn) * BOOT };
-  return { kind: 'car', ...at, y: w.terrain.floorAt(at.x, at.z), turn, wall: false, loot: null, car: { x, z } };
+  return { kind: 'car', ...at, y: w.terrain.floorAt(at.x, at.z), turn, wall: false, loot: null, car: { x, z }, ...only && { only } };
 }
 
 /** The body of something that has just died. */

@@ -68,8 +68,9 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - The Volot is a giant of Slavic folklore. The Zone has put it together again with the walls that fell on it. Concrete covers its front, its back
   is sore, and it runs in straight lines into whatever stands behind you.
 - The Anchutka is a small imp of the marshes, without heels. It is full of gas, and bursts next to you or when it is shot.
-- Weapons are home-made from what the town left behind: the Gvozd (nail) coil rifle, the Kuvalda (sledgehammer) scatter gun, the Groza
-  (thunderstorm) arc thrower, and the Samovar (tea urn), which throws an anomaly in a jar. The Kuvalda and the Groza lie in chapter I, the
+- Sapper is American. He brings his own Desert Eagle, with one magazine in it and one to spare. It hits harder than the Gvozd, but magazines for it are rare.
+- The other weapons are home-made from what the town left behind: the Gvozd (nail) coil rifle, the Kuvalda (sledgehammer) scatter gun, the Groza
+  (thunderstorm) arc thrower, and the Samovar (tea urn), which throws an anomaly in a jar. The Gvozd waits in the trunk of the first car on the road into town. The Kuvalda and the Groza lie in chapter I too, the
   Samovar in chapter V. Later chapters begin with what was found before.
 - **The long ways:** the pipe (chapter VI) and the cable tunnel (chapter VII) keep their real length. A trolley that runs on
   the Omni-Charge covers each in a few minutes. Creatures jump on it and hold its wheels, and it goes on when they are dead. Walking is always possible, and only

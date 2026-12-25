@@ -130,7 +130,7 @@ export const FIVE: LevelSource = {
   anomalies: [],
   station: { corner: [6, z0 + 0.1], along: [10, z0 + 0.1] },
   monsters: [], ambush: [], khorts: [],
-  carries: ['kuvalda', 'groza'],
+  carries: ['gvozd', 'kuvalda', 'groza'],
   medkits: [[-2, TUNNEL + 3], [74, -20], [2.8, 6000]],
   ammo: [[6, TUNNEL + 8], [74, 10], [-38, -40]],
   iodine: [[76, 4]],

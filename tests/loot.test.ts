@@ -23,14 +23,14 @@ const one = (loot: Item[] | null, kind: Stash['kind'] = 'crate') => {
 
 describe('things to search', () => {
   it('take nothing without the use key', () => {
-    const w = one(['ammo']), { reserve } = w;
+    const w = one(['ammo']), { reserve } = w.arms.gvozd;
     expect(step(w, {}, 0.5)).not.toContain('pickup');
     expect(w.usable).toBe('stash');
     step(w, { use: true });
-    expect(w.reserve).toBe(reserve);
+    expect(w.arms.gvozd.reserve).toBe(reserve);
     expect(w.open).toBe(w.stashes[0]);
     expect(step(w, { use: true })).toContain('pickup');
-    expect(w.reserve).toBe(reserve + 24);
+    expect(w.arms.gvozd.reserve).toBe(reserve + 24);
     expect(w.open).toBeNull();
     expect(w.usable).not.toBe('stash');
   });
@@ -52,7 +52,7 @@ describe('things to search', () => {
     step(w, { use: true });
     step(w, { pick: 1 });
     expect(w.stashes[0].loot).toEqual(['kuvalda']);
-    expect(w.weapon).toBe('gvozd');
+    expect(w.weapon).toBe('eagle');
     step(w, { pick: 1 });
     expect(w.weapon).toBe('kuvalda');
   });

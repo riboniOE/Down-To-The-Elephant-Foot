@@ -47,7 +47,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Right click, or Q | Throw a bolt |
 | Shift | Sprint (uses power) |
 | Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
-| 1 2 3 4 5, or F, or the wheel | Choose a weapon, once you have found it |
+| 1 to 6, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / open, search, read, take |
 | L | Lamp on or off, in every chapter |
 | M / Esc | Sound / pause |
@@ -55,7 +55,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 
 Nothing lies about in the open. Medkits, ammunition and power cells are in crates, chests, cupboards, lockers, toolboxes and the boots of cars, and on bodies, those of
 creatures too. E opens or searches, E once more takes all of it, and the number keys take single things. What you have no use for stays inside.
-What is in there is decided by chance, but the weapons that the story needs always wait in their cases.
+What is in there is decided by chance, but the weapons that the story needs always wait in their cases, and the coil rifle in the first car on the road.
 
 There are four kinds of anomalies. A funnel of turning dirt crushes whatever steps in. Floating scrap with sparks between it empties
 the battery. Ground with glowing cracks sends up a jet of fire. Dust and stones that fall upwards throw you into the air.
@@ -211,7 +211,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Vera's secret, told at the red button of Control Room 4, and which lines nothing may interrupt | `INSIDE_BEATS` in `src/story.ts`, and `tells` on a beat |
 | Her last question on the dome, and the knock that answers it | `src/sim/domeWork.ts` |
 | The same for the bird, the spitter, the giant and the imp | `src/render/beastActors.ts` (movement), `src/render/beastShapes.ts` (shape) |
-| What the weapons look like | `src/render/weapon.ts` (rifle and gauntlets), `src/render/arsenal.ts` (the others) |
+| What the weapons look like | `src/render/weapon.ts` (coil rifle and gauntlets), `src/render/arsenal.ts` (the others) |
 | The clay all creatures are made of | `src/render/sculpt.ts` |
 | Sounds | `src/audio.ts` |
 | Voices: who sounds like what, pronunciation, radio and other effects | `tools/voices.py`, which also says how to record, and `tools/actors.py` for the pilot, the hero and the six friends. `src/voices.ts` plays them |

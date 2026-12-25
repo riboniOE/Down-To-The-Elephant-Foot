@@ -96,7 +96,7 @@ describe('the long road, which teaches this', () => {
     expect(beat('charged').when(w)).toBe(false);
     run(w, 13);
     expect(w.suit.power).toBeGreaterThanOrEqual(RULES.ready);
-    expect(CITY_STORY.objective(w)).toBe('Follow the road into town');
+    expect(CITY_STORY.objective(w)).toBe('Search the first car on the road');
     expect(beat('charged').when(w)).toBe(true);
     expect(beat('walks-on').when(w)).toBe(false);
   });

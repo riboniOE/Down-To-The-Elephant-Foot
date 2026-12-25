@@ -25,7 +25,7 @@ export type EntityKind =
   | 'monster' | 'anomaly' | 'medkit' | 'ammo' | 'iodine' | 'power' | 'note' | 'car' | 'lamp' | 'barrel'
   | Tree | StreetThing | YardThing | 'flagpole' | Vehicle | Wagon | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'horn' | Beast | ArmKind;
 /** Weapons that lie about, and what they shoot. */
-export type ArmKind = Exclude<WeaponId, 'gvozd'> | Refill;
+export type ArmKind = Exclude<WeaponId, 'eagle' | 'gvozd'> | Refill;
 /** What grows in the city after forty years without people. */
 export type Tree = 'bare' | 'birch' | 'poplar' | 'pine' | 'bush' | 'dead' | 'snag';
 /** `engine` is a fire engine, `wagon` a goods wagon that stands within reach. */
@@ -38,7 +38,7 @@ export type StreetThing = 'phone' | 'bench' | 'bin' | 'letterbox' | 'signal' | '
 export type YardThing = 'swing' | 'slide' | 'rocket' | 'sandpit' | 'roundabout' | 'washing' | 'carpetbar' | 'slogan' | 'boat' | 'pram' | 'kiosk' | 'garage' | 'goal' | 'mast' | 'kvass' | 'junk' | 'luggage' | 'bike';
 /** Anomalies that do something else than crush. */
 export type Trap = Exclude<AnomalyKind, 'crush'>;
-export interface Entity { kind: EntityKind; x: number; z: number; turn: number; size: number; /** Height of the floor it is on, in a building. */ y?: number; /** What kind of anomaly, if not a crushing one. */ trap?: Trap; /** For things to find: it is certain that they are there. */ sure?: boolean }
+export interface Entity { kind: EntityKind; x: number; z: number; turn: number; size: number; /** Height of the floor it is on, in a building. */ y?: number; /** What kind of anomaly, if not a crushing one. */ trap?: Trap; /** For things to find: it is certain that they are there. */ sure?: boolean; /** The weapon in the boot of this car. */ gives?: 'gvozd' }
 export interface Sign {
   lines: string[]; at: Spot; y: number; width: number; height: number; turn: number;
   board?: boolean; dark?: boolean;
@@ -255,6 +255,8 @@ export interface LevelSource {
   arms?: Partial<Record<ArmKind, Spot[]>>;
   /** Weapons the player brings along from earlier chapters. */
   carries?: WeaponId[];
+  /** What is certainly in the boot of the first car in the list. */
+  firstCar?: Entity['gives'];
   bank?: Bank;
   bridge?: Bridge;
   ridges?: Spot[][];
@@ -711,6 +713,7 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   for (const { at: [x, z], up } of source.notes) level.entities.push({ kind: 'note', x, z, turn: rnd() * 6.28, size: 1, ...up !== undefined && { y: level.ground.at(...source.lifts![0].at) + up } });
   put('barrel', source.barrels);
   for (const at of source.cars) park(level, 'car', at, rnd() * 6.28);
+  if (source.firstCar) level.entities.find((e) => e.kind === 'car')!.gives = source.firstCar;
   put('flagpole', source.flagpoles ?? []);
   put('leshy', source.leshies ?? []);
   put('hag', source.hags ?? []);

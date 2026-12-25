@@ -63,7 +63,7 @@ export const PLANT: LevelSource = {
   hagAmbush: [[70, 176], [150, 180]],
   /** Nina comes with the night that does not end. */
   friend: { kind: 'nina', at: [118, 172], yaw: Math.PI, after: (w) => w.artefact.taken },
-  carries: ['kuvalda', 'groza', 'samovar'],
+  carries: ['gvozd', 'kuvalda', 'groza', 'samovar'],
   beasts: {
     nav: [[70, -150], [74, -147], [66, -142], [-20, 180], [-26, 186], [-14, 188]],
     kikimora: [[-92, -114], [-99, 70], [90, 200], [146, 235]],

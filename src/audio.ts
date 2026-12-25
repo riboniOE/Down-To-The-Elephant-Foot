@@ -205,6 +205,14 @@ export class Sound {
     this.tone('sine', 130, 35, 0.32, 0.7);
     this.tone('square', 2600, 5200, 0.14, 0.03, undefined, 0.17);
   }
+  /** The pistol: a hard crack, a deep push, the slide, and the echo between the houses. */
+  pistol(): void {
+    this.burst('highpass', 2600, 1100, 0.05, 0.9);
+    this.burst('lowpass', 4600, 120, 0.4, 1.25);
+    this.tone('sine', 190, 32, 0.34, 1.1);
+    this.burst('bandpass', 2600, 1700, 0.04, 0.3, undefined, 0.07, 5);
+    this.burst('lowpass', 900, 140, 0.7, 0.28, undefined, 0.16);
+  }
   /** The scatter gun. */
   blast(): void {
     this.burst('lowpass', 3800, 90, 0.55, 1.3);

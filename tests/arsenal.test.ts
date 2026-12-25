@@ -3,6 +3,7 @@ import { CHAPTERS } from '../src/chapters';
 import { buildCity, extras, type Level } from '../src/level/city';
 import { ANCHUTKA, BEASTS, BODY, VOLOT } from '../src/sim/beasts';
 import { ARMS, WEAPONS, type WeaponId } from '../src/sim/weapons';
+import { CITY_STORY } from '../src/story';
 import { IDLE, RULES, World, type Controls, type Monster } from '../src/sim/world';
 
 const DT = 1 / 60;
@@ -58,10 +59,11 @@ describe('places', () => {
   });
 
   it('gives every weapon somewhere, and lets later chapters start with it', () => {
-    const had = new Set<WeaponId>(['gvozd']);
+    const had = new Set<WeaponId>(['eagle']);
+    for (const { source } of CHAPTERS) if (source.firstCar) had.add(source.firstCar);
     for (const { source } of CHAPTERS) {
       for (const id of source.carries ?? []) expect(had.has(id), `${id} in ${source.name}`).toBe(true);
-      for (const id of WEAPONS) if (id !== 'gvozd' && (source.finds?.some((f) => f.gives?.[0] === id) || source.arms?.[id] || source.houses?.some((h) => h.things?.some((t) => t.kind === id)))) had.add(id);
+      for (const id of WEAPONS) if (id !== 'eagle' && id !== 'gvozd' && (source.finds?.some((f) => f.gives?.[0] === id) || source.arms?.[id] || source.houses?.some((h) => h.things?.some((t) => t.kind === id)))) had.add(id);
     }
     expect([...had].sort()).toEqual([...WEAPONS].sort());
   });
@@ -91,8 +93,11 @@ describe('weapons', () => {
     w.arms.kuvalda.magazine = w.arms.kuvalda.reserve = 0;
     run(w, DT, { swap: true });
     expect(w.weapon).toBe('groza');
-    run(w, DT, { pick: 1 });
+    run(w, DT, { pick: 2 });
     expect(w.weapon).toBe('gvozd');
+    run(w, 0.5);
+    run(w, DT, { pick: 1 });
+    expect(w.weapon).toBe('eagle');
     // Cannot shoot while the hands are busy.
     expect(run(w, 0.3, { fire: true })).not.toContain('shot');
     expect(run(w, 0.3, { fire: true })).toContain('shot');
@@ -104,7 +109,55 @@ describe('weapons', () => {
     w.arms.skatert.owned = false;
     w.reserve = w.magazine = 0;
     run(w, DT, { fire: true });
+    expect(w.weapon).toBe('eagle');
+    w.reserve = w.magazine = 0;
+    run(w, 0.5);
+    run(w, 0.5, { fire: true });
     expect(w.weapon).toBe('gvozd');
+  });
+
+  it('begin with the pistol and two magazines, and the rifle waits in the first car', () => {
+    const w = new World(levels[0], () => 0.5);
+    w.monsters.length = w.anomalies.length = 0;
+    expect(WEAPONS.filter((id) => w.arms[id].owned)).toEqual(['eagle']);
+    expect([w.weapon, w.magazine, w.reserve]).toEqual(['eagle', 7, 7]);
+    const car = w.stashes.find((s) => s.kind === 'car')!, beat = (id: string) => CITY_STORY.beats.find((b) => b.id === id)!;
+    expect(w.distance(car)).toBeLessThan(110);
+    expect(beat('car').when(w)).toBe(false);
+    w.suit.power = 100;
+    run(w, 0.1);
+    expect(CITY_STORY.objective(w)).toBe('Search the first car on the road');
+    w.x = car.x + 8; w.z = car.z - 60;
+    expect(beat('past-car').when(w)).toBe(true);
+    w.x = car.x + Math.sin(car.turn); w.z = car.z + Math.cos(car.turn); w.y = w.terrain.floorAt(w.x, w.z); w.yaw = car.turn;
+    expect(beat('car').when(w)).toBe(true);
+    run(w, DT, { use: true });
+    expect(w.open!.loot).toEqual(['gvozd']);
+    run(w, DT, { use: true });
+    expect([w.weapon, w.magazine, w.reserve]).toEqual(['gvozd', ARMS.gvozd.magazine, ARMS.gvozd.found]);
+    expect(beat('car').when(w) || beat('past-car').when(w)).toBe(false);
+    expect(CITY_STORY.objective(w)).toBe('Follow the road into town');
+  });
+
+  it('do not fill the pistol again in the next chapter', () => {
+    const w = arena('eagle'), next = new World(levels[1], () => 0.5);
+    w.magazine = 2; w.reserve = 0;
+    next.outfit(w.arms);
+    expect(next.arms.eagle).toEqual({ owned: true, magazine: 2, reserve: 0 });
+    expect(next.weapon).toBe('gvozd');
+  });
+
+  it('the pistol ends a likho with two shots to the body or one to the head', () => {
+    for (const [up, shots] of [[1.2, 2], [2.2, 1]]) {
+      const w = arena('eagle'), m = ahead(w, 'likho', 9), dead = () => m.state === 'dead';
+      m.state = 'stagger'; m.timer = 9;
+      look(w, m, up);
+      run(w, DT, { fire: true });
+      expect(dead()).toBe(shots === 1);
+      run(w, 0.5);
+      if (!dead()) run(w, DT, { fire: true });
+      expect(m.state).toBe('dead');
+    }
   });
 
   it('kuvalda ends a likho up close and barely scratches one far away', () => {

@@ -7,6 +7,7 @@ import { distanceTo, inside } from '../src/level/shapes';
 import { ANOMALIES } from '../src/sim/anomalies';
 import { Suit } from '../src/sim/suit';
 import { IDLE, RULES, World, type Controls } from '../src/sim/world';
+import { ARMS } from '../src/sim/weapons';
 import { COUNT, REST, WAKE, cloudAt, gateAt, left, onTheWay } from '../src/sim/escape';
 import { PART, eyeAt, helicopterAt } from '../src/sim/flight';
 
@@ -28,6 +29,8 @@ const arena = () => {
   w.monsters.length = 0;
   w.x = 30; w.z = 60; w.yaw = 0;
   w.y = w.terrain.floorAt(w.x, w.z);
+  w.arms.gvozd = { owned: true, magazine: ARMS.gvozd.magazine, reserve: ARMS.gvozd.found };
+  w.weapon = 'gvozd';
   return w;
 };
 
@@ -358,7 +361,7 @@ describe('weapon', () => {
     w.reserve = 30;
     w.magazine = 3;
     run(w, 2, { reload: true });
-    expect(w.magazine).toBe(RULES.magazine);
+    expect(w.magazine).toBe(ARMS.gvozd.magazine);
     expect(w.reserve).toBe(23);
   });
 });

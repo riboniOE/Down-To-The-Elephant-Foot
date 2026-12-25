@@ -73,6 +73,9 @@ export const INTRO_LINES: (Line & { at: number; for: number })[] = [
   { at: 34.6, for: 5.8, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
 
+/** The car with the Gvozd, for as long as nobody has taken it. */
+const rifleCar = (w: World) => w.stashes.find((s) => s.only === 'gvozd' && s.loot?.length !== 0);
+
 /** Radio lines, each played once when its moment comes. Order is priority. */
 const CITY_BEATS: Beat[] = [
   {
@@ -95,6 +98,20 @@ const CITY_BEATS: Beat[] = [
     when: (w) => !w.flat && !w.awake,
     hint: ['Hold Shift to run', 'Push the left thumb far up to run'],
     lines: [{ who: 'SUIT', clear: true, text: 'That is enough. Now you can run. Running costs power, and walking does not. When it runs low, stop again.' }],
+  },
+  // He comes with a pistol, and the first weapon of this country waits in the first car.
+  {
+    id: 'car',
+    when: (w) => !w.awake && !!rifleCar(w) && w.distance(rifleCar(w)!) < 38,
+    lines: [
+      { who: 'SUIT', clear: true, text: 'You brought your own pistol again. American, very loud, and only two magazines. Nobody here sells more.' },
+      { who: 'SUIT', clear: true, text: 'There is a car on the right. Something long and magnetic is in its trunk. Look inside.' },
+    ],
+  },
+  {
+    id: 'past-car',
+    when: (w) => !w.awake && !!rifleCar(w) && w.z < rifleCar(w)!.z - 55,
+    lines: [{ who: 'SUIT', clear: true, text: 'The car is behind you, and so is what lies in its trunk. Two magazines will not take you far. I would go back.' }],
   },
   {
     id: 'cell',
@@ -339,7 +356,7 @@ function cityObjective(w: World): string {
   }
   if (w.sealed) return w.usable === 'box' ? 'Give the gate current' : 'Reach the way out, at the Jupiter factory';
   if (w.slip) return `Look at the power plant${towards(w)}`;
-  if (!w.awake) return w.flat ? `Stand still to charge the suit: ${Math.floor(w.suit.power)} of ${RULES.ready}` : 'Follow the road into town';
+  if (!w.awake) return w.flat ? `Stand still to charge the suit: ${Math.floor(w.suit.power)} of ${RULES.ready}` : rifleCar(w) ? 'Search the first car on the road' : 'Follow the road into town';
   if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
   if (!w.artefact.taken) return 'Take the Omni-Charge, by the big wheel in the park';
   if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Omni-Charge';

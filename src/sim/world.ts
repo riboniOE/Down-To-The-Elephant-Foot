@@ -146,7 +146,6 @@ export const RULES = {
   stride: { walk: 3.4, sprint: 4.3 },
   /** With the whole town's current in the stone, on the way to the factory gate. */
   flee: 10.4,
-  magazine: ARMS.gvozd.magazine,
   /** Seconds to put one weapon away and take out the next. */
   swap: 0.42,
   monsterHeight: 2.4,
@@ -326,7 +325,7 @@ export class World {
   lampFault: 'none' | 'out' | 'passed' | 'mended' = 'none';
   /** Everything the player carries to shoot with, and what is in hand. */
   arms: Belt;
-  weapon: WeaponId = 'gvozd';
+  weapon: WeaponId = 'eagle';
   reloading = 0;
   /** Seconds until the weapon that was just taken out can shoot. */
   swapping = 0;
@@ -372,7 +371,8 @@ export class World {
 
   constructor(readonly level: Level, readonly random: () => number = Math.random) {
     this.terrain = Terrain.of(level);
-    this.arms = belt(['gvozd', ...level.source.carries ?? []]);
+    this.arms = belt(['eagle', ...level.source.carries ?? []]);
+    if (this.arms.gvozd.owned) this.weapon = 'gvozd';
     const { start, artefact, night } = level.source;
     if (night) this.night = night.stays ? { phase: 'dark', timer: Infinity, count: 0 } : { phase: 'day', timer: night.first, count: 0 };
     [this.x, this.z] = start.at;
@@ -405,7 +405,7 @@ export class World {
       else if (kind === 'note') this.notes.push({ x, z, y, read: false });
       else if (isItem(kind)) this.stashes.push(stashFor(this, kind, { x, z, y, housed: at !== undefined, sure }, this.stashes.length));
     }
-    for (const { kind, x, z, turn } of level.entities) if (kind === 'car') this.stashes.push(boot(this, x, z, turn));
+    for (const { kind, x, z, turn, gives } of level.entities) if (kind === 'car') this.stashes.push(boot(this, x, z, turn, gives));
     summon(this, true);
     // What walks out of the last room sees without it.
     this.lamp = !level.source.act || level.source.act === 'end';
@@ -443,7 +443,7 @@ export class World {
     this.saved = structuredClone({
       x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, stashes, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley,
       // A checkpoint in hopeless shape would be a trap.
-      arms: { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
+      arms: arms.gvozd.owned ? { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } } : { ...arms, eagle: { ...arms.eagle, reserve: Math.max(ARMS.eagle.box, arms.eagle.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
     this.events.push({ type: 'checkpoint' });
   }
@@ -902,12 +902,13 @@ export class World {
     return (room?.water ?? 0) + (room?.flood ?? 0) * (1 - this.door.open);
   }
 
-  /** Takes over what was carried in the chapter before, wherever that is more. */
+  /** Takes over what was carried in the chapter before, wherever that is more. The rounds of the pistol are rare, so a new chapter brings none. */
   outfit(arms: Belt, shield = 0): void {
     this.suit.shield = Math.max(this.suit.shield, shield);
     for (const id of WEAPONS) {
       const mine = this.arms[id], had = arms[id];
       if (!had.owned) continue;
+      if (id === 'eagle') { Object.assign(mine, had); continue; }
       Object.assign(mine, { owned: true, magazine: mine.owned ? Math.max(mine.magazine, had.magazine) : had.magazine, reserve: Math.max(mine.reserve, had.reserve) });
     }
   }
@@ -1212,7 +1213,7 @@ export class World {
   private shoot(): void {
     this.magazine--;
     const { weapon, aim: d } = this, arm = ARMS[weapon], from = { x: this.x, y: this.y + RULES.eye, z: this.z };
-    if (weapon === 'gvozd') {
+    if (weapon === 'gvozd' || weapon === 'eagle') {
       const { trace, victim, head } = this.trace(from, d);
       this.events.push({ type: 'shot', weapon, from, traces: [trace] });
       if (victim) this.wound(victim, arm.damage * (head ? 2 : 1), trace.to);

@@ -28,8 +28,8 @@ const HOLDERS: Record<Holder, [name: string, use: string]> = {
 /** What can be in there: its name, and what it does. */
 const CONTENTS: Record<Item, [name: string, effect: string]> = {
   medkit: ['Medkit', 'Treats wounds'], iodine: ['Iodine', 'Lowers radiation'], power: ['Power cell', '+60 power'],
-  ammo: ['Nails', `+${ARMS.gvozd.box}`], scrap: ['Scrap shells', `+${ARMS.kuvalda.box}`], charge: ['Charge', `+${ARMS.groza.box}`], jars: ['Jars', `+${ARMS.samovar.box}`],
-  kuvalda: [ARMS.kuvalda.name, 'Weapon'], groza: [ARMS.groza.name, 'Weapon'], samovar: [ARMS.samovar.name, 'Weapon'], skatert: ['Something like a cloth', 'Weapon'],
+  rounds: ['Pistol magazine', `+${ARMS.eagle.box}`], ammo: ['Nails', `+${ARMS.gvozd.box}`], scrap: ['Scrap shells', `+${ARMS.kuvalda.box}`], charge: ['Charge', `+${ARMS.groza.box}`], jars: ['Jars', `+${ARMS.samovar.box}`],
+  gvozd: [ARMS.gvozd.name, 'Weapon'], kuvalda: [ARMS.kuvalda.name, 'Weapon'], groza: [ARMS.groza.name, 'Weapon'], samovar: [ARMS.samovar.name, 'Weapon'], skatert: ['Something like a cloth', 'Weapon'],
   shield: ['Field coil', '+100 protection'],
 };
 
@@ -98,8 +98,8 @@ export class Hud {
     });
   }
 
-  /** First words of the weapons, for places with little room. */
-  private static short(id: (typeof WEAPONS)[number]): string { return ARMS[id].name.split(' ')[0]; }
+  /** One word for each weapon, for places with little room. */
+  private static short(id: (typeof WEAPONS)[number]): string { return id === 'eagle' ? 'Eagle' : ARMS[id].name.split(' ')[0]; }
 
   show(on: boolean): void { this.root.hidden = !on; }
   /** Urgent lines, such as warnings, go ahead of whatever is still waiting. */

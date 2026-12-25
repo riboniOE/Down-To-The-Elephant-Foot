@@ -1,6 +1,6 @@
 /** What the player can carry, in the order of the number keys. */
-export type WeaponId = 'gvozd' | 'kuvalda' | 'groza' | 'samovar' | 'skatert';
-export const WEAPONS: WeaponId[] = ['gvozd', 'kuvalda', 'groza', 'samovar', 'skatert'];
+export type WeaponId = 'eagle' | 'gvozd' | 'kuvalda' | 'groza' | 'samovar' | 'skatert';
+export const WEAPONS: WeaponId[] = ['eagle', 'gvozd', 'kuvalda', 'groza', 'samovar', 'skatert'];
 
 export interface Weapon {
   name: string;
@@ -21,6 +21,8 @@ export interface Weapon {
 }
 
 export const ARMS: Record<WeaponId, Weapon> = {
+  /** The hero's own pistol, brought from home in America. It hits hard, and there is next to nothing here to load it with: `found` is the one spare magazine. */
+  eagle: { name: 'Desert Eagle', ammo: 'pistol rounds', magazine: 7, delay: 0.45, reload: 1.6, damage: 80, loud: 34, found: 7, box: 7, most: 21 },
   /** Drives nails with magnets. Exact at any distance. */
   gvozd: { name: 'Gvozd coil rifle', ammo: 'nails', magazine: 10, delay: 0.34, reload: 1.5, damage: 36, loud: 26, found: 60, box: 24, most: 300 },
   /** Two pipes full of scrap metal. Terrible up close, useless far away. */

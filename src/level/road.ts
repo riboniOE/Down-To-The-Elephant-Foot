@@ -90,7 +90,7 @@ export const ROAD: LevelSource = {
   khortAmbush: [[108, 104], [112, 108], [104, 108]],
   leshies: [[-24, 12], [48, 96], [134, 92], [188, 36], [102, 206], [172, 168]],
   leshyAmbush: [[204, 122], [236, 212]],
-  carries: ['kuvalda', 'groza'],
+  carries: ['gvozd', 'kuvalda', 'groza'],
   beasts: {
     nav: [[-940, -20], [-934, -24], [-930, -16], road(262, 4), road(268, -3), road(274, 5), [80, 60], [86, 66], [76, 70], [84, 74]],
     kikimora: [[-40, 98], [120, 126], [216, 176], [182, 96]],
