@@ -26,10 +26,12 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
     linear-gradient(var(--amber), var(--amber)) 0 50% / 6px 2px, linear-gradient(var(--amber), var(--amber)) 100% 50% / 6px 2px;
   background-repeat: no-repeat; opacity: .85; }
 .crosshair.hit { transform: rotate(45deg) scale(1.25); filter: hue-rotate(-30deg) brightness(1.4); }
-#prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); color: #fff3cf; }
+/* Never as low as the longest line, which grows upwards. */
+#prompt { position: absolute; left: 50%; top: max(53%, min(58%, 100% - 283px)); transform: translateX(-50%); color: #fff3cf; }
 #radio { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: min(620px, 76vw); padding: 10px 14px;
   background: rgba(15, 11, 6, .74); border-left: 3px solid var(--amber); font-size: 15px; color: #ffe2b4; opacity: 0; transition: opacity .25s; }
 #radio.on { opacity: 1; }
+@media (max-height: 700px) { #radio { bottom: 142px; font-size: 14px; } }
 #radio b { display: block; font-size: 12px; color: var(--amber); }
 /* What Sapper could say to one of the six. */
 #talk { display: none; }
@@ -45,7 +47,7 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #talk button:active { background: rgba(255, 179, 71, .4); }
 .talking #touch button { visibility: hidden; }
 #loot { display: none; }
-.playing.looting #loot { display: block; position: fixed; z-index: 2; left: calc(50% + 70px); top: 30%; width: min(330px, 34vw); padding: 10px; color: #ffe2b4; background: rgba(15, 11, 6, .84); border: 1px solid #6b4d22; border-radius: 3px; }
+.playing.looting #loot { display: block; position: fixed; z-index: 2; left: calc(50% + 70px); top: max(100px, min(30%, 100vh - 500px)); width: min(330px, 34vw); padding: 10px; color: #ffe2b4; background: rgba(15, 11, 6, .84); border: 1px solid #6b4d22; border-radius: 3px; }
 #loot h3 { margin: 0 2px 8px; font-size: 14px; font-weight: 600; color: var(--amber); }
 #loot div { display: grid; gap: 5px; }
 #loot button { display: flex; gap: 12px; align-items: baseline; margin: 0; padding: 7px 11px; font-weight: 400; font-size: 15px; text-align: left; color: #ffe2b4; background: rgba(255, 179, 71, .08); border: 1px solid #4a3618; border-radius: 3px; touch-action: none; }
@@ -76,6 +78,9 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #alarm.burning { border-color: var(--bad); color: #fff; background: rgba(120, 26, 8, .8); }
 #toast { position: absolute; left: 50%; top: 27%; transform: translateX(-50%); color: #fff3cf; opacity: 0; transition: opacity .3s; }
 #toast.on { opacity: 1; }
+/* Beside what is open, and not under it. */
+.looting :is(#toast, #radio) { left: auto; right: calc(50% - 58px); transform: none; }
+.looting #radio { width: min(560px, 46vw); }
 /* Near an anomaly. --torn is 0 to 1. */
 #hud.torn { text-shadow: calc(var(--torn) * 5px) 0 rgba(255, 40, 30, .8), calc(var(--torn) * -5px) 0 rgba(60, 200, 255, .8); }
 #hud.torn::after { content: ''; position: absolute; inset: 0; opacity: calc(var(--torn) * .55);
@@ -163,6 +168,8 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #passageCount { margin-top: 14px; font-size: 14px; color: #c9a878; }
 #passageNext { margin-top: 30px; font-size: 14px; color: #a98c62; }
 
+/* The menu can be seen through, so nothing that can be read may stand behind it. */
+body:has(#menu:not([hidden])) :is(#hud, #intro) { visibility: hidden; }
 #menu { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 24px;
   background: linear-gradient(90deg, rgba(10, 8, 5, .9), rgba(10, 8, 5, .55)); }
 .sheet { width: min(620px, 100%); }
@@ -269,11 +276,17 @@ input { accent-color: var(--amber); }
 .touch.playing.looting #loot { top: 70px; left: auto; right: calc(var(--r) + 8px); width: min(320px, 42vw); }
 .touch.playing.looting.looting.looting #fill, .touch.looting .right { display: none; }
 .touch #loot div { gap: 4px; } .touch #loot button { min-height: 40px; padding: 4px 11px; font-size: 13px; align-items: center; }
-.touch.playing.looting #touch #use { right: calc(var(--r) + min(320px, 42vw) + 20px); bottom: calc(var(--b) + 14px); min-width: 96px; }
+/* Words, the button and the toast stay left of the list. */
+.touch.looting { --list: min(320px, 42vw); }
+.touch.playing.looting #touch #use { right: calc(var(--r) + var(--list) + 20px); bottom: calc(var(--b) + 170px); min-width: 96px; }
+.touch.looting #toast { right: calc(var(--r) + var(--list) + 20px); }
+.touch.looting #radio { left: calc(var(--l) + 150px); right: auto; width: calc(100vw - var(--l) - var(--r) - var(--list) - 170px); margin: 0; transform: none; }
 /* What does not fit below each other goes side by side. */
 .touch.playing.looting #loot:has(button:nth-child(6):not([hidden])) { width: 56vw; }
 .touch #loot div:has(button:nth-child(6):not([hidden])) { grid-template-columns: 1fr 1fr; }
-.touch.playing.looting:has(#loot button:nth-child(6):not([hidden])) #touch #use { right: calc(var(--r) + 56vw - 96px); }
+/* Such a wide list is low, and the words have room under it. */
+.touch.looting:has(#loot button:nth-child(6):not([hidden])) { --list: 56vw; }
+.touch.looting:has(#loot button:nth-child(6):not([hidden])) #radio { width: calc(100vw - var(--l) - var(--r) - 170px); }
 .touch #talk button { min-height: 40px; padding: 6px 12px; font-size: 13px; line-height: 1.25; align-items: center; }
 .touch #introSkip { right: calc(var(--r) + 58px); bottom: auto; top: 12px; height: 46px; padding: 0 20px; font-size: 15px; color: #ffe2b4; background: rgba(24, 17, 8, .6); border: 2px solid rgba(255, 179, 71, .55); border-radius: 23px; pointer-events: auto; }
 .touch #intro.open #introSkip { display: none; }

@@ -198,6 +198,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
 | What the suit says about them, and about its battery | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
+| Which lines wait until nobody speaks, as on the road into town | `calm` on a beat in `src/story.ts`, and `aside` on a place in `src/level/pripyat.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
 | The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
