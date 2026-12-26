@@ -4,7 +4,7 @@ import type { Sound } from '../audio';
 import { BELTS, CLOUD, JUPITER, WINDOWS, alongCloud, cloudAt, paneOf } from '../level/jupiter';
 import { EMPTY, PANES, WAGONS, YANIV, trackAt, trainAt } from '../level/yaniv';
 import type { Gate, Switch } from '../sim/tasks';
-import { did, during, since, stepOf } from '../sim/tasks';
+import { SURGE, blackout, did, during, since, stepOf, surging, triedFor } from '../sim/tasks';
 import { RULES, type GameEvent, type World } from '../sim/world';
 import { CLOUD_FRAGMENT, CLOUD_VERTEX } from './alarm';
 import type { Effects } from './effects';
@@ -12,7 +12,7 @@ import { MAT, box, freeze, glow, rod, v } from './scenery';
 import { canvas, signTexture } from './textures';
 import { boxcar, engine, recorder } from './works';
 
-type Event = Extract<GameEvent, { type: 'switch' | 'task' | 'gate' }>;
+type Event = Extract<GameEvent, { type: 'switch' | 'task' | 'gate' | 'surge' }>;
 interface Part { root: THREE.Group; update: (used: number, time: number) => void }
 
 /** Sapper's reflection is this many seconds late: one step. */
@@ -181,9 +181,12 @@ export class TaskView {
     }
     root.add(freeze(still), led);
     const pose = update;
-    return { root, update: (used, t) => { pose(used, t); led.material = used >= 0 ? this.green : this.waits(s) ? (Math.sin(t * 5) > 0 ? this.amber : LED.off) : LED.off; } };
+    return { root, update: (used, t) => { pose(used, t); led.material = used >= 0 ? this.green : this.waits(s) || this.tempting(s) ? (Math.sin(t * 5) > 0 ? this.amber : LED.off) : LED.off; } };
   }
   private wanted: string[] = [];
+  /** Those that can still be tried too early. */
+  private untried: string[] = [];
+  private tempting(s: Switch): boolean { return this.untried.includes(s.id); }
   private waits(s: Switch): boolean { return this.wanted.includes(s.id); }
 
   // The factory.
@@ -345,6 +348,23 @@ export class TaskView {
       if (o.look !== 'tape') this.effects.burst({ ...at, y: w.y + 1.4 }, o.look === 'crank' ? 6 : 18, 0xffd890, 3, 0.045, 0.6);
       return { toast: o.toast, shake: o.look === 'engine' ? 0.8 : o.look === 'tape' ? 0 : 0.35 };
     }
+    if (e.type === 'surge') {
+      const o = plan.switches.find((k) => k.id === e.id)!, [x, z] = o.at, y = w.y + 1.5;
+      if (!e.bang) {
+        s.breaker({ x, z });
+        s.overload({ x, z }, SURGE.bang);
+        this.effects.burst({ x, y, z }, 14, 0xffd890, 3, 0.045, 0.6);
+        return { toast: o.early!.toast, shake: 0.35 };
+      }
+      s.shortCircuit({ x, z });
+      this.effects.flash({ x, y, z }, 0xcfe4ff, 160);
+      this.effects.burst({ x, y, z }, 70, 0xffd890, 8, 0.06, 1.3);
+      this.effects.burst({ x, y, z }, 30, 0x3a3835, 2.2, 0.07, 2.2, -0.5);
+      // The lamps nearby burst with it.
+      const lamps = w.level.source.inside!.lamps.filter((l) => l.tube && l.at[0] !== x && w.distance({ x: l.at[0], z: l.at[1] }) < 26);
+      for (const l of lamps) this.effects.burst({ x: l.at[0], y: l.y - 0.1, z: l.at[1] }, 16, 0xffe6b0, 2.6, 0.045, 1.1);
+      return { toast: 'Short circuit. Everything is out', shake: 1.6 };
+    }
     if (e.type === 'gate') {
       const { look, corner, along, id } = plan.gates[e.index], at = { x: (corner[0] + along[0]) / 2, z: (corner[1] + along[1]) / 2 };
       if (look === 'steel') { if (id === 'stairs') { s.slam(at); s.slamGate(); } else s.door(at); }
@@ -366,6 +386,8 @@ export class TaskView {
   update(w: World, dt: number, time: number, eye: THREE.Vector3, light: THREE.PointLight): void {
     this.clock += dt;
     this.wanted = (stepOf(w)?.switches ?? []).filter((id) => !did(w, id));
+    const live = !surging(w) && !blackout(w);
+    this.untried = live ? w.level.source.tasks!.switches.filter((s) => s.early && !did(w, s.id) && triedFor(w, s.id) < 0).map((s) => s.id) : [];
     this.gates.forEach((g, i) => {
       if (!g.leaves.length) return;
       const to = +!w.terrain.barred[i];
@@ -381,7 +403,10 @@ export class TaskView {
     for (const s of switches) {
       const p = this.parts.get(s.id)!;
       p.root.visible = w.distance({ x: s.at[0], z: s.at[1] }) < 60;
-      if (p.root.visible) p.update(since(w, s.id), time);
+      if (!p.root.visible) continue;
+      // Tried too early, the lever is thrown back by the bang.
+      const tried = triedFor(w, s.id), held = !did(w, s.id) && tried >= 0 && tried < SURGE.bang;
+      p.update(held ? tried : since(w, s.id), time);
     }
     for (const f of this.more) f(w, dt, time, eye);
     // The nearest switch that has to be used throws some light around itself.
@@ -389,6 +414,13 @@ export class TaskView {
     this.beat += ((next ? 1 : 0) - this.beat) * Math.min(1, dt * 3);
     light.color.setHex(0xffa040);
     light.intensity = this.beat * (2.2 + 1.6 * Math.max(0, Math.sin(time * 5)));
-    if (next) { const n = next.turn ?? 0; light.position.set(next.at[0] + Math.sin(n) * 0.4, w.terrain.floorAt(...next.at) + 1.9, next.at[1] + Math.cos(n) * 0.4); }
+    const hot = surging(w) ? switches.filter((s) => triedFor(w, s.id) >= 0).sort((a, b) => triedFor(w, a.id) - triedFor(w, b.id))[0] : undefined;
+    if (hot) {
+      // The switch box itself begins to glow.
+      const t = triedFor(w, hot.id), n = hot.turn ?? 0;
+      light.color.setHex(0xffe2b0);
+      light.intensity = (3 + 9 * (t / SURGE.bang) ** 2) * (Math.sin(time * 53) > 0.6 ? 0.5 : 1);
+      light.position.set(hot.at[0] + Math.sin(n) * 0.5, w.terrain.floorAt(...hot.at) + 1.9, hot.at[1] + Math.cos(n) * 0.5);
+    } else if (next) { const n = next.turn ?? 0; light.position.set(next.at[0] + Math.sin(n) * 0.4, w.terrain.floorAt(...next.at) + 1.9, next.at[1] + Math.cos(n) * 0.4); }
   }
 }

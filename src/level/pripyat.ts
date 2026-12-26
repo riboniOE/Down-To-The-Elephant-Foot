@@ -109,7 +109,7 @@ export const PRIPYAT: LevelSource = {
     { at: [46, 199], radius: 9, rate: 6 },
   ],
   houses: HOUSES,
-  beacons: [{ at: [-146, -485], name: 'Stadium' }],
+  beacons: [{ at: [-146, -485], name: 'Stadium' }], anyOrder: true,
   camps: [walk(330), walk(RISE - 20), walk(1210), walk(1600), [330, 500],
     [30, 60], [446, 212], [400, -24], [240, -102], [-236, 22], [-216, -162], [-147, -360]],
   /** The river port, below the café. */

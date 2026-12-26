@@ -12,7 +12,7 @@ export class Sound {
   private master!: GainNode;
   private hiss!: GainNode;
   private noise!: AudioBuffer;
-  private air: { chop: AudioParam; turbine: AudioParam; rush: AudioParam } | null = null;
+  private air: { chop: AudioParam; slap: AudioParam; turbine: AudioParam; rush: AudioParam } | null = null;
   private fire: { filter: BiquadFilterNode; gain: GainNode } | null = null;
   private nextClick = 0;
   private ear = { x: 0, z: 0, yaw: 0 };
@@ -169,19 +169,22 @@ export class Sound {
     const ctx = this.ctx; if (!ctx) return;
     if (!this.air) {
       if (!rotor && !wind) return;
-      const chop = this.loop('lowpass', 230, 1.5, 0), turbine = this.loop('bandpass', 2400, 14, 0), rush = this.loop('bandpass', 900, 0.6, 0);
-      // The blades cut the noise into beats.
+      const chop = this.loop('lowpass', 230, 1.5, 0), slap = this.loop('bandpass', 520, 0.7, 0), turbine = this.loop('bandpass', 2400, 14, 0), rush = this.loop('bandpass', 900, 0.6, 0);
+      // The blades cut the noise into beats. The low ones are felt, and the slap above them is what small speakers can play.
       const beat = ctx.createGain(), o = ctx.createOscillator(), depth = ctx.createGain();
       beat.gain.value = 0.5; o.type = 'sawtooth'; o.frequency.value = 12.5; depth.gain.value = 0.5;
       o.connect(depth).connect(beat.gain);
       o.start();
-      chop.gain.disconnect();
-      chop.gain.connect(beat).connect(this.master);
-      this.air = { chop: chop.gain.gain, turbine: turbine.gain.gain, rush: rush.gain.gain };
+      for (const { gain } of [chop, slap]) { gain.disconnect(); gain.connect(beat); }
+      beat.connect(this.master);
+      this.air = { chop: chop.gain.gain, slap: slap.gain.gain, turbine: turbine.gain.gain, rush: rush.gain.gain };
     }
     const to = (p: AudioParam, level: number) => p.setTargetAtTime(level, ctx.currentTime, 0.06);
-    to(this.air.chop, rotor * 1.6);
-    to(this.air.turbine, rotor * 0.16);
+    // The world steps back for a voice, but an engine this near does not go away.
+    const near = this.ducked ? 1.25 : 1;
+    to(this.air.chop, Math.sqrt(rotor) * 2.6 * near);
+    to(this.air.slap, Math.sqrt(rotor) * 1.3 * near);
+    to(this.air.turbine, rotor * 0.4 * near);
     to(this.air.rush, wind * wind * 0.7);
   }
   jolt(): void { this.burst('lowpass', 500, 60, 0.6, 0.9); [0, 0.3, 0.6, 0.9].forEach((d) => this.tone('square', 880, 860, 0.14, 0.07, undefined, d)); }
@@ -473,6 +476,8 @@ export class Sound {
   warning(): void { [0, 0.16].forEach((d) => this.tone('square', 1240, 1240, 0.09, 0.07, undefined, d)); }
   anomalyCrush(at: P): void { this.tone('sine', 160, 24, 0.8, 1.2, at); this.burst('lowpass', 3000, 70, 0.6, 1, at); }
   pickup(): void { this.tone('square', 520, 520, 0.07, 0.1); this.tone('square', 780, 780, 0.1, 0.1, undefined, 0.07); }
+  /** A medkit: the hiss of an injection, and a tone that rises. */
+  treat(): void { this.burst('highpass', 2600, 4200, 0.3, 0.22); this.tone('sine', 330, 440, 0.16, 0.16, undefined, 0.12); this.tone('sine', 495, 660, 0.24, 0.14, undefined, 0.26); }
   /** A lid or a door of thin metal, and what is behind it. */
   search(empty: boolean): void {
     this.burst('bandpass', 900, 2100, 0.09, 0.5, undefined, 0, 4);
@@ -549,6 +554,19 @@ export class Sound {
   }
   /** A big knife switch goes over, and something far away starts to hum. */
   breaker(at: P): void { this.burst('lowpass', 2400, 200, 0.12, 1, at); this.tone('square', 170, 60, 0.12, 0.5, at); this.burst('highpass', 3500, 1600, 0.18, 0.4, at, 0.03); this.tone('sawtooth', 50, 50.4, 1.6, 0.16, at, 0.15); }
+  /** Too much current in old cables: a hum that climbs until something gives way. */
+  overload(at: P, long: number): void {
+    this.tone('sawtooth', 50, 104, long, 0.3, at, 0.1);
+    this.tone('sine', 100, 420, long, 0.22, at, 0.1);
+    for (let t = long * 0.4; t < long; t += 0.08 + Math.random() * 0.22) this.burst('highpass', 4200, 1800, 0.05, 0.35, at, t);
+  }
+  /** The bang, glass falling, and then every motor and lamp running down. */
+  shortCircuit(at: P): void {
+    this.blast();
+    this.slam(at);
+    for (let i = 0; i < 9; i++) this.burst('highpass', 5200, 2600, 0.06, 0.3, at, 0.25 + Math.random() * 1.1);
+    this.powerDown(1);
+  }
   /** The hall wakes: motors, belts, and lamps that ping one after another. */
   hall(at: P): void {
     this.breaker(at);

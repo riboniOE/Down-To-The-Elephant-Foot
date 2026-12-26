@@ -12,7 +12,7 @@ export interface Eye extends Pose { fov: number }
 export interface Start { at: [number, number]; yaw: number; y: number; floor: (x: number, z: number) => number }
 
 /** When each part begins, in seconds. The picture cuts at most of them. */
-export const PART = { arrive: 0, descend: 9.2, ground: 14.1, touch: 15.7, roof: 18.4, hit: 21, lift: 21.6, flee: 25.2, bridge: 29.9, hover: 34.5, fall: 40, land: 44.4, end: 46.8 };
+export const PART = { arrive: 0, descend: 9.2, ground: 14.1, touch: 15.7, roof: 18.4, hit: 21, lift: 21.6, flee: 25.2, bridge: 29.9, hover: 34.5, fall: 40.5, land: 44.9, end: 47.3 };
 /** From the wheels to the point that the helicopter turns around. */
 export const WHEELS = 2.5;
 

@@ -193,8 +193,8 @@ export interface CityView {
   update(x: number, z: number, time: number, y?: number, reach?: number): void;
   /** Hides the shelter over reactor four on the night of the accident. Its shadow stays. */
   uncover(open: boolean): void;
-  /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. */
-  night?(dark: number): void;
+  /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. `left` is what remains of all light after a short circuit. */
+  night?(dark: number, left?: number): void;
   /** Lets the water run off: 0 is flooded, 1 is as low as it goes. Only in the sewers. */
   drain?(k: number): void;
 }

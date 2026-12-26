@@ -18,6 +18,18 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .contact { position: absolute; bottom: 1px; left: 50%; width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: var(--bad); opacity: .6; }
 .contact.awake { opacity: 1; box-shadow: 0 0 7px 1px var(--bad); }
 #goal.asleep { opacity: 0; }
+/* The numbers have a row of their own below the letters. */
+.compass.numbers { height: 44px; }
+.compass.numbers b { bottom: 18px; }
+.compass.numbers .contact { bottom: 19px; }
+#goal[hidden] { display: none; }
+/* The listening posts that are still off, by number. The one that Vera would take next is filled. */
+.post { position: absolute; bottom: 1px; left: 50%; min-width: 15px; height: 15px; border: 1px solid #fff3cf; border-radius: 3px; background: #1a130a; color: #fff3cf; font: 700 11px/13px Menlo, Consolas, monospace; text-align: center; text-shadow: none; }
+.post[hidden] { display: none; }
+.post.next { background: #fff3cf; color: #1a130a; }
+.post::after { content: attr(data-floor); }
+#postsLeft, #postsRight { position: absolute; top: 26px; font-size: 12px; font-weight: 700; color: #fff3cf; opacity: .8; white-space: nowrap; }
+#postsLeft { left: 0; } #postsRight { right: 0; }
 #objective { margin-top: 6px; font-size: 13px; color: #ffd9a0; }
 #depth { color: #ffe2b4; }
 #height[hidden] { display: none; }
@@ -90,12 +102,16 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .left { left: 58px; width: 300px; }
 .right { right: 58px; width: 220px; text-align: right; }
 .row { display: flex; align-items: center; gap: 10px; height: 22px; }
-.row label { width: 46px; }
+.row label { width: 62px; }
 .row output { width: 34px; text-align: right; }
 .bar { position: relative; flex: 1; height: 10px; background: #2a1f10; overflow: hidden; }
 .bar i, .bar s { position: absolute; top: 0; bottom: 0; left: 0; background: var(--amber); }
 /* The part of your health that radiation has taken away. */
 .bar s { left: auto; right: 0; background: repeating-linear-gradient(45deg, var(--dose) 0 3px, #33441a 3px 6px); }
+/* A white cross on red for every medkit that is there. */
+#kits { flex: 1; display: flex; gap: 6px; }
+#kits i { width: 16px; height: 16px; border-radius: 3px; background: #2a1f10; }
+#kits i.on { background: linear-gradient(#fff, #fff) center / 10px 4px no-repeat, linear-gradient(#fff, #fff) center / 4px 10px no-repeat, #b3261e; }
 #dose i { background: var(--dose); }
 #power i { background: #6fc8e8; }
 /* The suit gets its power back while you stand still. */

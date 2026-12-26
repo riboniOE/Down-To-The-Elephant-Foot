@@ -3,12 +3,13 @@ import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
 import { stashAt, wanted, type Holder, type Item } from './sim/loot';
+import { KITS } from './sim/suit';
 import { aidOf, framing, offer, offered, patience, talking } from './sim/talk';
 import { AIMS, options, TALKS } from './story/talks';
 import { speaker, told } from './story/names';
 import type { Friend } from './sim/friends';
 import type { Film } from './sim/act';
-import { Compass } from './sim/compass';
+import { Compass, Posts } from './sim/compass';
 import { switchAt } from './sim/tasks';
 import { RULES, type World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
@@ -28,7 +29,7 @@ const HOLDERS: Record<Holder, [name: string, use: string]> = {
 };
 /** What can be in there: its name, and what it does. */
 const CONTENTS: Record<Item, [name: string, effect: string]> = {
-  medkit: ['Medkit', 'Treats wounds'], iodine: ['Iodine', 'Lowers radiation'], power: ['Power cell', '+60 power'],
+  medkit: ['Medkit', `Used below ${KITS.below} health`], iodine: ['Iodine', 'Lowers radiation'], power: ['Power cell', '+60 power'],
   rounds: ['Pistol magazine', `+${ARMS.eagle.box}`], ammo: ['Nails', `+${ARMS.gvozd.box}`], scrap: ['Scrap shells', `+${ARMS.kuvalda.box}`], charge: ['Charge', `+${ARMS.groza.box}`], jars: ['Jars', `+${ARMS.samovar.box}`],
   gvozd: [ARMS.gvozd.name, 'Weapon'], kuvalda: [ARMS.kuvalda.name, 'Weapon'], groza: [ARMS.groza.name, 'Weapon'], samovar: [ARMS.samovar.name, 'Weapon'], skatert: ['Something like a cloth', 'Weapon'],
   shield: ['Field coil', '+100 protection'],
@@ -37,6 +38,8 @@ const CONTENTS: Record<Item, [name: string, effect: string]> = {
 /** The readouts inside the helmet. */
 export class Hud {
   readonly helmet = new Helmet();
+  /** How many medkits are shown. */
+  private kits = -1;
   private readonly root = $('hud');
   private readonly marks: HTMLElement[];
   private readonly echo: HTMLElement[];
@@ -58,6 +61,9 @@ export class Hud {
   private readonly blocks = [...this.root.querySelectorAll<HTMLElement>('.panel, .top, .crosshair')];
   private readonly numbers = ['healthNumber', 'shieldNumber', 'powerNumber', 'doseNumber', 'magazine'].map((id) => $(id));
   private readonly compass = new Compass();
+  private readonly posts = new Posts();
+  /** The numbers of the listening posts in the compass, and the lists of those that are not ahead. */
+  private readonly numbered: HTMLElement[];
   /** Red dots for what the Deadringer hears. */
   private readonly contacts: HTMLElement[];
   calm = false;
@@ -92,6 +98,7 @@ export class Hud {
       return b;
     });
     this.contacts = Array.from({ length: 12 }, () => { const i = document.createElement('i'); i.className = 'contact'; $('strip').after(i); return i; });
+    this.numbered = Array.from({ length: 7 }, (_, i) => { const b = document.createElement('i'); b.className = 'post'; b.textContent = String(i + 1); $('strip').after(b); return b; });
     this.echo = Array.from({ length: 8 }, () => {
       const i = document.createElement('i');
       $('echo').append(i);
@@ -206,19 +213,19 @@ export class Hud {
       const use = wanted(w, item), [name, effect] = CONTENTS[item];
       b.classList.toggle('useless', !use);
       b.children[1].textContent = name;
-      b.children[2].textContent = use ? effect : 'Not needed now';
+      b.children[2].textContent = use ? effect : item === 'medkit' ? `You carry ${KITS.most}` : 'Not needed now';
     });
   }
 
   /** What Sapper could say. The keys 1 to 3 choose, and a thumb does it too. */
   private talk(w: World): void {
     const m = talking(w), box = $('talk');
-    const can = m ? options(m.kind as Friend, offered(w, m)) : [];
+    const can: { option: string; helps?: boolean; fights?: boolean }[] = m ? options(m.kind as Friend, offered(w, m)) : w.answers.map((option) => ({ option }));
     box.hidden = !can.length;
-    box.style.setProperty('--left', String(m ? patience(m) : 0));
+    box.style.setProperty('--left', String(m ? patience(m) : w.question ? w.question.left / RULES.answer[1] : 0));
     // Whoever has moved away from the birch has his hands free again.
     document.body.classList.toggle('talking', can.length > 0);
-    if (!m) return;
+    if (!can.length) return;
     [...box.children].forEach((el, i) => {
       const b = el as HTMLElement, text = b.lastElementChild!, o = can[i];
       b.hidden = !o;
@@ -238,6 +245,11 @@ export class Hud {
     };
     bar('health', w.suit.health, w.suit.health < 30);
     ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
+    if (this.kits !== w.suit.kits) {
+      this.kits = w.suit.kits;
+      [...$('kits').children].forEach((el, i) => el.classList.toggle('on', i < this.kits));
+      $('kitsNumber').textContent = String(this.kits);
+    }
     $('shieldRow').hidden = w.suit.shield <= 0;
     bar('shield', w.suit.shield, false);
     bar('power', w.suit.power, w.suit.power < RULES.battery.low);
@@ -289,6 +301,22 @@ export class Hud {
     const goal = along(this.compass.offset(w.yaw));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 
+    const choices = this.posts.update(w, w.yaw, along(1), dt), first = choices[0]?.n, quiet = !w.awake;
+    $('goal').hidden = !!choices.length;
+    $('strip').parentElement!.classList.toggle('numbers', !!choices.length && !quiet);
+    this.numbered.forEach((el, i) => {
+      const m = choices.find((c) => c.n === i + 1);
+      el.hidden = !m || !!m.side || quiet;
+      if (!m) return;
+      el.style.transform = `translateX(calc(${m.x.toFixed(1)}px - 50%))`;
+      el.dataset.floor = m.floor;
+      el.classList.toggle('next', m.n === first);
+    });
+    for (const [id, side] of [['postsLeft', -1], ['postsRight', 1]] as const) {
+      const all = quiet ? [] : choices.filter((c) => c.side === side).map((c) => c.n), text = !all.length ? '' : side < 0 ? `‹ ${all.join(' ')}` : `${all.join(' ')} ›`;
+      if ($(id).textContent !== text) $(id).textContent = text;
+    }
+
     // Whatever is behind the player waits at the end of the strip.
     const heard = w.contacts;
     this.contacts.forEach((el, i) => {
@@ -300,8 +328,8 @@ export class Hud {
       el.classList.toggle('awake', m.state !== 'idle' && !m.mood);
     });
 
-    // Outside the town, and while something is worth a look, the compass has nothing to say.
-    $('goal').classList.toggle('asleep', !w.awake || w.gaze);
+    // Outside the town, and while something is worth a look, the dot has nothing to say.
+    $('goal').classList.toggle('asleep', quiet || w.gaze);
 
     const near = w.artefact.taken ? 8 : Math.round(8 * Math.max(0, 1 - w.distance(w.artefact) / 70));
     this.echo.forEach((el, i) => el.classList.toggle('on', i < near));

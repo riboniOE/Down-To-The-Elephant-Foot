@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOUD, WINDOWS, alongCloud, cloudAt } from '../src/level/jupiter';
-import { did, stepOf } from '../src/sim/tasks';
+import { SURGE, blackout, did, stepOf, surging, switchAt } from '../src/sim/tasks';
 import { RULES } from '../src/sim/world';
 import { friendOf } from '../src/sim/friends';
 import { ofHelp } from './friend';
@@ -32,6 +32,31 @@ describe('the Jupiter factory', () => {
     }
     for (let i = 1; i < doses.length; i++) expect(doses[i]).toBeLessThan(doses[i - 1]);
     expect(doses.at(-1)).toBe(0);
+  });
+
+  it('gives light, a bang and a few dark seconds when a lever of the corridor is pulled too early', () => {
+    const w = quiet(), { lit } = source.tasks!, heard: boolean[] = [], goal = story.objective(w);
+    const wait = (seconds: number, lamp = false) => { for (let t = 0; t < seconds; t += DT) { run(w, DT, { lamp: lamp && t === 0 }); for (const e of w.events) if (e.type === 'surge') heard.push(e.bang); } };
+    use(w, 'breaker1');
+    expect(did(w, 'breaker1')).toBe(false);
+    expect([surging(w), lit!(w), w.lamp]).toEqual([true, true, true]);
+    wait(SURGE.bang + 0.2);
+    expect(heard).toEqual([true]);
+    expect([blackout(w), lit!(w), w.lamp]).toEqual([true, false, false]);
+    // The button of the lamp does not help.
+    wait(1, true);
+    expect(w.lamp).toBe(false);
+    wait(SURGE.back);
+    expect([blackout(w), w.lamp, story.objective(w)]).toEqual([false, true, goal]);
+    // Only the radiation that comes in through the windows has done any harm.
+    expect(w.suit.health).toBeGreaterThan(99);
+    // Each of them only does it once, and both still work when they are needed.
+    expect(switchAt(w)).toBeNull();
+    use(w, 'breaker2');
+    wait(SURGE.back + 1);
+    expect(heard).toEqual([true, true]);
+    for (const id of ['shutter1', 'shutter2', 'shutter3', 'current', 'breaker1', 'breaker2']) { use(w, id); run(w, DT * 2); }
+    expect(did(w, 'wing')).toBe(true);
   });
 
   it('keeps the wing locked until both switches are turned', () => {

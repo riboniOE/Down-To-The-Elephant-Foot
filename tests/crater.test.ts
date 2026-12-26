@@ -19,11 +19,12 @@ describe('the hole where the suit came down', () => {
     }
   });
 
-  it('lets the hero walk out in every direction, without a jump and with an empty battery', () => {
+  it('lets the hero walk out in every direction once he may, without a jump and with an empty battery', () => {
     for (let a = 0; a < 6.28; a += Math.PI / 6) {
       const w = new World(city, () => 0.5);
       w.monsters.length = 0;
       w.suit.power = 0;
+      w.flat = false;
       let time = 0;
       while (Math.hypot(w.x - x0, w.z - z0) < CRATER.reach && time < 10) { w.update(DT, { ...IDLE, yaw: a, forward: 1 }); time += DT; }
       expect(time, `towards ${a.toFixed(2)}`).toBeLessThan(4);

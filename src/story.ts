@@ -18,8 +18,15 @@ export interface Line {
   read?: boolean;
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
+  /** What Sapper can answer. He says it aloud, all but `SILENCE`. */
+  asks?: string[];
 }
-export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes only while nobody speaks and nothing waits to be said. If its moment is over by then, it does not come at all. */ calm?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean; /** Has to be heard to its end: nothing else that belongs to the story begins before that, and whoever dies in the middle hears it again. */ tells?: boolean; /** Lines that make no sense any more once this has happened. */ drops?: string[] }
+/** The answer of somebody who would rather say nothing. */
+export const SILENCE = 'Silence';
+/** Sapper himself, inside his helmet. */
+export const sapper = (text: string): Line => ({ who: 'SAPPER', clear: true, read: true, text });
+
+export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes only while nobody speaks and nothing waits to be said. If its moment is over by then, it does not come at all. A number is for how many seconds it has to be quiet before. */ calm?: true | number; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean; /** Has to be heard to its end: nothing else that belongs to the story begins before that, and whoever dies in the middle hears it again. */ tells?: boolean; /** Lines that make no sense any more once this has happened. */ drops?: string[] }
 
 /** Everything a chapter says. */
 export interface Story {
@@ -67,56 +74,65 @@ export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
   { at: 0.2, for: 8.9, who: 'PILOT', text: 'Approaching Pripyat square. That light behind us comes out of the dome. Do not look at it, it’s not natural. I never do. Never.' },
-  { at: 9.3, for: 4.8, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
+  { at: 9.3, for: 4.9, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
   { at: 14.3, for: 6.7, who: 'PILOT', text: 'What is that? Those aren’t supposed to be out here, and they’re all coming at us! I’m losing all instruments!' },
-  { at: 21.2, for: 6, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on! Hold on! We need to move now!' },
-  { at: 27.4, for: 7, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do!' },
-  { at: 34.6, for: 5.8, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
+  { at: 21.2, for: 5.2, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on! Hold on! We need to move now!' },
+  { at: 26.6, for: 7.4, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do!' },
+  { at: 34.2, for: 6.9, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
 
 /** The first car lies this many metres behind before the suit calls the player back. */
 const PASSED = 55;
+/** The blue boxes with power cells, nearest to the start first. */
+const boxes = (w: World) => {
+  const [x, z] = w.level.source.start.at;
+  return w.stashes.filter((s) => s.kind === 'toolbox' && s.only === 'power').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+};
+/** The second of them, while the first is still closed. Whoever has opened that one knows what is in them. */
+const nextBox = (w: World) => {
+  const [first, second] = boxes(w);
+  return first && !first.loot && !second.loot ? second : undefined;
+};
 /** The car with the Gvozd, for as long as nobody has taken it. */
 const rifleCar = (w: World) => w.stashes.find((s) => s.only === 'gvozd' && s.loot?.length !== 0);
 
 /** Radio lines, each played once when its moment comes. Order is priority. */
+/** Whoever has just switched on post `i`, and all before it, hears where the next one is. In another order Vera does not send anybody back. */
+const onward = (w: World, i: number): boolean => w.beacons.length > i + 1 && w.beacons.findIndex((b) => !b.on) === i + 1 && w.distance(w.beacons[i]) < 20;
+
 const CITY_BEATS: Beat[] = [
   {
     id: 'start',
     when: () => true,
     lines: [
       { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. It is in the red. Please stop for a moment. While you stand still, I charge.' },
-      { who: 'VERA', text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
+      { who: 'VERA', asks: ['All good, no harm done.', 'Just a little fall.', 'Time to stretch my legs.', SILENCE], text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
     ],
   },
-  // The first weapon of this country waits in the first car. That comes first, because the player soon walks past it.
+  // Whatever Sapper has answered, and also if he has not, Vera goes on with this.
+  {
+    id: 'square',
+    calm: true,
+    when: (w) => !w.awake && w.z > walk(100)[1],
+    lines: [
+      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. Better than nothing, you will walk in by the front door, like everybody did.' },
+    ],
+  },
+  // The first weapon of this country waits in the first car. The suit names it before anything else on the road, because the player soon walks past it.
   {
     id: 'car',
     calm: true,
     // It is "on the right" only for whoever still walks towards it.
     when: (w) => !w.awake && !!rifleCar(w) && w.distance(rifleCar(w)!) < 75 && w.z > rifleCar(w)!.z,
-    lines: [{ who: 'SUIT', clear: true, text: 'There is a car on the right. Something long and magnetic is in its trunk. Look inside.' }],
+    lines: [{ who: 'SUIT', clear: true, text: 'You brought your own pistol again. There is a car on the right. Something long and magnetic is in its trunk. Look inside.' }],
   },
   // The road into the town teaches what power is for. Whoever runs gets to all of this within seconds, so one thing waits for the other.
-  {
-    id: 'walks-on',
-    calm: true,
-    when: (w) => w.flat && !w.awake && w.time > 12 && w.speed > 1 && w.suit.power > 0,
-    lines: [{ who: 'SUIT', clear: true, text: 'You are still walking, and I cannot charge like that. Stand still, and watch the power bar.' }],
-  },
   {
     id: 'charged',
     calm: true,
     when: (w) => !w.flat && !w.awake,
     hint: ['Hold Shift to run', 'Push the left thumb far up to run'],
     lines: [{ who: 'SUIT', clear: true, text: 'That is enough. Now you can run. Running costs power, and walking does not. When it runs low, stop again.' }],
-  },
-  // He comes with a pistol, and hears about it on the way to that car.
-  {
-    id: 'pistol',
-    calm: true,
-    when: (w) => !w.awake && !w.flat && !!rifleCar(w) && w.z > rifleCar(w)!.z - PASSED,
-    lines: [{ who: 'SUIT', clear: true, text: 'You brought your own pistol again. American, very loud, and only two magazines. Nobody here sells more.' }],
   },
   {
     id: 'past-car',
@@ -127,22 +143,14 @@ const CITY_BEATS: Beat[] = [
   {
     id: 'cell',
     calm: true,
-    when: (w) => !w.awake && w.stashes.some((s) => s.kind === 'toolbox' && !s.loot && w.distance(s) < 45),
+    when: (w) => !w.awake && !!nextBox(w) && w.distance(nextBox(w)!) < 45,
     lines: [{ who: 'SUIT', clear: true, text: 'The blue boxes along this road hold power cells. Open one and take it, and I charge at once, without a stop.' }],
   },
-  // What Vera tells on the way needs no place, so it comes last, once the suit has said what helps right now.
-  {
-    id: 'square',
-    calm: true,
-    when: (w) => !w.awake && w.z > walk(100)[1],
-    lines: [
-      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. Better than nothing, you will walk in by the front door, like everybody did.' },
-    ],
-  },
+  // The job itself. Between the second blue box and the bridge there is time for all of it, even for whoever runs.
   {
     id: 'plan',
-    calm: true,
-    when: (w) => !w.awake && w.z < walk(55)[1] && (!rifleCar(w) || w.z < rifleCar(w)!.z - PASSED),
+    calm: 3,
+    when: (w) => w.awake || w.z < (boxes(w)[1]?.z ?? -Infinity) - 5,
     lines: [
       { who: 'VERA', text: 'Forty years since the reactor opened up, and the Zone still hums one note. It comes from under Block Four. From the Foot. We left seven...' },
       { who: 'VERA', text: 'Nobody can reach it from the surface. You need to go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need power.' },
@@ -201,6 +209,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[0]?.on,
     lines: [
       { who: 'VERA', text: 'That is one. I hear the hospital breathe. The first firemen were carried in here. Whatever is in the cellar, let it lie.' },
+    ],
+  },
+  {
+    id: 'after-hospital',
+    waits: true,
+    when: (w) => onward(w, 0),
+    lines: [
       { who: 'VERA', text: 'Next post: the cinema, west along the river road. If you like coloured glass, the café by the harbour is on your way.' },
     ],
   },
@@ -210,6 +225,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[1]?.on,
     lines: [
       { who: 'VERA', text: 'Two. The Prometheus. They named it after the one who stole fire. The town was sixteen years old and liked a joke.' },
+    ],
+  },
+  {
+    id: 'after-cinema',
+    waits: true,
+    when: (w) => onward(w, 1),
+    lines: [
       { who: 'VERA', text: 'The hotel is next. The post is on the roof. Seven floors, and the lift has been resting since 1986.' },
     ],
   },
@@ -219,6 +241,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[2]?.on,
     lines: [
       { who: 'VERA', text: 'Three. From that roof they steered the helicopters. Do not look at the horizon for long.' },
+    ],
+  },
+  {
+    id: 'after-hotel',
+    waits: true,
+    when: (w) => onward(w, 2),
+    lines: [
       { who: 'VERA', text: 'Now the Palace of Culture, right beside you. The post stands on the theatre stage. Something else was left there too.' },
     ],
   },
@@ -228,6 +257,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[3]?.on,
     lines: [
       { who: 'VERA', text: 'Four. People danced here on Friday evenings. My detector says something still does.' },
+    ],
+  },
+  {
+    id: 'after-palace',
+    waits: true,
+    when: (w) => onward(w, 3),
+    lines: [
       { who: 'VERA', text: 'West now, to the Azure pool. Go in through the changing rooms and up the stairs.' },
     ],
   },
@@ -237,6 +273,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[4]?.on,
     lines: [
       { who: 'VERA', text: 'Five. The water was kept warm for the clean-up crews until 1998. Nobody told it to stop.' },
+    ],
+  },
+  {
+    id: 'after-pool',
+    waits: true,
+    when: (w) => onward(w, 4),
+    lines: [
       { who: 'VERA', text: 'School number three is next door. The post is upstairs, in the last classroom.' },
     ],
   },
@@ -246,13 +289,20 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[5]?.on,
     lines: [
       { who: 'VERA', text: 'Six. You saw the masks in the canteen. They were never worn. Somebody only wanted the silver in the filters.' },
+    ],
+  },
+  {
+    id: 'after-school',
+    waits: true,
+    when: (w) => onward(w, 5),
+    lines: [
       { who: 'VERA', text: 'The last post is at the stadium, up on the stand. North, past the dormitories.' },
     ],
   },
   {
-    id: 'post-stadium',
+    id: 'post-last',
     hush: true,
-    when: (w) => w.beacons[6]?.on,
+    when: (w) => w.beacons.length > 0 && !w.hidden,
     lines: [
       { who: 'VERA', text: 'Seven. Listen. They are all in tune.' },
       { who: 'VERA', text: 'There it is. A power source at the wheel, as if it had always been there. Go and take it. Throw a bolt first.' },
@@ -353,7 +403,7 @@ const CITY_SIGHTS: Record<string, Line[]> = {
   checkpoint: [{ who: 'VERA', text: 'You need a paper with a stamp to pass. The man with the stamp has gone home.' }],
   avenue: [{ who: 'VERA', text: 'They planted thirty-three thousand roses in this town. The average age was twenty-six. Think of that while you count the prams.' }],
   silence: [{ who: 'VERA', text: 'Birds: many. People: none. The last bus left forty years ago.' }],
-  houses: [{ who: 'VERA', text: 'Your compass points to the nearest post on the way. The first is on the top floor of the hospital. Any order will do.' }],
+  houses: [{ who: 'VERA', text: 'Your compass shows every post by its number. The first is on the top floor of the hospital. Any order will do.' }],
   hospital: [{ who: 'VERA', text: 'Medical unit 126. Four hundred and ten beds. That night they needed other things than beds.' }],
   cafe: [{ who: 'VERA', text: 'Sit down for a minute, if a chair will hold you. It was the best view in town, and it still is.' }],
   music: [{ who: 'VERA', text: 'Do not touch the piano. Fine. Touch it once.' }],
@@ -383,7 +433,7 @@ function cityObjective(w: World): string {
   if (w.sealed) return w.usable === 'box' ? 'Give the gate current' : 'Reach the way out, at the Jupiter factory';
   if (w.slip) return `Look at the power plant${towards(w)}`;
   if (!w.awake) return w.flat ? `Stand still to charge the suit: ${Math.floor(w.suit.power)} of ${RULES.ready}` : rifleCar(w) ? 'Search the first car on the road' : 'Follow the road into town';
-  if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
+  if (w.hidden) { const next = w.beacons.findIndex((b) => !b.on); return `Listening posts on: ${w.tuned} of ${w.beacons.length}, in any order. Next: ${next + 1}, ${w.level.beacons[next].name}`; }
   if (!w.artefact.taken) return 'Take the Omni-Charge, by the big wheel in the park';
   if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Omni-Charge';
   return `Hold out until the lid is open: ${Math.floor(w.door.open * 100)}%`;

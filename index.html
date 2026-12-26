@@ -24,7 +24,7 @@
     <canvas class="visor" id="visor"></canvas>
     <div id="blind"></div>
     <div class="top">
-      <div class="compass"><div id="strip"></div><i id="goal"></i><b></b></div>
+      <div class="compass"><div id="strip"></div><i id="goal"></i><b></b></div><span id="postsLeft"></span><span id="postsRight"></span>
       <div id="objective"></div>
     </div>
     <div class="crosshair" id="crosshair"></div>
@@ -36,6 +36,7 @@
     <div class="panel left">
       <div class="row" id="shieldRow" hidden><label>Field</label><div class="bar" id="shield"><i></i></div><output id="shieldNumber"></output></div>
       <div class="row"><label>Body</label><div class="bar" id="health"><i></i><s></s></div><output id="healthNumber"></output></div>
+      <div class="row"><label>Medkits</label><div id="kits"><i></i><i></i><i></i></div><output id="kitsNumber"></output></div>
       <div class="row"><label>Power</label><div class="bar" id="power"><i></i></div><output id="powerNumber"></output></div>
       <div class="row"><label>Dose</label><div class="bar" id="dose"><i></i></div><output id="doseNumber"></output></div>
       <div class="row" id="height" hidden><label>Height</label><b id="depth"></b></div>
@@ -103,7 +104,7 @@
         <div><dt>Mouse</dt><dd>Look (or left and right arrows)</dd></div>
         <div><dt>Left click</dt><dd>Fire</dd></div>
         <div><dt>Right click</dt><dd>Throw a bolt (or Q)</dd></div>
-        <div><dt>Shift</dt><dd>Sprint, uses power</dd></div>
+        <div><dt>Shift</dt><dd>Sprint, uses power. Shooting ends it</dd></div>
         <div><dt>Space</dt><dd>Jump, also onto cars and low walls</dd></div>
         <div><dt>1 to 6</dt><dd>Choose a weapon (or F, or the wheel)</dd></div>
         <div><dt>R</dt><dd>Reload</dd></div>
@@ -123,6 +124,7 @@
       </dl>
       <dl class="meters">
         <div><dt>Power</dt><dd>Your armour’s battery. It lets you sprint, softens hits and holds back radiation. Stand still to recharge it</dd></div>
+        <div><dt>Medkits</dt><dd>You carry up to three. One is used by itself when your body drops below 50</dd></div>
         <div><dt>Echo</dt><dd>How near the artefact is: the more bars, the closer. Full once you carry it</dd></div>
       </dl>
       <div class="options">

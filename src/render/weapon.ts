@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { tread } from '../sim/gait';
-import type { World } from '../sim/world';
+import { RULES, type World } from '../sim/world';
 import { ARMS, type WeaponId } from '../sim/weapons';
 import { armourPaints, finger, forearm, type Arm, type Paints } from './armour';
 import { eagle, groza, kuvalda, samovar, skatert, type Gun } from './arsenal';
@@ -49,6 +49,8 @@ export class WeaponView {
   /** The step the hero is on, and seconds since that foot came down. */
   private foot = 0;
   private trod = 9;
+  /** 0 to 1, how far the weapon is lowered for a sprint. */
+  private run = 0;
 
   constructor() {
     const steel = worn(0x34383b), dark = worn(0x17181a, { rough: 0.5, rust: 0.12 }), copper = worn(0xa85a2c, { metal: 1, rough: 0.34, under: 0xe0965c, rust: 0.1 });
@@ -247,15 +249,18 @@ export class WeaponView {
     if (Math.floor(w.gait) !== this.foot) { this.foot = Math.floor(w.gait); this.trod = 0; }
     const jerk = w.airborne ? 0 : tread(this.trod, 0.105) * (w.sprinting ? 0.05 : 0.034);
     const move = Math.min(1, w.speed / 5);
+    // It has to be up again before the shot, which waits for RULES.aim.raise.
+    this.run = Math.max(0, Math.min(1, this.run + ((w.sprinting ? 1 : -1) * dt * 1.25) / RULES.aim.raise));
+    const run = this.run * this.run * (3 - 2 * this.run);
     const kick = this.recoil * this.recoil;
     const reload = w.reloading > 0 ? Math.sin((1 - w.reloading / ARMS[w.weapon].reload) * Math.PI) : 0;
     const [aside, up] = other?.held ?? [0, 0];
     this.gun.position.set(
       0.3 + aside + Math.sin(w.gait * Math.PI) * 0.03 * move,
-      -0.215 + up + Math.abs(Math.sin(w.gait * Math.PI)) * 0.012 * move - jerk - reload * 0.16 - this.lowered * 0.62 + (w.sprinting ? -0.07 : 0),
+      -0.215 + up + Math.abs(Math.sin(w.gait * Math.PI)) * 0.012 * move - jerk - reload * 0.16 - this.lowered * 0.62 - run * 0.07,
       -0.82 + kick * 0.13 * heavy,
     );
-    this.gun.rotation.set(-jerk * 0.7 + kick * 0.13 * heavy + reload * 0.5 - this.lowered * 0.7 - (w.sprinting ? 0.18 : 0), 0.09 + (w.sprinting ? 0.35 : 0), -reload * 0.45);
+    this.gun.rotation.set(-jerk * 0.7 + kick * 0.13 * heavy + reload * 0.5 - this.lowered * 0.7 - run * 0.18, 0.09 + run * 0.35, -reload * 0.45);
     this.magazine.position.y = -0.15 - (w.reloading > 0 ? Math.max(0, reload - 0.4) * 0.9 : 0);
     this.pose();
     if (other) other.update(w, dt, kick, reload);

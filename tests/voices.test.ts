@@ -3,7 +3,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { spoken } from '../src/spoken';
+import { SILENCE } from '../src/story';
 import { untagged } from '../src/voices';
+import { voiceKey } from '../src/voiceKey';
 import index from '../src/voices.json';
 
 type Index = Record<string, { packs: string[]; clips: Record<string, [number, number, number, number]> }>;
@@ -18,6 +20,12 @@ describe('the voices', () => {
     if (silent.length) console.warn(`Not recorded:\n${silent.map((l) => `  ${l.chapter}, ${l.who}: ${l.text}`).join('\n')}`);
     expect(new Set(lines.map((l) => l.chapter)).size).toBe(CHAPTERS.length + 1);
     expect(silent.length / lines.length).toBeLessThan(0.1);
+  });
+
+  it('include every answer that Sapper can choose, but not his silence', () => {
+    const asks = CHAPTERS.flatMap((c) => c.story.beats.flatMap((b) => b.lines.flatMap((l) => l.asks ?? [])));
+    expect(asks).toContain(SILENCE);
+    for (const text of asks) expect(!!INDEX.city.clips[voiceKey('SAPPER', text)], text).toBe(text !== SILENCE);
   });
 
   it('lie inside their packs, which are small enough to load while playing', () => {

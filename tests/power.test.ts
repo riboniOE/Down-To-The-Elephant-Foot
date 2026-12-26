@@ -83,6 +83,37 @@ describe('the power of the suit', () => {
   });
 });
 
+describe('shooting at a run', () => {
+  const running = () => { const w = suited(100), arm = w.arms[w.weapon]; run(w, 1, { forward: 1, sprint: true }); expect(w.sprinting).toBe(true); return { w, arm, full: arm.magazine }; };
+
+  it('ends the sprint at once, and the shot waits until the weapon is up', () => {
+    const { w } = running(), go = { forward: 1, sprint: true, fire: true };
+    expect(count(run(w, RULES.aim.raise / 2, go), 'shot')).toBe(0);
+    expect(w.sprinting).toBe(false);
+    expect(count(run(w, RULES.aim.raise, go), 'shot')).toBe(1);
+    run(w, 1, go);
+    expect(w.sprinting).toBe(false);
+    expect(w.speed).toBeCloseTo(RULES.walk, 0);
+  });
+
+  it('does not lose a short press, and fires only once for it', () => {
+    const { w, arm, full } = running();
+    run(w, 1 / 60, { forward: 1, sprint: true, fire: true });
+    expect(arm.magazine).toBe(full);
+    expect(count(run(w, RULES.aim.raise + 0.1, { forward: 1, sprint: true }), 'shot')).toBe(1);
+    expect(arm.magazine).toBe(full - 1);
+    run(w, RULES.aim.hold + 0.2, { forward: 1, sprint: true });
+    expect(w.sprinting).toBe(true);
+    expect(arm.magazine).toBe(full - 1);
+  });
+
+  it('does not slow down a shot from a walk', () => {
+    const w = suited(100);
+    run(w, 1, { forward: 1 });
+    expect(count(run(w, 1 / 60, { forward: 1, fire: true }), 'shot')).toBe(1);
+  });
+});
+
 describe('the long road, which teaches this', () => {
   const beat = (id: string) => CITY_STORY.beats.find((b) => b.id === id)!;
   const landed = () => new World(city, () => 0.5);
@@ -94,24 +125,26 @@ describe('the long road, which teaches this', () => {
     expect(run(w, 1)).not.toContain('powerLow');
     expect(CITY_STORY.objective(w)).toMatch(/^Stand still/);
     expect(beat('charged').when(w)).toBe(false);
-    run(w, 13);
+    run(w, 23);
     expect(w.suit.power).toBeGreaterThanOrEqual(RULES.ready);
     expect(CITY_STORY.objective(w)).toBe('Search the first car on the road');
     expect(beat('charged').when(w)).toBe(true);
-    expect(beat('walks-on').when(w)).toBe(false);
   });
 
-  it('reminds whoever walks on', () => {
-    const w = landed();
-    run(w, 13, { forward: 1 });
-    expect(w.suit.power).toBeLessThan(RULES.battery.low);
-    expect(beat('walks-on').when(w)).toBe(true);
+  it('lets nobody out of the crater before that, however hard they push', () => {
+    const w = landed(), { x, z } = w;
+    run(w, 10, { forward: 1, sprint: true, jump: true });
+    expect(Math.hypot(w.x - x, w.z - z)).toBeLessThan(0.1);
+    expect(w.grounded).toBe(true);
+    run(w, 14, { forward: 1 });
+    expect(w.grounded).toBe(false);
+    expect(Math.hypot(w.x - x, w.z - z)).toBeGreaterThan(3);
   });
 
   it('charges for running, and has cells that carry a runner a long way', () => {
     const w = landed();
     w.monsters.length = 0;
-    run(w, 13);
+    run(w, 23);
     const before = w.suit.power, cells = w.stashes.filter((p) => p.only === 'power' && Array.from({ length: LONG }, (_, s) => walk(s)).some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 6));
     expect(cells.length).toBe(8);
     let ran = 0, all = 0;

@@ -36,7 +36,8 @@ export class Compass {
 
   /** Returns the bearing of the way: 0 is north, and it grows to the right. */
   update(w: World, dt: number): number {
-    const guide: Place = w.guide, { goal } = w, key = `${goal.x},${goal.z}`;
+    // In the open town everything is in sight sooner or later, and corners on the way there would only make the dot swing.
+    const { goal } = w, guide: Place = w.level.source.anyOrder && w.awake && !w.sealed ? goal : w.guide, key = `${goal.x},${goal.z}`;
     // After a checkpoint, a lift or a sleep there is nothing to turn gently from.
     const fresh = w !== this.world || w.distance(this.from) > 5;
     this.world = w;
@@ -70,5 +71,54 @@ export class Compass {
     if (old < 0 || (here >= 0 && old >= here) || (next >= 0 && next < old - (far < COMPASS.reached ? COMPASS.nearly : COMPASS.better))) return true;
     this.hidden = w.terrain.clear(w.x, w.z, at.x, at.z, w.y) ? 0 : this.hidden + dt;
     return this.hidden > COMPASS.patience;
+  }
+}
+
+const POSTS = {
+  /** What is farther from the middle than this, in radians, is listed at the end of the strip. */
+  ahead: 0.85,
+  /** How far it has to come back before it leaves the list again. */
+  back: 0.8,
+  /** The least room between two numbers, in pixels. */
+  gap: 17,
+  /** In how many seconds a number slides past another one whose direction it crosses. */
+  slide: 0.15,
+  /** From how near it matters that a post is on another floor, in metres. */
+  near: 60,
+};
+
+/** A numbered post in the compass. `x` is in pixels from the middle; whatever has a `side` stands in the list at that end instead. */
+export interface Mark { n: number; x: number; side: -1 | 0 | 1; floor: '' | '▴' | '▾' }
+
+/** The posts that are still off, each straight in its own direction. None of them ever stands for another one. */
+export class Posts {
+  private readonly sides = new Map<number, -1 | 0 | 1>();
+  /** How far each number stands from its true direction, in pixels. */
+  private readonly shifts = new Map<number, number>();
+
+  /** `scale` is how many pixels one radian takes. */
+  update(w: World, yaw: number, scale: number, dt: number): Mark[] {
+    const marks = w.choices.map(({ n, x, z, y }): Mark & { off: number } => {
+      const off = wrap(Math.atan2(x - w.x, -(z - w.z)) + yaw), was = this.sides.get(n) ?? 0, far = Math.abs(off);
+      // Straight behind the player it stays at the end where it was.
+      const side = far < (was ? POSTS.back : POSTS.ahead) ? 0 : was && far > Math.PI - COMPASS.behind ? was : off < 0 ? -1 : 1;
+      this.sides.set(n, side);
+      const up = y - w.y, floor = w.distance({ x, z }) > POSTS.near || Math.abs(up) < 2.2 ? '' : up > 0 ? '▴' : '▾';
+      return { n, x: off * scale, side, floor, off };
+    });
+    // Two in nearly the same direction move apart, each by half, so that both can be read.
+    const row = marks.filter((m) => !m.side).sort((a, b) => a.x - b.x || a.n - b.n);
+    for (let round = 0; round < 12; round++) for (let i = 1; i < row.length; i++) {
+      const close = POSTS.gap - (row[i].x - row[i - 1].x);
+      if (close > 0.01) { row[i - 1].x -= close / 2; row[i].x += close / 2; }
+    }
+    // Only the room between them is made gently. A turn of the head moves all of them at once.
+    return marks.map(({ n, x, side, floor, off }) => {
+      const wanted = x - off * scale, shift = this.shifts.get(n);
+      if (side) { this.shifts.delete(n); return { n, x, side, floor }; }
+      const now = shift === undefined ? wanted : shift + (wanted - shift) * (1 - Math.exp(-dt / POSTS.slide));
+      this.shifts.set(n, now);
+      return { n, x: off * scale + now, side, floor };
+    });
   }
 }

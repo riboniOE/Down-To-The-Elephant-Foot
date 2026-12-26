@@ -45,7 +45,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Mouse, or left and right arrows | Look |
 | Left click | Fire |
 | Right click, or Q | Throw a bolt |
-| Shift | Sprint (uses power) |
+| Shift | Sprint (uses power). Shooting ends a sprint |
 | Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
 | 1 to 6, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / open, search, read, take |
@@ -63,9 +63,9 @@ A bolt sets each of them off, and then it rests for a few seconds. The suit warn
 It cannot tell which kind it is until you have been caught by one, or have set one off with a bolt. After that it calls that kind by its name for the rest of the game.
 
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
-Sprinting and hits use it up. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
+Sprinting and hits use it up. You can carry three medkits. One is used by itself as soon as your health is below 50, and heals 50. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
 With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
-The jump from the helicopter leaves it in the red, and on the road into town the suit explains all this.
+The jump from the helicopter leaves it in the red. You cannot leave the crater before it is back at 80, and meanwhile you can answer Vera with the number keys or a tap. Sapper says the answer aloud, unless you choose silence.
 
 Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
 
@@ -176,7 +176,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The two halves of chapter seven, the tunnel with Reactor Five and the walk | `src/level/five.ts`, `src/level/walk.ts` |
 | What is said in those two chapters | `src/story/duga.ts`, `src/story/five.ts` |
 | Lifts, the crane, the counter and the stops on the way | `src/sim/devices.ts` |
-| How steady the dot in the compass is | `src/sim/compass.ts` (`COMPASS`) |
+| How steady the dot in the compass is, and how the numbers of the listening posts are shown | `src/sim/compass.ts` (`COMPASS`, `POSTS`) |
 | The trolley on the two long ways: speed, creatures that stop it, and what only walkers find | `src/sim/trolley.ts` (`TROLLEY`), its line and its `finds` in `src/level/pipe.ts` and `src/level/five.ts` |
 | What the trolley, the meal, the campfire and the broken armour look like | `src/render/finds.ts` |
 | What only those two chapters show | `src/render/south.ts`, `src/render/antenna.ts`, `src/render/longWay.ts` (pipe and tunnel), `src/render/lookout.ts` (what a hatch shows), `src/render/five.ts` (what the builders left) |
@@ -206,6 +206,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
 | What the suit says about them, and about its battery | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
+| How long the player stays in the crater, and how long the answers to Vera stay | `ready`, `crater` and `answer` in `RULES` in `src/sim/world.ts`, and `asks` on a line in `src/story.ts` |
 | Which lines wait until nobody speaks, as on the road into town | `calm` on a beat in `src/story.ts`, and `aside` on a place in `src/level/pripyat.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
 | The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |

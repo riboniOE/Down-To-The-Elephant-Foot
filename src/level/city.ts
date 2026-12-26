@@ -198,6 +198,8 @@ export interface LevelSource {
   houses?: HousePlan[];
   /** Listening posts outdoors, after those in the buildings. */
   beacons?: { at: Spot; name: string; /** Metres above the ground, for one on a platform. */ up?: number }[];
+  /** The posts can be switched on in any order, so the compass shows all of them, by number. */
+  anyOrder?: boolean;
   /** Places on the way that count as a checkpoint, when there are listening posts. */
   camps?: Spot[];
   /** Water that the map does not outline, deep enough to wade in. */

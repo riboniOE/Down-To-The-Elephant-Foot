@@ -1,4 +1,5 @@
 import { ARMS, WEAPONS, type WeaponId } from './weapons';
+import { KITS } from './suit';
 import type { Controls, Monster, World } from './world';
 
 /**
@@ -49,7 +50,7 @@ const BARE: Monster['kind'][] = ['nav', 'anchutka', 'hag', 'guard'];
 /** From how far away something is opened, and how far to the side of the view it may be, in radians. */
 export const REACH = 2.7, ASIDE = 1.05;
 /** For how many seconds a body that nobody has searched stays where it is, and when it begins to sink. */
-const LIES = 150, SINKS = 11.9;
+const LIES = 150, SINKS = 11.9, LEFT = 30;
 
 export interface Stash {
   kind: Holder;
@@ -153,7 +154,7 @@ export function stashAt(w: World): Stash | null {
 /** Whether the player has any use for it right now. */
 export function wanted(w: World, item: Item): boolean {
   const { suit, arms } = w;
-  if (item === 'medkit') return suit.health < suit.maxHealth - 1;
+  if (item === 'medkit') return suit.kits < KITS.most;
   if (item === 'iodine') return suit.rads >= 5;
   if (item === 'power') return suit.power <= 95;
   if (item in FILLS) { const gun = FILLS[item as keyof typeof FILLS]; return arms[gun].reserve < ARMS[gun].most; }
@@ -162,7 +163,7 @@ export function wanted(w: World, item: Item): boolean {
 
 function gain(w: World, item: Item): void {
   const { suit, arms } = w;
-  if (item === 'medkit') suit.heal(50);
+  if (item === 'medkit') suit.kits = Math.min(KITS.most, suit.kits + 1);
   else if (item === 'iodine') suit.decontaminate(45);
   else if (item === 'power') suit.charge(60);
   else if (item === 'shield') suit.shield = 100;
@@ -216,7 +217,9 @@ export function updateBodies(w: World): void {
   w.stashes = w.stashes.filter((s) => {
     if (s.body === undefined) return true;
     const m = w.monsters.find((o) => o.id === s.body);
-    if (!m || empty(s) || (s !== w.open && w.time - s.since! > LIES)) return false;
+    if (!m) return false;
+    // Nobody should see it go: it waits until the player has left.
+    if (s !== w.open && w.time - s.since! > LIES && w.distance(m) > LEFT) return false;
     Object.assign(s, { x: m.x, z: m.z, y: m.y });
     m.timer = Math.min(m.timer, SINKS);
     return true;

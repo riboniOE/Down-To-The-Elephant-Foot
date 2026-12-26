@@ -18,6 +18,7 @@ import { AlarmView } from './render/alarm';
 import { SlipView } from './render/slip';
 import { buildCrater } from './render/crater';
 import { TaskView } from './render/tasks';
+import { blackout, since, surging } from './sim/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
 import { viewOf, type ActView } from './render/finale';
@@ -36,6 +37,7 @@ import { WeaponView } from './render/weapon';
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
+import { SILENCE, sapper } from './story';
 import { reply } from './story/talks';
 import { flashed, posing, unarmed } from './sim/talk';
 import { AidView } from './render/aid';
@@ -43,13 +45,14 @@ import { friendOf, isFriend, type Friend } from './sim/friends';
 import { StashView } from './render/stash';
 import type { Stash } from './sim/loot';
 import { ARMS, JAR } from './sim/weapons';
+import { slipAhead } from './sim/slip';
 import { RULES, World, type GameEvent } from './sim/world';
 import type { Belt } from './sim/weapons';
 import type { ClimbCue } from './sim/climb';
 import type { Cue } from './sim/flight';
 
 const PICKED = {
-  medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
+  medkit: 'Medkit packed', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
   rounds: `+${ARMS.eagle.box} pistol rounds`, scrap: `+${ARMS.kuvalda.box} scrap shells`, charge: `+${ARMS.groza.box} charge`, jars: `+${ARMS.samovar.box} jars`,
   gvozd: 'Found: Gvozd coil rifle', kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower', skatert: 'Found: something that lies in the hand like a cloth', shield: 'Field coil: +100 protection, over your health',
 };
@@ -123,6 +126,7 @@ export class Game {
   /** Weapons that came along from the chapter before. */
   private brought: Belt | null = null;
   private shield = 0;
+  private kits = 0;
   /** How far the water has run off, 0 to 1. */
   private drained = 0;
   /** Seconds since the player went down a manhole or up a ladder, out of the chapter. */
@@ -154,6 +158,8 @@ export class Game {
   private hazards = new Map<number, { root: THREE.Object3D; update: () => void }>();
   /** Seconds until something is heard again from a friend who only stands there, and how often it was heard. */
   private hush = 0;
+  /** Seconds since anybody has said something. */
+  private silent = 0;
   private heard = 0;
   private shake = 0;
   private hurt = 0;
@@ -176,6 +182,8 @@ export class Game {
   private south: SouthView | null = null;
   /** How well the player sees without a lamp, 0 to 1. */
   private sight = 0;
+  /** How much of the light a short circuit has taken away. */
+  private out = 0;
   /** How far the light has turned yellow on the way out, 0 to 1. */
   private yellow = 0;
   /** How far the player bends down under a barrier, in metres. */
@@ -197,7 +205,7 @@ export class Game {
     this.body.scene.environment = this.weapon.scene.environment;
     this.renderer.localClippingEnabled = true;
     this.input = new Input(canvas);
-    this.hud.onLine = (line) => { if (!line.read && !line.by) this.sound.radio(); return this.voices.say(line); };
+    this.hud.onLine = (line) => { if (line.asks) this.world.question = { answers: line.asks, opens: RULES.answer[0], left: RULES.answer[1] }; if (!line.read && !line.by) this.sound.radio(); return this.voices.say(line); };
     this.hud.onQuiet = () => this.voices.quiet();
     this.hud.isSpeaking = () => this.voices.speaking;
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
@@ -206,9 +214,10 @@ export class Game {
     this.resize();
   }
 
-  /** Builds the land of a chapter and goes to its beginning. `arms` is what the player carries there, and `shield` what is left of the field coil. */
-  open(chapter: Chapter, arms: Belt | null = null, shield = 0): void {
+  /** Builds the land of a chapter and goes to its beginning. `arms` is what the player carries there, `shield` what is left of the field coil, and `kits` how many medkits there are. */
+  open(chapter: Chapter, arms: Belt | null = null, shield = 0, kits = 0): void {
     this.shield = shield;
+    this.kits = kits;
     this.brought = arms && structuredClone(arms);
     if (this.scene) {
       this.dispose();
@@ -237,7 +246,7 @@ export class Game {
     this.world = new World(this.level);
     const w = this.world;
     if (saved) w.load(saved);
-    else if (this.brought) w.outfit(this.brought, this.shield);
+    else if (this.brought) w.outfit(this.brought, this.shield, this.kits);
     this.drained = w.door.open;
     this.leaving = 0;
     this.input.yaw = w.yaw;
@@ -259,7 +268,7 @@ export class Game {
     this.sky = new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5);
     scene.add(this.sky);
     this.dark = w.dark || this.level.source.tasks?.lit?.(w) ? 1 : 0;
-    this.sight = 0;
+    this.sight = this.out = 0;
     const sun = new THREE.DirectionalLight(0xffa860, 3);
     this.sun = sun;
     sun.castShadow = true;
@@ -418,9 +427,10 @@ export class Game {
       for (const e of w.events) this.react(e);
       this.attend(dt);
       w.listening = this.hud.telling();
+      this.silent = this.hud.voiced || w.question ? 0 : this.silent + dt;
       for (const beat of this.chapter.story.beats) {
         // What must be heard to its end lets the others wait, for as long as their moment lasts.
-        if (this.played.has(beat.id) || (w.listening && !beat.tells) || (beat.calm && this.hud.voiced) || !beat.when(w)) continue;
+        if (this.played.has(beat.id) || (w.listening && !beat.tells) || (beat.calm && (this.hud.voiced || w.question || this.silent < (beat.calm === true ? 0 : beat.calm))) || !beat.when(w)) continue;
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
         if (beat.drops) this.hud.forget(...beat.drops);
@@ -457,7 +467,7 @@ export class Game {
   }
 
   /** Nobody who starts farther on needs to hear about the fall. */
-  skipLanding(): void { for (const id of ['start', 'walks-on', 'charged', 'pistol', 'square', 'plan']) this.played.add(id); }
+  skipLanding(): void { for (const id of ['start', 'charged', 'square', ...slipAhead(this.world) < Infinity ? [] : ['plan']]) this.played.add(id); }
 
   /** Whoever starts in the middle does not hear everything that came before. */
   skipTold(): void { for (const beat of this.chapter.story.beats) if (beat.when(this.world)) this.played.add(beat.id); }
@@ -624,6 +634,8 @@ export class Game {
       }
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
       case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
+      // Vera finishes her sentence first.
+      case 'answer': s.tap(0.5); if (e.text !== SILENCE) this.hud.answer(sapper(e.text)); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
       case 'slip':
         if (e.past) { s.act('jump'); if (w.slip!.clock < 1 || (w.slip!.clock > 4 && w.slip!.clock < 5)) s.explosion(); this.shake = Math.max(this.shake, 0.7); this.scenery.flash(); }
@@ -751,6 +763,7 @@ export class Game {
       case 'monsterHurt': s.cry('monsterHurt', e.at); break;
       case 'monsterDead': s.cry('monsterDead', e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(w.events.flatMap((o) => o.type === 'pickup' ? [PICKED[o.kind]] : []).join('   ')); if (e.kind === 'gvozd' || e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
+      case 'healed': s.treat(); this.hud.toast(`Medkit used, ${w.suit.kits} left`); break;
       case 'search': s.search(e.empty); if (e.empty) this.hud.toast('Nothing left in here'); break;
       case 'note': {
         const note = this.level.notes[e.index];
@@ -758,7 +771,7 @@ export class Game {
         this.hud.say([{ who: note.title.toUpperCase(), text: note.text, read: true }], true);
         break;
       }
-      case 'switch': case 'task': case 'gate': {
+      case 'switch': case 'task': case 'gate': case 'surge': {
         const { toast, shake } = this.works!.react(e, w);
         if (toast) this.hud.toast(toast);
         this.shake = Math.max(this.shake, shake);
@@ -768,7 +781,7 @@ export class Game {
         const { x, z, y } = w.beacons[e.index], { name } = this.level.beacons[e.index], { beacon } = this.chapter.story;
         if (beacon) s.valve({ x, z }); else { s.artefact(); this.scenery.flash(); }
         fx.burst({ x, y: y + 1.6, z }, 30, beacon ? 0x9ab0a0 : 0xffd890, 4, 0.06, 0.9);
-        this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
+        this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `Post ${e.index + 1}, ${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
         break;
       }
       case 'device': this.south?.react(e.id, w); break;
@@ -971,10 +984,15 @@ export class Game {
       // Old tubes flicker before they hold. Eyes that are no longer quite human take a while to notice the dark.
       const lit = +!!tasks.lit?.(w), shown = this.dark + (lit - this.dark) * Math.min(1, dt * (this.calm ? 1.2 : 2.6)), flicker = lit && shown < 0.94 && !this.calm && Math.sin(this.time * 47) > 0.55 ? 0.25 : 1;
       this.dark = shown;
-      this.city.night!(shown * flicker);
+      // After the bang all of them are out at once, and come back one by one.
+      const out = blackout(w);
+      this.out = out ? 1 : Math.max(0, this.out - dt * 0.8);
+      // Before it, they burn brighter than they should.
+      const left = surging(w) ? 1 + 0.55 * Math.max(0, since(w, 'surge')) : 1 - this.out * 0.97;
+      this.city.night!(shown * flicker, left);
       this.sight += ((tasks.sight?.(w) ?? 0) - this.sight) * Math.min(1, dt * 0.22);
       const deep = this.works!.depth, fog = this.scene.fog as THREE.FogExp2;
-      this.sky.intensity = 0.32 + this.sight * 1.9;
+      this.sky.intensity = (0.32 + this.sight * 1.9) * Math.min(1.6, left);
       fog.color.setHex(this.level.source.haze!).lerp(GREEN, deep * 0.8);
       fog.density = 0.0135 + deep * 0.09;
     }

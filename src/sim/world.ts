@@ -2,6 +2,7 @@ import type { Level } from '../level/city';
 import type { Line } from '../story';
 import type { Act } from './act';
 import { actOf } from './acts';
+import { CRATER } from '../level/ground';
 import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
@@ -16,7 +17,7 @@ import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, ty
 import { healthOf } from './health';
 import { choose, errand, offer, snap, talking, unarmed, useFriend } from './talk';
 import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
-import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
+import { begin, blackout, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
 import { ARC, ARMS, FOLD, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
 
@@ -57,6 +58,8 @@ export type GameEvent =
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
   | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
   | { type: 'pickup'; kind: Item }
+  /** A medkit has been used. */
+  | { type: 'healed' }
   /** Something was opened for the first time or once more, and whether nothing is in it. */
   | { type: 'search'; holder: Holder; empty: boolean }
   | { type: 'anomalyFire'; kind: AnomalyKind; at: Point }
@@ -85,12 +88,16 @@ export type GameEvent =
   | { type: 'friend'; who: Friend; what: string; at: Point; n?: number; /** What Sapper has said, by its number in the script. */ said?: string }
   /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
   | { type: 'switch' | 'task'; id: string }
+  /** A switch was tried too early. First the lamps burn, then comes the bang. */
+  | { type: 'surge'; id: string; bang: boolean }
   | { type: 'gate'; index: number; open: boolean }
   /** A listening post has been switched on. */
   | { type: 'beacon'; index: number }
   | { type: 'splash' | 'gurgle'; at: Point }
   /** The player has come past, or looked at, a place that somebody has something to say about. */
   | { type: 'sight'; id: string }
+  /** Sapper has chosen what to say. */
+  | { type: 'answer'; text: string }
   /** Something of `LevelSource.devices` has been used, or a lift has been given current. */
   | { type: 'device'; id: string }
   | { type: 'hoist' }
@@ -202,6 +209,8 @@ export const RULES = {
   /** Standing still charges the suit: after how many seconds, and how much in each one after that. */
   rest: 1.5,
   recharge: 5,
+  /** Whoever shoots does not sprint: how long it takes to bring the weapon up, and how long it stays up after the last shot, in seconds. */
+  aim: { raise: 0.14, hold: 0.5 },
   /** What sprinting costs in a second. */
   run: 2.5,
   /** How far the Deadringer hears creatures, in metres, and how much harder they hit whoever carries it. */
@@ -210,7 +219,11 @@ export const RULES = {
   /** The suit warns below `low`, and only warns again once it has been back above `fine`. */
   battery: { low: 20, fine: 40 },
   /** After a start with an empty battery, this much is enough to go on. */
-  ready: 60,
+  ready: 80,
+  /** In the crater it comes back more slowly than elsewhere, so that Vera and the suit have finished when the player may leave. */
+  crater: 3.5,
+  /** Seconds into a question before Sapper can answer, and how long the answers stay once it has been asked. */
+  answer: [2.5, 4],
   /** Seconds between two remarks about what the player looks at. */
   views: 9,
   /** How near a shy creature lets the player come, how far it runs, and how fast. */
@@ -221,7 +234,7 @@ export const RULES = {
 
 /** What a checkpoint remembers. */
 type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'stashes' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'flat' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
-  & { shield: number; health: number; power: number; rads: number };
+  & { shield: number; kits: number; health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
 export class World {
@@ -245,6 +258,8 @@ export class World {
   listening = false;
   /** Somebody is speaking, or about to. */
   voiced = false;
+  /** What Sapper can answer just now, the seconds until he can, and those that are left. */
+  question: { answers: string[]; opens: number; left: number } | null = null;
   /** Which of them the player has helped. */
   helped: Friend[] = [];
   /** Everything that can be searched, and the one that is open. */
@@ -323,9 +338,16 @@ export class World {
   private floor = 0;
   private wish = 0;
   sprinting = false;
+  /** Seconds until a sprint may go on after a shot, and until the weapon is up after a sprint. */
+  private aiming = 0;
+  private raising = 0;
+  /** The trigger was pulled before the weapon was up. */
+  private early = false;
   /** The lamp of the suit. It has a battery of its own, and only the player's switch has the last word on it. */
   lamp = true;
   /** It went out by itself: `out` until it comes back or the player switches it on, and what became of it after that. */
+  /** The lamp was on before the short circuit, and comes back after it. */
+  private stunned = false;
   lampFault: 'none' | 'out' | 'passed' | 'mended' = 'none';
   /** Everything the player carries to shoot with, and what is in hand. */
   arms: Belt;
@@ -449,7 +471,7 @@ export class World {
     this.saved = structuredClone({
       x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, stashes, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley,
       // A checkpoint in hopeless shape would be a trap.
-      arms: arms.gvozd.owned ? { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } } : { ...arms, eagle: { ...arms.eagle, reserve: Math.max(ARMS.eagle.box, arms.eagle.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
+      arms: arms.gvozd.owned ? { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } } : { ...arms, eagle: { ...arms.eagle, reserve: Math.max(ARMS.eagle.box, arms.eagle.reserve) } }, shield: suit.shield, kits: suit.kits, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
     this.events.push({ type: 'checkpoint' });
   }
@@ -464,11 +486,11 @@ export class World {
 
   /** Puts a fresh world in the state of an earlier checkpoint. */
   load(saved: Saved): void {
-    const { health, power, rads, shield, ...rest } = structuredClone(saved);
+    const { health, power, rads, shield, kits, ...rest } = structuredClone(saved);
     this.open = null;
     Object.assign(this, rest);
     this.y = this.terrain.floorAt(this.x, this.z, this.y);
-    Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads, shield });
+    Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads, shield, kits });
     if (this.trolley) Object.assign(this.trolley, { riding: false, held: false, off: false, v: 0, grip: null });
     this.nextId = Math.max(this.nextId, ...this.monsters.map((m) => m.id + 1));
     // A new day, unless the Minute has stopped the clock.
@@ -516,6 +538,12 @@ export class World {
   get tuned(): number { return this.beacons.filter((b) => b.on).length; }
   /** Until all of them are, the artefact stays folded out of sight. */
   get hidden(): boolean { return !!this.tasks || this.tuned < this.beacons.length; }
+
+  /** The posts that are still off, if the player is free to choose among them. They are numbered from 1. */
+  get choices(): { n: number; x: number; z: number; y: number }[] {
+    if (!this.level.source.anyOrder || this.artefact.taken) return [];
+    return this.beacons.flatMap(({ x, z, y, on }, i) => on ? [] : [{ n: i + 1, x, z, y }]);
+  }
 
   /** The time of day after a checkpoint in a chapter that began at night. */
   private restless(): World['night'] {
@@ -795,6 +823,7 @@ export class World {
       if (this.left) { this.status = 'won'; this.events.push({ type: 'won' }); }
       return;
     }
+    if (this.grounded) c = { ...c, forward: 0, strafe: 0, sprint: false, jump: false };
     const { x, z } = this;
     if (this.trolley?.riding) ride(this, dt, c); else this.movePlayer(dt, c);
     this.drift = { x: (this.x - x) / dt, z: (this.z - z) / dt };
@@ -813,6 +842,7 @@ export class World {
     // The number keys choose what to say, and a shot is an answer too.
     const partner = talking(this);
     if (partner) { this.open = null; choose(this, c); c = { ...c, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
+    c = this.reply(dt, c);
     c = rummage(this, c);
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
@@ -850,7 +880,25 @@ export class World {
     }
   }
 
+  /** The answers that can be chosen now. */
+  get answers(): string[] { return this.question && this.question.opens <= 0 ? this.question.answers : []; }
+
+  /** Whoever says nothing has answered too, after a while. */
+  private reply(dt: number, c: Controls): Controls {
+    const q = this.question;
+    if (!q) return c;
+    if (q.opens > 0) { q.opens -= dt; return c; }
+    if (!this.voiced) q.left -= dt;
+    const chosen = c.pick > 0 ? q.answers[c.pick - 1] : undefined;
+    if (chosen) this.events.push({ type: 'answer', text: chosen });
+    if (chosen || q.left <= 0) this.question = null;
+    return { ...c, pick: 0 };
+  }
+
   private updateLamp(c: Controls): void {
+    // Right after a short circuit the lamp of the suit is dead, too, and no button helps.
+    if (this.tasks && blackout(this)) { this.stunned ||= this.lamp; this.lamp = false; return; }
+    if (this.stunned) { this.stunned = false; this.lamp = true; }
     const fails = !!this.level.source.tasks?.lampFails?.(this);
     // Once the player has switched it back on, it does not fail again.
     if (fails && this.lamp && this.lampFault !== 'mended') { this.lamp = false; this.lampFault = 'out'; }
@@ -864,7 +912,10 @@ export class World {
   private movePlayer(dt: number, c: Controls): void {
     const length = Math.max(1, Math.hypot(c.forward, c.strafe));
     const f = c.forward / length, s = c.strafe / length;
-    this.sprinting = c.sprint && f > 0 && this.suit.powered && !this.slip;
+    // The weapon cannot be aimed at a run. In an act and with a camera the fire button means something else.
+    this.aiming = c.fire && !this.act && !unarmed(this) ? RULES.aim.hold : Math.max(0, this.aiming - dt);
+    this.sprinting = c.sprint && f > 0 && this.suit.powered && !this.slip && !this.aiming;
+    this.raising = this.sprinting ? RULES.aim.raise : Math.max(0, this.raising - dt);
     const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1) * (this.slip ? SLIP.pace : 1) * this.burden;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
@@ -909,7 +960,8 @@ export class World {
   }
 
   /** Takes over what was carried in the chapter before, wherever that is more. The rounds of the pistol are rare, so a new chapter brings none. */
-  outfit(arms: Belt, shield = 0): void {
+  outfit(arms: Belt, shield = 0, kits = 0): void {
+    this.suit.kits = Math.max(this.suit.kits, kits);
     this.suit.shield = Math.max(this.suit.shield, shield);
     for (const id of WEAPONS) {
       const mine = this.arms[id], had = arms[id];
@@ -1190,12 +1242,15 @@ export class World {
         this.events.push({ type: 'reloaded' });
       }
     }
-    const wantsReload = c.reload || (c.fire && this.magazine === 0);
+    // A short press while the weapon comes up still counts, as soon as it is up.
+    const pulled = c.fire || this.early, fire = pulled && this.raising <= 0;
+    this.early = pulled && !fire && !this.reloading && !this.swapping;
+    const wantsReload = c.reload || (fire && this.magazine === 0);
     if (wantsReload && !this.reloading && !this.swapping && this.magazine < arm.magazine && this.reserve > 0) {
       this.reloading = arm.reload;
       this.events.push({ type: 'reload' });
     }
-    if (c.fire && this.fireDelay <= 0 && !this.reloading && !this.swapping) {
+    if (fire && this.fireDelay <= 0 && !this.reloading && !this.swapping) {
       this.fireDelay = arm.delay;
       if (this.magazine > 0) this.shoot();
       else {
@@ -1710,6 +1765,11 @@ export class World {
     return [1, 2.8].some((h) => this.terrain.canSee(this.x, this.y + RULES.eye, this.z, m.x, m.y + h, m.z));
   }
 
+  /** After the fall nobody climbs out of the crater before the suit has enough power. */
+  get grounded(): boolean {
+    const { crater, at } = this.level.source.start;
+    return this.flat && !!crater && Math.hypot(this.x - at[0], this.z - at[1]) < CRATER.r;
+  }
   /** Whether the suit gets its power back because the player stands still. */
   get resting(): boolean { return this.still > RULES.rest && this.suit.power < 100; }
 
@@ -1733,7 +1793,7 @@ export class World {
 
   private updateSuit(dt: number, cloud = 0): void {
     this.watchBattery();
-    if (this.resting) this.suit.charge(RULES.recharge * dt);
+    if (this.resting) this.suit.charge((this.grounded ? RULES.crater : RULES.recharge) * dt);
     this.dose = this.doseAt(this.x, this.z) + cloud;
     // The artefact feeds the suit, and slowly poisons whoever wears it.
     const { carried, night } = this.level.source;
@@ -1743,6 +1803,7 @@ export class World {
     // Whoever has to carry it all the way to the factory gets no worse a day than somebody who climbs down at once.
     if (this.stone) this.dose += this.sealed ? 0.25 : 0.5;
     this.suit.irradiate(this.dose, dt);
+    if (!this.act?.changed && this.suit.treat()) this.events.push({ type: 'healed' });
 
     let noise = Math.max(this.slip?.past ? 0.45 : 0, Math.min(0.75, this.dose / 8));
     for (const m of this.monsters) {
