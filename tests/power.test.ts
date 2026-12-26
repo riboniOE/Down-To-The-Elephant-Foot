@@ -83,6 +83,37 @@ describe('the power of the suit', () => {
   });
 });
 
+describe('shooting at a run', () => {
+  const running = () => { const w = suited(100), arm = w.arms[w.weapon]; run(w, 1, { forward: 1, sprint: true }); expect(w.sprinting).toBe(true); return { w, arm, full: arm.magazine }; };
+
+  it('ends the sprint at once, and the shot waits until the weapon is up', () => {
+    const { w } = running(), go = { forward: 1, sprint: true, fire: true };
+    expect(count(run(w, RULES.aim.raise / 2, go), 'shot')).toBe(0);
+    expect(w.sprinting).toBe(false);
+    expect(count(run(w, RULES.aim.raise, go), 'shot')).toBe(1);
+    run(w, 1, go);
+    expect(w.sprinting).toBe(false);
+    expect(w.speed).toBeCloseTo(RULES.walk, 0);
+  });
+
+  it('does not lose a short press, and fires only once for it', () => {
+    const { w, arm, full } = running();
+    run(w, 1 / 60, { forward: 1, sprint: true, fire: true });
+    expect(arm.magazine).toBe(full);
+    expect(count(run(w, RULES.aim.raise + 0.1, { forward: 1, sprint: true }), 'shot')).toBe(1);
+    expect(arm.magazine).toBe(full - 1);
+    run(w, RULES.aim.hold + 0.2, { forward: 1, sprint: true });
+    expect(w.sprinting).toBe(true);
+    expect(arm.magazine).toBe(full - 1);
+  });
+
+  it('does not slow down a shot from a walk', () => {
+    const w = suited(100);
+    run(w, 1, { forward: 1 });
+    expect(count(run(w, 1 / 60, { forward: 1, fire: true }), 'shot')).toBe(1);
+  });
+});
+
 describe('the long road, which teaches this', () => {
   const beat = (id: string) => CITY_STORY.beats.find((b) => b.id === id)!;
   const landed = () => new World(city, () => 0.5);

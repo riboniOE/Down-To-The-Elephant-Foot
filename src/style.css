@@ -90,12 +90,16 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 .left { left: 58px; width: 300px; }
 .right { right: 58px; width: 220px; text-align: right; }
 .row { display: flex; align-items: center; gap: 10px; height: 22px; }
-.row label { width: 46px; }
+.row label { width: 62px; }
 .row output { width: 34px; text-align: right; }
 .bar { position: relative; flex: 1; height: 10px; background: #2a1f10; overflow: hidden; }
 .bar i, .bar s { position: absolute; top: 0; bottom: 0; left: 0; background: var(--amber); }
 /* The part of your health that radiation has taken away. */
 .bar s { left: auto; right: 0; background: repeating-linear-gradient(45deg, var(--dose) 0 3px, #33441a 3px 6px); }
+/* A white cross on red for every medkit that is there. */
+#kits { flex: 1; display: flex; gap: 6px; }
+#kits i { width: 16px; height: 16px; border-radius: 3px; background: #2a1f10; }
+#kits i.on { background: linear-gradient(#fff, #fff) center / 10px 4px no-repeat, linear-gradient(#fff, #fff) center / 4px 10px no-repeat, #b3261e; }
 #dose i { background: var(--dose); }
 #power i { background: #6fc8e8; }
 /* The suit gets its power back while you stand still. */

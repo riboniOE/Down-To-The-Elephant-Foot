@@ -1,4 +1,5 @@
 import { ARMS, WEAPONS, type WeaponId } from './weapons';
+import { KITS } from './suit';
 import type { Controls, Monster, World } from './world';
 
 /**
@@ -153,7 +154,7 @@ export function stashAt(w: World): Stash | null {
 /** Whether the player has any use for it right now. */
 export function wanted(w: World, item: Item): boolean {
   const { suit, arms } = w;
-  if (item === 'medkit') return suit.health < suit.maxHealth - 1;
+  if (item === 'medkit') return suit.kits < KITS.most;
   if (item === 'iodine') return suit.rads >= 5;
   if (item === 'power') return suit.power <= 95;
   if (item in FILLS) { const gun = FILLS[item as keyof typeof FILLS]; return arms[gun].reserve < ARMS[gun].most; }
@@ -162,7 +163,7 @@ export function wanted(w: World, item: Item): boolean {
 
 function gain(w: World, item: Item): void {
   const { suit, arms } = w;
-  if (item === 'medkit') suit.heal(50);
+  if (item === 'medkit') suit.kits = Math.min(KITS.most, suit.kits + 1);
   else if (item === 'iodine') suit.decontaminate(45);
   else if (item === 'power') suit.charge(60);
   else if (item === 'shield') suit.shield = 100;

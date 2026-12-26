@@ -51,7 +51,7 @@ import type { ClimbCue } from './sim/climb';
 import type { Cue } from './sim/flight';
 
 const PICKED = {
-  medkit: 'Medkit: wounds treated', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
+  medkit: 'Medkit packed', ammo: '+24 nails', iodine: 'Iodine: radiation reduced', power: 'Power cell: +60',
   rounds: `+${ARMS.eagle.box} pistol rounds`, scrap: `+${ARMS.kuvalda.box} scrap shells`, charge: `+${ARMS.groza.box} charge`, jars: `+${ARMS.samovar.box} jars`,
   gvozd: 'Found: Gvozd coil rifle', kuvalda: 'Found: Kuvalda scatter gun', groza: 'Found: Groza arc thrower', samovar: 'Found: Samovar jar thrower', skatert: 'Found: something that lies in the hand like a cloth', shield: 'Field coil: +100 protection, over your health',
 };
@@ -125,6 +125,7 @@ export class Game {
   /** Weapons that came along from the chapter before. */
   private brought: Belt | null = null;
   private shield = 0;
+  private kits = 0;
   /** How far the water has run off, 0 to 1. */
   private drained = 0;
   /** Seconds since the player went down a manhole or up a ladder, out of the chapter. */
@@ -210,9 +211,10 @@ export class Game {
     this.resize();
   }
 
-  /** Builds the land of a chapter and goes to its beginning. `arms` is what the player carries there, and `shield` what is left of the field coil. */
-  open(chapter: Chapter, arms: Belt | null = null, shield = 0): void {
+  /** Builds the land of a chapter and goes to its beginning. `arms` is what the player carries there, `shield` what is left of the field coil, and `kits` how many medkits there are. */
+  open(chapter: Chapter, arms: Belt | null = null, shield = 0, kits = 0): void {
     this.shield = shield;
+    this.kits = kits;
     this.brought = arms && structuredClone(arms);
     if (this.scene) {
       this.dispose();
@@ -241,7 +243,7 @@ export class Game {
     this.world = new World(this.level);
     const w = this.world;
     if (saved) w.load(saved);
-    else if (this.brought) w.outfit(this.brought, this.shield);
+    else if (this.brought) w.outfit(this.brought, this.shield, this.kits);
     this.drained = w.door.open;
     this.leaving = 0;
     this.input.yaw = w.yaw;
@@ -758,6 +760,7 @@ export class Game {
       case 'monsterHurt': s.cry('monsterHurt', e.at); break;
       case 'monsterDead': s.cry('monsterDead', e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(w.events.flatMap((o) => o.type === 'pickup' ? [PICKED[o.kind]] : []).join('   ')); if (e.kind === 'gvozd' || e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
+      case 'healed': s.treat(); this.hud.toast(`Medkit used, ${w.suit.kits} left`); break;
       case 'search': s.search(e.empty); if (e.empty) this.hud.toast('Nothing left in here'); break;
       case 'note': {
         const note = this.level.notes[e.index];

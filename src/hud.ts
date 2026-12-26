@@ -3,6 +3,7 @@ import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
 import { handy } from './sim/devices';
 import { stashAt, wanted, type Holder, type Item } from './sim/loot';
+import { KITS } from './sim/suit';
 import { aidOf, framing, offer, offered, patience, talking } from './sim/talk';
 import { AIMS, options, TALKS } from './story/talks';
 import { speaker, told } from './story/names';
@@ -28,7 +29,7 @@ const HOLDERS: Record<Holder, [name: string, use: string]> = {
 };
 /** What can be in there: its name, and what it does. */
 const CONTENTS: Record<Item, [name: string, effect: string]> = {
-  medkit: ['Medkit', 'Treats wounds'], iodine: ['Iodine', 'Lowers radiation'], power: ['Power cell', '+60 power'],
+  medkit: ['Medkit', `Used below ${KITS.below} health`], iodine: ['Iodine', 'Lowers radiation'], power: ['Power cell', '+60 power'],
   rounds: ['Pistol magazine', `+${ARMS.eagle.box}`], ammo: ['Nails', `+${ARMS.gvozd.box}`], scrap: ['Scrap shells', `+${ARMS.kuvalda.box}`], charge: ['Charge', `+${ARMS.groza.box}`], jars: ['Jars', `+${ARMS.samovar.box}`],
   gvozd: [ARMS.gvozd.name, 'Weapon'], kuvalda: [ARMS.kuvalda.name, 'Weapon'], groza: [ARMS.groza.name, 'Weapon'], samovar: [ARMS.samovar.name, 'Weapon'], skatert: ['Something like a cloth', 'Weapon'],
   shield: ['Field coil', '+100 protection'],
@@ -37,6 +38,8 @@ const CONTENTS: Record<Item, [name: string, effect: string]> = {
 /** The readouts inside the helmet. */
 export class Hud {
   readonly helmet = new Helmet();
+  /** How many medkits are shown. */
+  private kits = -1;
   private readonly root = $('hud');
   private readonly marks: HTMLElement[];
   private readonly echo: HTMLElement[];
@@ -206,7 +209,7 @@ export class Hud {
       const use = wanted(w, item), [name, effect] = CONTENTS[item];
       b.classList.toggle('useless', !use);
       b.children[1].textContent = name;
-      b.children[2].textContent = use ? effect : 'Not needed now';
+      b.children[2].textContent = use ? effect : item === 'medkit' ? `You carry ${KITS.most}` : 'Not needed now';
     });
   }
 
@@ -238,6 +241,11 @@ export class Hud {
     };
     bar('health', w.suit.health, w.suit.health < 30);
     ($('health').lastElementChild as HTMLElement).style.width = `${100 - w.suit.maxHealth}%`;
+    if (this.kits !== w.suit.kits) {
+      this.kits = w.suit.kits;
+      [...$('kits').children].forEach((el, i) => el.classList.toggle('on', i < this.kits));
+      $('kitsNumber').textContent = String(this.kits);
+    }
     $('shieldRow').hidden = w.suit.shield <= 0;
     bar('shield', w.suit.shield, false);
     bar('power', w.suit.power, w.suit.power < RULES.battery.low);

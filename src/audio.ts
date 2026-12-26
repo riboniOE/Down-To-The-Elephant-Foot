@@ -473,6 +473,8 @@ export class Sound {
   warning(): void { [0, 0.16].forEach((d) => this.tone('square', 1240, 1240, 0.09, 0.07, undefined, d)); }
   anomalyCrush(at: P): void { this.tone('sine', 160, 24, 0.8, 1.2, at); this.burst('lowpass', 3000, 70, 0.6, 1, at); }
   pickup(): void { this.tone('square', 520, 520, 0.07, 0.1); this.tone('square', 780, 780, 0.1, 0.1, undefined, 0.07); }
+  /** A medkit: the hiss of an injection, and a tone that rises. */
+  treat(): void { this.burst('highpass', 2600, 4200, 0.3, 0.22); this.tone('sine', 330, 440, 0.16, 0.16, undefined, 0.12); this.tone('sine', 495, 660, 0.24, 0.14, undefined, 0.26); }
   /** A lid or a door of thin metal, and what is behind it. */
   search(empty: boolean): void {
     this.burst('bandpass', 900, 2100, 0.09, 0.5, undefined, 0, 4);

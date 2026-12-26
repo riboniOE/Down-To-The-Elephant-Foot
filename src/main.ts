@@ -163,7 +163,7 @@ async function pass(): Promise<void> {
   game.hud.show(false);
   current = onward;
   store.set('place', to.id);
-  game.open(to, arms, suit.shield);
+  game.open(to, arms, suit.shield, suit.kits);
   offer();
   $('passageNext').textContent = `${touch.active ? 'Tap' : 'Enter'} to go on: ${to.title}`;
   await Promise.race([read, seconds(Math.max(5, text.split(' ').length / 2.8))]);

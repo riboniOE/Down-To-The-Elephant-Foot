@@ -45,7 +45,7 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Mouse, or left and right arrows | Look |
 | Left click | Fire |
 | Right click, or Q | Throw a bolt |
-| Shift | Sprint (uses power) |
+| Shift | Sprint (uses power). Shooting ends a sprint |
 | Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
 | 1 to 6, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / open, search, read, take |
@@ -63,7 +63,7 @@ A bolt sets each of them off, and then it rests for a few seconds. The suit warn
 It cannot tell which kind it is until you have been caught by one, or have set one off with a bolt. After that it calls that kind by its name for the rest of the game.
 
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
-Sprinting and hits use it up. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
+Sprinting and hits use it up. You can carry three medkits. One is used by itself as soon as your health is below 50, and heals 50. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
 With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
 The jump from the helicopter leaves it in the red. You cannot leave the crater before it is back at 80, and meanwhile you can answer Vera with the number keys or a tap. Sapper says the answer aloud, unless you choose silence.
 

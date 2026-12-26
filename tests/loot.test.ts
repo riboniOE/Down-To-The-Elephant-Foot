@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { LOOT, REACH, isItem, stashAt, type Item, type Stash } from '../src/sim/loot';
+import { KITS } from '../src/sim/suit';
 import { IDLE, World, type Controls } from '../src/sim/world';
 
 const levels = new Map(CHAPTERS.map((c) => [c.id, buildCity(c.map, c.source)]));
@@ -37,14 +38,52 @@ describe('things to search', () => {
 
   it('keep what the player has no use for', () => {
     const w = one(['medkit', 'ammo']);
+    w.suit.kits = KITS.most;
     step(w, { use: true });
     step(w, { use: true });
     expect(w.stashes[0].loot).toEqual(['medkit']);
-    w.suit.health = 40;
+    w.suit.kits--;
     step(w, { use: true });
     step(w, { use: true });
-    expect(w.suit.health).toBe(90);
+    expect(w.suit.kits).toBe(KITS.most);
     expect(w.stashes[0].loot).toEqual([]);
+  });
+
+  it('give medkits to carry, and one is used by itself below half of the health', () => {
+    const w = one(['medkit']);
+    w.suit.health = 60;
+    step(w, { use: true });
+    step(w, { use: true }, 0.5);
+    expect([w.suit.kits, w.suit.health]).toEqual([1, 60]);
+    w.suit.health = 50;
+    expect(step(w)).not.toContain('healed');
+    w.suit.health = 49;
+    expect(step(w, {}, 0.5).filter((e) => e === 'healed')).toHaveLength(1);
+    expect([w.suit.kits, w.suit.health]).toEqual([0, 99]);
+    w.suit.health = 20;
+    expect(step(w, {}, 0.5)).not.toContain('healed');
+  });
+
+  it('do not waste medkits on what radiation has taken, nor on the dead', () => {
+    const w = makeWorld();
+    w.suit.kits = 3;
+    w.suit.rads = 90;
+    w.suit.health = w.suit.maxHealth;
+    step(w, {}, 1);
+    expect(w.suit.kits).toBe(3);
+    w.suit.health = 5;
+    step(w, {}, 1);
+    expect(w.suit.kits).toBe(2);
+    w.suit.health = 0;
+    step(w);
+    expect(w.suit.kits).toBe(2);
+    expect(w.status).toBe('dead');
+  });
+
+  it('keep the medkits for the next chapter', () => {
+    const w = makeWorld(), next = makeWorld('jupiter');
+    next.outfit(w.arms, 0, 2);
+    expect(next.suit.kits).toBe(2);
   });
 
   it('give single things to the number keys, and leave the weapon in hand alone', () => {

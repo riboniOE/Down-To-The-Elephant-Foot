@@ -58,6 +58,8 @@ export type GameEvent =
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
   | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
   | { type: 'pickup'; kind: Item }
+  /** A medkit has been used. */
+  | { type: 'healed' }
   /** Something was opened for the first time or once more, and whether nothing is in it. */
   | { type: 'search'; holder: Holder; empty: boolean }
   | { type: 'anomalyFire'; kind: AnomalyKind; at: Point }
@@ -205,6 +207,8 @@ export const RULES = {
   /** Standing still charges the suit: after how many seconds, and how much in each one after that. */
   rest: 1.5,
   recharge: 5,
+  /** Whoever shoots does not sprint: how long it takes to bring the weapon up, and how long it stays up after the last shot, in seconds. */
+  aim: { raise: 0.14, hold: 0.5 },
   /** What sprinting costs in a second. */
   run: 2.5,
   /** How far the Deadringer hears creatures, in metres, and how much harder they hit whoever carries it. */
@@ -228,7 +232,7 @@ export const RULES = {
 
 /** What a checkpoint remembers. */
 type Saved = Pick<World, 'visited' | 'x' | 'z' | 'y' | 'beacons' | 'yaw' | 'arms' | 'weapon' | 'time' | 'kills' | 'monsters' | 'notes' | 'stashes' | 'artefact' | 'reached' | 'ghosts' | 'seen' | 'awake' | 'flat' | 'sealed' | 'tasks' | 'marks' | 'trolley'>
-  & { shield: number; health: number; power: number; rads: number };
+  & { shield: number; kits: number; health: number; power: number; rads: number };
 
 /** The whole game without any drawing, so that tests can play it. */
 export class World {
@@ -332,6 +336,11 @@ export class World {
   private floor = 0;
   private wish = 0;
   sprinting = false;
+  /** Seconds until a sprint may go on after a shot, and until the weapon is up after a sprint. */
+  private aiming = 0;
+  private raising = 0;
+  /** The trigger was pulled before the weapon was up. */
+  private early = false;
   /** The lamp of the suit. It has a battery of its own, and only the player's switch has the last word on it. */
   lamp = true;
   /** It went out by itself: `out` until it comes back or the player switches it on, and what became of it after that. */
@@ -458,7 +467,7 @@ export class World {
     this.saved = structuredClone({
       x, z, y, beacons, visited, yaw, weapon, time, kills, monsters, notes, stashes, artefact, reached, ghosts, seen, awake, flat, sealed, tasks, marks, trolley,
       // A checkpoint in hopeless shape would be a trap.
-      arms: arms.gvozd.owned ? { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } } : { ...arms, eagle: { ...arms.eagle, reserve: Math.max(ARMS.eagle.box, arms.eagle.reserve) } }, shield: suit.shield, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
+      arms: arms.gvozd.owned ? { ...arms, gvozd: { ...arms.gvozd, reserve: Math.max(30, arms.gvozd.reserve) } } : { ...arms, eagle: { ...arms.eagle, reserve: Math.max(ARMS.eagle.box, arms.eagle.reserve) } }, shield: suit.shield, kits: suit.kits, health: Math.max(60, suit.health), power: Math.max(40, suit.power), rads: Math.min(50, suit.rads),
     });
     this.events.push({ type: 'checkpoint' });
   }
@@ -473,11 +482,11 @@ export class World {
 
   /** Puts a fresh world in the state of an earlier checkpoint. */
   load(saved: Saved): void {
-    const { health, power, rads, shield, ...rest } = structuredClone(saved);
+    const { health, power, rads, shield, kits, ...rest } = structuredClone(saved);
     this.open = null;
     Object.assign(this, rest);
     this.y = this.terrain.floorAt(this.x, this.z, this.y);
-    Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads, shield });
+    Object.assign(this.suit, { health: Math.min(health, 100 - rads * 0.7), power, rads, shield, kits });
     if (this.trolley) Object.assign(this.trolley, { riding: false, held: false, off: false, v: 0, grip: null });
     this.nextId = Math.max(this.nextId, ...this.monsters.map((m) => m.id + 1));
     // A new day, unless the Minute has stopped the clock.
@@ -890,7 +899,10 @@ export class World {
   private movePlayer(dt: number, c: Controls): void {
     const length = Math.max(1, Math.hypot(c.forward, c.strafe));
     const f = c.forward / length, s = c.strafe / length;
-    this.sprinting = c.sprint && f > 0 && this.suit.powered && !this.slip;
+    // The weapon cannot be aimed at a run. In an act and with a camera the fire button means something else.
+    this.aiming = c.fire && !this.act && !unarmed(this) ? RULES.aim.hold : Math.max(0, this.aiming - dt);
+    this.sprinting = c.sprint && f > 0 && this.suit.powered && !this.slip && !this.aiming;
+    this.raising = this.sprinting ? RULES.aim.raise : Math.max(0, this.raising - dt);
     const speed = (this.act?.pace(c) ?? (this.sprinting ? (this.escape ? RULES.flee : RULES.sprint) : RULES.walk)) * (this.depth > RULES.deep ? RULES.wade : 1) * (this.slip ? SLIP.pace : 1) * this.burden;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const dx = (-sin * f + cos * s) * speed * dt;
@@ -935,7 +947,8 @@ export class World {
   }
 
   /** Takes over what was carried in the chapter before, wherever that is more. The rounds of the pistol are rare, so a new chapter brings none. */
-  outfit(arms: Belt, shield = 0): void {
+  outfit(arms: Belt, shield = 0, kits = 0): void {
+    this.suit.kits = Math.max(this.suit.kits, kits);
     this.suit.shield = Math.max(this.suit.shield, shield);
     for (const id of WEAPONS) {
       const mine = this.arms[id], had = arms[id];
@@ -1216,12 +1229,15 @@ export class World {
         this.events.push({ type: 'reloaded' });
       }
     }
-    const wantsReload = c.reload || (c.fire && this.magazine === 0);
+    // A short press while the weapon comes up still counts, as soon as it is up.
+    const pulled = c.fire || this.early, fire = pulled && this.raising <= 0;
+    this.early = pulled && !fire && !this.reloading && !this.swapping;
+    const wantsReload = c.reload || (fire && this.magazine === 0);
     if (wantsReload && !this.reloading && !this.swapping && this.magazine < arm.magazine && this.reserve > 0) {
       this.reloading = arm.reload;
       this.events.push({ type: 'reload' });
     }
-    if (c.fire && this.fireDelay <= 0 && !this.reloading && !this.swapping) {
+    if (fire && this.fireDelay <= 0 && !this.reloading && !this.swapping) {
       this.fireDelay = arm.delay;
       if (this.magazine > 0) this.shoot();
       else {
@@ -1774,6 +1790,7 @@ export class World {
     // Whoever has to carry it all the way to the factory gets no worse a day than somebody who climbs down at once.
     if (this.stone) this.dose += this.sealed ? 0.25 : 0.5;
     this.suit.irradiate(this.dose, dt);
+    if (!this.act?.changed && this.suit.treat()) this.events.push({ type: 'healed' });
 
     let noise = Math.max(this.slip?.past ? 0.45 : 0, Math.min(0.75, this.dose / 8));
     for (const m of this.monsters) {
