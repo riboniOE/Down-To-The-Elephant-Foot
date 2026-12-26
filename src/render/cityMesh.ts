@@ -8,7 +8,8 @@ import { buildHouses } from './houses';
 import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh';
 import { TILE, grassBlades, surfaceMaterials } from './textures';
 import { Triangles } from './triangles';
-import { Woods } from './trees';
+import { FarWoods, plantForest } from './farWoods';
+import { CLOSE, Woods } from './trees';
 import { PROUD, grown, stepsOut } from '../level/walls';
 
 /** Side of the squares the city is cut into, so that what is out of view is not drawn. */
@@ -190,7 +191,9 @@ function fallenIn(b: Prism, hole: Break, pick: (surface: Surface) => Triangles):
 export interface CityView {
   root: THREE.Group;
   /** Chooses what to draw around a place. In thinner haze things are seen `reach` times as far away as usual. */
-  update(x: number, z: number, time: number, y?: number, reach?: number): void;
+  update(x: number, z: number, time: number, y?: number, reach?: number, seen?: { phone: boolean; air: number }): void;
+  /** Takes the pictures of the trees that stand in for them far away. */
+  prepare?(renderer: THREE.WebGLRenderer): void;
   /** Hides the shelter over reactor four on the night of the accident. Its shadow stays. */
   uncover(open: boolean): void;
   /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. `left` is what remains of all light after a short circuit. */
@@ -265,16 +268,25 @@ export function buildCityMesh(level: Level): CityView {
   // Draws nothing, but still throws a shadow.
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), solid = shelter.map((m) => m.material);
 
-  const ground = buildGround(level), water = buildWater(level), woods = new Woods(level), houses = level.houses?.length ? buildHouses(level.houses, materials) : null;
+  const ground = buildGround(level), water = buildWater(level), forest = level.source.dome ? plantForest(level) : null, woods = new Woods(level, forest?.near), houses = level.houses?.length ? buildHouses(level.houses, materials) : null;
   if (houses) root.add(houses.root);
   root.add(ground.root, water.mesh, woods.root, rubble(level));
+  let pictures: FarWoods | null = null;
   return {
     root,
-    update(x, z, time, y = 0, reach = 1) {
+    prepare(renderer) {
+      if (pictures) return;
+      root.add((pictures = new FarWoods(renderer, woods, forest?.far ?? [])).root);
+      woods.pictured = true;
+    },
+    update(x, z, time, y = 0, reach = 1, { phone, air } = { phone: false, air: 0 }) {
       for (const s of squares) s.m.visible = Math.hypot(s.x - x, s.z - z) < LOST * reach + s.radius;
       houses?.update(x, y, z, reach);
       ground.update(x, z, y, reach);
-      woods.update(x, z, reach);
+      const close = phone ? CLOSE.phone : CLOSE.desk;
+      woods.update(x, z, reach, close);
+      // At this distance the haze (see HAZE in game.ts) lets through a hundredth of what lies behind it.
+      pictures?.update(x, z, 490 * reach, close, air, phone ? 0.55 : 1);
       water.update(time % 1000);
     },
     uncover(open) { shelter.forEach((m, i) => { m.material = open ? ghost : solid[i]; }); },
