@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
-import { LONG, RISE, walk } from '../src/level/roadIn';
+import { LONG, walk } from '../src/level/roadIn';
 import { IDLE, RULES, World } from '../src/sim/world';
+import { voiceKey } from '../src/voiceKey';
+import index from '../src/voices.json';
+
+const INDEX = index as unknown as Record<string, { clips: Record<string, [number, number, number, number]> }>;
 
 const { map, source, story } = CHAPTERS[0], level = buildCity(map, source);
 const beat = (id: string) => story.beats.find((b) => b.id === id)!;
@@ -36,11 +40,14 @@ describe('the words on the first metres of the road', () => {
     expect(due(boxes[1] - 20, open(0))).not.toContain('cell');
     expect(due(boxes[1] - 20, open(1))).not.toContain('cell');
   });
-  it('keep the plan until the bridge is behind the player', () => {
+  it('tell the plan between the second blue box and the bridge', () => {
     expect(due(AT + 80)).not.toContain('plan');
-    expect(due(RISE + 100)).not.toContain('plan');
-    expect(due(RISE + 230, (w) => { w.marks.slipped = 1; })).toContain('plan');
-    expect(story.beats.indexOf(beat('plan'))).toBeGreaterThan(story.beats.indexOf(beat('slipped')));
+    expect(due(290)).not.toContain('plan');
+    expect(due(320)).toContain('plan');
+    expect(story.beats.indexOf(beat('plan'))).toBeGreaterThan(story.beats.indexOf(beat('cell')));
+    // Whoever runs from the box to the bridge still hears it to the end.
+    const talk = beat('plan').lines.reduce((sum, l) => sum + INDEX.city.clips[voiceKey(l.who, l.text)][3] + 1, 0);
+    expect((source.slip!.from - 320) / RULES.sprint).toBeGreaterThan(talk);
   });
 });
 

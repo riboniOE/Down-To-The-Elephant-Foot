@@ -83,9 +83,14 @@ export const INTRO_LINES: (Line & { at: number; for: number })[] = [
 
 /** The first car lies this many metres behind before the suit calls the player back. */
 const PASSED = 55;
-/** The second blue box on the road, while the first is still closed. Whoever has opened that one knows what is in them. */
+/** The blue boxes with power cells, nearest to the start first. */
+const boxes = (w: World) => {
+  const [x, z] = w.level.source.start.at;
+  return w.stashes.filter((s) => s.kind === 'toolbox' && s.only === 'power').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+};
+/** The second of them, while the first is still closed. Whoever has opened that one knows what is in them. */
 const nextBox = (w: World) => {
-  const [x, z] = w.level.source.start.at, [first, second] = w.stashes.filter((s) => s.kind === 'toolbox' && s.only === 'power').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+  const [first, second] = boxes(w);
   return first && !first.loot && !second.loot ? second : undefined;
 };
 /** The car with the Gvozd, for as long as nobody has taken it. */
@@ -138,6 +143,18 @@ const CITY_BEATS: Beat[] = [
     when: (w) => !w.awake && !!nextBox(w) && w.distance(nextBox(w)!) < 45,
     lines: [{ who: 'SUIT', clear: true, text: 'The blue boxes along this road hold power cells. Open one and take it, and I charge at once, without a stop.' }],
   },
+  // The job itself. Between the second blue box and the bridge there is time for all of it, even for whoever runs.
+  {
+    id: 'plan',
+    calm: 3,
+    when: (w) => w.awake || w.z < (boxes(w)[1]?.z ?? -Infinity) - 5,
+    lines: [
+      { who: 'VERA', text: 'Forty years since the reactor opened up, and the Zone still hums one note. It comes from under Block Four. From the Foot. We left seven...' },
+      { who: 'VERA', text: 'Nobody can reach it from the surface. You need to go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need power.' },
+      { who: 'VERA', text: 'An Omni-Charge would do. It is one of the lost artifacts that escaped from the blast. This one sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
+      { who: 'VERA', text: 'We need two other artifacts, but we will talk about that when the time comes. Focus on this one, my love.' },
+    ],
+  },
   // On the bridge over the railway that night shows through, and then Vera explains what an anomaly is.
   {
     id: 'slip',
@@ -161,18 +178,6 @@ const CITY_BEATS: Beat[] = [
       { who: 'VERA', text: 'That was an anomaly. A place where one rule of the world has broken. Weight, heat, current. On that bridge it was time.' },
       { who: 'VERA', text: 'There is no list of them. Anything can happen in there. But an anomaly stays where it is, and it shows itself, if you look.' },
       { who: 'VERA', text: 'So when the air looks wrong, stop. Throw a bolt, see what it does, and then go around, or through while it rests.' },
-    ],
-  },
-  // The job itself, once the bridge has been explained. Whoever has gone round the bridge hears it in the town.
-  {
-    id: 'plan',
-    calm: 3,
-    when: (w) => 'slipped' in w.marks || w.awake,
-    lines: [
-      { who: 'VERA', text: 'Forty years since the reactor opened up, and the Zone still hums one note. It comes from under Block Four. From the Foot. We left seven...' },
-      { who: 'VERA', text: 'Nobody can reach it from the surface. You need to go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need power.' },
-      { who: 'VERA', text: 'An Omni-Charge would do. It is one of the lost artifacts that escaped from the blast. This one sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
-      { who: 'VERA', text: 'We need two other artifacts, but we will talk about that when the time comes. Focus on this one, my love.' },
     ],
   },
   {
