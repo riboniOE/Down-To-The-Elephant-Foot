@@ -17,7 +17,7 @@ import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, ty
 import { healthOf } from './health';
 import { choose, errand, offer, snap, talking, unarmed, useFriend } from './talk';
 import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
-import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
+import { begin, blackout, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
 import { ride, trolleyOf, updateFinds, type Trolley } from './trolley';
 import { ARC, ARMS, FOLD, JAR, PELLETS, SCATTER, WEAPONS, belt, type Belt, type Jar, type Trace, type WeaponId } from './weapons';
 
@@ -88,6 +88,8 @@ export type GameEvent =
   | { type: 'friend'; who: Friend; what: string; at: Point; n?: number; /** What Sapper has said, by its number in the script. */ said?: string }
   /** In a list of tasks: a switch was used, a step is done, a door opens or shuts. */
   | { type: 'switch' | 'task'; id: string }
+  /** A switch was tried too early. First the lamps burn, then comes the bang. */
+  | { type: 'surge'; id: string; bang: boolean }
   | { type: 'gate'; index: number; open: boolean }
   /** A listening post has been switched on. */
   | { type: 'beacon'; index: number }
@@ -344,6 +346,8 @@ export class World {
   /** The lamp of the suit. It has a battery of its own, and only the player's switch has the last word on it. */
   lamp = true;
   /** It went out by itself: `out` until it comes back or the player switches it on, and what became of it after that. */
+  /** The lamp was on before the short circuit, and comes back after it. */
+  private stunned = false;
   lampFault: 'none' | 'out' | 'passed' | 'mended' = 'none';
   /** Everything the player carries to shoot with, and what is in hand. */
   arms: Belt;
@@ -534,6 +538,12 @@ export class World {
   get tuned(): number { return this.beacons.filter((b) => b.on).length; }
   /** Until all of them are, the artefact stays folded out of sight. */
   get hidden(): boolean { return !!this.tasks || this.tuned < this.beacons.length; }
+
+  /** The posts that are still off, if the player is free to choose among them. They are numbered from 1. */
+  get choices(): { n: number; x: number; z: number; y: number }[] {
+    if (!this.level.source.anyOrder || this.artefact.taken) return [];
+    return this.beacons.flatMap(({ x, z, y, on }, i) => on ? [] : [{ n: i + 1, x, z, y }]);
+  }
 
   /** The time of day after a checkpoint in a chapter that began at night. */
   private restless(): World['night'] {
@@ -886,6 +896,9 @@ export class World {
   }
 
   private updateLamp(c: Controls): void {
+    // Right after a short circuit the lamp of the suit is dead, too, and no button helps.
+    if (this.tasks && blackout(this)) { this.stunned ||= this.lamp; this.lamp = false; return; }
+    if (this.stunned) { this.stunned = false; this.lamp = true; }
     const fails = !!this.level.source.tasks?.lampFails?.(this);
     // Once the player has switched it back on, it does not fail again.
     if (fails && this.lamp && this.lampFault !== 'mended') { this.lamp = false; this.lampFault = 'out'; }

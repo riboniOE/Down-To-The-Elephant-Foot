@@ -551,6 +551,19 @@ export class Sound {
   }
   /** A big knife switch goes over, and something far away starts to hum. */
   breaker(at: P): void { this.burst('lowpass', 2400, 200, 0.12, 1, at); this.tone('square', 170, 60, 0.12, 0.5, at); this.burst('highpass', 3500, 1600, 0.18, 0.4, at, 0.03); this.tone('sawtooth', 50, 50.4, 1.6, 0.16, at, 0.15); }
+  /** Too much current in old cables: a hum that climbs until something gives way. */
+  overload(at: P, long: number): void {
+    this.tone('sawtooth', 50, 104, long, 0.3, at, 0.1);
+    this.tone('sine', 100, 420, long, 0.22, at, 0.1);
+    for (let t = long * 0.4; t < long; t += 0.08 + Math.random() * 0.22) this.burst('highpass', 4200, 1800, 0.05, 0.35, at, t);
+  }
+  /** The bang, glass falling, and then every motor and lamp running down. */
+  shortCircuit(at: P): void {
+    this.blast();
+    this.slam(at);
+    for (let i = 0; i < 9; i++) this.burst('highpass', 5200, 2600, 0.06, 0.3, at, 0.25 + Math.random() * 1.1);
+    this.powerDown(1);
+  }
   /** The hall wakes: motors, belts, and lamps that ping one after another. */
   hall(at: P): void {
     this.breaker(at);

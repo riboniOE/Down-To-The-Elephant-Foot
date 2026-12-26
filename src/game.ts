@@ -18,6 +18,7 @@ import { AlarmView } from './render/alarm';
 import { SlipView } from './render/slip';
 import { buildCrater } from './render/crater';
 import { TaskView } from './render/tasks';
+import { blackout } from './sim/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
 import { viewOf, type ActView } from './render/finale';
@@ -181,6 +182,8 @@ export class Game {
   private south: SouthView | null = null;
   /** How well the player sees without a lamp, 0 to 1. */
   private sight = 0;
+  /** How much of the light a short circuit has taken away. */
+  private out = 0;
   /** How far the light has turned yellow on the way out, 0 to 1. */
   private yellow = 0;
   /** How far the player bends down under a barrier, in metres. */
@@ -265,7 +268,7 @@ export class Game {
     this.sky = new THREE.HemisphereLight(0xa99a78, 0x4a4030, 1.5);
     scene.add(this.sky);
     this.dark = w.dark || this.level.source.tasks?.lit?.(w) ? 1 : 0;
-    this.sight = 0;
+    this.sight = this.out = 0;
     const sun = new THREE.DirectionalLight(0xffa860, 3);
     this.sun = sun;
     sun.castShadow = true;
@@ -768,7 +771,7 @@ export class Game {
         this.hud.say([{ who: note.title.toUpperCase(), text: note.text, read: true }], true);
         break;
       }
-      case 'switch': case 'task': case 'gate': {
+      case 'switch': case 'task': case 'gate': case 'surge': {
         const { toast, shake } = this.works!.react(e, w);
         if (toast) this.hud.toast(toast);
         this.shake = Math.max(this.shake, shake);
@@ -778,7 +781,7 @@ export class Game {
         const { x, z, y } = w.beacons[e.index], { name } = this.level.beacons[e.index], { beacon } = this.chapter.story;
         if (beacon) s.valve({ x, z }); else { s.artefact(); this.scenery.flash(); }
         fx.burst({ x, y: y + 1.6, z }, 30, beacon ? 0x9ab0a0 : 0xffd890, 4, 0.06, 0.9);
-        this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
+        this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `Post ${e.index + 1}, ${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
         break;
       }
       case 'device': this.south?.react(e.id, w); break;
@@ -981,10 +984,14 @@ export class Game {
       // Old tubes flicker before they hold. Eyes that are no longer quite human take a while to notice the dark.
       const lit = +!!tasks.lit?.(w), shown = this.dark + (lit - this.dark) * Math.min(1, dt * (this.calm ? 1.2 : 2.6)), flicker = lit && shown < 0.94 && !this.calm && Math.sin(this.time * 47) > 0.55 ? 0.25 : 1;
       this.dark = shown;
-      this.city.night!(shown * flicker);
+      // After the bang all of them are out at once, and come back one by one.
+      const out = blackout(w);
+      this.out = out ? 1 : Math.max(0, this.out - dt * 0.8);
+      const left = 1 - this.out * 0.97;
+      this.city.night!(shown * flicker, left);
       this.sight += ((tasks.sight?.(w) ?? 0) - this.sight) * Math.min(1, dt * 0.22);
       const deep = this.works!.depth, fog = this.scene.fog as THREE.FogExp2;
-      this.sky.intensity = 0.32 + this.sight * 1.9;
+      this.sky.intensity = (0.32 + this.sight * 1.9) * left;
       fog.color.setHex(this.level.source.haze!).lerp(GREEN, deep * 0.8);
       fog.density = 0.0135 + deep * 0.09;
     }

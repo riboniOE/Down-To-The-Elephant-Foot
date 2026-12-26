@@ -24,7 +24,12 @@ export interface Switch {
   from?: string;
   /** Starts a ride on the link with this number. */
   ride?: number;
+  /** Before the step that needs it, it can be tried once: the lamps burn for a moment, until the old cables give way. */
+  early?: { prompt: string; toast: string };
 }
+
+/** What follows after a switch was tried too early, in seconds: the lamps burn until the bang, and from there on nothing does. */
+export const SURGE = { bang: 2.6, back: 7.6 };
 
 /** Creatures that arrive some seconds after a step has begun. */
 export interface Call { after: number; kind: Monster['kind']; at: Spot[]; /** Height above the floor. */ up?: number }
@@ -79,6 +84,14 @@ export const did = (w: World, id: string): boolean => w.tasks?.done[id] !== unde
 /** Whether this step is the current one. */
 export const during = (w: World, id: string): boolean => stepOf(w)?.id === id;
 
+const tried = (id: string) => `tried ${id}`;
+/** The lamps burn, although nobody has given current to the building yet. */
+export const surging = (w: World): boolean => { const t = since(w, 'surge'); return t >= 0 && t < SURGE.bang; };
+/** Every lamp is out, that of the suit too. */
+export const blackout = (w: World): boolean => { const t = since(w, 'surge'); return t >= SURGE.bang && t < SURGE.back; };
+/** Seconds since this switch was tried too early, or -1. */
+export const triedFor = (w: World, id: string): number => since(w, tried(id));
+
 export function stepOf(w: World): Step | null { return w.tasks ? w.level.source.tasks!.steps[w.tasks.step] : null; }
 /** Everything is done, and the way out is open. */
 export const finished = (w: World): boolean => !!w.tasks && w.tasks.step === w.level.source.tasks!.steps.length - 1;
@@ -108,12 +121,20 @@ export function switchAt(w: World): Switch | null {
   const { switches, steps } = w.level.source.tasks!, { step } = w.tasks;
   const free = switches.filter((s) => s.from && !did(w, s.id) && steps.findIndex((o) => o.id === s.from) <= step);
   const nearest = (of: Switch[]) => of.map((s) => ({ s, d: w.distance({ x: s.at[0], z: s.at[1] }) })).filter(({ d }) => d < REACH).sort((a, b) => a.d - b.d)[0]?.s;
-  return nearest(waiting(w)) ?? nearest(free) ?? null;
+  const now = nearest(waiting(w)) ?? nearest(free);
+  if (now || surging(w) || blackout(w)) return now ?? null;
+  const early = nearest(switches.filter((s) => s.early && !did(w, s.id) && !did(w, tried(s.id)) && steps.findIndex((o) => o.switches?.includes(s.id)) > step));
+  return early ? { ...early, ...early.early } : null;
 }
 
 export function flip(w: World): void {
   const s = switchAt(w);
   if (!s) return;
+  if (s.early && !waiting(w).some((o) => o.id === s.id)) {
+    w.tasks!.done.surge = w.tasks!.done[tried(s.id)] = w.time;
+    w.events.push({ type: 'surge', id: s.id, bang: false });
+    return;
+  }
   w.tasks!.done[s.id] = w.time;
   w.events.push({ type: 'switch', id: s.id });
   if (s.ride !== undefined) w.leave(w.level.inside!.plan.links[s.ride]);
@@ -137,6 +158,11 @@ export function runTasks(w: World, dt: number): void {
     tasks.called.push(i);
     for (const [x, z] of at) w.wake(w.spawn(x, z, kind, w.terrain.floorAt(x, z) + up));
   });
+  const surge = since(w, 'surge');
+  if (surge >= SURGE.bang && surge - dt < SURGE.bang) {
+    const { id } = w.level.source.tasks!.switches.filter((s) => s.early).sort((a, b) => (tasks.done[tried(b.id)] ?? -1) - (tasks.done[tried(a.id)] ?? -1))[0];
+    w.events.push({ type: 'surge', id, bang: true });
+  }
   const { reach, wait } = step, last = tasks.step === steps.length - 1;
   const over = !last && !waiting(w).length && (!reach || w.distance({ x: reach.at[0], z: reach.at[1] }) < reach.r) && (!wait || tasks.clock >= wait);
   if (over) {

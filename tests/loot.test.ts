@@ -121,7 +121,7 @@ describe('things to search', () => {
     }
   }, 60_000);
 
-  it('include the bodies of creatures, which wait to be searched and then sink', () => {
+  it('include the bodies of creatures, which stay where they fell, searched or not', () => {
     const w = makeWorld();
     w.stashes = [];
     w.x = 30; w.z = 60; w.yaw = 0; w.y = w.terrain.floorAt(30, 60);
@@ -133,9 +133,14 @@ describe('things to search', () => {
     w.stashes[0].loot = ['ammo'];
     step(w, { use: true });
     step(w, { use: true });
-    step(w, {}, 5);
+    step(w, {}, 170);
+    expect(m.timer).toBeLessThan(12);
+    expect(w.usable).toBeNull();
+    // Only when nobody is near any more it goes.
+    w.x = 90;
+    step(w, {}, 1);
     expect(w.stashes).toEqual([]);
-    expect(m.timer).toBeGreaterThan(12);
+    expect(m.timer).toBeGreaterThan(11.9);
   });
 
   it('stand on the floor, within reach, and with every item of the chapter inside one', () => {

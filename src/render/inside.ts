@@ -690,7 +690,7 @@ export function buildInsideView(level: Level): CityView {
   drain(0);
 
   const timed = floors.flatMap((g) => g.children.filter((m) => m.userData.when));
-  let dark = 1;
+  let dark = 1, left = 1;
   return {
     root,
     update(x, z, time) {
@@ -698,8 +698,9 @@ export function buildInsideView(level: Level): CityView {
       if (here !== undefined) floors.forEach((g, i) => { g.visible = i === here; });
       // Old tubes drop out for a moment now and then.
       const dip = Math.sin(time * 1.7) * Math.sin(time * 2.9) * Math.sin(time * 0.61) > 0.55 && Math.sin(time * 61) > 0 ? 0.45 : 1;
-      mood.flick.value = dip;
-      tubes.then.color.setRGB(1.6, 1.35, 0.95).multiplyScalar(0.03 + dark * dip);
+      mood.flick.value = dip * left;
+      tubes.then.color.setRGB(1.6, 1.35, 0.95).multiplyScalar((0.03 + dark * dip) * left);
+      for (const m of timed) if (m.userData.when === 'both') m.visible = left > 0.5;
       for (const m of timed) if (m.userData.when === 'now') m.visible = dark < 0.5;
       for (const s of skies) if (level.source.south) s.color.setRGB(0.5, 0.49, 0.44); else s.color.setRGB(0.1 + dark * 0.05, 0.105 - dark * 0.072, 0.105 - dark * 0.098);
       water.uniforms.time.value = time % 1000;
@@ -713,7 +714,7 @@ export function buildInsideView(level: Level): CityView {
     },
     drain,
     uncover() { /* Nothing stands over the reactor in here. */ },
-    night(k) { dark = k; mood.dark.value = k; },
+    night(k, rest = 1) { dark = k; left = rest; mood.dark.value = k; },
   };
 }
 

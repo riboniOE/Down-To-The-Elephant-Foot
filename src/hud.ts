@@ -9,7 +9,7 @@ import { AIMS, options, TALKS } from './story/talks';
 import { speaker, told } from './story/names';
 import type { Friend } from './sim/friends';
 import type { Film } from './sim/act';
-import { Compass } from './sim/compass';
+import { Compass, Posts } from './sim/compass';
 import { switchAt } from './sim/tasks';
 import { RULES, type World } from './sim/world';
 import { ARMS, WEAPONS } from './sim/weapons';
@@ -61,6 +61,9 @@ export class Hud {
   private readonly blocks = [...this.root.querySelectorAll<HTMLElement>('.panel, .top, .crosshair')];
   private readonly numbers = ['healthNumber', 'shieldNumber', 'powerNumber', 'doseNumber', 'magazine'].map((id) => $(id));
   private readonly compass = new Compass();
+  private readonly posts = new Posts();
+  /** The numbers of the listening posts in the compass, and the lists of those that are not ahead. */
+  private readonly numbered: HTMLElement[];
   /** Red dots for what the Deadringer hears. */
   private readonly contacts: HTMLElement[];
   calm = false;
@@ -95,6 +98,7 @@ export class Hud {
       return b;
     });
     this.contacts = Array.from({ length: 12 }, () => { const i = document.createElement('i'); i.className = 'contact'; $('strip').after(i); return i; });
+    this.numbered = Array.from({ length: 7 }, (_, i) => { const b = document.createElement('i'); b.className = 'post'; b.textContent = String(i + 1); $('strip').after(b); return b; });
     this.echo = Array.from({ length: 8 }, () => {
       const i = document.createElement('i');
       $('echo').append(i);
@@ -297,6 +301,22 @@ export class Hud {
     const goal = along(this.compass.offset(w.yaw));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 
+    const choices = this.posts.update(w, w.yaw, along(1), dt), first = choices[0]?.n, quiet = !w.awake || w.gaze;
+    $('goal').hidden = !!choices.length;
+    $('strip').parentElement!.classList.toggle('numbers', !!choices.length && !quiet);
+    this.numbered.forEach((el, i) => {
+      const m = choices.find((c) => c.n === i + 1);
+      el.hidden = !m || !!m.side || quiet;
+      if (!m) return;
+      el.style.transform = `translateX(calc(${m.x.toFixed(1)}px - 50%))`;
+      el.dataset.floor = m.floor;
+      el.classList.toggle('next', m.n === first);
+    });
+    for (const [id, side] of [['postsLeft', -1], ['postsRight', 1]] as const) {
+      const all = quiet ? [] : choices.filter((c) => c.side === side).map((c) => c.n), text = !all.length ? '' : side < 0 ? `‹ ${all.join(' ')}` : `${all.join(' ')} ›`;
+      if ($(id).textContent !== text) $(id).textContent = text;
+    }
+
     // Whatever is behind the player waits at the end of the strip.
     const heard = w.contacts;
     this.contacts.forEach((el, i) => {
@@ -309,7 +329,7 @@ export class Hud {
     });
 
     // Outside the town, and while something is worth a look, the compass has nothing to say.
-    $('goal').classList.toggle('asleep', !w.awake || w.gaze);
+    $('goal').classList.toggle('asleep', quiet);
 
     const near = w.artefact.taken ? 8 : Math.round(8 * Math.max(0, 1 - w.distance(w.artefact) / 70));
     this.echo.forEach((el, i) => el.classList.toggle('on', i < near));

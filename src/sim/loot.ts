@@ -50,7 +50,7 @@ const BARE: Monster['kind'][] = ['nav', 'anchutka', 'hag', 'guard'];
 /** From how far away something is opened, and how far to the side of the view it may be, in radians. */
 export const REACH = 2.7, ASIDE = 1.05;
 /** For how many seconds a body that nobody has searched stays where it is, and when it begins to sink. */
-const LIES = 150, SINKS = 11.9;
+const LIES = 150, SINKS = 11.9, LEFT = 30;
 
 export interface Stash {
   kind: Holder;
@@ -217,7 +217,9 @@ export function updateBodies(w: World): void {
   w.stashes = w.stashes.filter((s) => {
     if (s.body === undefined) return true;
     const m = w.monsters.find((o) => o.id === s.body);
-    if (!m || empty(s) || (s !== w.open && w.time - s.since! > LIES)) return false;
+    if (!m) return false;
+    // Nobody should see it go: it waits until the player has left.
+    if (s !== w.open && w.time - s.since! > LIES && w.distance(m) > LEFT) return false;
     Object.assign(s, { x: m.x, z: m.z, y: m.y });
     m.timer = Math.min(m.timer, SINKS);
     return true;

@@ -1,6 +1,6 @@
 import type { World } from '../sim/world';
 import { quietSince } from '../sim/friends';
-import { did, during, since, type TaskPlan } from '../sim/tasks';
+import { did, during, since, surging, type TaskPlan } from '../sim/tasks';
 import type { LevelSource } from './city';
 import type { InsidePlan, Lamp, Prop, Room } from './rooms';
 import type { Spot } from './shapes';
@@ -156,6 +156,9 @@ export function alongCloud(x: number, z: number): number {
 /** The three rooms where the lamp goes out. */
 const unlit = (w: World) => during(w, 'lift') && !did(w, 'crossed') && w.x > -15 && w.x < 28 && w.level.inside?.roomAt(w.x, w.z)?.storey === 0;
 
+/** The two levers at the ends of the long corridor, tried before there is any real current. */
+const EARLY = { prompt: 'Pull the lever', toast: 'The lamps come on' };
+
 const TASKS: TaskPlan = {
   steps: [
     { id: 'shutters', goal: 'Close the shutters in the workshop', switches: WINDOWS.map((w) => w.id), calls: [{ after: 34, kind: 'anchutka', at: [[-98, 76], [-96, 78]] }] },
@@ -171,8 +174,8 @@ const TASKS: TaskPlan = {
   switches: [
     ...WINDOWS.map((w): TaskPlan['switches'][number] => ({ id: w.id, at: w.at, turn: w.turn, look: 'crank', prompt: 'Turn the crank', toast: 'Shutter closed' })),
     { id: 'current', at: [-22, 82.9], turn: 0, look: 'board', prompt: 'Put the Omni-Charge to the switchboard', toast: 'The hall has current' },
-    { id: 'breaker1', at: [-79.1, 50], turn: WEST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned' },
-    { id: 'breaker2', at: [-12.9, 50], turn: EAST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned' },
+    { id: 'breaker1', at: [-79.1, 50], turn: WEST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned', early: EARLY },
+    { id: 'breaker2', at: [-12.9, 50], turn: EAST, look: 'breaker', prompt: 'Turn the switch', toast: 'Lock of the wing: one switch turned', early: EARLY },
     { id: 'lift', at: [34, 91.2], turn: BACK, look: 'lift', prompt: 'Go down to the laboratory', ride: 0 },
     { id: 'tape1', at: L(18.9, 84.6), turn: BACK, look: 'tape', prompt: 'Play the first tape', from: 'lab' },
     { id: 'tape2', at: L(21.6, 84.6), turn: BACK, look: 'tape', prompt: 'Play the second tape', from: 'lab' },
@@ -194,7 +197,7 @@ const TASKS: TaskPlan = {
   },
   lampFails: unlit,
   sight: (w) => (unlit(w) && !w.lamp ? 1 : 0),
-  lit: (w) => did(w, 'current') && since(w, 'current') > 0.8,
+  lit: (w) => surging(w) || since(w, 'current') > 0.8,
 };
 
 export const JUPITER: LevelSource = {

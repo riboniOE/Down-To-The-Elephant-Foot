@@ -97,6 +97,9 @@ const nextBox = (w: World) => {
 const rifleCar = (w: World) => w.stashes.find((s) => s.only === 'gvozd' && s.loot?.length !== 0);
 
 /** Radio lines, each played once when its moment comes. Order is priority. */
+/** Whoever has just switched on post `i`, and all before it, hears where the next one is. In another order Vera does not send anybody back. */
+const onward = (w: World, i: number): boolean => w.beacons.length > i + 1 && w.beacons.findIndex((b) => !b.on) === i + 1 && w.distance(w.beacons[i]) < 20;
+
 const CITY_BEATS: Beat[] = [
   {
     id: 'start',
@@ -206,6 +209,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[0]?.on,
     lines: [
       { who: 'VERA', text: 'That is one. I hear the hospital breathe. The first firemen were carried in here. Whatever is in the cellar, let it lie.' },
+    ],
+  },
+  {
+    id: 'after-hospital',
+    waits: true,
+    when: (w) => onward(w, 0),
+    lines: [
       { who: 'VERA', text: 'Next post: the cinema, west along the river road. If you like coloured glass, the café by the harbour is on your way.' },
     ],
   },
@@ -215,6 +225,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[1]?.on,
     lines: [
       { who: 'VERA', text: 'Two. The Prometheus. They named it after the one who stole fire. The town was sixteen years old and liked a joke.' },
+    ],
+  },
+  {
+    id: 'after-cinema',
+    waits: true,
+    when: (w) => onward(w, 1),
+    lines: [
       { who: 'VERA', text: 'The hotel is next. The post is on the roof. Seven floors, and the lift has been resting since 1986.' },
     ],
   },
@@ -224,6 +241,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[2]?.on,
     lines: [
       { who: 'VERA', text: 'Three. From that roof they steered the helicopters. Do not look at the horizon for long.' },
+    ],
+  },
+  {
+    id: 'after-hotel',
+    waits: true,
+    when: (w) => onward(w, 2),
+    lines: [
       { who: 'VERA', text: 'Now the Palace of Culture, right beside you. The post stands on the theatre stage. Something else was left there too.' },
     ],
   },
@@ -233,6 +257,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[3]?.on,
     lines: [
       { who: 'VERA', text: 'Four. People danced here on Friday evenings. My detector says something still does.' },
+    ],
+  },
+  {
+    id: 'after-palace',
+    waits: true,
+    when: (w) => onward(w, 3),
+    lines: [
       { who: 'VERA', text: 'West now, to the Azure pool. Go in through the changing rooms and up the stairs.' },
     ],
   },
@@ -242,6 +273,13 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[4]?.on,
     lines: [
       { who: 'VERA', text: 'Five. The water was kept warm for the clean-up crews until 1998. Nobody told it to stop.' },
+    ],
+  },
+  {
+    id: 'after-pool',
+    waits: true,
+    when: (w) => onward(w, 4),
+    lines: [
       { who: 'VERA', text: 'School number three is next door. The post is upstairs, in the last classroom.' },
     ],
   },
@@ -251,13 +289,20 @@ const CITY_BEATS: Beat[] = [
     when: (w) => w.beacons[5]?.on,
     lines: [
       { who: 'VERA', text: 'Six. You saw the masks in the canteen. They were never worn. Somebody only wanted the silver in the filters.' },
+    ],
+  },
+  {
+    id: 'after-school',
+    waits: true,
+    when: (w) => onward(w, 5),
+    lines: [
       { who: 'VERA', text: 'The last post is at the stadium, up on the stand. North, past the dormitories.' },
     ],
   },
   {
-    id: 'post-stadium',
+    id: 'post-last',
     hush: true,
-    when: (w) => w.beacons[6]?.on,
+    when: (w) => w.beacons.length > 0 && !w.hidden,
     lines: [
       { who: 'VERA', text: 'Seven. Listen. They are all in tune.' },
       { who: 'VERA', text: 'There it is. A power source at the wheel, as if it had always been there. Go and take it. Throw a bolt first.' },
@@ -358,7 +403,7 @@ const CITY_SIGHTS: Record<string, Line[]> = {
   checkpoint: [{ who: 'VERA', text: 'You need a paper with a stamp to pass. The man with the stamp has gone home.' }],
   avenue: [{ who: 'VERA', text: 'They planted thirty-three thousand roses in this town. The average age was twenty-six. Think of that while you count the prams.' }],
   silence: [{ who: 'VERA', text: 'Birds: many. People: none. The last bus left forty years ago.' }],
-  houses: [{ who: 'VERA', text: 'Your compass points to the nearest post on the way. The first is on the top floor of the hospital. Any order will do.' }],
+  houses: [{ who: 'VERA', text: 'Your compass shows every post by its number. The first is on the top floor of the hospital. Any order will do.' }],
   hospital: [{ who: 'VERA', text: 'Medical unit 126. Four hundred and ten beds. That night they needed other things than beds.' }],
   cafe: [{ who: 'VERA', text: 'Sit down for a minute, if a chair will hold you. It was the best view in town, and it still is.' }],
   music: [{ who: 'VERA', text: 'Do not touch the piano. Fine. Touch it once.' }],
@@ -388,7 +433,7 @@ function cityObjective(w: World): string {
   if (w.sealed) return w.usable === 'box' ? 'Give the gate current' : 'Reach the way out, at the Jupiter factory';
   if (w.slip) return `Look at the power plant${towards(w)}`;
   if (!w.awake) return w.flat ? `Stand still to charge the suit: ${Math.floor(w.suit.power)} of ${RULES.ready}` : rifleCar(w) ? 'Search the first car on the road' : 'Follow the road into town';
-  if (w.hidden) return `Switch on the listening posts: ${w.tuned} of ${w.beacons.length}. Next: ${w.level.beacons[w.beacons.findIndex((b) => !b.on)].name}`;
+  if (w.hidden) { const next = w.beacons.findIndex((b) => !b.on); return `Listening posts on: ${w.tuned} of ${w.beacons.length}, in any order. Next: ${next + 1}, ${w.level.beacons[next].name}`; }
   if (!w.artefact.taken) return 'Take the Omni-Charge, by the big wheel in the park';
   if (!w.door.opening) return 'Open the drain under the Ferris wheel with the Omni-Charge';
   return `Hold out until the lid is open: ${Math.floor(w.door.open * 100)}%`;
