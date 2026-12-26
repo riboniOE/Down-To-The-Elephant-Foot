@@ -244,6 +244,9 @@ function drawShell(h: House, surfaces: Record<Surface, THREE.MeshLambertMaterial
     }
     skin('roof').quad([at(u0, v0, y1), at(u1, v0, y1), at(u1, v1, y1), at(u0, v1, y1)], [0, 1, 0], [[u0 / 3, v0 / 3], [u1 / 3, v0 / 3], [u1 / 3, v1 / 3], [u0 / 3, v1 / 3]], [1, 1, 1, 1], 0.9);
   }
+  // A roof that can be climbed is a room under the sky. It is seen from afar like any other roof, so it cannot wait for the rooms.
+  for (const { y, rooms, holes } of h.floors) for (const r of rooms) if (r.sky) for (const [u0, v0, u1, v1] of without(r.at, holes))
+    skin('roof').quad([at(u0, v0, y + 0.004), at(u1, v0, y + 0.004), at(u1, v1, y + 0.004), at(u0, v1, y + 0.004)], [0, 1, 0], [[u0 / 3, v0 / 3], [u1 / 3, v0 / 3], [u1 / 3, v1 / 3], [u0 / 3, v1 / 3]], [1, 1, 1, 1], 0.9);
   // Wooden frames, seen from both sides.
   for (const { a, b, y0, y1, outside } of h.panes) if (outside) {
     const flip = a[0] === b[0], line = flip ? a[0] : a[1], from = flip ? a[1] : a[0], to = flip ? b[1] : b[0], n = way(flip ? 1 : 0, flip ? 0 : 1), W = 0.07;
@@ -325,7 +328,7 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     }
   }
   for (const r of floor.rooms) {
-    if (r.hole) continue;
+    if (r.hole || r.sky) continue;
     const height = (u: number, v: number) => {
       if (!r.floorAt) return y + 0.004;
       const [front, back, along] = r.floorAt, k = along === 'u' ? (u - r.at[0]) / (r.at[2] - r.at[0]) : (v - r.at[1]) / (r.at[3] - r.at[1]);

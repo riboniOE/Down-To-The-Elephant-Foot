@@ -37,6 +37,9 @@ export const V = (p: P3) => new THREE.Vector3(...p);
 export class Bench {
   readonly group = new THREE.Group();
 
+  /** `smooth` rounds what is bent from sheet, for things that are seen whole and against the light. */
+  constructor(readonly smooth = false) {}
+
   add(material: THREE.Material, geometry: THREE.BufferGeometry, at: P3 = [0, 0, 0], turn: P3 = [0, 0, 0]): THREE.Mesh {
     const m = new THREE.Mesh(geometry, material);
     m.position.set(...at);
