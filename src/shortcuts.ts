@@ -130,7 +130,7 @@ export function tuneIn(game: Game, id: StationId): void {
 /** Adds the buttons. `begin` starts a chapter from its beginning, without the flight. */
 export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter?: Chapter['id']) => void): void {
   const label = document.createElement('p');
-  label.textContent = 'Test version. Start chapter one at:';
+  label.textContent = 'Test version. Start part one at:';
   label.style.cssText = 'flex-basis:100%;margin:4px 0 -2px';
   box.append(label);
   for (const { name, at: [x, z], set } of STARTS) {

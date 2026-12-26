@@ -30,7 +30,7 @@ import { END_STORY } from './story/end';
 export interface Chapter {
   /** Never changes, because browsers remember it. */
   id: 'city' | 'jupiter' | 'sewer' | 'yaniv' | 'road' | 'pipe' | 'duga' | 'five' | 'walk' | 'plant' | 'inside' | 'defence' | 'dome' | 'end';
-  /** "Chapter II: Under the City". The number comes from the place in the list below. */
+  /** "Part II: Jupiter Factory", as players read it: "Chapter 7" is the whole game, in its series. The number comes from the place in the list below. */
   title: string;
   source: LevelSource;
   map: MapData;
@@ -68,7 +68,7 @@ export const CHAPTERS: Chapter[] = ([
 ] satisfies Omit<Chapter, 'title'>[]).map((c: Omit<Chapter, 'title'>, i, all: Omit<Chapter, 'title'>[]) => {
   // Two chapters have the same number, because only one of them is ever played.
   const n = c.id === 'end' ? all.findIndex((o) => o.id === 'defence') : i;
-  return { ...c, title: `Chapter ${ROMAN[n - all.slice(0, n + 1).filter((o) => o.goesOn).length]}: ${c.source.name}` };
+  return { ...c, title: `Part ${ROMAN[n - all.slice(0, n + 1).filter((o) => o.goesOn).length]}: ${c.source.name}` };
 });
 
 /** The chapter that comes after this one, or -1 at the end of the story. */

@@ -16,10 +16,11 @@ export function spoken(sources: Record<string, string>): Spoken[] {
   for (const { id, story, source, map } of CHAPTERS) {
     const found = new Map<string, Spoken>();
     const add = (line: Line, room = line.for) => {
-      if (!/\p{L}/u.test(line.text) || line.text.startsWith('(')) return;
-      const key = voiceKey(line.who, line.text), old = found.get(key);
+      const text = line.aloud ?? line.text;
+      if (!/\p{L}/u.test(text) || text.startsWith('(')) return;
+      const key = voiceKey(line.who, text), old = found.get(key);
       const least = Math.min(room ?? Infinity, old?.room ?? Infinity);
-      found.set(key, { key, chapter: id, who: line.who, text: line.text, clear: !!line.clear, ...Number.isFinite(least) && { room: +least.toFixed(2) } });
+      found.set(key, { key, chapter: id, who: line.who, text, clear: !!line.clear, ...Number.isFinite(least) && { room: +least.toFixed(2) } });
     };
     if (id === 'city') for (const lines of [BRIEFING_LINES, INTRO_LINES]) lines.forEach((l, i) => add(l, (lines[i + 1]?.at ?? l.at + l.for + 0.6) - l.at - 0.1));
     for (const l of story.ladder ?? []) add(l, 3.3);

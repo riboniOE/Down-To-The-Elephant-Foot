@@ -63,7 +63,7 @@ function showChapters(): void {
 function offerOver(sure = false): void {
   over.hidden = LIST || current === 0;
   over.dataset.sure = String(sure);
-  over.textContent = sure ? 'Leave this chapter and start over? Press again' : 'Start over from chapter one';
+  over.textContent = sure ? 'Leave this part and start over? Press again' : 'Start over from part one';
 }
 /** The menu as it stands before a chapter begins. */
 function offer(): void {
@@ -210,9 +210,9 @@ game.onEnd = (won) => {
     game.hud.show(false);
     if (won && last) {
       game.hud.curtain();
-      openMenu('The end', `${story.ending} ${tally()}`, 'Play this chapter again');
+      openMenu('The end', `${story.ending} ${tally()}`, 'Play this part again');
       other.hidden = false;
-    } else if (won) openMenu(`End of ${title}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} ${tally()}`, more ? 'Go on to the next chapter' : 'Play again');
+    } else if (won) openMenu(`End of ${title}`, `${(w.ending && story.endings?.[w.ending]) ?? story.ending} ${tally()}`, more ? 'Go on to the next part' : 'Play again');
     else openMenu('You stay in the Zone', w.lateBy && story.late ? story.late : w.suit.rads >= 100 ? 'The dose was too high. Do not linger where the counter screams.' : 'Your armour stands empty in the ash.', next === 'checkpoint' ? 'Continue from checkpoint' : 'Try again');
   }, won ? 900 : 2200);
 };

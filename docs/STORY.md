@@ -1,6 +1,6 @@
 # Story plan
 
-Eleven chapters are built, and which of the last ones is played depends on the choice at the Foot. Chapters I, V and VIII are outdoors, and so are the second halves of
+Eleven parts are built, and which of the last ones is played depends on the choice at the Foot. Parts I, V and VIII are outdoors, and so are the second halves of
 VI and VII; the others go through the factory, the sewers, the station, a pipe, a tunnel and the plant.
 
 **Premise.** Forty years ago reactor four opened, and something answered. The Zone around it is full of artefacts that
@@ -9,7 +9,7 @@ You are Sapper, in salvaged power armour. Vera talks to you by radio from outsid
 has sent you on six jobs before this one, and brought you home from all of them. She explains this one while the helicopter
 circles above the town, and says nothing of what she knows. That is what makes her confession weigh so much.
 
-| Chapter | Place | What happens |
+| Part | Place | What happens |
 | --- | --- | --- |
 | I. The Dead City (built) | The real city of Pripyat, inside nine of its buildings, and the gatehouse of the Jupiter factory | Vera explains the job above the town. The helicopter tries to land on the square, fails and flees, and leaves you far outside at the stone sign. You walk in like every visitor: sign, bridge, checkpoint, Lenin Avenue, square. The suit breaks a hole in the road where it lands. The fall has emptied it, so the road teaches what power is for. On the bridge the night of 1986 shows through in flashes: the people at the railing, the burning reactor, ash that falls like snow. Behind it Vera explains what an anomaly is. Switch on seven listening posts, in the hospital, the cinema, the hotel, the Palace of Culture, the pool, the school and at the stadium. Then the Omni-Charge unfolds by the Ferris wheel. Take it, and use its endless current to drag the lid off the storm drain under the wheel. That takes a while and is loud. The shaft is full of concrete. Vera leads you west to the Jupiter factory, where the way out is. You put the stone to the switch box of the gate, and the whole town wakes: lamps, loudspeakers, a siren. A green cloud comes, and you run for the gate. |
 | II. Jupiter Factory (built) | The real Jupiter works, and a laboratory below them that is our own guess | The gate has fallen shut and cannot be opened again. Close the three shutters of the workshop by hand, or the cloud comes in. A Likho hides in the corner, and does nothing until it is shot. Give current to the switchboard: the belts start, and forty recorders without tapes say the same thing. Two switches open the locked wing. There the lamp of the suit goes out, and Sapper crosses three rooms without light and touches no wall, unless the player switches it on again. A lift goes down to the laboratory, where three tapes of the doctor tell what became of Vera's expedition, and who took the one good suit. Nobody has to listen to them. Then the cloud breaks in, and the drain in the washroom is the way down |
@@ -26,9 +26,9 @@ circles above the town, and says nothing of what she knows. That is what makes h
 
 **What the stones are.** Three wishes of the night shift, which the Zone granted: current that does not run down (the
 Omni-Charge), an alarm that falls silent (the Deadringer), and one more minute (the Minute). At the Foot you return them, or
-you keep them and stay. Each choice has its own last chapters and its own ending.
+you keep them and stay. Each choice has its own last parts and its own ending.
 
-**Chapter IX, the way down**
+**Part IX, the way down**
 
 | Place | Height | Known from sources | Our guess |
 | --- | --- | --- | --- |
@@ -71,14 +71,14 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - The Anchutka is a small imp of the marshes, without heels. It is full of gas, and bursts next to you or when it is shot.
 - Sapper is American. He brings his own Desert Eagle, with one magazine in it and one to spare. It hits harder than the Gvozd, but magazines for it are rare.
 - The other weapons are home-made from what the town left behind: the Gvozd (nail) coil rifle, the Kuvalda (sledgehammer) scatter gun, the Groza
-  (thunderstorm) arc thrower, and the Samovar (tea urn), which throws an anomaly in a jar. The Gvozd waits in the trunk of the first car on the road into town. The Kuvalda and the Groza lie in chapter I too, the
-  Samovar in chapter V. Later chapters begin with what was found before.
-- **The long ways:** the pipe (chapter VI) and the cable tunnel (chapter VII) keep their real length. A trolley that runs on
+  (thunderstorm) arc thrower, and the Samovar (tea urn), which throws an anomaly in a jar. The Gvozd waits in the trunk of the first car on the road into town. The Kuvalda and the Groza lie in part I too, the
+  Samovar in part V. Later parts begin with what was found before.
+- **The long ways:** the pipe (part VI) and the cable tunnel (part VII) keep their real length. A trolley that runs on
   the Omni-Charge covers each in a few minutes. Creatures jump on it and hold its wheels, and it goes on when they are dead. Walking is always possible, and only
   walkers find what lies beside the way:
   - In the pipe, two broken suits of an older power armour, back to back. Their field coil still hums and gives a shield worth 100% of the health, used up before it.
   - In the pipe, the remains of a meal on pressed grass, left by somebody who was not from here. The Skatert (tablecloth) lies there: it folds the space
-    in front of it away, ignores armour, and unfolds again by itself, three times. No chapter needs it.
+    in front of it away, ignores armour, and unfolds again by itself, three times. No part needs it.
   - In the tunnel, a fire that is still warm, six tins, seven spoons and a guitar, with a note about the people who sat there.
   Who rides past hears from Zhuk that there was something.
 - Names, creatures and artefacts are our own. Fallout, S.T.A.K.E.R. and Roadside Picnic are inspirations, not sources to copy.

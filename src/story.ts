@@ -12,7 +12,7 @@ export interface Line {
   text: string;
   /** Arrives without any static, however strong the interference. */
   clear?: boolean;
-  /** What is said aloud, if that is not quite what is written. */
+  /** What is said aloud, if that is not quite what is written. Capitals tell the actor to shout, and stay off the screen. */
   aloud?: string;
   /** Read out by the hero himself, so no radio clicks before it. */
   read?: boolean;
@@ -77,8 +77,8 @@ export const INTRO_LINES: (Line & { at: number; for: number })[] = [
   { at: 9.3, for: 4.9, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
   // He sees them while he sets down, and shouts once the wheels stand.
   { at: 14.2, for: 4.7, who: 'PILOT', text: 'What is that? Those aren’t supposed to be out here, I’m losing all instruments!' },
-  { at: 19, for: 2.8, who: 'PILOT', text: 'WHAT THE HELL! They’re all coming at us!' },
-  { at: 21.9, for: 5.9, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on to something! HOLD ON! We need to move now!' },
+  { at: 19, for: 2.8, who: 'PILOT', text: 'What the hell! They’re all coming at us!', aloud: 'WHAT THE HELL! They’re all coming at us!' },
+  { at: 21.9, for: 5.9, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on to something! Hold on! We need to move now!', aloud: 'No, no, no! It hit our tail! Hold on to something! HOLD ON! We need to move now!' },
   { at: 27.8, for: 8.7, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do for you!' },
   { at: 36.6, for: 6.9, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
