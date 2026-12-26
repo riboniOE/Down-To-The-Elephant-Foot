@@ -8,8 +8,8 @@ import { World } from '../src/sim/world';
 const [city] = CHAPTERS, level = buildCity(city.map, city.source), world = new World(level), houses = level.houses!;
 
 describe('the buildings of Pripyat', () => {
-  it('has ten that can be walked into', () => {
-    expect(houses.map((h) => h.plan.name)).toEqual(['Hospital', 'Café Pripyat', 'Prometheus', 'Music school', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Supermarket', 'Jupiter factory']);
+  it('has eleven that can be walked into', () => {
+    expect(houses.map((h) => h.plan.name)).toEqual(['Hospital', 'Café Pripyat', 'Prometheus', 'Music school', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Supermarket', 'Jupiter factory', 'Block of flats']);
   });
 
   it.each(houses.map((h) => [h.plan.name, h] as const))('%s: every room can be reached from the start and left again', (_, h) => {
@@ -35,6 +35,11 @@ describe('the buildings of Pripyat', () => {
       if (!h || e.y === undefined) continue;
       expect(Math.abs(world.terrain.floorAt(e.x, e.z, e.y) - e.y), `${e.kind} in ${h.plan.name}`).toBeLessThan(0.3);
     }
+  });
+
+  it('has something to search in every room of the flats', () => {
+    const h = houses.find((o) => o.plan.name === 'Block of flats')!, found = world.stashes.map((s) => h.local(s.x, s.z)).filter(([u, v]) => within(h, u, v)).map(([u, v]) => roomOn(h, 0, u, v));
+    for (const r of h.plan.floors[0].rooms.filter((o) => o.holds?.length)) expect(found, `room at ${r.at}`).toContain(r);
   });
 
   it('puts a listening post in six buildings and one at the stadium', () => {

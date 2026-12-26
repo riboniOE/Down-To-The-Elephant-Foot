@@ -102,6 +102,13 @@ Russian lines come from [Supertonic 3](https://github.com/supertone-inc/superton
 
 One classroom, the last one upstairs in School No. 3, has real models instead of furniture made by code: the
 [school desk](https://mint.gg/free-3d-models/single-seat-school-desk) and the [school chair](https://mint.gg/free-3d-models/school-chair), both by Ethan Place (Poly Haven, CC0).
+
+Flat 38, on the ground floor of a block of flats east of the central square, and the flat across the landing have more of them, all from Poly Haven and CC0:
+the [wooden TV](https://mint.gg/free-3d-models/wooden-crt-tv) by Gabriel Radić, the [daybed](https://mint.gg/free-3d-models/vintage-day-bed) by Aron Łyczek,
+the [armchair](https://mint.gg/free-3d-models/modern-oak-armchair) by Vibrant Nordic, the [table](https://mint.gg/free-3d-models/simple-wooden-table) by Serhii Khromov,
+the [kitchen chair](https://mint.gg/free-3d-models/painted-wood-dining-chair) by Kirill Sannikov and the [electric stove](https://mint.gg/free-3d-models/electric-stove) by Kuutti Siitonen.
+What can be opened there is still made by code.
+
 `tools/model.mjs` makes them light enough for a phone.
 
 ## Put it on the web
@@ -156,6 +163,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The green fog around the monster’s view, in chapters 10 and 11 | `src/render/post.ts` (`fog`) |
 | How heavy a step is | `stride` in `RULES` in `src/sim/world.ts` (how far apart), `step` in `src/audio.ts` (sound), `stepped` in `src/game.ts` (shake and dust) |
 | Furniture | `src/render/furniture.ts` |
+| Furniture with real 3D models | `src/render/models.ts`. Its size for walls and shots is `SOLID` in `src/level/houses.ts` |
 | Playgrounds, kiosks, boats, floodlights and what lies about in the yards | `src/render/yard.ts` |
 | Rooms, switches, doors, goals, creatures and notes of the Jupiter factory, chapter two | `src/level/jupiter.ts` (places are metres from the front corner of its gatehouse) |
 | The same for Yaniv station, chapter four, and how the train moves | `src/level/yaniv.ts` (places are metres from the west end of the platform) |

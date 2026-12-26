@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { rolling } from '../level/ground';
 import { SLAB, type Break } from '../level/roofs';
+import { within } from '../level/houses';
 import { distanceTo, inside, middle, turning, type Prism, type Spot, type Surface } from '../level/shapes';
 import { buildHouses } from './houses';
 import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh';
@@ -112,6 +113,8 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
     for (let k = 0; k < bays; k++) {
       const x = ax + dx * bay * (k + 0.5), z = az + dz * bay * (k + 0.5);
       if (yard && k % 6 === 3) {
+        // Above rooms that can be walked into, the ground floor has a real entrance.
+        if (b.y0 > b.base + 1) continue;
         dark.box(x, b.base - 0.6, z, nx, nz, 1.9, 3, 0.06, 4, [0.8, 0.8, 0.8]);
         wall.box(x, b.base + 2.45, z, nx, nz, 3, 0.18, 1.7, 3, pale, true);
         wall.box(x + dx * 1.3, b.base - 1.2, z + dz * 1.3, nx, nz, 0.2, 3.7, 1.5, 3, pale);
@@ -339,6 +342,8 @@ export class Grass {
       // Weeds stand in every crack of the paving, and even in the streets.
       yes = (street > 0.45 ? hard > 0.35 || weed < 0.12 : weed < 0.025)
         && ground.distance('wall', x, z) > 0.2 && !ground.dug(x, z)
+        // Its blades would come through the walls of rooms that can be walked into.
+        && !(ground.distance('wall', x, z) < 2 && this.level.houses?.some((h) => within(h, ...h.local(x, z), 1.1)))
         && !ground.basins.some((s) => inside(s.outline, x, z))
         && !source.sludge.some((s) => distanceTo(s, x, z) < 0.4)
         && !this.level.hollows.some((h) => distanceTo(h.outline, x, z) < 1.8)

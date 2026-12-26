@@ -1,12 +1,10 @@
 /** What can be searched besides the things that a chapter lists: vehicles, the cabinets of the houses, and furniture along the walls of rooms. */
 import { SIZE, type Level, type Vehicle } from '../level/city';
-import { floorOn, type HouseRoom } from '../level/houses';
+import { floorOn, type Furnishing, type HouseRoom } from '../level/houses';
 import type { Spot } from '../level/shapes';
 import { seeded } from '../random';
 import type { Stash } from './loot';
 import type { World } from './world';
-
-type Furnishing = 'cupboard' | 'locker' | 'drawers' | 'fridge' | 'wardrobe' | 'suitcase';
 
 const bare = (w: World, kind: Stash['kind'], x: number, z: number, turn: number, y = w.terrain.floorAt(x, z)): Stash => ({ kind, x, z, y, turn, wall: false, loot: null });
 /** Whether somebody can stand there, at about this height. */
@@ -54,7 +52,7 @@ export function builtIn(w: World): Stash[] {
 const HOMES: Record<string, Furnishing[]> = {
   Hospital: ['drawers', 'cupboard', 'fridge'], 'Café Pripyat': ['fridge', 'cupboard'], Prometheus: ['cupboard', 'drawers'], 'Music school': ['cupboard', 'drawers', 'wardrobe'],
   'Hotel Polissya': ['wardrobe', 'suitcase', 'drawers'], 'Palace of Culture': ['wardrobe', 'cupboard', 'drawers'], 'Azure pool': ['locker', 'suitcase', 'drawers'], 'School No. 3': ['cupboard', 'drawers'],
-  Supermarket: ['fridge', 'cupboard'],
+  Supermarket: ['fridge', 'cupboard'], 'Block of flats': ['wardrobe', 'drawers'],
   'Garrison school': ['cupboard', 'drawers'], 'Garrison kindergarten': ['wardrobe', 'drawers'], 'Computer hall': ['locker', 'drawers'],
 };
 /** The same for chapters that take place in one large building. Sewers and pipes have no furniture. */
@@ -114,8 +112,8 @@ function measure(w: World): Place[] {
   };
   for (const h of level.houses ?? []) h.floors.forEach((f) => {
     for (const r of f.rooms as HouseRoom[]) {
-      const [u0, v0, u1, v1] = r.at, kinds = HOMES[h.plan.name];
-      if (kinds && !r.sky && !r.hole && !r.floorAt) fill(kinds, [h.place(u0, v0), h.place(u1, v0), h.place(u1, v1), h.place(u0, v1)], (u1 - u0) * (v1 - v0), f.y);
+      const [u0, v0, u1, v1] = r.at, kinds = r.holds ?? HOMES[h.plan.name];
+      if (kinds?.length && !r.sky && !r.hole && !r.floorAt) fill(kinds, [h.place(u0, v0), h.place(u1, v0), h.place(u1, v1), h.place(u0, v1)], (u1 - u0) * (v1 - v0), f.y);
     }
   });
   const kinds = level.source.act ? undefined : WORKS[w.level.source.name];

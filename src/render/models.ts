@@ -1,14 +1,21 @@
-/** Real 3D models, in one classroom. `tools/model.mjs` makes the files from what was downloaded. */
+/** Real 3D models, in one classroom and in the flats. `tools/model.mjs` makes the files from what was downloaded. */
 import * as THREE from 'three';
+import type { House, RealKind } from '../level/houses';
 import { daylit } from './linings';
+import armchair from './models/armchair.json';
 import chair from './models/chair.json';
+import daybed from './models/daybed.json';
 import desk from './models/desk.json';
+import kitchenchair from './models/kitchen-chair.json';
+import stove from './models/stove.json';
+import kitchentable from './models/table.json';
+import tv from './models/tv.json';
 
 interface Stored { reach: number; parts: { corners: number; position: string; normal: string; uv: string; index: string; map: string | null; bumps: string | null; color: number[] }[] }
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial }
-export interface Classroom { desk: Part[]; chair: Part[] }
+export type Real = Record<'desk' | 'chair' | RealKind, Part[]>;
 
-/** The last classroom upstairs. All other rooms have furniture made by code. */
+/** The last classroom upstairs. All other classrooms have furniture made by code. */
 const ROOM = { house: 'School No. 3', floor: 1, until: 16 };
 export const isReal = (house: string, floor: number, u: number): boolean => house === ROOM.house && floor === ROOM.floor && u < ROOM.until;
 
@@ -33,7 +40,15 @@ const unpack = ({ reach, parts }: Stored): Part[] => parts.map((p) => {
   return { geometry, material: daylit(new THREE.MeshLambertMaterial({ map: picture(p.map, true), normalMap: picture(p.bumps, false), color: new THREE.Color(r, g, b) })) };
 });
 
-export const classroom = (): Classroom => ({ desk: unpack(desk), chair: unpack(chair) });
+const FLAT: Record<RealKind, Stored> = { tv, daybed, armchair, kitchentable, kitchenchair, stove };
+/** Only what these buildings need, because every picture takes memory. */
+export function realModels(houses: House[]): Real {
+  const used = new Set(houses.flatMap((h) => h.plan.floors.flatMap((f) => (f.furniture ?? []).map((o) => o.kind as string)))), school = houses.some((h) => h.plan.name === ROOM.house);
+  const flat = Object.fromEntries(Object.entries(FLAT).map(([kind, file]) => [kind, used.has(kind) ? unpack(file) : []])) as Record<RealKind, Part[]>;
+  // Its varnish has gone dull.
+  for (const { material } of flat.kitchentable) material.color.setRGB(0.6, 0.78, 0.85);
+  return { ...flat, desk: school ? unpack(desk) : [], chair: school ? unpack(chair) : [] };
+}
 
 /** Many of the same thing, drawn at once. Each has its own daylight. */
 export function many(parts: Part[], places: { at: THREE.Matrix4; lit: number }[]): THREE.InstancedMesh[] {

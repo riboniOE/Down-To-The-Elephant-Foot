@@ -5,6 +5,7 @@
  *   node tools/model.mjs school-chair.glb src/render/models/chair.json 1100 90
  *
  * The numbers are how many triangles may be left, and by how many degrees to turn the model so that its front faces +z.
+ * Two more can follow: how many times as large to make it, for files that are not in metres, and the width of its pictures (512).
  * The model ends up standing on y = 0 with its middle at x = z = 0, in metres.
  */
 import { writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { dequantize, flatten, join, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
-const [from, to, most = '1100', degrees = '0'] = process.argv.slice(2), SIDE = 512;
+const [from, to, most = '1100', degrees = '0', scale = '1', side = '512'] = process.argv.slice(2), SIDE = Number(side);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(from);
@@ -28,11 +29,13 @@ const parts = pieces.map(({ p, m }) => {
   const spin = ([x, y, z]) => [x * c + z * s, y, z * c - x * s];
   for (let i = 0; i < n; i++) {
     const [x, y, z] = pos.getElement(i, []), [a, b, d] = nor.getElement(i, []);
-    const q = spin([0, 1, 2].map((r) => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12])), t = spin([0, 1, 2].map((r) => m[r] * a + m[r + 4] * b + m[r + 8] * d)), l = Math.hypot(...t) || 1;
+    const q = spin([0, 1, 2].map((r) => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12])).map((k) => k * Number(scale)), t = spin([0, 1, 2].map((r) => m[r] * a + m[r + 4] * b + m[r + 8] * d)), l = Math.hypot(...t) || 1;
     for (let k = 0; k < 3; k++) { at[i * 3 + k] = q[k]; way[i * 3 + k] = t[k] / l; low[k] = Math.min(low[k], q[k]); high[k] = Math.max(high[k], q[k]); }
   }
   const index = new Uint32Array(p.getIndices().getArray()), goal = Math.floor((index.length / 3) * Math.min(1, Number(most) / all)) * 3;
-  const [less, error] = MeshoptSimplifier.simplify(index, at, 3, goal, 0.05);
+  let [less, error] = MeshoptSimplifier.simplify(index, at, 3, goal, 0.05);
+  // Models made of many small pieces, such as knobs and handles, stay too heavy unless the smallest may go.
+  if (less.length > goal * 1.3) [less, error] = MeshoptSimplifier.simplify(index, at, 3, goal, 0.1, ['Prune', 'Permissive']);
   return { at, way, uv: uv.getArray(), index: less, error, material: p.getMaterial() };
 });
 
