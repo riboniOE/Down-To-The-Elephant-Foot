@@ -54,7 +54,7 @@ export class Intro implements Opening {
       const view = kind === 'nav' ? beastActor('nav') : kind === 'khort' ? new Khort(id) : new Likho();
       this.root.add(view.root);
       view.far(false);
-      return { view, from, to, m: { id: -1 - id, kind, x: from[0], z: from[1], y: 0, yaw: 0, hp: 100, state: 'idle', timer: 0, cooldown: 0, moving: false } };
+      return { view, from, to, m: { id: -1 - id, kind, x: from[0], z: from[1], y: 0, yaw: 0, hp: 100, full: 100, state: 'idle', timer: 0, cooldown: 0, moving: false } };
     };
     // Out from under the arcade of the Palace, on both sides of the camera.
     ([[-6, 3], [4, -8], [-14, 9], [9, -11], [-3, -5], [-20, 12]] as [number, number][]).forEach((from, i) => {

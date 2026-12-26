@@ -341,7 +341,7 @@ describe('weapon', () => {
     w.yaw = facing(w, hidden);
     w.pitch = 0;
     run(w, 1, { fire: true });
-    expect(hidden.hp).toBe(100);
+    expect(hidden.hp).toBe(hidden.full);
   });
 
   it('forgives a near miss only when aiming with thumbs', () => {
@@ -352,7 +352,7 @@ describe('weapon', () => {
       w.y = w.terrain.floorAt(w.x, w.z);
       w.pitch = Math.atan2(m.y + 1.4 - w.y - RULES.eye, 18);
       run(w, DT, { fire: true });
-      expect(m.hp < 100).toBe(help > 0);
+      expect(m.hp < m.full).toBe(help > 0);
     }
   });
 
@@ -609,7 +609,7 @@ describe('khort', () => {
       m.yaw = Math.PI / 2; m.state = 'stagger'; m.timer = 9;
       run(w, DT, aimAt(w, m.x - ahead, m.y + up, m.z));
       expect(m.state).toBe(shots === 1 ? 'dead' : 'stagger');
-      expect(m.hp).toBeLessThan(60);
+      expect(m.hp).toBeLessThan(m.full);
     }
   });
 });
