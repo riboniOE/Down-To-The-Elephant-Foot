@@ -197,7 +197,8 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | The turbine hall, block three and the shelter over reactor four | `src/level/blockFour.ts` |
 | The open reactor, the stack and the pipes | `src/render/plant.ts` |
 | Kerbs, road paint and what the ground looks like | `src/render/groundMesh.ts` |
-| Trees | `src/render/trees.ts` |
+| Trees | `src/render/trees.ts` (shapes and colours), `src/render/twigs.ts` (leaves, needles and bark), `src/render/farWoods.ts` (the forest up to the horizon) |
+| The land beyond the streets, and how the haze melts into the sky | `src/render/farLand.ts`, `src/render/haze.ts` |
 | The car | `src/render/car.ts` (shape), `CAR` and `SIZE` in `src/level/city.ts` (size) |
 | Buses, wagons, pylons, the heating main and the plant on the horizon | `src/render/scenery.ts` |
 | Speed, damage and timing | `RULES` in `src/sim/world.ts` |

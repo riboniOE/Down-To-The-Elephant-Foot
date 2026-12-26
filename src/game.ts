@@ -28,6 +28,7 @@ import { Intro, type Opening } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { nearest } from './render/depth';
+import { beyond } from './render/haze';
 import { Post } from './render/post';
 import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
@@ -70,7 +71,7 @@ const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GR
 /** How thick the haze is on an ordinary day. It hides whatever is too far away to be drawn. */
 const HAZE = 0.0044;
 /** In thinner haze the town is drawn up to this many times as far. Beyond that it is nearly all haze even from the helicopter. Phones cannot draw as much. */
-const REACH = { desk: 1.7, phone: 1.3 };
+const REACH = { desk: 2.65, phone: 1.9 };
 
 /** Beyond this many metres a creature is drawn with a rougher shape. */
 const FINE = 20;
@@ -296,7 +297,7 @@ export class Game {
     this.sound.alarm(0);
     this.effects = new Effects(scene);
     // The closing film uses other lenses.
-    Object.assign(this.camera, { fov: 74, near: nearest(this.renderer.capabilities.reversedDepthBuffer), far: 1200 }).updateProjectionMatrix();
+    Object.assign(this.camera, { fov: 74, near: nearest(this.renderer.capabilities.reversedDepthBuffer), far: this.level.source.dome ? 4800 : 1200 }).updateProjectionMatrix();
     this.view = w.act ? viewOf({ scene, world: w, effects: this.effects, sky: this.sky, sun, city: this.city.root }) : null;
     if (w.act) { this.dark = w.act.dark; this.city.night!(this.dark); this.city.root.visible = true; }
     this.works = w.tasks ? new TaskView(w, this.sound, this.effects) : null;
@@ -343,6 +344,7 @@ export class Game {
     this.aid = friend ? new AidView(friend.kind) : null;
     if (this.aid) scene.add(this.aid.root);
     if (this.guest) { this.guest.root.visible = false; scene.add(this.guest.root); }
+    this.city.prepare?.(this.renderer);
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.compile(scene, this.camera);
     this.renderer.compile(this.weapon.scene, this.weapon.camera);
@@ -1175,9 +1177,15 @@ export class Game {
     this.drained += Math.max(-dt, Math.min(dt * 0.14, w.door.open - this.drained));
     this.city.drain?.(this.drained * this.drained * (3 - 2 * this.drained));
 
-    // From high above, the haze would hide the town.
-    const fog = this.scene.fog as THREE.FogExp2;
-    if (this.alarm && this.intro instanceof Briefing) fog.density *= 0.42;
+    const fog = this.scene.fog as THREE.FogExp2, { source } = this.level;
+    beyond.on = source.dome ? 1 - (this.alarm?.depth ?? 0) : 0;
+    if (source.dome) {
+      beyond.way.set(source.reactor[0] - cam.position.x, source.reactor[1] - cam.position.z).normalize();
+      beyond.dark = this.scenery.dark; beyond.yellow = this.scenery.yellow ?? 0;
+    }
+    // The haze lies on the ground. From high above it would hide the town, and it thickens again on the way down.
+    const high = source.dome && this.intro ? THREE.MathUtils.smoothstep(cam.position.y - this.level.ground.at(cam.position.x, cam.position.z), 2, 40) : 0;
+    fog.density *= 1 - high * (this.touch ? 0.47 : 0.62);
     this.scenery.still = this.intro instanceof Briefing;
     // The road is whole until the suit hits it.
     if (this.crater) this.crater.visible = !this.intro || (this.intro === this.flight && !!this.flight?.landed);
@@ -1188,7 +1196,7 @@ export class Game {
     const { x, z } = flying ? flying.focus : w;
     this.grass?.update(x, z);
     // Through thinner haze more has to be drawn, or far buildings would come and go.
-    this.city.update(cam.position.x, cam.position.z, t, cam.position.y, Math.min(this.touch ? REACH.phone : REACH.desk, Math.max(1, HAZE / fog.density)));
+    this.city.update(cam.position.x, cam.position.z, t, cam.position.y, Math.min(this.touch ? REACH.phone : REACH.desk, Math.max(1, HAZE / fog.density)), { phone: this.touch, air: high ? 1 : 0 });
     this.moveSun(x, z);
     this.hud.helmet.sway(lean, dip);
     this.hud.helmet.shine(Math.min(1, Math.max(0, (this.weapon.light - 0.7) / 1.5)));

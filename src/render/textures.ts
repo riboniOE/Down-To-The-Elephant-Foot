@@ -397,10 +397,10 @@ export function grimeTexture(base: RGB, seed: number, speckle = 34): THREE.Canva
 
 export function grassBlades(): THREE.CanvasTexture {
   const t = canvas(32, 32, (g, r) => {
-    for (let i = 0; i < 30; i++) {
-      g.fillStyle = `rgb(${105 + r() * 65},${98 + r() * 45},${42 + r() * 30})`;
+    for (let i = 0; i < 46; i++) {
+      g.fillStyle = `rgb(${105 + r() * 65},${98 + r() * 45},${48 + r() * 34})`;
       const x = 3 + r() * 26;
-      const tipX = x + (r() - 0.5) * 14, tipY = r() * 18, w = 0.5 + r() * 0.35;
+      const tipX = x + (r() - 0.5) * 14, tipY = r() * 18, w = 0.26 + r() * 0.26;
       g.beginPath(); g.moveTo(x - w, 32); g.quadraticCurveTo(x - w, 18, tipX, tipY); g.quadraticCurveTo(x + w, 18, x + w, 32); g.fill();
     }
   }, 9);

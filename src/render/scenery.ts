@@ -6,13 +6,14 @@ import { seeded } from '../random';
 import { manhole } from '../sim/climb';
 import { car } from './car';
 import { FARTHEST } from './depth';
+import { misty } from './haze';
 import { buildPlant } from './plant';
 import { barrier, dome, horn, plug, stele, switchBox, turnAlong } from './visit';
 import { YARD } from './yard';
 import { crestTexture, grain, grimeTexture, mosaicTexture, signTexture, warningTexture } from './textures';
 
-/** The plant is drawn this far away, whatever its real distance, so that it stays within sight. */
-export const HORIZON = 640;
+/** The old ruin is drawn this far away, whatever its real distance, so that it stays within sight. The arch of today stands in its true place, up to the end of what the camera sees. */
+export const HORIZON = 640, TRUE = 4000;
 /** Things that never move are joined in squares of this size, and drawn within a distance the haze still lets through. */
 const SQUARE = 120, LOST = 420;
 
@@ -715,6 +716,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   // The horizon has no plant when the player stands in front of the real one.
   const plant = new THREE.Group();
   if (!level.source.plant) scene.add(plant.add(freeze(level.source.dome ? dome() : powerPlant())));
+  if (level.source.dome) plant.traverse((o) => { if (o instanceof THREE.Mesh) misty(o.material as THREE.Material); });
   const near = level.source.plant ? buildPlant(level, scene) : null;
 
   const bank = level.source.cloud && cloudBank(...level.source.cloud);
@@ -761,10 +763,8 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       plant.visible = !level.source.slip || this.dark < 0.5;
       if (level.source.dome) {
         // The arch has its true size: whoever looks for it sees what a visitor sees.
-        const k = HORIZON / far;
-        // From the air the haze ends the land closer by than the plant, whose foot must not hang above it.
-        const foot = k + Math.max(0, Math.min(1, (camera.y - 14) / 16)) * Math.max(0, 0.9 - 0.28 * Math.max(0, Math.min(1, (camera.y - 70) / 25)) - k);
-        plant.position.set(camera.x + dx * k, camera.y - (camera.y + 2) * foot, camera.z + dz * k);
+        const k = Math.min(1, TRUE / far);
+        plant.position.set(camera.x + dx * k, camera.y - (camera.y + 2) * k, camera.z + dz * k);
         plant.scale.setScalar(k);
       } else {
         plant.position.set(camera.x + (dx / far) * HORIZON, -6, camera.z + (dz / far) * HORIZON);

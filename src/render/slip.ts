@@ -7,7 +7,7 @@ import type { World } from '../sim/world';
 import { PAST, Phantom } from './ghosts';
 import { carrier, child, onlooker, onlookerWoman, pram } from './ghostShapes';
 import { shaft } from './plant';
-import { HORIZON, box, freeze } from './scenery';
+import { TRUE, box, freeze } from './scenery';
 import { grain } from './textures';
 
 const SHAPES = { man: onlooker, woman: onlookerWoman, child, carried: carrier, pram };
@@ -137,7 +137,7 @@ export class SlipView {
     this.fire.intensity = 2.1 * k * (0.86 + 0.14 * Math.sin(time * 7.3) * Math.sin(time * 3.1));
     if (k <= 0.01) { for (const p of this.people) p.ghost.power(0, time); return; }
 
-    const [rx, rz] = this.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz), at = HORIZON / far;
+    const [rx, rz] = this.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz), at = Math.min(1, TRUE / far);
     this.fire.position.set(dx / far, 0.16, dz / far).multiplyScalar(100).add(this.fire.target.position);
     // Larger than it can have been from here. That night has grown in everybody's memory.
     this.plant.root.position.set(camera.x + dx * at, camera.y - (camera.y + 2) * at, camera.z + dz * at);
