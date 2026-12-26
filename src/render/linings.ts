@@ -33,6 +33,37 @@ const tiled = (base: RGB, side: number, metres: number, gone: number, seam = 'rg
   streaks(g, r, 12, 'rgba(80,60,30,.3)');
 }];
 
+/** A stork that stands among reeds, about 40 units high. `y` is the ground. */
+function standing(g: Ctx, x: number, y: number, s: number): void {
+  g.save(); g.translate(x, y); g.scale(s, 1);
+  g.strokeStyle = 'rgba(196,170,96,.9)'; g.lineWidth = 0.7;
+  for (const [at, lean, high] of [[-13, -3, 20], [-10, 1, 27], [-7, -1, 15], [11, 2, 23], [14, 4, 16]]) {
+    g.beginPath(); g.moveTo(at, 0); g.quadraticCurveTo(at, -high * 0.6, at + lean, -high); g.stroke();
+    g.fillStyle = 'rgba(132,84,48,.95)'; g.beginPath(); g.ellipse(at + lean, -high - 1.6, 0.9, 2.6, lean * 0.05, 0, 7); g.fill();
+  }
+  g.strokeStyle = '#b5452f'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-1, -13); g.lineTo(-1, 0); g.moveTo(1, -13); g.lineTo(4, -8); g.lineTo(0, -6.5); g.stroke();
+  g.fillStyle = '#ece4cc'; g.beginPath(); g.ellipse(0, -17, 7.4, 4.4, -0.35, 0, 7); g.fill();
+  g.fillStyle = '#26302e'; g.beginPath(); g.moveTo(-1, -17); g.quadraticCurveTo(-7, -17, -10.5, -10.5); g.quadraticCurveTo(-4, -11.5, 0, -14); g.fill();
+  g.strokeStyle = '#ece4cc'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(5, -19.5); g.quadraticCurveTo(9.5, -24, 6, -28.5); g.stroke(); g.lineCap = 'butt';
+  g.fillStyle = '#ece4cc'; g.beginPath(); g.ellipse(6.2, -30, 2.3, 1.9, 0, 0, 7); g.fill();
+  g.fillStyle = '#b5452f'; g.beginPath(); g.moveTo(7.8, -30.9); g.lineTo(16.5, -28); g.lineTo(7.8, -29); g.fill();
+  g.fillStyle = '#26302e'; g.beginPath(); g.arc(6.8, -30.4, 0.45, 0, 7); g.fill();
+  g.restore();
+}
+/** One that flies before a low sun. */
+function flying(g: Ctx, x: number, y: number, s: number): void {
+  g.save(); g.translate(x, y); g.scale(s, 1);
+  g.fillStyle = 'rgba(206,148,72,.8)'; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill();
+  g.strokeStyle = '#b5452f'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-6, 1.4); g.lineTo(-15, 3.4); g.moveTo(-6, 0.8); g.lineTo(-15, 2.4); g.stroke();
+  for (const [tip, high] of [[-7, -16], [5, 14]]) {
+    g.fillStyle = '#ece4cc'; g.beginPath(); g.moveTo(4, 0); g.quadraticCurveTo(tip + 9, high * 0.6, tip, high); g.quadraticCurveTo(tip - 3, high * 0.45, -4, 0); g.fill();
+    g.fillStyle = '#26302e'; g.beginPath(); g.moveTo(tip + 3.6, high * 0.78); g.lineTo(tip, high); g.quadraticCurveTo(tip - 3, high * 0.45, -4, 0); g.quadraticCurveTo(tip + 1, high * 0.4, tip + 3.6, high * 0.78); g.fill();
+  }
+  g.fillStyle = '#ece4cc'; g.beginPath(); g.ellipse(0, 0, 7, 2.3, 0, 0, 7); g.fill(); g.fillRect(5, -0.9, 8, 1.6); g.beginPath(); g.ellipse(13.4, -0.2, 1.8, 1.4, 0, 0, 7); g.fill();
+  g.fillStyle = '#b5452f'; g.beginPath(); g.moveTo(14.8, -0.8); g.lineTo(21.5, 0.4); g.lineTo(14.8, 0.7); g.fill();
+  g.restore();
+}
+
 /** What rooms are lined with. All of it is drawn by code. */
 const PAINTS: Record<Lining, Paint> = {
   paint: oil('rgba(74,112,92,.88)', [166, 162, 146]),
@@ -80,6 +111,13 @@ const PAINTS: Record<Lining, Paint> = {
       g.fillStyle = 'rgba(222,190,104,.9)'; g.beginPath(); g.arc(cx, cy, 0.9, 0, 7); g.fill();
     }
     peel(g, r, 5, 'rgba(134,124,106,.92)'); streaks(g, r, 16, 'rgba(70,46,22,.32)');
+  }],
+  // Only in Flat 38, whose family still comes back for it. It has kept better than the others.
+  storks: [[1.8, 1.8], (g, r) => {
+    grime(g, r, [84, 124, 122], 9, 20, 0.08);
+    for (let x = 0; x < 48; x++) { g.fillStyle = `rgba(255,255,255,${r() * 0.05})`; g.fillRect(x * 2, 0, 1, N); }
+    standing(g, 23, 45, 1); standing(g, 71, 93, -1); flying(g, 71, 24, -1); flying(g, 24, 72, 1);
+    peel(g, r, 1, 'rgba(134,124,106,.8)'); streaks(g, r, 10, 'rgba(60,46,26,.24)');
   }],
 };
 

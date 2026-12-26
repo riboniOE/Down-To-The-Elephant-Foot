@@ -11,7 +11,7 @@ import { ragged } from './roofs';
 import { block, type Prism, type Spot, type Surface } from './shapes';
 
 type Box = [u0: number, v0: number, u1: number, v1: number];
-export type Lining = 'wallpaper' | 'paint' | 'blue' | 'rose' | 'tiles' | 'lino' | 'parquet' | 'plaster' | 'stone' | 'raw' | 'pool' | 'wood' | 'whitewash';
+export type Lining = 'wallpaper' | 'paint' | 'blue' | 'rose' | 'tiles' | 'lino' | 'parquet' | 'plaster' | 'stone' | 'raw' | 'pool' | 'wood' | 'whitewash' | 'storks';
 
 /** One room. Rooms may not overlap on the same floor. */
 export interface HouseRoom {

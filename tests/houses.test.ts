@@ -83,6 +83,12 @@ describe('the mat before Flat 38', () => {
     expect(world.terrain.isBlocked(x, z, h.floors[0].y)).toBe(false);
   });
 
+  it('leads to a wallpaper that no other room has', () => {
+    const rooms = houses.flatMap((o) => o.plan.floors.flatMap((f) => f.rooms.map((r) => ({ r, own: o === h && r.at[0] >= 37 }))));
+    expect(rooms.filter(({ r }) => r.wall === 'storks').length).toBe(4);
+    expect(rooms.every(({ r, own }) => own || r.wall !== 'storks')).toBe(true);
+  });
+
   it('cleans the boots once, and takes some of the dose with the dust', () => {
     const w = new World(level), [x, z] = boots.at;
     Object.assign(w, { x, z, y: h.floors[0].y, monsters: [] });

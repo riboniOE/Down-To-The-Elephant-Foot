@@ -434,7 +434,7 @@ const FACTORY: HousePlan = {
 type Rect = [number, number, number, number];
 const across = (u: number) => 70 - u;
 const mirrored = ([u0, v0, u1, v1]: Rect): Rect => [across(u1), v0, across(u0), v1];
-const FLAT: { at: Rect; wall: 'wallpaper' | 'tiles' | 'blue'; floor: 'parquet' | 'lino'; holds: Furnishing[] }[] = [
+const FLAT: { at: Rect; wall: 'wallpaper' | 'tiles' | 'blue' | 'storks'; floor: 'parquet' | 'lino'; holds: Furnishing[] }[] = [
   { at: [37, 0, 43, 5], wall: 'wallpaper', floor: 'parquet', holds: ['drawers'] }, { at: [43, 0, 47, 5], wall: 'wallpaper', floor: 'parquet', holds: ['wardrobe'] },
   { at: [37, 5, 47, 8], wall: 'wallpaper', floor: 'lino', holds: ['suitcase'] },
   { at: [37, 8, 41, 13], wall: 'tiles', floor: 'lino', holds: ['fridge'] }, { at: [41, 8, 47, 13], wall: 'blue', floor: 'parquet', holds: ['wardrobe'] },
@@ -455,7 +455,7 @@ const FLATS: HousePlan = {
     { at: [33, 8, 37, 13], high: 3 }, { at: [19.5, 1, 25.5, 5], low: 27, high: 29.6, skin: 'concrete' },
   ],
   floors: [{
-    rooms: [{ at: [33, 0, 37, 8], wall: 'paint', floor: 'tiles', holds: [] }, ...FLAT, ...FLAT.map((r) => ({ ...r, at: mirrored(r.at) }))],
+    rooms: [{ at: [33, 0, 37, 8], wall: 'paint', floor: 'tiles', holds: [] }, ...FLAT.map((r) => ({ ...r, wall: r.wall === 'tiles' ? r.wall : 'storks' as const })), ...FLAT.map((r) => ({ ...r, at: mirrored(r.at) }))],
     openings: [door(35, 0, 2, 2.35), ...FLAT_HOLES, ...FLAT_HOLES.map((o): Opening => ({ ...o, at: [across(o.at[0]), o.at[1]] }))],
     furniture: [
       put('notice', 37, 6, -Math.PI / 2, 0.5, { up: 2.36, text: '38' }), put('notice', 33, 6, Math.PI / 2, 0.5, { up: 2.36, text: '37' }),
