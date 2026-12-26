@@ -31,7 +31,7 @@ const JUPITER_BEATS: Beat[] = [
   },
   {
     id: 'hiding',
-    when: (w) => { const m = hider(w); return !!m && m.hp < 100; },
+    when: (w) => { const m = hider(w); return !!m && m.hp < m.full; },
     lines: [{ who: 'VERA', text: 'It was only hiding, Sapper.' }],
   },
   {

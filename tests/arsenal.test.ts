@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity, extras, type Level } from '../src/level/city';
-import { ANCHUTKA, BEASTS, BODY, VOLOT } from '../src/sim/beasts';
+import { ANCHUTKA, BEASTS, VOLOT } from '../src/sim/beasts';
+import { HEALTH, healthOf } from '../src/sim/health';
 import { ARMS, WEAPONS, type WeaponId } from '../src/sim/weapons';
 import { CITY_STORY } from '../src/story';
 import { IDLE, RULES, World, type Controls, type Monster } from '../src/sim/world';
@@ -160,10 +161,16 @@ describe('weapons', () => {
     }
   });
 
-  it('kuvalda ends a likho up close and barely scratches one far away', () => {
-    const near = arena('kuvalda'), a = ahead(near, 'likho', 4);
-    look(near, a, 1.3);
+  it('kuvalda ends a khort at once up close, a likho with a second shot, and barely scratches one far away', () => {
+    const near = arena('kuvalda'), dog = ahead(near, 'khort', 4);
+    look(near, dog, 0.8);
     run(near, DT, { fire: true });
+    expect(dog.state).toBe('dead');
+    const twice = arena('kuvalda'), a = ahead(twice, 'likho', 4);
+    look(twice, a, 1.3);
+    run(twice, DT, { fire: true });
+    expect(a.state).not.toBe('dead');
+    run(twice, 0.85, { fire: true });
     expect(a.state).toBe('dead');
     const far = arena('kuvalda'), b = ahead(far, 'likho', 25);
     look(far, b, 1.3);
@@ -177,10 +184,9 @@ describe('weapons', () => {
     for (const m of [...pack, lone]) { m.state = 'stagger'; m.timer = 9; }
     look(w, pack[0], 0.8);
     run(w, 0.5, { fire: true });
-    for (const m of pack) expect(m.hp).toBeLessThan(BODY.anchutka.hp + 60);
     expect(pack[0].hp).toBeLessThan(pack[2].hp);
-    expect(pack[2].hp).toBeLessThan(60);
-    expect(lone.hp).toBe(60);
+    expect(pack[2].hp).toBeLessThan(pack[2].full);
+    expect(lone.hp).toBe(lone.full);
   });
 
   it('samovar pulls creatures together and crushes them, and hurts whoever stands too close', () => {
@@ -197,6 +203,26 @@ describe('weapons', () => {
     run(close, DT, { fire: true });
     run(close, 2.2);
     expect(close.suit.health).toBeLessThan(90);
+  });
+});
+
+describe('health', () => {
+  it('differs from one creature to the next, and stays inside the range of its kind', () => {
+    const w = new World(levels[0]);
+    for (const kind of Object.keys(HEALTH) as (keyof typeof HEALTH)[]) {
+      const [least, most] = HEALTH[kind], all = Array.from({ length: 60 }, () => w.spawn(30, 60, kind));
+      for (const m of all) { expect(m.hp, kind).toBeGreaterThanOrEqual(least); expect(m.hp, kind).toBeLessThanOrEqual(most); expect(m.full).toBe(m.hp); }
+      if (kind !== 'guard') expect(new Set(all.map((m) => m.hp)).size, kind).toBeGreaterThan(5);
+      expect([healthOf(kind, 0), healthOf(kind, 0.9999)]).toEqual([least, most]);
+    }
+  });
+
+  it('is the same again after a checkpoint', () => {
+    const w = new World(levels[0]), before = w.monsters.map((m) => m.full);
+    w.skipTo(w.x, w.z, 0);
+    const again = new World(levels[0]);
+    again.load(w.saved!);
+    expect(again.monsters.map((m) => m.full)).toEqual(before);
   });
 });
 
@@ -239,7 +265,7 @@ describe('volot', () => {
       if (yaw) m.state = 'chase', m.cooldown = 9;
       look(w, m, 1.6);
       run(w, DT, { fire: true });
-      return BODY.volot.hp - m.hp;
+      return m.full - m.hp;
     });
     expect(front).toBeCloseTo(ARMS.gvozd.damage * VOLOT.plate);
     expect(back).toBeCloseTo(ARMS.gvozd.damage * VOLOT.sore);

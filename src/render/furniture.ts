@@ -1,9 +1,12 @@
 /** Everything that stands about in the buildings of Pripyat, put together from simple shapes. */
 import * as THREE from 'three';
-import type { Furniture, FurnitureKind } from '../level/houses';
+import type { Furniture, FurnitureKind, RealKind } from '../level/houses';
 import { daylit } from './linings';
 import { box, rod, v } from './scenery';
 import { canvas, foliage, grimeTexture, signTexture, streaks, type Ctx, type RGB } from './textures';
+
+/** What is put together here, and not loaded as a real 3D model. */
+export type Made = Omit<Furniture, 'kind'> & { kind: Exclude<FurnitureKind, RealKind> };
 
 const cloth = (rgb: RGB, seed: number) => daylit(new THREE.MeshLambertMaterial({ map: grimeTexture(rgb, seed) }));
 const picture = (map: THREE.Texture, cut = false) => daylit(new THREE.MeshLambertMaterial(cut ? { map, alphaTest: 0.5, side: THREE.DoubleSide } : { map }));
@@ -99,7 +102,7 @@ export function workshop() {
   const legs = (g: THREE.Group, m: THREE.Material, w: number, d: number, h: number, t = 0.05) => { for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) box(g, m, [t, h, t], [x, h / 2, z]); };
   const odd = (n: number) => Math.abs(Math.sin(n * 127.1) * 43758.5) % 1;
 
-  const make: Record<FurnitureKind, (g: THREE.Group, f: Furniture, n: number) => void> = {
+  const make: Record<Made['kind'], (g: THREE.Group, f: Furniture, n: number) => void> = {
     bed(g, _, n) { legs(g, M.steel, 0.85, 1.85, 0.42); box(g, M.rust, [0.9, 0.05, 1.95], [0, 0.42, 0]); if (n % 3) box(g, M.cloth, [0.84, 0.14, 1.8], [0, 0.52, 0], [0, 0.03, 0.02]); for (const z of [-0.95, 0.95]) { for (const x of [-0.42, 0, 0.42]) box(g, M.steel, [0.04, 0.5, 0.04], [x, 0.68, z]); box(g, M.steel, [0.92, 0.05, 0.05], [0, 0.94, z]); } },
     cot(g) { legs(g, M.steel, 0.62, 1.1, 0.95, 0.04); box(g, M.white, [0.62, 0.08, 1.1], [0, 0.5, 0]); for (const x of [-0.31, 0.31]) { box(g, M.steel, [0.03, 0.03, 1.1], [x, 0.93, 0]); for (let i = 0; i < 6; i++) box(g, M.steel, [0.02, 0.42, 0.02], [x, 0.72, -0.45 + i * 0.18]); } },
     desk(g, _, n) { box(g, M.wood, [1.25, 0.05, 0.55], [0, 0.74, 0], [0, 0, n % 5 ? 0 : 0.06]); legs(g, M.steel, 1.1, 0.45, 0.72, 0.04); for (const x of [-0.3, 0.32]) { box(g, M.wood, [0.38, 0.03, 0.36], [x, 0.44, 0.62]); box(g, M.wood, [0.38, 0.2, 0.03], [x, 0.76, 0.8], [0.12, 0, 0]); box(g, M.steel, [0.32, 0.42, 0.03], [x, 0.22, 0.64]); } if (n % 2) box(g, M.paper, [0.24, 0.02, 0.32], [-0.2, 0.78, 0], [0, n, 0]); },
@@ -156,8 +159,14 @@ export function workshop() {
     props(g) { const flat = plate(g, murals(3), 3.4, 2.4, [0, 1.25, 0.1]); flat.rotation.x = -0.12; box(g, M.wood, [3.5, 0.1, 0.1], [0, 0.05, 0]); for (const x of [-1.2, 1.2]) rod(g, M.wood, v(x, 2, 0), v(x, 0, -0.8), 0.04); const star = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.06, 5), M.red); star.rotation.x = Math.PI / 2 - 0.2; star.position.set(2.2, 0.7, 0.2); g.add(star); },
     mirror(g) { box(g, M.glass, [6, 2, 0.03], [0, 1.4, 0.15]); for (let i = 0; i < 5; i++) box(g, M.dark, [0.04, 2, 0.04], [-3 + i * 1.5, 1.4, 0.16]); rod(g, M.wood, v(-3, 1, 0.4), v(3, 1, 0.4), 0.03); },
     bath(g) { box(g, M.white, [0.76, 0.14, 1.75], [0, 0.18, 0]); for (const x of [-0.36, 0.36]) box(g, M.white, [0.08, 0.5, 1.75], [x, 0.4, 0]); for (const z of [-0.84, 0.84]) box(g, M.white, [0.76, 0.5, 0.08], [0, 0.4, z]); box(g, M.rust, [0.6, 0.02, 1.5], [0, 0.26, 0]); rod(g, M.steel, v(0, 0.6, -0.9), v(0, 1.1, -0.9), 0.02); },
+    flatdoor(g, f) {
+      // The front door of a flat, padded and shut for good. It hangs on the wall, 0.12 behind its place.
+      box(g, M.wood, [1.06, 2.14, 0.06], [0, 1.07, 0.15]); box(g, M.rubber, [0.9, 2.02, 0.05], [0, 1.02, 0.18]); box(g, M.steel, [0.05, 0.16, 0.05], [0.36, 1, 0.22]);
+      for (const y of [0.45, 0.95, 1.45]) box(g, M.dark, [0.88, 0.02, 0.02], [0, y, 0.205]);
+      plate(g, text(f.text ?? '', '#7c1c12', '#c8c0a4', 0.42), 0.36, 0.09, [0, 1.66, 0.212]);
+    },
     globe(g) { rod(g, M.dark, v(0, 0, 0), v(0, 0.2, 0), 0.12, 0.03); const s = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), M.blue); s.position.y = 0.38; g.add(s); box(g, M.yellow, [0.2, 0.12, 0.05], [0.04, 0.44, 0.17]); },
   };
-  const build = (f: Furniture, n: number): THREE.Group => { const g = new THREE.Group(); make[f.kind](g, f, n); return g; };
+  const build = (f: Made, n: number): THREE.Group => { const g = new THREE.Group(); make[f.kind](g, f, n); return g; };
   return { build, materials: M };
 }

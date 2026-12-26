@@ -14,6 +14,7 @@ import { boot, bury, isItem, rummage, search, stashAt, stashFor, updateBodies, t
 import { Suit } from './suit';
 import { HEAD, Terrain, type Aloft } from './terrain';
 import { BEASTS, BODY, burst, hunt, isBeast, soften, updateSpits, type Beast, type Spit } from './beasts';
+import { healthOf } from './health';
 import { choose, errand, offer, snap, talking, unarmed, useFriend } from './talk';
 import { bear, friendAlive, isFriend, mindFriend, PERSON, rouse, settleDown, summon, TARAS, updateHazards, type Bond, type Friend, type Hazard, type Wall } from './friends';
 import { begin, finished, flip, goalOf, runTasks, setGates, switchAt, type Tasks } from './tasks';
@@ -128,6 +129,8 @@ export interface Monster {
   x: number; z: number; y: number;
   yaw: number;
   hp: number;
+  /** Its health when nobody has hurt it yet. No two of a kind are quite the same; see health.ts. */
+  full: number;
   state: 'idle' | 'chase' | 'attack' | 'stagger' | 'dead';
   timer: number;
   cooldown: number;
@@ -778,9 +781,9 @@ export class World {
   }
 
   spawn(x: number, z: number, kind: Monster['kind'] = 'likho', y = this.terrain.floorAt(x, z)): Monster {
+    const yaw = this.random() * 6.28, full = isFriend(kind) ? PERSON[kind].hp : healthOf(kind, this.random());
     const m: Monster = {
-      id: this.nextId++, kind, x, z, y, yaw: this.random() * 6.28,
-      hp: isFriend(kind) ? PERSON[kind].hp : isBeast(kind) ? BODY[kind].hp : kind === 'leshy' ? 150 : kind === 'hag' ? 72 : kind === 'vodyanoy' ? 105 : kind === 'khort' ? 60 : 100, state: 'idle', timer: 0, cooldown: 0, moving: false,
+      id: this.nextId++, kind, x, z, y, yaw, hp: full, full, state: 'idle', timer: 0, cooldown: 0, moving: false,
     };
     this.monsters.push(m);
     return m;
@@ -1611,7 +1614,7 @@ export class World {
     let dx = 0, dz = 0, speed = 0;
     if (m.mood === 'shy') {
       // It goes on running for a while, or it would tremble at the edge of its distance.
-      if (d < RULES.shy.near || m.hp < 60) m.timer = 2.4;
+      if (d < RULES.shy.near || m.hp < m.full) m.timer = 2.4;
       if (m.timer > 0 && d < RULES.shy.far) { dx = (m.x - this.x) / (d || 1); dz = (m.z - this.z) / (d || 1); ({ speed } = RULES.shy); }
     } else if (m.kind !== 'hag' && this.escape && this.escape.home < 0 && this.escape.clock > 9 + (m.id % 5)) {
       dx = m.x - rx; dz = m.z - rz;

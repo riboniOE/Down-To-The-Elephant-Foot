@@ -69,6 +69,18 @@ const PAINTS: Record<Lining, Paint> = {
     }
     for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(120,112,96,.5)'; speck(g, r() * N, r() * N, 1 + r() * 5, 1 + r() * 4); }
   }],
+  // Last, so that the others keep their patterns.
+  wallpaper: [[1.6, 1.6], (g, r) => {
+    grime(g, r, [170, 154, 116], 12, 20, 0.1);
+    for (let x = 0; x < 6; x++) { g.fillStyle = 'rgba(126,92,58,.3)'; g.fillRect(x * 16, 0, 7, N); g.fillStyle = 'rgba(110,64,44,.45)'; g.fillRect(x * 16 + 7, 0, 0.7, N); }
+    for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) {
+      const cx = x * 16 + 11.5, cy = y * 16 + (x % 2 ? 12 : 4);
+      g.fillStyle = 'rgba(64,88,56,.7)'; g.fillRect(cx - 0.4, cy, 0.8, 5);
+      g.fillStyle = 'rgba(146,58,44,.75)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(cx + Math.cos(i * 1.257) * 1.6, cy + Math.sin(i * 1.257) * 1.6, 1.2, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(222,190,104,.9)'; g.beginPath(); g.arc(cx, cy, 0.9, 0, 7); g.fill();
+    }
+    peel(g, r, 5, 'rgba(134,124,106,.92)'); streaks(g, r, 16, 'rgba(70,46,22,.32)');
+  }],
 };
 
 export interface LiningMaterial { material: THREE.MeshLambertMaterial; metres: [number, number] }
