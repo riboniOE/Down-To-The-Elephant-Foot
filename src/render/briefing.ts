@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { LANDING } from '../level/city';
 import { FADE, SHOT, briefingEye, briefingHelicopter } from '../sim/briefing';
 import { BRIEFING_LINES, type Line } from '../story';
+import { caption } from './caption';
 import { Helicopter } from './helicopter';
 import type { Opening } from './intro';
 
@@ -40,8 +41,7 @@ export class Briefing implements Opening {
     this.look(camera, calm ? 0 : 0.0016);
     const t = this.time, line = BRIEFING_LINES.find((l) => t >= l.at && t < l.at + l.for);
     if (line && line !== this.said) this.say(this.said = line);
-    $('introWho').textContent = line?.who ?? '';
-    $('introText').textContent = line?.text ?? '';
+    caption(line, t - (line?.at ?? 0), line?.for);
     $('introTitle').classList.remove('on');
     $('intro').classList.remove('open');
     $('introBlack').style.opacity = String(Math.max(0, 1 - (SHOT.end - t) / FADE));

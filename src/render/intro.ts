@@ -5,6 +5,7 @@ import type { Monster } from '../sim/world';
 import { INTRO_LINES, type Line } from '../story';
 import { Khort, Likho, halo } from './actors';
 import { beastActor, type BeastActor } from './beastActors';
+import { caption } from './caption';
 import { Helicopter } from './helicopter';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -189,8 +190,7 @@ export class Intro implements Opening {
   private overlay(t: number): void {
     const line = INTRO_LINES.find((l) => t >= l.at && t < l.at + l.for);
     if (line && line !== this.said) this.say(this.said = line);
-    $('introWho').textContent = line?.who ?? '';
-    $('introText').textContent = line?.text ?? '';
+    caption(line, t - (line?.at ?? 0), line?.for);
     $('introTitle').classList.toggle('on', t >= PART.fall + 0.6 && t < PART.land - 0.25);
     $('intro').classList.toggle('open', this.landed);
     const black = t < 1.2 ? 1 - t / 1.2 : this.landed ? Math.max(0, 1 - (t - PART.land) / 0.7) : 0;

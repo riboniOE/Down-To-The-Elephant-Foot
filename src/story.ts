@@ -139,8 +139,8 @@ const CITY_BEATS: Beat[] = [
   {
     id: 'car',
     calm: true,
-    // It is "on the right" only for whoever still walks towards it.
-    when: (w) => !w.awake && !!rifleCar(w) && w.distance(rifleCar(w)!) < 75 && w.z > rifleCar(w)!.z,
+    // Only once the sign is behind the player, who can read the card there in peace. And it is "on the right" only for whoever still walks towards it.
+    when: (w) => !w.awake && !!rifleCar(w) && w.z < w.level.source.stele!.at[1] && w.z > rifleCar(w)!.z,
     lines: [{ who: 'SUIT', clear: true, text: 'You brought your own pistol, cowboy. But you have only a few bullets. I’m registering something in the car on the right. That should help.' }],
   },
   // The road into the town teaches what power is for. Whoever runs gets to all of this within seconds, so one thing waits for the other.
