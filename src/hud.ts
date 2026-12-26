@@ -213,12 +213,12 @@ export class Hud {
   /** What Sapper could say. The keys 1 to 3 choose, and a thumb does it too. */
   private talk(w: World): void {
     const m = talking(w), box = $('talk');
-    const can = m ? options(m.kind as Friend, offered(w, m)) : [];
+    const can: { option: string; helps?: boolean; fights?: boolean }[] = m ? options(m.kind as Friend, offered(w, m)) : w.answers.map((option) => ({ option }));
     box.hidden = !can.length;
-    box.style.setProperty('--left', String(m ? patience(m) : 0));
+    box.style.setProperty('--left', String(m ? patience(m) : w.question ? w.question.left / RULES.answer[1] : 0));
     // Whoever has moved away from the birch has his hands free again.
     document.body.classList.toggle('talking', can.length > 0);
-    if (!m) return;
+    if (!can.length) return;
     [...box.children].forEach((el, i) => {
       const b = el as HTMLElement, text = b.lastElementChild!, o = can[i];
       b.hidden = !o;

@@ -90,6 +90,7 @@ export type GameEvent =
   | { type: 'splash' | 'gurgle'; at: Point }
   /** The player has come past, or looked at, a place that somebody has something to say about. */
   | { type: 'sight'; id: string }
+  | { type: 'answer' }
   /** Something of `LevelSource.devices` has been used, or a lift has been given current. */
   | { type: 'device'; id: string }
   | { type: 'hoist' }
@@ -207,7 +208,11 @@ export const RULES = {
   /** The suit warns below `low`, and only warns again once it has been back above `fine`. */
   battery: { low: 20, fine: 40 },
   /** After a start with an empty battery, this much is enough to go on. */
-  ready: 60,
+  ready: 80,
+  /** In the crater it comes back more slowly than elsewhere, so that Vera and the suit have finished when the player may leave. */
+  crater: 3.5,
+  /** Seconds into a question before Sapper can answer, and how long the answers stay once it has been asked. */
+  answer: [2.5, 4],
   /** Seconds between two remarks about what the player looks at. */
   views: 9,
   /** How near a shy creature lets the player come, how far it runs, and how fast. */
@@ -242,6 +247,8 @@ export class World {
   listening = false;
   /** Somebody is speaking, or about to. */
   voiced = false;
+  /** What Sapper can answer just now, the seconds until he can, and those that are left. */
+  question: { answers: string[]; opens: number; left: number } | null = null;
   /** Which of them the player has helped. */
   helped: Friend[] = [];
   /** Everything that can be searched, and the one that is open. */
@@ -792,6 +799,7 @@ export class World {
       if (this.left) { this.status = 'won'; this.events.push({ type: 'won' }); }
       return;
     }
+    if (this.grounded) c = { ...c, forward: 0, strafe: 0, sprint: false, jump: false };
     const { x, z } = this;
     if (this.trolley?.riding) ride(this, dt, c); else this.movePlayer(dt, c);
     this.drift = { x: (this.x - x) / dt, z: (this.z - z) / dt };
@@ -810,6 +818,7 @@ export class World {
     // The number keys choose what to say, and a shot is an answer too.
     const partner = talking(this);
     if (partner) { this.open = null; choose(this, c); c = { ...c, bolt: false, reload: false, swap: false, keep: false, use: false, pick: 0 }; }
+    c = this.reply(dt, c);
     c = rummage(this, c);
     if (c.use) this.use();
     else if (c.keep && this.usable === 'give') this.ending = 'keep';
@@ -845,6 +854,21 @@ export class World {
       this.status = 'won';
       this.events.push({ type: 'won' });
     }
+  }
+
+  /** The answers that can be chosen now. */
+  get answers(): string[] { return this.question && this.question.opens <= 0 ? this.question.answers : []; }
+
+  /** Whoever says nothing has answered too, after a while. */
+  private reply(dt: number, c: Controls): Controls {
+    const q = this.question;
+    if (!q) return c;
+    if (q.opens > 0) { q.opens -= dt; return c; }
+    if (!this.voiced) q.left -= dt;
+    const chosen = c.pick > 0 && c.pick <= q.answers.length;
+    if (chosen) this.events.push({ type: 'answer' });
+    if (chosen || q.left <= 0) this.question = null;
+    return { ...c, pick: 0 };
   }
 
   private updateLamp(c: Controls): void {
@@ -1707,6 +1731,8 @@ export class World {
     return [1, 2.8].some((h) => this.terrain.canSee(this.x, this.y + RULES.eye, this.z, m.x, m.y + h, m.z));
   }
 
+  /** After the fall nobody climbs out of the crater before the suit has enough power. */
+  get grounded(): boolean { return this.flat && !!this.level.source.start.crater; }
   /** Whether the suit gets its power back because the player stands still. */
   get resting(): boolean { return this.still > RULES.rest && this.suit.power < 100; }
 
@@ -1730,7 +1756,7 @@ export class World {
 
   private updateSuit(dt: number, cloud = 0): void {
     this.watchBattery();
-    if (this.resting) this.suit.charge(RULES.recharge * dt);
+    if (this.resting) this.suit.charge((this.grounded ? RULES.crater : RULES.recharge) * dt);
     this.dose = this.doseAt(this.x, this.z) + cloud;
     // The artefact feeds the suit, and slowly poisons whoever wears it.
     const { carried, night } = this.level.source;

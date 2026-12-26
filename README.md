@@ -65,7 +65,7 @@ It cannot tell which kind it is until you have been caught by one, or have set o
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
 With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
-The jump from the helicopter leaves it in the red, and on the road into town the suit explains all this.
+The jump from the helicopter leaves it in the red. You cannot leave the crater before it is back at 80, and meanwhile you can answer Vera with the number keys or a tap.
 
 Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
 
@@ -196,6 +196,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How the bird, the spitter, the giant and the imp behave | `src/sim/beasts.ts` |
 | What the suit says about them, and about its battery | `src/bestiary.ts` |
 | Radio lines and objectives | `src/story.ts` |
+| How long the player stays in the crater, and how long the answers to Vera stay | `ready`, `crater` and `answer` in `RULES` in `src/sim/world.ts`, and `asks` on a line in `src/story.ts` |
 | Which lines wait until nobody speaks, as on the road into town | `calm` on a beat in `src/story.ts`, and `aside` on a place in `src/level/pripyat.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
 | The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |

@@ -94,24 +94,26 @@ describe('the long road, which teaches this', () => {
     expect(run(w, 1)).not.toContain('powerLow');
     expect(CITY_STORY.objective(w)).toMatch(/^Stand still/);
     expect(beat('charged').when(w)).toBe(false);
-    run(w, 13);
+    run(w, 23);
     expect(w.suit.power).toBeGreaterThanOrEqual(RULES.ready);
     expect(CITY_STORY.objective(w)).toBe('Search the first car on the road');
     expect(beat('charged').when(w)).toBe(true);
-    expect(beat('walks-on').when(w)).toBe(false);
   });
 
-  it('reminds whoever walks on', () => {
-    const w = landed();
-    run(w, 13, { forward: 1 });
-    expect(w.suit.power).toBeLessThan(RULES.battery.low);
-    expect(beat('walks-on').when(w)).toBe(true);
+  it('lets nobody out of the crater before that, however hard they push', () => {
+    const w = landed(), { x, z } = w;
+    run(w, 10, { forward: 1, sprint: true, jump: true });
+    expect(Math.hypot(w.x - x, w.z - z)).toBeLessThan(0.1);
+    expect(w.grounded).toBe(true);
+    run(w, 14, { forward: 1 });
+    expect(w.grounded).toBe(false);
+    expect(Math.hypot(w.x - x, w.z - z)).toBeGreaterThan(3);
   });
 
   it('charges for running, and has cells that carry a runner a long way', () => {
     const w = landed();
     w.monsters.length = 0;
-    run(w, 13);
+    run(w, 23);
     const before = w.suit.power, cells = w.stashes.filter((p) => p.only === 'power' && Array.from({ length: LONG }, (_, s) => walk(s)).some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 6));
     expect(cells.length).toBe(8);
     let ran = 0, all = 0;

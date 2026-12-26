@@ -43,6 +43,7 @@ import { friendOf, isFriend, type Friend } from './sim/friends';
 import { StashView } from './render/stash';
 import type { Stash } from './sim/loot';
 import { ARMS, JAR } from './sim/weapons';
+import { slipAhead } from './sim/slip';
 import { RULES, World, type GameEvent } from './sim/world';
 import type { Belt } from './sim/weapons';
 import type { ClimbCue } from './sim/climb';
@@ -154,6 +155,8 @@ export class Game {
   private hazards = new Map<number, { root: THREE.Object3D; update: () => void }>();
   /** Seconds until something is heard again from a friend who only stands there, and how often it was heard. */
   private hush = 0;
+  /** Seconds since anybody has said something. */
+  private silent = 0;
   private heard = 0;
   private shake = 0;
   private hurt = 0;
@@ -197,7 +200,7 @@ export class Game {
     this.body.scene.environment = this.weapon.scene.environment;
     this.renderer.localClippingEnabled = true;
     this.input = new Input(canvas);
-    this.hud.onLine = (line) => { if (!line.read && !line.by) this.sound.radio(); return this.voices.say(line); };
+    this.hud.onLine = (line) => { if (line.asks) this.world.question = { answers: line.asks, opens: RULES.answer[0], left: RULES.answer[1] }; if (!line.read && !line.by) this.sound.radio(); return this.voices.say(line); };
     this.hud.onQuiet = () => this.voices.quiet();
     this.hud.isSpeaking = () => this.voices.speaking;
     // Watches the picture itself: iPhones report a turned screen before its new size is known.
@@ -418,9 +421,10 @@ export class Game {
       for (const e of w.events) this.react(e);
       this.attend(dt);
       w.listening = this.hud.telling();
+      this.silent = this.hud.voiced || w.question ? 0 : this.silent + dt;
       for (const beat of this.chapter.story.beats) {
         // What must be heard to its end lets the others wait, for as long as their moment lasts.
-        if (this.played.has(beat.id) || (w.listening && !beat.tells) || (beat.calm && this.hud.voiced) || !beat.when(w)) continue;
+        if (this.played.has(beat.id) || (w.listening && !beat.tells) || (beat.calm && (this.hud.voiced || w.question || this.silent < (beat.calm === true ? 0 : beat.calm))) || !beat.when(w)) continue;
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
         if (beat.drops) this.hud.forget(...beat.drops);
@@ -457,7 +461,7 @@ export class Game {
   }
 
   /** Nobody who starts farther on needs to hear about the fall. */
-  skipLanding(): void { for (const id of ['start', 'walks-on', 'charged', 'pistol', 'square', 'plan']) this.played.add(id); }
+  skipLanding(): void { for (const id of ['start', 'charged', 'square', ...slipAhead(this.world) < Infinity ? [] : ['plan']]) this.played.add(id); }
 
   /** Whoever starts in the middle does not hear everything that came before. */
   skipTold(): void { for (const beat of this.chapter.story.beats) if (beat.when(this.world)) this.played.add(beat.id); }
@@ -624,6 +628,7 @@ export class Game {
       }
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
       case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
+      case 'answer': s.tap(0.5); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
       case 'slip':
         if (e.past) { s.act('jump'); if (w.slip!.clock < 1 || (w.slip!.clock > 4 && w.slip!.clock < 5)) s.explosion(); this.shake = Math.max(this.shake, 0.7); this.scenery.flash(); }
