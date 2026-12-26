@@ -134,7 +134,7 @@ export class Radio {
     const ctx = this.sound.context;
     if (!ctx || (!this.chain && !what)) return;
     const c = this.wire(ctx), to = (p: AudioParam, v: number, t = 0.12) => p.setTargetAtTime(v, ctx.currentTime, t), s = strength;
-    (this.sound as { yield?: (near: number) => void }).yield?.(what === 'on' ? Math.min(1, s * 1.6) : 0);
+    this.sound.yield(what === 'on' ? Math.min(1, s * 1.6) : 0);
     to(c.out.gain, !what ? 0 : speaking ? POLITE : 1, 0.2);
     to(c.pan.pan, side * 0.55);
     to(c.voice.gain, what === 'on' ? 1.5 * s ** 1.5 : 0, what === 'on' ? 0.15 : 0.02);
