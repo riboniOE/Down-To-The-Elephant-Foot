@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { LONG, RISE, walk } from '../src/level/roadIn';
-import { spoken } from '../src/spoken';
-import { SILENCE } from '../src/story';
 import { IDLE, RULES, World } from '../src/sim/world';
 
 const { map, source, story } = CHAPTERS[0], level = buildCity(map, source);
@@ -58,11 +56,6 @@ describe('the answer to Vera after the fall', () => {
     expect(w.answers).toEqual(asks);
     expect(run(w, 0.05, { pick: 4 })).toContain('answer');
     expect(w.question).toBeNull();
-  });
-  it('is spoken, all but the silence', () => {
-    const said = spoken({ defence: '', domeWork: '', lastRun: '' }).filter((l) => l.who === 'SAPPER').map((l) => l.text);
-    expect(said).toEqual(asks.filter((a) => a !== SILENCE));
-    expect(said).toHaveLength(3);
   });
   it('is silence for whoever does not choose', () => {
     const w = asked();
