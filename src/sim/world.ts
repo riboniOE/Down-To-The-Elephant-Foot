@@ -57,7 +57,9 @@ export type GameEvent =
   | { type: 'jarOpen' | 'jarCrush'; at: Point }
   | { type: 'spit' | 'splat' | 'chitter' | 'screech' | 'flap' | 'stomp' | 'roar' | 'slam' | 'fizz' | 'giggle' | 'burst' | 'clang'; at: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
-  | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
+  | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'strike' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
+  /** Each kind of creature has a voice of its own. */
+  | { type: 'growl' | 'monsterHurt' | 'monsterDead'; kind: Monster['kind']; at: Point }
   | { type: 'pickup'; kind: Item }
   /** A medkit has been used. */
   | { type: 'healed' }
@@ -1484,7 +1486,7 @@ export class World {
       m.timer = 0;
       m.moving = false;
       this.kills++;
-      if (!isFriend(m.kind)) this.events.push({ type: 'monsterDead', at });
+      if (!isFriend(m.kind)) this.events.push({ type: 'monsterDead', kind: m.kind, at });
       if (isFriend(m.kind)) {
         const { kind } = m;
         this.hazards = [];
@@ -1496,7 +1498,7 @@ export class World {
       bury(this, m);
     } else {
       if (stagger && m.kind !== 'leshy' && m.kind !== 'volot' && !(m.kind === 'anchutka' && m.state === 'attack')) { m.state = 'stagger'; m.timer = 0.28; }
-      if (!steady || this.random() < 0.12) this.events.push({ type: m.kind === 'khort' ? 'yelp' : 'monsterHurt', at });
+      if (!steady || this.random() < 0.12) this.events.push(m.kind === 'khort' ? { type: 'yelp', at } : { type: 'monsterHurt', kind: m.kind, at });
     }
   }
 
@@ -1646,7 +1648,7 @@ export class World {
         if (this.random() < dt * 0.3) this.events.push({ type: 'wail', at: { x: m.x, y: eye, z: m.z } });
       } else if (m.kind === 'khort') {
         if (this.random() < dt * 0.5) this.events.push({ type: 'bark', at: { x: m.x, y: eye, z: m.z } });
-      } else if (this.random() < dt * 0.22) this.events.push({ type: 'growl', at: { x: m.x, y: eye, z: m.z } });
+      } else if (this.random() < dt * 0.22) this.events.push({ type: 'growl', kind: m.kind, at: { x: m.x, y: eye, z: m.z } });
     }
   }
 
@@ -1721,7 +1723,7 @@ export class World {
     if (go(x / l, z / l, step) < step * 0.3) m.cooldown -= dt * 2;
     m.moving = true;
     m.yaw = turn(m.yaw, Math.atan2(-x, -z), 8 * dt);
-    if (this.random() < dt * 0.5) this.events.push({ type: 'growl', at: { x: m.x, y: m.y + 1, z: m.z } });
+    if (this.random() < dt * 0.5) this.events.push({ type: 'growl', kind: m.kind, at: { x: m.x, y: m.y + 1, z: m.z } });
     return true;
   }
 

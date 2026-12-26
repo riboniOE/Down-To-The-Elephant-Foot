@@ -1,6 +1,7 @@
 import { inDome } from './level/blockFour';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import type { Mood } from './music';
 import { Voices } from './voices';
 import { Radio } from './radio';
 import { Hud } from './hud';
@@ -44,12 +45,12 @@ import { SILENCE, sapper } from './story';
 import { reply } from './story/talks';
 import { flashed, posing, unarmed } from './sim/talk';
 import { AidView } from './render/aid';
-import { friendOf, isFriend, type Friend } from './sim/friends';
+import { fights, friendOf, isFriend, type Friend } from './sim/friends';
 import { StashView } from './render/stash';
 import type { Stash } from './sim/loot';
 import { ARMS, JAR } from './sim/weapons';
 import { slipAhead } from './sim/slip';
-import { RULES, World, type GameEvent } from './sim/world';
+import { RULES, World, type GameEvent, type Monster } from './sim/world';
 import type { Belt } from './sim/weapons';
 import type { ClimbCue } from './sim/climb';
 import type { Cue } from './sim/flight';
@@ -458,6 +459,8 @@ export class Game {
       this.burst = Math.max(0, this.burst - dt);
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
       this.sound.keen = w.ringing;
+      this.sound.indoors = !!this.level.inside || !!w.level.houses?.some((h) => within(h, ...h.local(w.x, w.z)));
+      if (w.status === 'playing') this.sound.music.play(this.mood(dt));
       this.sound.update(w, this.south?.dose(w) ?? w.dose, Math.max(w.interference, Math.min(1, this.burst), this.view?.noise ?? 0));
       this.receive(w, dt);
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : w.slip?.past ? 0.55 : 0);
@@ -480,6 +483,15 @@ export class Game {
     this.known.add('radio');
     this.onKnown();
     this.hud.say([{ who: 'SUIT', clear: true, text: RADIO_NOTES.note }], true);
+  }
+
+  /** Seconds until a fight counts as over. */
+  private hunted = 0;
+  /** What the music should be about. A fight has to be over for a few seconds before it lets go. */
+  private mood(dt: number): Mood {
+    const w = this.world, hunts = (m: Monster) => !m.mood && !isFriend(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34 && Math.abs(m.y - w.y) < 6;
+    this.hunted = !w.act && (w.escape || fights(w) || w.monsters.some(hunts)) ? 6 : this.hunted - dt;
+    return this.hunted > 0 ? 'danger' : this.level.inside || w.act || w.dark || w.slip?.past ? 'deep' : 'day';
   }
 
   /** Some things draw the eye to them. */
@@ -565,6 +577,8 @@ export class Game {
     intro.update(dt, this.camera, this.calm);
     const { rotor, wind } = intro.loudness;
     this.sound.flight(rotor, wind);
+    this.sound.music.play(null);
+    this.sound.indoors = false;
     this.sound.update({ x: intro.focus.x, z: intro.focus.z, yaw: this.camera.rotation.y }, 0, intro.noise);
     if (intro.suitOn) this.hud.update(w, dt);
     if (intro.done) this.skipIntro();
@@ -631,6 +645,8 @@ export class Game {
         // A load of scrap throws up as much dust as a nail, only in more places.
         const share = e.traces.length > 1 ? 0.35 : 1, wall = e.traces.find((t) => t.hit === 'wall');
         if (wall) s.impact(wall.to);
+        const struck = e.traces.find((t) => t.hit === 'monster');
+        if (struck) s.flesh(struck.to);
         for (const { to, hit, normal } of e.traces) {
           if (hit === 'wall') {
             const push = { x: normal.x * 2.5, y: normal.y * 2.5 + 1, z: normal.z * 2.5 };
@@ -655,7 +671,7 @@ export class Game {
         break;
       }
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
-      case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
+      case 'swap': s.swap(w.weapon); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
       // Vera finishes her sentence first.
       case 'answer': s.tap(0.5); if (e.text !== SILENCE) this.hud.answer(sapper(e.text)); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
@@ -707,11 +723,11 @@ export class Game {
         break;
       }
       case 'sealed': s.denied(); break;
-      case 'box': s.artefact(); s.mains(this.level.gate!); this.hud.toast('The gate has current'); break;
+      case 'box': s.mission(); s.mains(this.level.gate!); this.hud.toast('The gate has current'); break;
       case 'count': s.wail(this.level.gate!); break;
       case 'slam': if (w.escape) { s.slamGate(); this.shake = 1; fx.burst({ x: w.x, y: w.y + 2.5, z: w.z }, 90, 0x9a8f78, 5, 0.1, 2.4, 3); break; } s.slam(e.at); fx.burst(e.at, 40, 0x9a8f78, 7, 0.13, 1.1); this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 18)); break;
-      case 'dry': s.dry(); break;
-      case 'reload': s.reload(); break;
+      case 'dry': s.dry(w.weapon); break;
+      case 'reload': s.reload(w.weapon); break;
       case 'throw': s.throwBolt(); this.weapon.thrown(); break;
       case 'jump': if (!w.act?.changed) s.jump(); break;
       case 'touchdown':
@@ -725,7 +741,7 @@ export class Game {
         this.shake = 1;
         fx.burst({ x: w.x, y: w.y + 0.3, z: w.z }, 60, 0x9a8f78, 6, 0.12, 1.2, 6, { x: 0, y: 2, z: 0 });
         break;
-      case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
+      case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); s.mission(1.9); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
       case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
       case 'gurgle': s.cry('gurgle', e.at); break;
       case 'step': this.stepped(); this.second(); break;
@@ -773,7 +789,7 @@ export class Game {
         this.shake = Math.max(this.shake, 0.9 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 16));
         break;
       case 'alert': s.cry('alert', e.at); break;
-      case 'growl': s.cry('growl', e.at); break;
+      case 'growl': s.cry('growl', e.at, e.kind); break;
       case 'howl': s.cry('howl', e.at); break;
       case 'bark': s.cry('bark', e.at); break;
       case 'yelp': s.cry('yelp', e.at); break;
@@ -783,8 +799,8 @@ export class Game {
       case 'night': s.explosion(); this.shake = 1; this.scenery.flash(); break;
       case 'day': s.dawn(); break;
       case 'creak': s.cry('creak', e.at); break;
-      case 'monsterHurt': s.cry('monsterHurt', e.at); break;
-      case 'monsterDead': s.cry('monsterDead', e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
+      case 'monsterHurt': s.cry('monsterHurt', e.at, e.kind); break;
+      case 'monsterDead': s.cry('monsterDead', e.at, e.kind); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(w.events.flatMap((o) => o.type === 'pickup' ? [PICKED[o.kind]] : []).join('   ')); if (e.kind === 'gvozd' || e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
       case 'healed': s.treat(); this.hud.toast(`Medkit used, ${w.suit.kits} left`); break;
       case 'search': s.search(e.empty); if (e.empty) this.hud.toast('Nothing left in here'); break;
@@ -795,6 +811,7 @@ export class Game {
         break;
       }
       case 'switch': case 'task': case 'gate': case 'surge': {
+        if (e.type === 'task') s.task(0.5);
         const { toast, shake } = this.works!.react(e, w);
         if (toast) this.hud.toast(toast);
         this.shake = Math.max(this.shake, shake);
@@ -802,7 +819,8 @@ export class Game {
       }
       case 'beacon': {
         const { x, z, y } = w.beacons[e.index], { name } = this.level.beacons[e.index], { beacon } = this.chapter.story;
-        if (beacon) s.valve({ x, z }); else { s.artefact(); this.scenery.flash(); }
+        if (beacon) s.valve({ x, z }); else this.scenery.flash();
+        if (w.tuned === w.beacons.length) s.mission(0.6); else s.task(0.4);
         fx.burst({ x, y: y + 1.6, z }, 30, beacon ? 0x9ab0a0 : 0xffd890, 4, 0.06, 0.9);
         this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `Post ${e.index + 1}, ${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
         break;
@@ -835,8 +853,8 @@ export class Game {
         break;
       }
       case 'lost': this.hud.toast('Follow the small lights'); break;
-      case 'artefact': s.artefact(); this.hud.toast(this.chapter.story.artefact.toast); this.scenery.flash(); break;
-      case 'checkpoint': this.hud.toast('Checkpoint reached'); break;
+      case 'artefact': s.mission(); this.hud.toast(this.chapter.story.artefact.toast); this.scenery.flash(); break;
+      case 'checkpoint': s.checkpoint(); this.hud.toast('Checkpoint reached'); break;
       case 'doorLocked': s.denied(); this.hud.toast(this.chapter.story.doorLocked); break;
       case 'doorOpen': if (this.level.source.drain) s.lid(RULES.lid, w.door); else if (!this.level.inside?.plan.out) s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won' && this.level.source.act !== 'end'); this.onEnd(e.type === 'won'); break;
