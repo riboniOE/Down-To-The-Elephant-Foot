@@ -1,6 +1,7 @@
 /** What stands in the yards between the blocks of flats, and by the river. */
 import * as THREE from 'three';
 import type { YardThing } from '../level/city';
+import { stand } from './library';
 import { MAT, box, rod, v } from './scenery';
 import { signTexture } from './textures';
 
@@ -21,6 +22,8 @@ export const YARD: Record<YardThing, (rnd: () => number) => THREE.Group> = {
     return g;
   },
   slide() {
+    const real = stand('slide');
+    if (real) return real;
     const g = new THREE.Group();
     for (const x of [-0.3, 0.3]) { rod(g, MAT.red, v(x, 0, -1.5), v(x, 2, -0.8), 0.04); rod(g, MAT.red, v(x, 0, -0.5), v(x, 2.7, -0.7), 0.035); }
     for (let i = 1; i < 7; i++) rod(g, MAT.steel, v(-0.3, i * 0.29, -1.5 + i * 0.1), v(0.3, i * 0.29, -1.5 + i * 0.1), 0.02, 0.02, 4);
@@ -55,7 +58,8 @@ export const YARD: Record<YardThing, (rnd: () => number) => THREE.Group> = {
     return g;
   },
   roundabout(rnd) {
-    const g = new THREE.Group(), turn = rnd() * 6;
+    const g = new THREE.Group(), turn = rnd() * 6, real = stand('roundabout');
+    if (real) { real.rotation.y = turn; g.add(real); g.userData.real = true; return g; }
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.07, 14), MAT.yellow);
     plate.position.y = 0.34; plate.rotation.z = 0.05; plate.castShadow = true;
     g.add(plate);

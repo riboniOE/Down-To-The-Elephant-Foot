@@ -18,6 +18,11 @@ export const ANOMALY_NOTES: Record<AnomalyKind, { name: string; note: string }> 
   flame: { name: 'Warning: fire anomaly.', note: 'Recorded: fire anomaly. Whatever steps on it sets off a jet. Throw a bolt, and wait until it has burned out.' },
   spring: { name: 'Warning: springboard anomaly.', note: 'Recorded: springboard anomaly. It throws up whatever steps on it. The way up is free. The way down is not.' },
 };
+/** What it says about the first radio station: when it picks it up, and when it has heard it to the end. */
+export const RADIO_NOTES = {
+  found: 'I am receiving a radio station. In Russian. There is no transmitter, and nothing here has current. I will translate.',
+  note: 'Recorded: radio anomaly. It sends a day that is long over. It cannot hurt you, but it covers the steps behind you. A bolt silences it for a while.',
+};
 /** What it says about its own battery. `low` is explained once in every chapter, and only called out after that. */
 export const POWER_NOTES = {
   low: 'Power is low. Without it you cannot run, and wounds and radiation reach deeper. Stand still, and it comes back.',

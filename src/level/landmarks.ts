@@ -175,10 +175,10 @@ function blankEnd(end: [Spot, Spot], high: number, base: number, prisms: Prism[]
   prisms.push(block(slab(-0.1, long + 0.1, -0.1, 0.2), DEEP, high, 'ribs', WHITE, base));
 }
 
-/** The post office and the city hall: white, with thin fins between the windows and blank walls at the ends. */
-export function buildHall(p: Spot[], ends: [Spot, Spot][], high: number, base: number, prisms: Prism[]): void {
+/** The post office and the city hall: white, with thin fins between the windows and blank walls at the ends. `from` is where the walls begin, if there are rooms below. */
+export function buildHall(p: Spot[], ends: [Spot, Spot][], high: number, base: number, prisms: Prism[], from = DEEP): void {
   prisms.push(
-    block(p, DEEP, high - 1.6, 'slots', [1.25, 1.25, 1.2], base),
+    block(p, from, high - 1.6, 'slots', [1.25, 1.25, 1.2], base),
     block(grow(p, 0.35), high - 1.6, high, 'ribs', WHITE, base),
   );
   const ring = turning(p) > 0 ? [...p].reverse() : p;

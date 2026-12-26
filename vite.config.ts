@@ -2,14 +2,16 @@
 import { cpSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
-/** Puts the whole test version into one HTML file, with only the voices beside it, so that it can be shared as a private page. */
+/** Puts the whole test version into one HTML file, with only the recordings beside it, so that it can be shared as a private page. */
 const onePage: Plugin = {
   name: 'one-page',
   enforce: 'post',
   transformIndexHtml: (html) => html
     .replace(/<title>.*?<\/title>/, '<title>Elephant’s Foot, test version</title>\n  <meta name="claude:search" content="Playable test version of a first-person shooter in the browser, set in Pripyat and Chernobyl. Its menu can start any chapter. Dark 3D graphics, keyboard and mouse or touch controls.">')
     .replace(/\s*<link rel="(icon|apple-touch-icon|manifest)"[^>]*>/g, ''),
-  closeBundle: () => cpSync('public/voices', 'dist-test/voices', { recursive: true }),
+  closeBundle() {
+    for (const kind of ['voices', 'sounds', 'music', 'stations', 'models']) cpSync(`public/${kind}`, `dist-test/${kind}`, { recursive: true });
+  },
   // Last of all, because Vite still changes the code at this stage.
   generateBundle: {
     order: 'post',

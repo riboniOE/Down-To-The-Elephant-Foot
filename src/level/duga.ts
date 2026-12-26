@@ -132,6 +132,7 @@ export const DUGA: LevelSource = {
   carried: { power: 1.6, dose: 0.08 }, ringer: 'carried',
   anomalies: [[330, -28], [292, -196], [-4, -138], [-196, 8]],
   traps: { shock: [[86, -160], [-384, 156]], flame: [[-120, -60]], spring: [[408, -170], [-276, 76]] },
+  stations: [{ id: 'listener', at: [145, -120] }],
   station: { corner: hall(52, 57), along: hall(36, 57) },
   monsters: [[352, -44], [420, -190], [300, -190], [170, -176], [88, -148], [-10, -100], [-140, -40], [-196, 2]],
   /** Marko taps on the door of the cable tunnel, which stays shut as long as he does. */

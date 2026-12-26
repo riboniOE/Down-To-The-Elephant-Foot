@@ -1,3 +1,4 @@
+import { WORDS, type Heard } from './radio';
 import { Helmet } from './helmet';
 import { CITY_STORY, type Line, type Story } from './story';
 import { left } from './sim/escape';
@@ -400,6 +401,18 @@ export class Hud {
     }
     this.lies = t > 0.2 && !this.calm ? this.numbers.filter(() => Math.random() < t * 0.6) : [];
     for (const el of this.lies) el.textContent = String(Math.floor(Math.random() * 100));
+  }
+
+  /** What the receiver of the suit picks up. The needle trembles until the station is found. */
+  tune(heard: Heard | null, time: number): void {
+    const box = $('tuner'), [dial, scale, ru, en] = box.children as unknown as HTMLElement[], put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
+    box.classList.toggle('on', !!heard && heard.strength > 0.06);
+    if (!heard) return;
+    const { strength: s, cue, quiet } = heard, off = 1 - s, stray = this.calm ? 0 : Math.sin(time * 13) * 0.5 + Math.sin(time * 31) * 0.5;
+    put(dial, `${heard.dial}  ${quiet ? 'no signal' : s < WORDS ? 'weak signal' : 'translating'}`);
+    scale.style.setProperty('--at', Math.max(0.01, Math.min(0.99, 0.62 - off * 0.5 + stray * 0.02 * (0.15 + off))).toFixed(3));
+    put(ru, cue?.ru ?? '');
+    put(en, cue?.en ?? '');
   }
 
   private updateRadio(w: World, dt: number): void {

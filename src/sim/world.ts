@@ -8,6 +8,7 @@ import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
 import { updateAnomalies, type Anomaly, type AnomalyKind, type Sensed } from './anomalies';
+import { updateStations, type Station, type StationId } from './stations';
 import { SLIP, updateSlip, type Slip } from './slip';
 import { builtIn, furniture, vehicles } from './fittings';
 import { boot, bury, isItem, rummage, search, stashAt, stashFor, updateBodies, type Holder, type Item, type Stash } from './loot';
@@ -56,7 +57,9 @@ export type GameEvent =
   | { type: 'jarOpen' | 'jarCrush'; at: Point }
   | { type: 'spit' | 'splat' | 'chitter' | 'screech' | 'flap' | 'stomp' | 'roar' | 'slam' | 'fizz' | 'giggle' | 'burst' | 'clang'; at: Point }
   | { type: 'dry' | 'reload' | 'reloaded' | 'throw' | 'step' | 'hurt' | 'lunge' }
-  | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'growl' | 'strike' | 'monsterHurt' | 'monsterDead' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
+  | { type: 'clink' | 'anomalyCrush' | 'jet' | 'alert' | 'strike' | 'howl' | 'bark' | 'yelp' | 'creak' | 'wail'; at: Point }
+  /** Each kind of creature has a voice of its own. */
+  | { type: 'growl' | 'monsterHurt' | 'monsterDead'; kind: Monster['kind']; at: Point }
   | { type: 'pickup'; kind: Item }
   /** A medkit has been used. */
   | { type: 'healed' }
@@ -70,6 +73,8 @@ export type GameEvent =
   /** The suit notices an anomaly of a kind that was not near before. `again` if it has warned of another one just now. */
   | { type: 'detected'; kind: Sensed; again: boolean }
   | { type: 'undetected' }
+  /** A bolt has gone through a radio station, which is quiet for a while. */
+  | { type: 'silenced'; id: StationId; at: Point }
   /** An anomaly has caught the player. */
   | { type: 'caught'; kind: AnomalyKind }
   /** A bolt has set one off, and the player was near enough to see what it does. */
@@ -247,6 +252,8 @@ export class World {
   monsters: Monster[] = [];
   readonly anomalies: Anomaly[] = [];
   readonly bolts: Bolt[] = [];
+  /** Radio stations without a transmitter. */
+  readonly stations: Station[];
   readonly jars: Jar[] = [];
   spits: Spit[] = [];
   /** What the friends of Vera do to the ground: roots, rings and low walls. */
@@ -424,6 +431,7 @@ export class World {
     this.ghosts = (level.inside?.plan.ghosts ?? []).map(({ at: [x, z] }) => ({ x, z, met: false, spoke: -99 }));
     this.awake = !level.source.town;
     this.beacons = level.beacons.map(({ x, z, y }) => ({ x, z, y, on: false }));
+    this.stations = (level.source.stations ?? []).map(({ id, at: [x, z] }) => ({ id, x, z, y: this.terrain.floorAt(x, z), quiet: 0 }));
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
     for (const [x, z] of level.source.still ?? []) this.spawn(x, z).mood = 'calm';
     if (level.source.knows) this.spawn(...level.source.knows, 'hag').mood = 'calm';
@@ -859,6 +867,7 @@ export class World {
     this.updateBolts(dt);
     this.updateJars(dt);
     updateAnomalies(this, dt);
+    updateStations(this, dt);
     summon(this);
     this.updateMonsters(dt);
     updateSpits(this, dt);
@@ -1477,7 +1486,7 @@ export class World {
       m.timer = 0;
       m.moving = false;
       this.kills++;
-      if (!isFriend(m.kind)) this.events.push({ type: 'monsterDead', at });
+      if (!isFriend(m.kind)) this.events.push({ type: 'monsterDead', kind: m.kind, at });
       if (isFriend(m.kind)) {
         const { kind } = m;
         this.hazards = [];
@@ -1489,7 +1498,7 @@ export class World {
       bury(this, m);
     } else {
       if (stagger && m.kind !== 'leshy' && m.kind !== 'volot' && !(m.kind === 'anchutka' && m.state === 'attack')) { m.state = 'stagger'; m.timer = 0.28; }
-      if (!steady || this.random() < 0.12) this.events.push({ type: m.kind === 'khort' ? 'yelp' : 'monsterHurt', at });
+      if (!steady || this.random() < 0.12) this.events.push(m.kind === 'khort' ? { type: 'yelp', at } : { type: 'monsterHurt', kind: m.kind, at });
     }
   }
 
@@ -1639,7 +1648,7 @@ export class World {
         if (this.random() < dt * 0.3) this.events.push({ type: 'wail', at: { x: m.x, y: eye, z: m.z } });
       } else if (m.kind === 'khort') {
         if (this.random() < dt * 0.5) this.events.push({ type: 'bark', at: { x: m.x, y: eye, z: m.z } });
-      } else if (this.random() < dt * 0.22) this.events.push({ type: 'growl', at: { x: m.x, y: eye, z: m.z } });
+      } else if (this.random() < dt * 0.22) this.events.push({ type: 'growl', kind: m.kind, at: { x: m.x, y: eye, z: m.z } });
     }
   }
 
@@ -1714,7 +1723,7 @@ export class World {
     if (go(x / l, z / l, step) < step * 0.3) m.cooldown -= dt * 2;
     m.moving = true;
     m.yaw = turn(m.yaw, Math.atan2(-x, -z), 8 * dt);
-    if (this.random() < dt * 0.5) this.events.push({ type: 'growl', at: { x: m.x, y: m.y + 1, z: m.z } });
+    if (this.random() < dt * 0.5) this.events.push({ type: 'growl', kind: m.kind, at: { x: m.x, y: m.y + 1, z: m.z } });
     return true;
   }
 

@@ -1,7 +1,9 @@
 import { inDome } from './level/blockFour';
 import * as THREE from 'three';
 import { Sound } from './audio';
+import type { Mood } from './music';
 import { Voices } from './voices';
+import { Radio } from './radio';
 import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
@@ -9,7 +11,8 @@ import { LANDING, buildCity, type Level } from './level/city';
 import { within } from './level/houses';
 import { nearestOn } from './level/shapes';
 import { beastActor, type BeastActor } from './render/beastActors';
-import { AnomalyField, CrushView } from './render/anomalies';
+import { AnomalyField, CrushView, LENSES } from './render/anomalies';
+import { StationField } from './render/stations';
 import { RingView, RootView, WallView, friendActor, type FriendActor } from './render/friendActors';
 import { Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { SouthView } from './render/south';
@@ -28,25 +31,26 @@ import { Intro, type Opening } from './render/intro';
 import { Effects } from './render/effects';
 import { Grass, buildCityMesh, type CityView } from './render/cityMesh';
 import { nearest } from './render/depth';
+import { beyond } from './render/haze';
 import { Post } from './render/post';
 import { RELIC, ValveView, buildArtefact, buildDoor, buildLid, buildScenery, glow, manholeOf, poseLid, PostView, type Relic, type Scenery } from './render/scenery';
 import { jarModel } from './render/arsenal';
 import { BodyView } from './render/armour';
 import { tread } from './sim/gait';
 import { WeaponView } from './render/weapon';
-import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
+import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, RADIO_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
 import { SILENCE, sapper } from './story';
 import { reply } from './story/talks';
 import { flashed, posing, unarmed } from './sim/talk';
 import { AidView } from './render/aid';
-import { friendOf, isFriend, type Friend } from './sim/friends';
+import { fights, friendOf, isFriend, type Friend } from './sim/friends';
 import { StashView } from './render/stash';
 import type { Stash } from './sim/loot';
 import { ARMS, JAR } from './sim/weapons';
 import { slipAhead } from './sim/slip';
-import { RULES, World, type GameEvent } from './sim/world';
+import { RULES, World, type GameEvent, type Monster } from './sim/world';
 import type { Belt } from './sim/weapons';
 import type { ClimbCue } from './sim/climb';
 import type { Cue } from './sim/flight';
@@ -70,7 +74,7 @@ const YELLOW = new THREE.Color(0x8a7630), SUNLIT = new THREE.Color(0xffc040), GR
 /** How thick the haze is on an ordinary day. It hides whatever is too far away to be drawn. */
 const HAZE = 0.0044;
 /** In thinner haze the town is drawn up to this many times as far. Beyond that it is nearly all haze even from the helicopter. Phones cannot draw as much. */
-const REACH = { desk: 1.7, phone: 1.3 };
+const REACH = { desk: 2.65, phone: 1.9 };
 
 /** Beyond this many metres a creature is drawn with a rougher shape. */
 const FINE = 20;
@@ -80,6 +84,7 @@ export class Game {
   world!: World;
   readonly sound = new Sound();
   readonly voices = new Voices(this.sound);
+  readonly radio = new Radio(this.sound);
   readonly hud = new Hud();
   readonly input: Input;
   calm = false;
@@ -133,6 +138,7 @@ export class Game {
   private leaving = 0;
   private readonly stashes = new Map<Stash, StashView>();
   private anomalies!: AnomalyField;
+  private stations!: StationField;
   /** Seconds until the nearest anomaly makes itself heard again. */
   private hum = 0;
   /** Seconds until the nearest creature is heard breathing again. */
@@ -143,7 +149,7 @@ export class Game {
   private thrown = new Map<number, { root: THREE.Object3D; update?: (time: number, dt: number) => void; open?: boolean }>();
   private played = new Set<string>();
   /** The kinds of anomalies that have caught the hero, or that a bolt has set off. The suit knows them for the rest of the game, whatever the chapter. */
-  readonly known = new Set<AnomalyKind>();
+  readonly known = new Set<AnomalyKind | 'radio'>();
   /** Called when there is a new one. */
   onKnown: () => void = () => {};
   /** Those of Vera's friends who have been laid to rest, in whatever chapter. The last chapters come back to them. */
@@ -296,7 +302,7 @@ export class Game {
     this.sound.alarm(0);
     this.effects = new Effects(scene);
     // The closing film uses other lenses.
-    Object.assign(this.camera, { fov: 74, near: nearest(this.renderer.capabilities.reversedDepthBuffer), far: 1200 }).updateProjectionMatrix();
+    Object.assign(this.camera, { fov: 74, near: nearest(this.renderer.capabilities.reversedDepthBuffer), far: this.level.source.dome ? 4800 : 1200 }).updateProjectionMatrix();
     this.view = w.act ? viewOf({ scene, world: w, effects: this.effects, sky: this.sky, sun, city: this.city.root }) : null;
     if (w.act) { this.dark = w.act.dark; this.city.night!(this.dark); this.city.root.visible = true; }
     this.works = w.tasks ? new TaskView(w, this.sound, this.effects) : null;
@@ -329,8 +335,9 @@ export class Game {
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
     this.stashes.clear();
     for (const s of w.stashes) this.stash(s);
-    if (this.grass) this.grass.bare = w.stashes;
+    if (this.grass) this.grass.bare = [...w.stashes, ...w.stations.map(({ x, z }) => ({ x, z, r: 4.3 }))];
     this.anomalies = new AnomalyField(scene, w.anomalies);
+    this.stations = new StationField(scene, w);
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
     this.intro = !opening || !way ? null : way === 'flight' ? new Briefing((line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
     if (this.intro) scene.add(this.intro.root);
@@ -343,6 +350,7 @@ export class Game {
     this.aid = friend ? new AidView(friend.kind) : null;
     if (this.aid) scene.add(this.aid.root);
     if (this.guest) { this.guest.root.visible = false; scene.add(this.guest.root); }
+    this.city.prepare?.(this.renderer);
     this.renderer.setRenderTarget(this.post.target);
     this.renderer.compile(scene, this.camera);
     this.renderer.compile(this.weapon.scene, this.weapon.camera);
@@ -385,6 +393,7 @@ export class Game {
   }
 
   private dispose(): void {
+    this.radio.leave();
     this.city.uncover(false);
     this.uncovered = false;
     this.sound.roar(0);
@@ -450,7 +459,10 @@ export class Game {
       this.burst = Math.max(0, this.burst - dt);
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
       this.sound.keen = w.ringing;
+      this.sound.indoors = !!this.level.inside || !!w.level.houses?.some((h) => within(h, ...h.local(w.x, w.z)));
+      if (w.status === 'playing') this.sound.music.play(this.mood(dt));
       this.sound.update(w, this.south?.dose(w) ?? w.dose, Math.max(w.interference, Math.min(1, this.burst), this.view?.noise ?? 0));
+      this.receive(w, dt);
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : w.slip?.past ? 0.55 : 0);
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
@@ -458,6 +470,28 @@ export class Game {
       this.works?.play(w, dt);
     }
     this.draw(dt);
+  }
+
+  /** What the suit picks up near a radio station. Only the first one has to be explained. */
+  private receive(w: World, dt: number): void {
+    const { radio } = this;
+    radio.update(w, dt, this.voices.speaking);
+    this.hud.tune(radio.heard, this.time);
+    if (this.known.has('radio')) return;
+    if ((radio.heard?.strength ?? 0) > 0.15) this.log('radio', RADIO_NOTES.found);
+    if (!radio.told) return;
+    this.known.add('radio');
+    this.onKnown();
+    this.hud.say([{ who: 'SUIT', clear: true, text: RADIO_NOTES.note }], true);
+  }
+
+  /** Seconds until a fight counts as over. */
+  private hunted = 0;
+  /** What the music should be about. A fight has to be over for a few seconds before it lets go. */
+  private mood(dt: number): Mood {
+    const w = this.world, hunts = (m: Monster) => !m.mood && !isFriend(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34 && Math.abs(m.y - w.y) < 6;
+    this.hunted = !w.act && (w.escape || fights(w) || w.monsters.some(hunts)) ? 6 : this.hunted - dt;
+    return this.hunted > 0 ? 'danger' : this.level.inside || w.act || w.dark || w.slip?.past ? 'deep' : 'day';
   }
 
   /** Some things draw the eye to them. */
@@ -543,6 +577,8 @@ export class Game {
     intro.update(dt, this.camera, this.calm);
     const { rotor, wind } = intro.loudness;
     this.sound.flight(rotor, wind);
+    this.sound.music.play(null);
+    this.sound.indoors = false;
     this.sound.update({ x: intro.focus.x, z: intro.focus.z, yaw: this.camera.rotation.y }, 0, intro.noise);
     if (intro.suitOn) this.hud.update(w, dt);
     if (intro.done) this.skipIntro();
@@ -609,6 +645,8 @@ export class Game {
         // A load of scrap throws up as much dust as a nail, only in more places.
         const share = e.traces.length > 1 ? 0.35 : 1, wall = e.traces.find((t) => t.hit === 'wall');
         if (wall) s.impact(wall.to);
+        const struck = e.traces.find((t) => t.hit === 'monster');
+        if (struck) s.flesh(struck.to);
         for (const { to, hit, normal } of e.traces) {
           if (hit === 'wall') {
             const push = { x: normal.x * 2.5, y: normal.y * 2.5 + 1, z: normal.z * 2.5 };
@@ -633,7 +671,7 @@ export class Game {
         break;
       }
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
-      case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
+      case 'swap': s.swap(w.weapon); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
       // Vera finishes her sentence first.
       case 'answer': s.tap(0.5); if (e.text !== SILENCE) this.hud.answer(sapper(e.text)); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
@@ -685,11 +723,11 @@ export class Game {
         break;
       }
       case 'sealed': s.denied(); break;
-      case 'box': s.artefact(); s.mains(this.level.gate!); this.hud.toast('The gate has current'); break;
+      case 'box': s.mission(); s.mains(this.level.gate!); this.hud.toast('The gate has current'); break;
       case 'count': s.wail(this.level.gate!); break;
       case 'slam': if (w.escape) { s.slamGate(); this.shake = 1; fx.burst({ x: w.x, y: w.y + 2.5, z: w.z }, 90, 0x9a8f78, 5, 0.1, 2.4, 3); break; } s.slam(e.at); fx.burst(e.at, 40, 0x9a8f78, 7, 0.13, 1.1); this.shake = Math.max(this.shake, Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 18)); break;
-      case 'dry': s.dry(); break;
-      case 'reload': s.reload(); break;
+      case 'dry': s.dry(w.weapon); break;
+      case 'reload': s.reload(w.weapon); break;
       case 'throw': s.throwBolt(); this.weapon.thrown(); break;
       case 'jump': if (!w.act?.changed) s.jump(); break;
       case 'touchdown':
@@ -703,7 +741,7 @@ export class Game {
         this.shake = 1;
         fx.burst({ x: w.x, y: w.y + 0.3, z: w.z }, 60, 0x9a8f78, 6, 0.12, 1.2, 6, { x: 0, y: 2, z: 0 });
         break;
-      case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
+      case 'button': if (this.level.inside?.plan.out) s.sluice(); else s.button(); s.mission(1.9); this.hud.toast(this.chapter.story.artefact.toast); this.shake = 0.8; break;
       case 'splash': s.splash(e.at); fx.burst({ ...e.at, y: e.at.y - 1 }, 26, 0x5a6a50, 4, 0.08, 0.8, 9, { x: 0, y: 3, z: 0 }); break;
       case 'gurgle': s.cry('gurgle', e.at); break;
       case 'step': this.stepped(); this.second(); break;
@@ -735,6 +773,7 @@ export class Game {
       }
       // Nobody needs a warning of what lies behind them.
       case 'undetected': this.unwarn(); break;
+      case 'silenced': s.clink(e.at); s.act('static', e.at); fx.burst(e.at, 26, 0xffb347, 4, 0.03, 0.6, 7); break;
       case 'caught':
       case 'shown':
         // Whoever does not get out of it alive has nothing to tell.
@@ -750,7 +789,7 @@ export class Game {
         this.shake = Math.max(this.shake, 0.9 * Math.max(0, 1 - Math.hypot(e.at.x - w.x, e.at.z - w.z) / 16));
         break;
       case 'alert': s.cry('alert', e.at); break;
-      case 'growl': s.cry('growl', e.at); break;
+      case 'growl': s.cry('growl', e.at, e.kind); break;
       case 'howl': s.cry('howl', e.at); break;
       case 'bark': s.cry('bark', e.at); break;
       case 'yelp': s.cry('yelp', e.at); break;
@@ -760,8 +799,8 @@ export class Game {
       case 'night': s.explosion(); this.shake = 1; this.scenery.flash(); break;
       case 'day': s.dawn(); break;
       case 'creak': s.cry('creak', e.at); break;
-      case 'monsterHurt': s.cry('monsterHurt', e.at); break;
-      case 'monsterDead': s.cry('monsterDead', e.at); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
+      case 'monsterHurt': s.cry('monsterHurt', e.at, e.kind); break;
+      case 'monsterDead': s.cry('monsterDead', e.at, e.kind); fx.burst(e.at, 26, 0x3a1c14, 4, 0.1, 1); break;
       case 'pickup': s.pickup(); this.hud.toast(w.events.flatMap((o) => o.type === 'pickup' ? [PICKED[o.kind]] : []).join('   ')); if (e.kind === 'gvozd' || e.kind === 'kuvalda' || e.kind === 'groza' || e.kind === 'samovar' || e.kind === 'skatert') this.log(e.kind, WEAPON_NOTES[e.kind]); break;
       case 'healed': s.treat(); this.hud.toast(`Medkit used, ${w.suit.kits} left`); break;
       case 'search': s.search(e.empty); if (e.empty) this.hud.toast('Nothing left in here'); break;
@@ -772,6 +811,7 @@ export class Game {
         break;
       }
       case 'switch': case 'task': case 'gate': case 'surge': {
+        if (e.type === 'task') s.task(0.5);
         const { toast, shake } = this.works!.react(e, w);
         if (toast) this.hud.toast(toast);
         this.shake = Math.max(this.shake, shake);
@@ -779,7 +819,8 @@ export class Game {
       }
       case 'beacon': {
         const { x, z, y } = w.beacons[e.index], { name } = this.level.beacons[e.index], { beacon } = this.chapter.story;
-        if (beacon) s.valve({ x, z }); else { s.artefact(); this.scenery.flash(); }
+        if (beacon) s.valve({ x, z }); else this.scenery.flash();
+        if (w.tuned === w.beacons.length) s.mission(0.6); else s.task(0.4);
         fx.burst({ x, y: y + 1.6, z }, 30, beacon ? 0x9ab0a0 : 0xffd890, 4, 0.06, 0.9);
         this.hud.toast(beacon ? beacon.toast(name, w.tuned, w.beacons.length) : `Post ${e.index + 1}, ${name}: ${w.tuned} of ${w.beacons.length} posts are listening`);
         break;
@@ -812,8 +853,8 @@ export class Game {
         break;
       }
       case 'lost': this.hud.toast('Follow the small lights'); break;
-      case 'artefact': s.artefact(); this.hud.toast(this.chapter.story.artefact.toast); this.scenery.flash(); break;
-      case 'checkpoint': this.hud.toast('Checkpoint reached'); break;
+      case 'artefact': s.mission(); this.hud.toast(this.chapter.story.artefact.toast); this.scenery.flash(); break;
+      case 'checkpoint': s.checkpoint(); this.hud.toast('Checkpoint reached'); break;
       case 'doorLocked': s.denied(); this.hud.toast(this.chapter.story.doorLocked); break;
       case 'doorOpen': if (this.level.source.drain) s.lid(RULES.lid, w.door); else if (!this.level.inside?.plan.out) s.door(w.door); break;
       case 'dead': case 'won': s.end(e.type === 'won' && this.level.source.act !== 'end'); this.onEnd(e.type === 'won'); break;
@@ -1121,6 +1162,7 @@ export class Game {
     this.guide?.update(t, dt, w.led && !!inside?.plan.ghosts.length, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
     this.shift?.update(t, dt, w, this.dark, away);
     this.anomalies.update(w, dt, t, cam.position, (a) => w.distance(a) < SEEN && !away(a));
+    this.stations.update(w, dt, t, this.radio, SEEN, this.anomalies.bends, LENSES, this.calm);
     this.murmur(dt);
     for (const s of w.stashes) {
       // The body of a creature is there already.
@@ -1175,9 +1217,15 @@ export class Game {
     this.drained += Math.max(-dt, Math.min(dt * 0.14, w.door.open - this.drained));
     this.city.drain?.(this.drained * this.drained * (3 - 2 * this.drained));
 
-    // From high above, the haze would hide the town.
-    const fog = this.scene.fog as THREE.FogExp2;
-    if (this.alarm && this.intro instanceof Briefing) fog.density *= 0.42;
+    const fog = this.scene.fog as THREE.FogExp2, { source } = this.level;
+    beyond.on = source.dome ? 1 - (this.alarm?.depth ?? 0) : 0;
+    if (source.dome) {
+      beyond.way.set(source.reactor[0] - cam.position.x, source.reactor[1] - cam.position.z).normalize();
+      beyond.dark = this.scenery.dark; beyond.yellow = this.scenery.yellow ?? 0;
+    }
+    // The haze lies on the ground. From high above it would hide the town, and it thickens again on the way down.
+    const high = source.dome && this.intro ? THREE.MathUtils.smoothstep(cam.position.y - this.level.ground.at(cam.position.x, cam.position.z), 2, 40) : 0;
+    fog.density *= 1 - high * (this.touch ? 0.47 : 0.62);
     this.scenery.still = this.intro instanceof Briefing;
     // The road is whole until the suit hits it.
     if (this.crater) this.crater.visible = !this.intro || (this.intro === this.flight && !!this.flight?.landed);
@@ -1188,7 +1236,7 @@ export class Game {
     const { x, z } = flying ? flying.focus : w;
     this.grass?.update(x, z);
     // Through thinner haze more has to be drawn, or far buildings would come and go.
-    this.city.update(cam.position.x, cam.position.z, t, cam.position.y, Math.min(this.touch ? REACH.phone : REACH.desk, Math.max(1, HAZE / fog.density)));
+    this.city.update(cam.position.x, cam.position.z, t, cam.position.y, Math.min(this.touch ? REACH.phone : REACH.desk, Math.max(1, HAZE / fog.density)), { phone: this.touch, air: high ? 1 : 0 });
     this.moveSun(x, z);
     this.hud.helmet.sway(lean, dip);
     this.hud.helmet.shine(Math.min(1, Math.max(0, (this.weapon.light - 0.7) / 1.5)));

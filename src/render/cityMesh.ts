@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { rolling } from '../level/ground';
 import { SLAB, type Break } from '../level/roofs';
-import { within } from '../level/houses';
+import { within, type House } from '../level/houses';
 import { distanceTo, inside, middle, turning, type Prism, type Spot, type Surface } from '../level/shapes';
 import { buildHouses } from './houses';
 import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh';
 import { TILE, grassBlades, surfaceMaterials } from './textures';
 import { Triangles } from './triangles';
-import { Woods } from './trees';
+import { FarWoods, plantForest } from './farWoods';
+import { CLOSE, Woods } from './trees';
 import { PROUD, grown, stepsOut } from '../level/walls';
 
 /** Side of the squares the city is cut into, so that what is out of view is not drawn. */
@@ -88,7 +89,9 @@ function railing(b: Prism, out: Triangles): void {
 }
 
 /** Balconies, entrances, a parapet and vents: what turns a box into a block of flats. */
-function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: number): void {
+function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: number, houses: House[] = []): void {
+  /** A shop under the flats reaches out from below them. Nothing of theirs may hang in its rooms. */
+  const indoors = (x: number, z: number, y: number) => houses.some((h) => y < h.base + h.floors.length * h.plan.storey && within(h, ...h.local(x, z), 0.3));
   const ring = turning(b.outline) > 0 ? [...b.outline].reverse() : b.outline;
   const odd = (n: number) => Math.abs(Math.sin(n * 91.7 + b.outline[0][0]) * 43758.5) % 1;
   const wall = pick('concrete'), metal = pick('metal'), dark = pick('dark');
@@ -114,7 +117,7 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
       const x = ax + dx * bay * (k + 0.5), z = az + dz * bay * (k + 0.5);
       if (yard && k % 6 === 3) {
         // Above rooms that can be walked into, the ground floor has a real entrance.
-        if (b.y0 > b.base + 1) continue;
+        if (b.y0 > b.base + 1 || indoors(x + nx, z + nz, b.base)) continue;
         dark.box(x, b.base - 0.6, z, nx, nz, 1.9, 3, 0.06, 4, [0.8, 0.8, 0.8]);
         wall.box(x, b.base + 2.45, z, nx, nz, 3, 0.18, 1.7, 3, pale, true);
         wall.box(x + dx * 1.3, b.base - 1.2, z + dz * 1.3, nx, nz, 0.2, 3.7, 1.5, 3, pale);
@@ -122,9 +125,10 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
       } else if (k % 6 === 1 || k % 6 === 4) {
         for (let f = 1; f < floors; f++) {
           const pickOne = odd(seed++), y = b.base + f * 3 - 0.12;
+          if (indoors(x + nx * 0.5, z + nz * 0.5, y)) continue;
           if (pickOne < fallen) {
             // A balcony that has come down lies at the foot of the wall.
-            if (pickOne < fallen * 0.4) wall.box(x + nx * (1.2 + pickOne * 9), b.base - 0.2, z + nz * (1.2 + pickOne * 9), nx + pickOne * 4, nz - pickOne * 3, bay * 0.8, 0.45, 0.9, 3, pale, true);
+            if (pickOne < fallen * 0.4 && !indoors(x + nx * 1.5, z + nz * 1.5, b.base)) wall.box(x + nx * (1.2 + pickOne * 9), b.base - 0.2, z + nz * (1.2 + pickOne * 9), nx + pickOne * 4, nz - pickOne * 3, bay * 0.8, 0.45, 0.9, 3, pale, true);
             continue;
           }
           const paint = pickOne < 0.3 ? [0.62, 0.86, 0.84] : pickOne < 0.45 ? [1.05, 0.82, 0.5] : pickOne < 0.55 ? [0.9, 0.5, 0.42] : pale;
@@ -190,7 +194,9 @@ function fallenIn(b: Prism, hole: Break, pick: (surface: Surface) => Triangles):
 export interface CityView {
   root: THREE.Group;
   /** Chooses what to draw around a place. In thinner haze things are seen `reach` times as far away as usual. */
-  update(x: number, z: number, time: number, y?: number, reach?: number): void;
+  update(x: number, z: number, time: number, y?: number, reach?: number, seen?: { phone: boolean; air: number }): void;
+  /** Takes the pictures of the trees that stand in for them far away. */
+  prepare?(renderer: THREE.WebGLRenderer): void;
   /** Hides the shelter over reactor four on the night of the accident. Its shadow stays. */
   uncover(open: boolean): void;
   /** Turns lamps on or off: 1 is the night of the accident. Only needed indoors. `left` is what remains of all light after a short circuit. */
@@ -225,7 +231,7 @@ export function buildCityMesh(level: Level): CityView {
     for (const o of b.breaks ?? []) fallenIn(b, o, pick);
     if (b.y0 > b.base + 1) flat(pick('concrete'), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
     const near = source.regions ? distanceTo(source.perimeter, ...at) < DETAILED : at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
-    if (b.floors && near) flatsDetails(b, pick, source.growth ? 0.15 : 0.05);
+    if (b.floors && near) flatsDetails(b, pick, source.growth ? 0.15 : 0.05, level.houses);
   }
   for (const { p, side, tint, shelter } of level.slopes) {
     const [a, b, c, d] = p, [tw, th] = TILE[side], far = (m: number[], n: number[]) => Math.hypot(m[0] - n[0], m[1] - n[1], m[2] - n[2]);
@@ -265,16 +271,25 @@ export function buildCityMesh(level: Level): CityView {
   // Draws nothing, but still throws a shadow.
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), solid = shelter.map((m) => m.material);
 
-  const ground = buildGround(level), water = buildWater(level), woods = new Woods(level), houses = level.houses?.length ? buildHouses(level.houses, materials) : null;
+  const ground = buildGround(level), water = buildWater(level), forest = level.source.dome ? plantForest(level) : null, woods = new Woods(level, forest?.near), houses = level.houses?.length ? buildHouses(level.houses, materials) : null;
   if (houses) root.add(houses.root);
   root.add(ground.root, water.mesh, woods.root, rubble(level));
+  let pictures: FarWoods | null = null;
   return {
     root,
-    update(x, z, time, y = 0, reach = 1) {
+    prepare(renderer) {
+      if (pictures) return;
+      root.add((pictures = new FarWoods(renderer, woods, forest?.far ?? [])).root);
+      woods.pictured = true;
+    },
+    update(x, z, time, y = 0, reach = 1, { phone, air } = { phone: false, air: 0 }) {
       for (const s of squares) s.m.visible = Math.hypot(s.x - x, s.z - z) < LOST * reach + s.radius;
       houses?.update(x, y, z, reach);
       ground.update(x, z, y, reach);
-      woods.update(x, z, reach);
+      const close = phone ? CLOSE.phone : CLOSE.desk;
+      woods.update(x, z, reach, close);
+      // At this distance the haze (see HAZE in game.ts) lets through a hundredth of what lies behind it.
+      pictures?.update(x, z, 490 * reach, close, air, phone ? 0.55 : 1);
       water.update(time % 1000);
     },
     uncover(open) { shelter.forEach((m, i) => { m.material = open ? ghost : solid[i]; }); },
@@ -312,7 +327,7 @@ export class Grass {
   /** What grows on each square metre or so, worked out once. */
   private readonly known = new Map<number, boolean>();
   /** Boxes and bodies, which would be hard to see under it. */
-  bare: { x: number; z: number }[] = [];
+  bare: { x: number; z: number; r?: number }[] = [];
   private readonly dry = new THREE.Color(0xb0a884);
   private readonly green = new THREE.Color(0x86b070);
 
@@ -348,7 +363,7 @@ export class Grass {
         && !source.sludge.some((s) => distanceTo(s, x, z) < 0.4)
         && !this.level.hollows.some((h) => distanceTo(h.outline, x, z) < 1.8)
         && !decks.some((d) => inside(d.outline, x, z))
-        && !this.bare.some((b) => Math.hypot(b.x - x, b.z - z) < 1.5);
+        && !this.bare.some((b) => Math.hypot(b.x - x, b.z - z) < (b.r ?? 1.5));
       this.known.set(key, yes);
     }
     return yes;

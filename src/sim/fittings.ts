@@ -53,6 +53,7 @@ const HOMES: Record<string, Furnishing[]> = {
   Hospital: ['drawers', 'cupboard', 'fridge'], 'Café Pripyat': ['fridge', 'cupboard'], Prometheus: ['cupboard', 'drawers'], 'Music school': ['cupboard', 'drawers', 'wardrobe'],
   'Hotel Polissya': ['wardrobe', 'suitcase', 'drawers'], 'Palace of Culture': ['wardrobe', 'cupboard', 'drawers'], 'Azure pool': ['locker', 'suitcase', 'drawers'], 'School No. 3': ['cupboard', 'drawers'],
   Supermarket: ['fridge', 'cupboard'], 'Block of flats': ['wardrobe', 'drawers'],
+  Kindergarten: ['cupboard', 'drawers', 'wardrobe'], 'Post office': ['drawers', 'cupboard', 'locker'], 'Rainbow shop': ['wardrobe', 'drawers', 'cupboard'], 'Services house': ['cupboard', 'drawers', 'wardrobe'], 'Dormitory No. 16': ['wardrobe', 'suitcase', 'drawers'],
   'Garrison school': ['cupboard', 'drawers'], 'Garrison kindergarten': ['wardrobe', 'drawers'], 'Computer hall': ['locker', 'drawers'],
 };
 /** The same for chapters that take place in one large building. Sewers and pipes have no furniture. */

@@ -41,6 +41,7 @@ export const WALK: LevelSource = {
   carried: { power: 1.6, dose: 0.08 }, ringer: 'carried',
   anomalies: [[90, 14], [30, -549]],
   traps: { shock: [[138, -450]], flame: [[140, -200]], spring: [[150, -330]] },
+  stations: [{ id: 'rivers', at: [104, -110] }],
   station: { corner: [-138, -526], along: [-124, -526] },
   monsters: [[60, -112], [148, -300], [140, -400], [90, -549], [-90, -534]],
   /** Taras, on guard outside Reactor Five. */

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { CELL, STREET, TILE_CELLS, rolling, smooth, type Box } from '../level/ground';
 import { distanceTo, inside, pieces, type Spot } from '../level/shapes';
+import { buildFarLand } from './farLand';
 import { groundTextures } from './textures';
 import { Triangles } from './triangles';
 
@@ -261,7 +262,8 @@ export function buildGround(level: Level): GroundView {
   // From high up the eye reaches beyond the squares. There lies nothing but haze, in the colour of the land.
   const haze = new THREE.Mesh(new THREE.RingGeometry(300, 1150, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3a3020 }));
   haze.frustumCulled = false;
-  if (level.source.regions) root.add(haze);
+  if (level.source.dome) root.add(buildFarLand(level, textures.grass));
+  else if (level.source.regions) root.add(haze);
   let now = 0;
 
   return {

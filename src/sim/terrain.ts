@@ -280,9 +280,10 @@ export class Terrain {
   cellAt(x: number, z: number, y?: number): number {
     const f = this.floorNear(x, z, y);
     if (!f) {
-      const h = this.houses.length ? this.houseAt(x, z, DOORSTEP) : null, porch = h && this.floors.find((o) => o.house === h && o.storey === -(h.plan.lowest ?? 0));
+      // The square outdoors may be closed because its middle is on the doorstep. Whoever stands on its edge still belongs to the house.
+      const out = this.outside(x, z), h = this.houses.length ? this.houseAt(x, z, this.free(out) ? DOORSTEP : DOORSTEP + 0.45) : null, porch = h && this.floors.find((o) => o.house === h && o.storey === -(h.plan.lowest ?? 0));
       const near = porch ? this.on(porch, ...h.local(x, z)) : -1;
-      return near >= 0 && this.free(near) ? near : this.outside(x, z);
+      return near >= 0 && this.free(near) ? near : out;
     }
     const [u, v] = f.house.local(x, z), cell = this.on(f, u, v);
     // Half way up the stairs the squares still belong to the floor below.

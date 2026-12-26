@@ -183,7 +183,7 @@ function volot(w: World, m: Monster, d: number, sees: boolean, dt: number): void
     m.moving = true;
     face(m, Math.atan2(-x, -z), 2.4 * dt);
   } else face(m, toPlayer, 2.4 * dt);
-  if (w.random() < dt * 0.3) w.events.push({ type: 'growl', at: { x: m.x, y: m.y + 2, z: m.z } });
+  if (w.random() < dt * 0.3) w.events.push({ type: 'growl', kind: m.kind, at: { x: m.x, y: m.y + 2, z: m.z } });
 }
 
 /** The Anchutka runs up, swells and bursts. */

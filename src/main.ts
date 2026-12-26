@@ -1,6 +1,7 @@
 import { fillScreen, watchScreen } from './fullscreen';
 import { CHAPTERS, after, remembered } from './chapters';
 import { Game } from './game';
+import { fetchModels } from './render/library';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isFriend } from './sim/friends';
 import { Touch } from './touch';
@@ -9,7 +10,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const menu = $('menu'), play = $<HTMLButtonElement>('play'), over = $<HTMLButtonElement>('over'), other = $<HTMLButtonElement>('other');
 /** The published game goes through the chapters in order. Only the test version and `npm run dev` offer a list of them. */
 const LIST = import.meta.env.MODE !== 'production';
-const sensitivity = $<HTMLInputElement>('sensitivity'), calm = $<HTMLInputElement>('calm'), voices = $<HTMLInputElement>('voices');
+const sensitivity = $<HTMLInputElement>('sensitivity'), calm = $<HTMLInputElement>('calm'), voices = $<HTMLInputElement>('voices'), music = $<HTMLInputElement>('music');
 
 // Remembered between visits. Storage can be blocked, which must not stop the game.
 const store = {
@@ -18,6 +19,12 @@ const store = {
 };
 /** Number of the chapter that is being played. */
 let current = remembered(store.get('place'), store.get('chapter'));
+
+play.disabled = true;
+play.textContent = 'Loading';
+// Without the real models the game draws everything by code, so a slow line only costs their looks.
+await fetchModels(12);
+play.disabled = false;
 
 let game: Game;
 try {
@@ -31,7 +38,7 @@ try {
 }
 
 // What the suit has learned about anomalies lasts until the game begins anew.
-for (const kind of store.get('anomalies')?.split(',') ?? []) if (kind in ANOMALIES) game.known.add(kind as AnomalyKind);
+for (const kind of store.get('anomalies')?.split(',') ?? []) if (kind in ANOMALIES || kind === 'radio') game.known.add(kind as AnomalyKind | 'radio');
 game.onKnown = () => store.set('anomalies', [...game.known].join());
 // So does which of Vera's friends are at rest, and which were helped, and whose names have been told.
 for (const kind of store.get('friends')?.split(',') ?? []) if (isFriend(kind)) game.laid.add(kind);
@@ -248,6 +255,7 @@ addEventListener('keydown', (e) => {
 
 sensitivity.value = store.get('sensitivity') ?? '1';
 voices.value = store.get('voices') ?? '1';
+music.value = store.get('music') ?? '1';
 calm.checked = (store.get('calm') ?? String(matchMedia('(prefers-reduced-motion: reduce)').matches)) === 'true';
 const applyOptions = () => {
   game.input.sensitivity = Number(sensitivity.value);
@@ -255,10 +263,13 @@ const applyOptions = () => {
   game.voices.volume = Number(voices.value);
   store.set('sensitivity', sensitivity.value);
   store.set('voices', voices.value);
+  game.sound.music.volume = Number(music.value);
+  store.set('music', music.value);
   store.set('calm', String(calm.checked));
 };
 sensitivity.addEventListener('input', applyOptions);
 voices.addEventListener('input', applyOptions);
+music.addEventListener('input', applyOptions);
 calm.addEventListener('change', applyOptions);
 applyOptions();
 
@@ -289,5 +300,5 @@ if (import.meta.env.MODE === 'trial') {
 // Lets tests and the browser console look inside a development build.
 if (import.meta.env.DEV) {
   Object.assign(window, { game, touch, choose });
-  void import('./shortcuts').then(({ meet, reveal, sitDown }) => Object.assign(window, { meet, reveal, sitDown }));
+  void import('./shortcuts').then(({ meet, reveal, sitDown, tuneIn }) => Object.assign(window, { meet, reveal, sitDown, tuneIn }));
 }

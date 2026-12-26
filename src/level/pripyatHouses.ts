@@ -4,31 +4,12 @@
  *
  * A place in here is [u, v]: metres along the front and metres into the building. See houses.ts.
  */
-import type { Furnishing, Furniture, FurnitureKind, HousePlan, Opening, Stairs, Thing } from './houses';
-import type { Prism, Spot } from './shapes';
+import type { Furnishing, HousePlan, Opening, Stairs } from './houses';
+import { door, flight, frame, gap, grid, put, row, thing } from './planning';
+import { NEW_HOUSES } from './pripyatServices';
+import type { Prism } from './shapes';
 
 const WHITE: Prism['tint'] = [1.4, 1.4, 1.34];
-
-/** Windows (or other holes) in a row on one wall: `on` is the line v = at or u = at. */
-const row = (on: 'u' | 'v', at: number, from: number, to: number, step: number, wide: number, low = 0.95, high = 2.6, kind: Opening['kind'] = 'window'): Opening[] => {
-  const out: Opening[] = [];
-  for (let c = from; c <= to + 0.01; c += step) out.push({ at: on === 'v' ? [c, at] : [at, c], wide, low, high, kind });
-  return out;
-};
-const door = (u: number, v: number, wide = 2, high = 2.4): Opening => ({ at: [u, v], wide, high, kind: 'door' });
-const gap = (u: number, v: number, wide: number, high?: number): Opening => ({ at: [u, v], wide, high, kind: 'gap' });
-const put = (kind: FurnitureKind, u: number, v: number, turn = 0, size?: number, more: Partial<Furniture> = {}): Furniture => ({ kind, at: [u, v], turn, size, ...more });
-/** The same thing many times over, on a grid. A few are missing or have been moved. */
-const grid = (kind: FurnitureKind, us: number[], vs: number[], turn = 0, size?: number): Furniture[] =>
-  us.flatMap((u, i) => vs.flatMap((v, k) => {
-    const n = Math.abs(Math.sin(u * 12.9 + v * 78.2 + i * 3 + k)) * 9137 % 1;
-    return n < 0.12 ? [] : [put(kind, u, v, turn + (n > 0.75 ? (n - 0.87) * 1.6 : 0), size)];
-  }));
-const thing = (kind: string, floor: number, u: number, v: number, title?: string, text?: string): Thing => ({ kind, floor, at: [u, v], title, text });
-/** Two flights beside each other, with a landing at both ends. The first goes up along v. */
-const flight = (u0: number, v0: number, wide: number, long: number, even: boolean): Stairs =>
-  (even ? { at: [u0, v0, u0 + wide, v0 + long], up: 'v+' } : { at: [u0 + wide, v0, u0 + 2 * wide, v0 + long], up: 'v-' });
-const frame = (corner: Spot, [ux, uz]: Spot) => ({ corner, along: [corner[0] + ux * 40, corner[1] + uz * 40] as Spot });
 
 /** Hospital MSCh-126. Its end block held the outpatient clinic and the maternity ward. */
 const HOSPITAL: HousePlan = {
@@ -75,7 +56,7 @@ const HOSPITAL: HousePlan = {
       ],
       stairs: [flight(41, 125, 3, 7, false)],
       furniture: [
-        put('counter', 34, 131.5, 0, 1.4), put('gurney', 38.6, 119, 0), put('gurney', 30, 118, 1.2), put('cabinet', 32.5, 112, Math.PI / 2), put('desk', 35, 118, 0), put('chair', 35, 119.4, Math.PI),
+        put('counter', 34, 131.5, 0, 1.4), put('gurney', 38.6, 119, 0), put('gurney', 30, 118, 1.2), put('wheelchair', 28.6, 121.4, 2.2), put('cabinet', 32.5, 112, Math.PI / 2), put('desk', 35, 118, 0), put('chair', 35, 119.4, Math.PI),
         ...grid('bed', [33.2], [136, 138.6, 141.2, 144], -Math.PI / 2), ...grid('chair', [27.9], [131, 132, 133, 135, 136], -Math.PI / 2), put('rubble', 46, 111.5, 0, 0.7), put('bath', 45.8, 144.6, 0), put('bath', 43.6, 144.6, 0),
         put('exit', 32.3, 128, -Math.PI / 2, 1, { up: 2.35 }), put('papers', 36, 126), put('papers', 40, 138), put('fallen', 45, 118.6, 0.3), put('notice', 33.6, 122.2, Math.PI, 1, { up: 1.7, text: 'РЕЄСТРАТУРА' }),
       ],
@@ -93,7 +74,7 @@ const HOSPITAL: HousePlan = {
       stairs: [flight(41, 125, 3, 7, true)],
       furniture: [
         ...grid('bed', [33.2], [111.4, 113.8, 116.4, 120.6, 125.4, 129.4, 134.6, 138.4, 144.2], -Math.PI / 2), ...grid('cot', [46, 44.2], [111, 112.6, 118.6, 120.4], 0),
-        put('gurney', 40.4, 121, 0), put('cabinet', 37.4, 122.2, -Math.PI / 2), put('chair', 39, 143, 0.8), put('rubble', 39.4, 112, 0, 0.6), put('bath', 45.8, 137, 0), put('papers', 39.5, 135), put('tree', 36, 144.6, 0, 0.6),
+        put('gurney', 40.4, 121, 0), put('wheelchair', 43.2, 138.6, -0.7), put('cabinet', 37.4, 122.2, -Math.PI / 2), put('chair', 39, 143, 0.8), put('rubble', 39.4, 112, 0, 0.6), put('bath', 45.8, 137, 0), put('papers', 39.5, 135), put('tree', 36, 144.6, 0, 0.6),
       ],
     },
     {
@@ -164,7 +145,7 @@ const CINEMA: HousePlan = {
     ],
     furniture: [
       put('screen', 0.5, 17, -Math.PI / 2, 1, { up: 1 }), ...[5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25].flatMap((u) => [put('seats', u, 13.4, Math.PI / 2), ...(u === 13 || u === 19 ? [] : [put('seats', u, 20.4, Math.PI / 2)])]),
-      put('counter', 12, 6.6, 0, 1.2), put('column', 18, 4), put('column', 24, 4), put('column', 30, 4), put('chair', 33, 24, 0.4), put('chair', 34.4, 24.2, -0.5), put('machine', 39, 28, Math.PI / 2), put('table', 36, 35, 0.3), put('lockers', 32, 37.4, 0),
+      put('counter', 12, 6.6, 0, 1.2), put('column', 18, 4), put('column', 24, 4), put('column', 30, 4), put('chair', 33, 24, 0.4), put('chair', 34.4, 24.2, -0.5), put('machine', 39, 28, Math.PI / 2), put('table', 36, 35, 0.3), put('projector', 36, 35, -2.6, 1, { up: 0.78 }), put('lockers', 32, 37.4, 0),
       put('rubble', 38.4, 15, 0, 0.9), put('fallen', 3, 10.4, 0.4), put('notice', 15, 7.8, 0, 1.4, { up: 1.9, text: 'ПРОМЕТЕЙ' }), put('papers', 22, 5), put('exit', 1, 22, -Math.PI / 2, 1, { up: 3.2 }), put('planter', 38, 2),
     ],
   }],
@@ -488,4 +469,4 @@ const FLATS: HousePlan = {
   }],
 };
 
-export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS, FACTORY, FLATS];
+export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS, FACTORY, FLATS, ...NEW_HOUSES];

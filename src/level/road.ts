@@ -78,6 +78,7 @@ export const ROAD: LevelSource = {
     road(RISE + 167, 3.8), road(RISE + 167, 0), road(RISE + 167, -3.8), [-30, 108], [132, 38],
   ],
   traps: { shock: [[-372, -60], [100, 88]], flame: [[-596, -44], [62, 146]], spring: [[-884, 4], [214, 148]] },
+  stations: [{ id: 'requests', at: [-690, -34] }],
   station: { corner: [215.3, 244], along: [230.7, 244] },
   monsters: [
     [-818, -34], [-520, -58], [-330, -46],

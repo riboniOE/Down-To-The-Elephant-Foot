@@ -8,11 +8,20 @@ import type { Spot } from './level/shapes';
 import { seal } from './sim/escape';
 import { mark } from './sim/devices';
 import { friendOf, type Friend } from './sim/friends';
+import type { StationId } from './sim/stations';
 import { ARMS } from './sim/weapons';
 import type { World } from './sim/world';
 
-/** Rooms with real 3D models: the flats, and the last classrooms of the school, upstairs. The second classroom has the furniture made by code. */
+/** Rooms with real 3D models: the kindergarten, the shops, the dormitory, the flats, and the last classrooms of the school, upstairs. The second classroom has the furniture made by code. */
 const ROOMS: { name: string; house: string; floor: number; at: Spot; face: Spot }[] = [
+  { name: 'Kindergarten, playroom', house: 'Kindergarten', floor: 0, at: [24.6, 13.2], face: [16.4, 18] },
+  { name: 'Kindergarten, the beds', house: 'Kindergarten', floor: 0, at: [24.8, 21.4], face: [17, 28.6] },
+  { name: 'Post office', house: 'Post office', floor: 0, at: [26, 46.6], face: [26, 57] },
+  { name: 'Rainbow furniture shop', house: 'Rainbow shop', floor: 0, at: [20, 2], face: [17, 14] },
+  { name: 'Rainbow shop, television sets', house: 'Rainbow shop', floor: 0, at: [33, 9.6], face: [40, 14] },
+  { name: 'Services house, hairdresser', house: 'Services house', floor: 0, at: [17.2, 3.6], face: [23, 5.4] },
+  { name: 'Services house, tailors upstairs', house: 'Services house', floor: 1, at: [17.6, 3.4], face: [22, 10] },
+  { name: 'Dormitory 16, first floor', house: 'Dormitory No. 16', floor: 1, at: [27, 4.2], face: [28, 0.6] },
   { name: 'Flat 38, real 3D furniture', house: 'Block of flats', floor: 0, at: [39.4, 4.2], face: [42.5, 2] },
   { name: 'Block of flats, at the entrance', house: 'Block of flats', floor: 0, at: [35, -9], face: [35, 0] },
   { name: 'Classroom, real 3D desks', house: 'School No. 3', floor: 1, at: [2.6, 25.6], face: [9, 21.6] },
@@ -90,6 +99,34 @@ export function meet(game: Game, kind: Friend): void {
   game.skipTold();
 }
 
+/** The radio stations, in the order of the story. */
+const STATIONS: { name: string; chapter: Chapter['id']; id: StationId }[] = [
+  { name: 'Morning programme, Pripyat', chapter: 'city', id: 'morning' },
+  { name: 'Numbers, Pripyat', chapter: 'city', id: 'numbers' },
+  { name: 'Morning exercises, stadium', chapter: 'city', id: 'exercise' },
+  { name: 'Music at your request, railway', chapter: 'road', id: 'requests' },
+  { name: 'Post seven, Duga', chapter: 'duga', id: 'listener' },
+  { name: 'River levels, cooling channel', chapter: 'walk', id: 'rivers' },
+  { name: 'Moscow time, Block Four', chapter: 'plant', id: 'time' },
+];
+/** Puts the player where a station is only static yet, with nobody about, looking at it. */
+export function tuneIn(game: Game, id: StationId): void {
+  const { world: w } = game, s = w.stations.find((o) => o.id === id)!, way = Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2);
+  game.skipTold();
+  game.skipLanding();
+  for (let r = 34; r > 5; r -= 2) {
+    const a = way.find((o) => { const x = s.x + Math.cos(o) * r, z = s.z + Math.sin(o) * r; return !w.terrain.isBlocked(x, z) && w.terrain.clear(x, z, s.x, s.z, w.terrain.floorAt(x, z)); });
+    if (a === undefined) continue;
+    const x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
+    Object.assign(w, { x, z, y: w.terrain.floorAt(x, z), yaw: Math.atan2(x - s.x, z - s.z) });
+    break;
+  }
+  game.input.yaw = w.yaw;
+  w.suit.power = 100;
+  armed(w);
+  w.monsters = w.monsters.filter((m) => Math.hypot(m.x - s.x, m.z - s.z) > 60);
+}
+
 /** Adds the buttons. `begin` starts a chapter from its beginning, without the flight. */
 export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter?: Chapter['id']) => void): void {
   const label = document.createElement('p');
@@ -124,6 +161,16 @@ export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter
     b.textContent = name;
     b.title = CHAPTERS.find((c) => c.id === chapter)!.title;
     b.addEventListener('click', () => { begin(chapter); meet(game(), kind); });
+    box.append(b);
+  }
+  const air = label.cloneNode() as HTMLElement;
+  air.textContent = 'Russian radio stations (walk towards the floating set):';
+  box.append(air);
+  for (const { name, chapter, id } of STATIONS) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.title = CHAPTERS.find((c) => c.id === chapter)!.title;
+    b.addEventListener('click', () => { begin(chapter); tuneIn(game(), id); });
     box.append(b);
   }
   const secret = label.cloneNode() as HTMLElement;
