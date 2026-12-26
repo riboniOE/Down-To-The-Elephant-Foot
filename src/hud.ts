@@ -301,7 +301,7 @@ export class Hud {
     const goal = along(this.compass.offset(w.yaw));
     $('goal').style.transform = `translateX(${Math.max(-width / 2 + 60, Math.min(width / 2 - 60, goal))}px) rotate(45deg)`;
 
-    const choices = this.posts.update(w, w.yaw, along(1), dt), first = choices[0]?.n, quiet = !w.awake || w.gaze;
+    const choices = this.posts.update(w, w.yaw, along(1), dt), first = choices[0]?.n, quiet = !w.awake;
     $('goal').hidden = !!choices.length;
     $('strip').parentElement!.classList.toggle('numbers', !!choices.length && !quiet);
     this.numbered.forEach((el, i) => {
@@ -328,8 +328,8 @@ export class Hud {
       el.classList.toggle('awake', m.state !== 'idle' && !m.mood);
     });
 
-    // Outside the town, and while something is worth a look, the compass has nothing to say.
-    $('goal').classList.toggle('asleep', quiet);
+    // Outside the town, and while something is worth a look, the dot has nothing to say.
+    $('goal').classList.toggle('asleep', quiet || w.gaze);
 
     const near = w.artefact.taken ? 8 : Math.round(8 * Math.max(0, 1 - w.distance(w.artefact) / 70));
     this.echo.forEach((el, i) => el.classList.toggle('on', i < near));

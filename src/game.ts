@@ -18,7 +18,7 @@ import { AlarmView } from './render/alarm';
 import { SlipView } from './render/slip';
 import { buildCrater } from './render/crater';
 import { TaskView } from './render/tasks';
-import { blackout } from './sim/tasks';
+import { blackout, since, surging } from './sim/tasks';
 import { BAR } from './render/visit';
 import { Climb } from './render/climb';
 import { viewOf, type ActView } from './render/finale';
@@ -987,11 +987,12 @@ export class Game {
       // After the bang all of them are out at once, and come back one by one.
       const out = blackout(w);
       this.out = out ? 1 : Math.max(0, this.out - dt * 0.8);
-      const left = 1 - this.out * 0.97;
+      // Before it, they burn brighter than they should.
+      const left = surging(w) ? 1 + 0.55 * Math.max(0, since(w, 'surge')) : 1 - this.out * 0.97;
       this.city.night!(shown * flicker, left);
       this.sight += ((tasks.sight?.(w) ?? 0) - this.sight) * Math.min(1, dt * 0.22);
       const deep = this.works!.depth, fog = this.scene.fog as THREE.FogExp2;
-      this.sky.intensity = (0.32 + this.sight * 1.9) * left;
+      this.sky.intensity = (0.32 + this.sight * 1.9) * Math.min(1.6, left);
       fog.color.setHex(this.level.source.haze!).lerp(GREEN, deep * 0.8);
       fog.density = 0.0135 + deep * 0.09;
     }

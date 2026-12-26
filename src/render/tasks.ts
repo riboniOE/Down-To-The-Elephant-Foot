@@ -359,7 +359,7 @@ export class TaskView {
       s.shortCircuit({ x, z });
       this.effects.flash({ x, y, z }, 0xcfe4ff, 160);
       this.effects.burst({ x, y, z }, 70, 0xffd890, 8, 0.06, 1.3);
-      this.effects.burst({ x, y, z }, 24, 0x3a3835, 1.6, 0.3, 2.6, -0.5);
+      this.effects.burst({ x, y, z }, 30, 0x3a3835, 2.2, 0.07, 2.2, -0.5);
       // The lamps nearby burst with it.
       const lamps = w.level.source.inside!.lamps.filter((l) => l.tube && l.at[0] !== x && w.distance({ x: l.at[0], z: l.at[1] }) < 26);
       for (const l of lamps) this.effects.burst({ x: l.at[0], y: l.y - 0.1, z: l.at[1] }, 16, 0xffe6b0, 2.6, 0.045, 1.1);
@@ -414,6 +414,13 @@ export class TaskView {
     this.beat += ((next ? 1 : 0) - this.beat) * Math.min(1, dt * 3);
     light.color.setHex(0xffa040);
     light.intensity = this.beat * (2.2 + 1.6 * Math.max(0, Math.sin(time * 5)));
-    if (next) { const n = next.turn ?? 0; light.position.set(next.at[0] + Math.sin(n) * 0.4, w.terrain.floorAt(...next.at) + 1.9, next.at[1] + Math.cos(n) * 0.4); }
+    const hot = surging(w) ? switches.filter((s) => triedFor(w, s.id) >= 0).sort((a, b) => triedFor(w, a.id) - triedFor(w, b.id))[0] : undefined;
+    if (hot) {
+      // The switch box itself begins to glow.
+      const t = triedFor(w, hot.id), n = hot.turn ?? 0;
+      light.color.setHex(0xffe2b0);
+      light.intensity = (3 + 9 * (t / SURGE.bang) ** 2) * (Math.sin(time * 53) > 0.6 ? 0.5 : 1);
+      light.position.set(hot.at[0] + Math.sin(n) * 0.5, w.terrain.floorAt(...hot.at) + 1.9, hot.at[1] + Math.cos(n) * 0.5);
+    } else if (next) { const n = next.turn ?? 0; light.position.set(next.at[0] + Math.sin(n) * 0.4, w.terrain.floorAt(...next.at) + 1.9, next.at[1] + Math.cos(n) * 0.4); }
   }
 }
