@@ -257,6 +257,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How long the player stays in the crater, and how long the answers to Vera stay | `ready`, `crater` and `answer` in `RULES` in `src/sim/world.ts`, and `asks` on a line in `src/story.ts` |
 | Which lines wait until nobody speaks, as on the road into town | `calm` on a beat in `src/story.ts`, and `aside` on a place in `src/level/pripyat.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
+| What the helicopter looks like, inside and out | `src/render/helicopter.ts` |
 | The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |
