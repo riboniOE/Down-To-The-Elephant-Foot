@@ -418,10 +418,9 @@ export class Game {
       for (const e of w.events) this.react(e);
       this.attend(dt);
       w.listening = this.hud.telling();
-      w.voiced = this.hud.voiced;
       for (const beat of this.chapter.story.beats) {
         // What must be heard to its end lets the others wait, for as long as their moment lasts.
-        if (this.played.has(beat.id) || (w.listening && !beat.tells) || !beat.when(w)) continue;
+        if (this.played.has(beat.id) || (w.listening && !beat.tells) || (beat.calm && this.hud.voiced) || !beat.when(w)) continue;
         this.played.add(beat.id);
         if (beat.hush) this.hud.hush();
         if (beat.drops) this.hud.forget(...beat.drops);
@@ -431,6 +430,7 @@ export class Game {
         if (beat.hint) this.hud.toast(beat.hint[+this.touch], 6);
         if (beat.lines[0].who === 'LOUDSPEAKER') this.announce();
       }
+      w.voiced = this.hud.voiced;
       if (!w.act) for (const m of w.monsters) if (isBeast(m.kind) && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 34) this.log(m.kind, BEAST_NOTES[m.kind]);
       this.hud.calm = this.calm;
       this.hud.update(w, dt);
@@ -457,7 +457,7 @@ export class Game {
   }
 
   /** Nobody who starts farther on needs to hear about the fall. */
-  skipLanding(): void { for (const id of ['start', 'walks-on', 'charged']) this.played.add(id); }
+  skipLanding(): void { for (const id of ['start', 'walks-on', 'charged', 'pistol', 'square', 'plan']) this.played.add(id); }
 
   /** Whoever starts in the middle does not hear everything that came before. */
   skipTold(): void { for (const beat of this.chapter.story.beats) if (beat.when(this.world)) this.played.add(beat.id); }

@@ -1,5 +1,6 @@
 import { inDome } from './level/blockFour';
 import type { Friend } from './sim/friends';
+import { walk } from './level/roadIn';
 import { WAKE, left } from './sim/escape';
 import { RULES, type World } from './sim/world';
 import { meeting, remembering } from './story/friends';
@@ -18,7 +19,7 @@ export interface Line {
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
 }
-export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean; /** Has to be heard to its end: nothing else that belongs to the story begins before that, and whoever dies in the middle hears it again. */ tells?: boolean; /** Lines that make no sense any more once this has happened. */ drops?: string[] }
+export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes only while nobody speaks and nothing waits to be said. If its moment is over by then, it does not come at all. */ calm?: boolean; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean; /** Has to be heard to its end: nothing else that belongs to the story begins before that, and whoever dies in the middle hears it again. */ tells?: boolean; /** Lines that make no sense any more once this has happened. */ drops?: string[] }
 
 /** Everything a chapter says. */
 export interface Story {
@@ -73,6 +74,8 @@ export const INTRO_LINES: (Line & { at: number; for: number })[] = [
   { at: 34.6, for: 5.8, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
 
+/** The first car lies this many metres behind before the suit calls the player back. */
+const PASSED = 55;
 /** The car with the Gvozd, for as long as nobody has taken it. */
 const rifleCar = (w: World) => w.stashes.find((s) => s.only === 'gvozd' && s.loot?.length !== 0);
 
@@ -84,39 +87,68 @@ const CITY_BEATS: Beat[] = [
     lines: [
       { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. It is in the red. Please stop for a moment. While you stand still, I charge.' },
       { who: 'VERA', text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
-      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. Better than nothing, you will walk in by the front door, like everybody did.' },
     ],
   },
-  // The road into the town teaches what power is for.
+  // The first weapon of this country waits in the first car. That comes first, because the player soon walks past it.
+  {
+    id: 'car',
+    calm: true,
+    // It is "on the right" only for whoever still walks towards it.
+    when: (w) => !w.awake && !!rifleCar(w) && w.distance(rifleCar(w)!) < 75 && w.z > rifleCar(w)!.z,
+    lines: [{ who: 'SUIT', clear: true, text: 'There is a car on the right. Something long and magnetic is in its trunk. Look inside.' }],
+  },
+  // The road into the town teaches what power is for. Whoever runs gets to all of this within seconds, so one thing waits for the other.
   {
     id: 'walks-on',
+    calm: true,
     when: (w) => w.flat && !w.awake && w.time > 12 && w.speed > 1 && w.suit.power > 0,
     lines: [{ who: 'SUIT', clear: true, text: 'You are still walking, and I cannot charge like that. Stand still, and watch the power bar.' }],
   },
   {
     id: 'charged',
+    calm: true,
     when: (w) => !w.flat && !w.awake,
     hint: ['Hold Shift to run', 'Push the left thumb far up to run'],
     lines: [{ who: 'SUIT', clear: true, text: 'That is enough. Now you can run. Running costs power, and walking does not. When it runs low, stop again.' }],
   },
-  // He comes with a pistol, and the first weapon of this country waits in the first car.
+  // He comes with a pistol, and hears about it on the way to that car.
   {
-    id: 'car',
-    when: (w) => !w.awake && !!rifleCar(w) && w.distance(rifleCar(w)!) < 38,
-    lines: [
-      { who: 'SUIT', clear: true, text: 'You brought your own pistol again. American, very loud, and only two magazines. Nobody here sells more.' },
-      { who: 'SUIT', clear: true, text: 'There is a car on the right. Something long and magnetic is in its trunk. Look inside.' },
-    ],
+    id: 'pistol',
+    calm: true,
+    when: (w) => !w.awake && !w.flat && !!rifleCar(w) && w.z > rifleCar(w)!.z - PASSED,
+    lines: [{ who: 'SUIT', clear: true, text: 'You brought your own pistol again. American, very loud, and only two magazines. Nobody here sells more.' }],
   },
   {
     id: 'past-car',
-    when: (w) => !w.awake && !!rifleCar(w) && w.z < rifleCar(w)!.z - 55,
+    calm: true,
+    when: (w) => !w.awake && !!rifleCar(w) && w.z < rifleCar(w)!.z - PASSED,
     lines: [{ who: 'SUIT', clear: true, text: 'The car is behind you, and so is what lies in its trunk. Two magazines will not take you far. I would go back.' }],
   },
   {
     id: 'cell',
+    calm: true,
     when: (w) => !w.awake && w.stashes.some((s) => s.kind === 'toolbox' && !s.loot && w.distance(s) < 45),
     lines: [{ who: 'SUIT', clear: true, text: 'The blue boxes along this road hold power cells. Open one and take it, and I charge at once, without a stop.' }],
+  },
+  // What Vera tells on the way needs no place, so it comes last, once the suit has said what helps right now.
+  {
+    id: 'square',
+    calm: true,
+    when: (w) => !w.awake && w.z > walk(100)[1],
+    lines: [
+      { who: 'VERA', text: 'He was meant to set you down on the square. Never mind. Better than nothing, you will walk in by the front door, like everybody did.' },
+    ],
+  },
+  {
+    id: 'plan',
+    calm: true,
+    when: (w) => !w.awake && w.z < walk(55)[1] && (!rifleCar(w) || w.z < rifleCar(w)!.z - PASSED),
+    lines: [
+      { who: 'VERA', text: 'Forty years since the reactor opened up, and the Zone still hums one note. It comes from under Block Four. From the Foot. We left seven...' },
+      { who: 'VERA', text: 'Nobody can reach it from the surface. You need to go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need power.' },
+      { who: 'VERA', text: 'An Omni-Charge would do. It is one of the lost artifacts that escaped from the blast. This one sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
+      { who: 'VERA', text: 'We need two other artifacts, but we will talk about that when the time comes. Focus on this one, my love.' },
+    ],
   },
   // On the bridge over the railway that night shows through, and then Vera explains what an anomaly is.
   {
@@ -317,12 +349,6 @@ function at(clock: number, line: Line): Beat {
 /** What there is to say about the town, for whoever takes the time to look. */
 const CITY_SIGHTS: Record<string, Line[]> = {
   sign: [{ who: 'VERA', text: 'Founded in 1970. Everybody who comes here takes a picture of that sign. Go on, look at it.' }],
-  plan: [
-    { who: 'VERA', text: 'Forty years since the reactor opened up, and the Zone still hums one note. It comes from under Block Four. From the Foot. We left seven...' },
-    { who: 'VERA', text: 'Nobody can reach it from the surface. You need to go down. There is a storm drain right under the big wheel, and its lid hangs on a dead motor. So first we need power.' },
-    { who: 'VERA', text: 'An Omni-Charge would do. It is one of the lost artifacts that escaped from the blast. This one sleeps beside that same wheel, folded out of sight. The expedition left seven listening posts around town. Switch them all on and it will open.' },
-    { who: 'VERA', text: 'We need two other artifacts, but we will talk about that when the time comes. Focus on this one, my love.' },
-  ],
   bridge: [{ who: 'VERA', text: 'They say people stood on this bridge that night to watch the fire. Nobody ever proved it. I always walk a little faster here.' }],
   checkpoint: [{ who: 'VERA', text: 'You need a paper with a stamp to pass. The man with the stamp has gone home.' }],
   avenue: [{ who: 'VERA', text: 'They planted thirty-three thousand roses in this town. The average age was twenty-six. Think of that while you count the prams.' }],

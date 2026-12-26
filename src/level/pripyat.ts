@@ -134,10 +134,9 @@ export const PRIPYAT: LevelSource = {
   slip: { line: ROAD_IN, from: RAILINGS[0], to: RAILINGS[1] },
   sights: [
     // On the way in. These need nobody to stop.
-    { id: 'sign', at: walk(20), reach: 16 },
-    { id: 'plan', at: walk(100), reach: 45 },
+    { id: 'sign', at: walk(20), reach: 16, aside: true },
     // Early enough to be heard to the end before the first railing.
-    { id: 'bridge', at: walk(RISE + 45), reach: 14 },
+    { id: 'bridge', at: walk(RISE + 45), reach: 14, aside: true },
     { id: 'checkpoint', at: walk(LONG - 34), reach: 16 },
     { id: 'avenue', at: [400, 640], reach: 50 },
     { id: 'silence', at: [318, 500], reach: 45 },
