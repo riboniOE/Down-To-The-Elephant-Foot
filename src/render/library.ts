@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { daylit } from './linings';
 
-const NAMES = ['car', 'estate', 'bus', 'bus2', 'truck', 'engine', 'wagon', 'tanker', 'bumper', 'bench', 'bin', 'drum', 'roundabout', 'slide', 'bed', 'cot', 'gurney', 'trolley', 'piano', 'seats', 'shelf', 'mask', 'globe', 'wheelchair', 'projector', 'crate', 'suitcase', 'toolbox', 'schooldesk', 'schoolchair'] as const;
+const NAMES = ['car', 'estate', 'bus', 'bus2', 'truck', 'engine', 'wagon', 'tanker', 'bumper', 'bench', 'bin', 'drum', 'roundabout', 'slide', 'bed', 'cot', 'gurney', 'piano', 'seats', 'shelf', 'mask', 'globe', 'wheelchair', 'projector', 'crate', 'suitcase', 'toolbox', 'schooldesk', 'schoolchair'] as const;
 export type Name = typeof NAMES[number];
 
 interface Shape { corners: number; position: string; normal: string; uv: string; index: string; far?: string }

@@ -139,10 +139,10 @@ function pierced([u0, v0, u1, v1]: Box, hole: Spot[], step = Infinity): Spot[][]
 }
 
 /** Which model from the library stands for which furniture. */
-const OF: Partial<Record<Furniture['kind'], Name>> = { bed: 'bed', cot: 'cot', gurney: 'gurney', trolley: 'trolley', piano: 'piano', seats: 'seats', shelf: 'shelf', masks: 'mask', globe: 'globe', desk: 'schooldesk', chair: 'schoolchair', wheelchair: 'wheelchair', projector: 'projector' };
+const OF: Partial<Record<Furniture['kind'], Name>> = { bed: 'bed', cot: 'cot', gurney: 'gurney', piano: 'piano', seats: 'seats', shelf: 'shelf', masks: 'mask', globe: 'globe', desk: 'schooldesk', chair: 'schoolchair', wheelchair: 'wheelchair', projector: 'projector' };
 const FURNITURE = [...new Set(Object.values(OF))];
 /** These have never followed their `size`. */
-const ONE_SIZE: Furniture['kind'][] = ['cot', 'gurney', 'trolley', 'piano', 'globe'];
+const ONE_SIZE: Furniture['kind'][] = ['cot', 'gurney', 'piano', 'globe'];
 
 export interface HousesView {
   root: THREE.Group;

@@ -16,7 +16,6 @@
   { "name": "bed", "from": "metal-bed-frame", "size": [0.9, 0, 1.98], "triangles": 2400, "side": 512, "dirt": 0.4 },
   { "name": "cot", "from": "pediatric-hospital-crib", "size": [0.72, 1.05, 1.2], "turn": 90, "triangles": 2400, "side": 512, "fade": 0.4, "light": 0.75, "dirt": 0.7, "rust": 0.5 },
   { "name": "gurney", "from": "ambulance-medical-stretcher", "size": [0.75, 0.95, 1.95], "triangles": 2600, "side": 512, "fade": 0.3, "light": 0.8, "dirt": 0.7, "rust": 0.4 },
-  { "name": "trolley", "from": "shopping-cart", "size": [0.6, 1.05, 1], "triangles": 3200, "side": 512, "fade": 0.5, "light": 0.7, "dirt": 0.5, "rust": 0.7 },
   { "name": "piano", "from": "grand-piano", "size": [1.5, 1.75, 1.9], "triangles": 3500, "side": 512, "light": 1, "dirt": 0.3 },
   { "name": "seats", "from": "lecture-hall-seat-row", "size": [2, 0.9, 0.62], "triangles": 1400, "side": 512, "fade": 0.4, "light": 1.3, "dirt": 0.5 },
   { "name": "shelf", "from": "green-metal-rack", "size": [1.2, 2, 0.55], "triangles": 500, "side": 512, "dirt": 0.5 },
