@@ -42,7 +42,7 @@ export type FurnitureKind =
   | 'bed' | 'cot' | 'desk' | 'chair' | 'seats' | 'counter' | 'shelf' | 'trolley' | 'piano' | 'rubble' | 'column' | 'tree' | 'masks' | 'board'
   | 'screen' | 'portraits' | 'curtain' | 'mural' | 'glasswork' | 'hoop' | 'towers' | 'lanes' | 'clock' | 'cabinet' | 'rack' | 'gurney' | 'gear' | 'lamp' | 'papers'
   | 'pipes' | 'table' | 'lockers' | 'floorsign' | 'exit' | 'fallen' | 'wallbars' | 'notice' | 'machine' | 'planter' | 'props' | 'hangsign' | 'mirror' | 'bath' | 'globe'
-  | 'flatdoor' | RealKind;
+  | 'flatdoor' | 'wheelchair' | 'projector' | RealKind;
 /** Furniture of the flats. It has real 3D models; see render/models.ts. */
 export type RealKind = 'tv' | 'daybed' | 'armchair' | 'kitchentable' | 'kitchenchair' | 'stove';
 export interface Furniture { kind: FurnitureKind; at: Spot; /** Quarter turns are most common: 0 looks at the street, in radians. */ turn?: number; size?: number; up?: number; text?: string }
@@ -308,6 +308,7 @@ export const SOLID: Partial<Record<FurnitureKind, [long: number, wide: number, h
   bed: [0.95, 2, 0.75], cot: [0.7, 1.2, 0.9], desk: [1.3, 0.6, 0.8], counter: [3, 0.8, 1.1], shelf: [2.4, 0.6, 2], trolley: [0.6, 1, 1], piano: [1.5, 1.9, 1.3],
   column: [0.5, 0.5, 9], cabinet: [1.1, 0.5, 1.9], rack: [3.4, 1, 2.2], gurney: [0.75, 2, 0.95], table: [1.4, 0.8, 0.8], lockers: [2, 0.5, 1.9], towers: [1.6, 2.6, 5], tree: [0.4, 0.4, 5],
   machine: [0.9, 0.8, 1.8], fallen: [3.4, 1.4, 1.5], bath: [0.8, 1.8, 0.7], planter: [1.6, 0.6, 0.6], seats: [4, 0.6, 0.85],
+  wheelchair: [0.7, 0.9, 0.95],
   daybed: [1.97, 0.85, 0.5], armchair: [0.8, 0.9, 0.9], kitchentable: [1.13, 0.7, 0.8], stove: [0.5, 0.65, 0.86],
 };
 

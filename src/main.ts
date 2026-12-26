@@ -1,6 +1,7 @@
 import { fillScreen, watchScreen } from './fullscreen';
 import { CHAPTERS, after, remembered } from './chapters';
 import { Game } from './game';
+import { fetchModels } from './render/library';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isFriend } from './sim/friends';
 import { Touch } from './touch';
@@ -18,6 +19,12 @@ const store = {
 };
 /** Number of the chapter that is being played. */
 let current = remembered(store.get('place'), store.get('chapter'));
+
+play.disabled = true;
+play.textContent = 'Loading';
+// Without the real models the game draws everything by code, so a slow line only costs their looks.
+await fetchModels(12);
+play.disabled = false;
 
 let game: Game;
 try {

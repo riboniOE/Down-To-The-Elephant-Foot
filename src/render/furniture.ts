@@ -165,6 +165,8 @@ export function workshop() {
       for (const y of [0.45, 0.95, 1.45]) box(g, M.dark, [0.88, 0.02, 0.02], [0, y, 0.205]);
       plate(g, text(f.text ?? '', '#7c1c12', '#c8c0a4', 0.42), 0.36, 0.09, [0, 1.66, 0.212]);
     },
+    wheelchair(g) { box(g, M.dark, [0.44, 0.05, 0.42], [0, 0.5, 0]); box(g, M.dark, [0.44, 0.44, 0.04], [0, 0.74, -0.22]); for (const x of [-0.27, 0.27]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.02, 6, 20), M.steel); w.rotation.y = Math.PI / 2; w.position.set(x, 0.31, -0.1); g.add(w); box(g, M.steel, [0.04, 0.03, 0.44], [x, 0.7, 0]); } },
+    projector(g) { box(g, M.dark, [0.2, 0.24, 0.42], [0, 0.12, 0]); for (const z of [-0.12, 0.14]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14).rotateZ(Math.PI / 2), M.red); r.position.set(0.06, 0.36, z); g.add(r); } },
     globe(g) { rod(g, M.dark, v(0, 0, 0), v(0, 0.2, 0), 0.12, 0.03); const s = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), M.blue); s.position.y = 0.38; g.add(s); box(g, M.yellow, [0.2, 0.12, 0.05], [0.04, 0.44, 0.17]); },
   };
   const build = (f: Made, n: number): THREE.Group => { const g = new THREE.Group(); make[f.kind](g, f, n); return g; };

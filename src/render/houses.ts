@@ -4,6 +4,7 @@ import { floorOn, rampAt, roomOn, storeyOf, within, without, type Furniture, typ
 import { middle, turning, type Spot, type Surface } from '../level/shapes';
 import { workshop, type Made } from './furniture';
 import { daylit, linings, shards } from './linings';
+import { model, roomly, type Name } from './library';
 import { isReal, many, realModels, type Real } from './models';
 import { TILE } from './textures';
 
@@ -137,6 +138,12 @@ function pierced([u0, v0, u1, v1]: Box, hole: Spot[], step = Infinity): Spot[][]
   return THREE.ShapeUtils.triangulateShape(plane(edge), [plane(hole)]).map((f) => f.map((i) => all[i]));
 }
 
+/** Which model from the library stands for which furniture. */
+const OF: Partial<Record<Furniture['kind'], Name>> = { bed: 'bed', cot: 'cot', gurney: 'gurney', trolley: 'trolley', piano: 'piano', seats: 'seats', shelf: 'shelf', masks: 'mask', globe: 'globe', desk: 'schooldesk', chair: 'schoolchair', wheelchair: 'wheelchair', projector: 'projector' };
+const FURNITURE = [...new Set(Object.values(OF))];
+/** These have never followed their `size`. */
+const ONE_SIZE: Furniture['kind'][] = ['cot', 'gurney', 'trolley', 'piano', 'globe'];
+
 export interface HousesView {
   root: THREE.Group;
   update(x: number, y: number, z: number, reach?: number): void;
@@ -148,7 +155,7 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
   const blind = new THREE.MeshLambertMaterial({ color: 0x171b1c, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), wood = shop.materials.pale;
   // One invisible scrap of every material, so that all of them are ready before the game begins.
   const scrap = new THREE.Group();
-  for (const m of [...Object.values(lined).map((l) => l.material), ...Object.values(shop.materials), ...Object.values(real).flat().map((p) => p.material), broken]) {
+  for (const m of [...Object.values(lined).map((l) => l.material), ...Object.values(shop.materials), ...Object.values(real).flat().map((p) => p.material), ...FURNITURE.flatMap((name) => (model(name) ?? []).map((p) => roomly(p.material))), broken]) {
     const t = new Lit();
     t.quad([[0, 0, 0], [0.01, 0, 0], [0.01, 0.01, 0], [0, 0.01, 0]], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], [1, 1, 1, 1]);
     scrap.add(t.mesh(m));
@@ -171,7 +178,7 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
         w.shell.visible = d < LOST * reach;
         if (!all && !busy && d < READY) {
           busy = true;
-          const g = drawFloor(h, w.floors.length, w.light, lined, broken, shop.build, real);
+          const g = drawFloor(h, w.floors.length, w.light, lined, broken, shop, real);
           w.floors.push(g);
           w.rooms.add(g);
         }
@@ -272,7 +279,7 @@ function drawBlinds(h: House, material: THREE.Material): THREE.Group {
   return g;
 }
 
-function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeof linings>, broken: THREE.Material, build: ReturnType<typeof workshop>['build'], real: Real): THREE.Group {
+function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeof linings>, broken: THREE.Material, shop: ReturnType<typeof workshop>, real: Real): THREE.Group {
   const { plan, place } = h, floor = h.floors[n], { y } = floor, out = new Map<THREE.Material, Lit>();
   const into = (m: THREE.Material) => { let t = out.get(m); if (!t) out.set(m, (t = new Lit())); return t; };
   const at = (u: number, v: number, py: number): P3 => { const [x, z] = place(u, v); return [x, py, z]; };
@@ -402,6 +409,7 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     }
   });
 
+  const library = new Map<Name, { at: THREE.Matrix4; lit: number }[]>();
   const m = new THREE.Matrix4(), places = new Map<keyof Real, { at: THREE.Matrix4; lit: number }[]>();
   const stands = (kind: keyof Real, at: THREE.Matrix4, lit: number) => { let list = places.get(kind); if (!list) places.set(kind, (list = [])); list.push({ at, lit }); };
   (plan.floors[n].furniture ?? []).forEach((f, i) => {
@@ -412,8 +420,9 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     // A thing on the wall gets the light of the place before it.
     const k = light.at(where, f.at[0] + (hung ? s * 0.4 : 0), foot + 0.8, f.at[1] - (hung ? c * 0.4 : 0), 0, 0.8, 0) * 1.05;
     m.makeRotationY(h.turn + (f.turn ?? 0)).setPosition(x, foot, z);
+    if (furnish(f, i, m, Math.max(0.05, k))) return;
     if (f.kind in real) { stands(f.kind as RealKind, m.clone().scale(new THREE.Vector3().setScalar(f.size ?? 1)), Math.max(0.05, k)); return; }
-    const g = build(f as Made, i);
+    const g = shop.build(f as Made, i);
     if (f.kind === 'column') g.scale.y = ((where.high ?? plan.ceiling) - 0.02) / (f.up ?? 3.8);
     g.updateMatrixWorld(true);
     g.traverse((o) => { if (o instanceof THREE.Mesh) into(o.material as THREE.Material).add(o.geometry, o.matrixWorld.premultiply(m), Math.max(0.05, k)); });
@@ -421,7 +430,42 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
   const g = new THREE.Group();
   for (const [material, t] of out) if (t.position.length) g.add(t.mesh(material));
   for (const [kind, list] of places) g.add(...many(real[kind], list));
+  for (const [name, list] of library) g.add(...many(model(name)!.map((p) => ({ geometry: p.geometry, material: roomly(p.material) })), list));
   return g;
+
+  /** Furniture from the library of real models, where there is one of its kind. */
+  function furnish(f: Furniture, i: number, foot: THREE.Matrix4, lit: number): boolean {
+    const odd = (k: number) => Math.abs(Math.sin(i * 12.9 + k * 78.2) * 9137) % 1, size = f.size ?? 1;
+    const one = (name: Name, x = 0, z = 0, turn = 0, wide = 1, all = 1, tip = 0, y = 0) => {
+      const at = new THREE.Matrix4().makeRotationY(turn).multiply(new THREE.Matrix4().makeRotationX(tip)).scale(new THREE.Vector3(wide * all, all, all)).setPosition(x, y, z).premultiply(foot);
+      let list = library.get(name);
+      if (!list) library.set(name, (list = []));
+      list.push({ at, lit });
+    };
+    const name = OF[f.kind];
+    if (!name || !model(name)) return false;
+    switch (f.kind) {
+      case 'desk':
+        if (!model('schoolchair')) return false;
+        for (const side of [-1, 1]) {
+          const k = side + 2;
+          one('schooldesk', side * 0.37, 0, (odd(k) - 0.5) * 0.12);
+          if (odd(k + 4) < 0.14) one('schoolchair', side * 0.37, 0.95, odd(k + 8) * 6, 1, 1, -Math.PI / 2, 0.23);
+          else one('schoolchair', side * 0.37 + (odd(k + 12) - 0.5) * 0.1, 0.62 + odd(k + 16) * 0.2, Math.PI + (odd(k + 20) - 0.5) * 0.9);
+        }
+        return true;
+      case 'chair': if (i % 4) one(name); else one(name, 0, 0, 0, 1, 1, -Math.PI / 2, 0.23); return true;
+      case 'seats': { const long = 4 * size, n = Math.max(1, Math.round(long / 2)); for (let k = 0; k < n; k++) one(name, (k + 0.5) * (long / n) - long / 2, 0, 0, long / n / 2); return true; }
+      case 'shelf': { const long = 2.4 * size, n = Math.max(1, Math.round(long / 1.2)); for (let k = 0; k < n; k++) one(name, (k + 0.5) * (long / n) - long / 2, 0, 0, long / n / 1.2); return true; }
+      case 'masks': for (let k = 0; k < 26 * size; k++) { const a = k * 2.4 + i, r = 1.8 * size * Math.sqrt(odd(k * 1.7)); one(name, Math.cos(a) * r, Math.sin(a) * r, a * 3, 1, 1, (odd(k + 5) - 0.5) * 0.5, odd(k + 9) * 0.07); } return true;
+      case 'bed':
+        one(name, 0, 0, 0, 1, size);
+        // Most still have a mattress.
+        if (i % 3) into(shop.materials.cloth).add(new THREE.BoxGeometry(0.8 * size, 0.13, 1.76 * size), new THREE.Matrix4().makeRotationY(0.03).setPosition(0, 0.52 * size, 0).premultiply(foot), lit);
+        return true;
+      default: one(name, 0, 0, 0, 1, ONE_SIZE.includes(f.kind) ? 1 : size); return true;
+    }
+  }
 
   /** Two real desks where the game has one for two pupils, with their chairs as they were left. */
   function pair(f: Furniture, i: number): void {
