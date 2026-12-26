@@ -22,9 +22,13 @@ describe('radio stations', () => {
     }
   });
 
-  it.each(CHAPTERS.filter((c) => c.source.stations).map((c) => c.id))('those of %s can be walked up to from every side', (id) => {
+  it.each(CHAPTERS.filter((c) => c.source.stations).map((c) => c.id))('those of %s stand on level ground, and can be walked up to from every side', (id) => {
     const w = world(id);
-    for (const s of w.stations) for (let a = 0; a < 8; a++) expect(w.terrain.isBlocked(s.x + Math.cos(a * 0.785) * 1.5, s.z + Math.sin(a * 0.785) * 1.5, s.y)).toBe(false);
+    for (const s of w.stations) for (let i = 0; i < 24; i++) {
+      const r = 1.5 + (i % 3) * 1.2, x = s.x + Math.cos(i * 0.262) * r, z = s.z + Math.sin(i * 0.262) * r;
+      expect(w.terrain.isBlocked(x, z, s.y), s.id).toBe(false);
+      expect(Math.abs(w.terrain.floorAt(x, z) - s.y), s.id).toBeLessThan(0.3);
+    }
   });
 
   it('comes in better the nearer the player is, and not at all from far away', () => {
