@@ -4,10 +4,10 @@
  *
  * A place in here is [u, v]: metres along the front and metres into the building. See houses.ts.
  */
-import type { Furnishing, HousePlan, Opening, Stairs } from './houses';
+import { placeHouse, type Furnishing, type HousePlan, type Opening, type Stairs } from './houses';
 import { door, flight, frame, gap, grid, put, row, thing } from './planning';
 import { NEW_HOUSES } from './pripyatServices';
-import type { Prism } from './shapes';
+import type { Prism, Spot } from './shapes';
 
 const WHITE: Prism['tint'] = [1.4, 1.4, 1.34];
 
@@ -446,6 +446,8 @@ const FLAT_HOLES: Opening[] = [
   { at: [40, 0], wide: 2.6, low: 0.9, high: 2.35, kind: 'window' }, { at: [45, 0], wide: 1.8, low: 0.9, high: 2.35, kind: 'window' },
   { at: [39, 13], wide: 1.8, low: 0.9, high: 2.35, kind: 'window' }, { at: [44, 13], wide: 2.4, low: 0.9, high: 2.35, kind: 'window' },
 ];
+/** On the landing, before the door of Flat 38. */
+const MAT: Spot = [36.35, 6];
 const FLATS: HousePlan = {
   name: 'Block of flats', ...frame([297.4, 32.4], [0.5664, 0.8241]), instead: [84141281], storey: 3, ceiling: 2.6, skin: 'gable', tint: [1.1, 1.1, 1.06], raise: 0.3,
   mass: [
@@ -458,7 +460,8 @@ const FLATS: HousePlan = {
     furniture: [
       put('notice', 37, 6, -Math.PI / 2, 0.5, { up: 2.36, text: '38' }), put('notice', 33, 6, Math.PI / 2, 0.5, { up: 2.36, text: '37' }),
       put('flatdoor', 34, 8, 0, 1, { text: '40' }), put('flatdoor', 36, 8, 0, 1, { text: '39' }), put('papers', 35, 3.4),
-      // Flat 38. Somebody has kept it tidy.
+      // Flat 38. Somebody has kept it tidy, and there is still a mat to wipe the boots on.
+      put('doormat', ...MAT, Math.PI / 2),
       put('kitchentable', 42.5, 2.4, -Math.PI / 2, 0.68), put('tv', 42.5, 2.4, -Math.PI / 2, 1, { up: 0.545 }), put('daybed', 37.62, 2.3, Math.PI / 2), put('armchair', 38.1, 4.2, Math.PI / 2 + 0.35),
       put('bed', 45.7, 0.75, Math.PI / 2), put('kitchenchair', 43.7, 3.9, Math.PI / 2 - 0.4),
       put('stove', 37.55, 11.9, Math.PI / 2), put('kitchentable', 40.3, 11.7, Math.PI / 2), put('kitchenchair', 39.75, 11.4, Math.PI / 2 + 0.2),
@@ -469,5 +472,8 @@ const FLATS: HousePlan = {
     ],
   }],
 };
+
+/** Where the same mat lies on the map. */
+export const DOORMAT: Spot = placeHouse(FLATS, 0).place(...MAT);
 
 export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS, FACTORY, FLATS, ...NEW_HOUSES];

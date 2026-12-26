@@ -22,6 +22,7 @@ const ROOMS: { name: string; house: string; floor: number; at: Spot; face: Spot 
   { name: 'Services house, hairdresser', house: 'Services house', floor: 0, at: [17.2, 3.6], face: [23, 5.4] },
   { name: 'Services house, tailors upstairs', house: 'Services house', floor: 1, at: [17.6, 3.4], face: [22, 10] },
   { name: 'Dormitory 16, first floor', house: 'Dormitory No. 16', floor: 1, at: [27, 4.2], face: [28, 0.6] },
+  { name: 'Flat 38, the doormat', house: 'Block of flats', floor: 0, at: [34, 6], face: [37, 6] },
   { name: 'Flat 38, real 3D furniture', house: 'Block of flats', floor: 0, at: [39.4, 4.2], face: [42.5, 2] },
   { name: 'Block of flats, at the entrance', house: 'Block of flats', floor: 0, at: [35, -9], face: [35, 0] },
   { name: 'Classroom, real 3D desks', house: 'School No. 3', floor: 1, at: [2.6, 25.6], face: [9, 21.6] },

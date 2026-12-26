@@ -73,6 +73,28 @@ describe('the buildings of Pripyat', () => {
   });
 });
 
+describe('the mat before Flat 38', () => {
+  const [boots] = city.source.devices!, h = houses.find((o) => o.plan.name === 'Block of flats')!, mat = h.plan.floors[0].furniture!.find((f) => f.kind === 'doormat')!;
+  const use = { forward: 0, strafe: 0, yaw: 0, pitch: 0, use: true };
+  it('lies on the landing, right before the door with the number', () => {
+    const [x, z] = h.place(...mat.at), number = h.plan.floors[0].furniture!.find((f) => f.text === '38')!;
+    expect(Math.hypot(x - boots.at[0], z - boots.at[1])).toBeLessThan(0.01);
+    expect(Math.hypot(mat.at[0] - number.at[0], mat.at[1] - number.at[1])).toBeLessThan(1);
+    expect(world.terrain.isBlocked(x, z, h.floors[0].y)).toBe(false);
+  });
+
+  it('cleans the boots once, and takes some of the dose with the dust', () => {
+    const w = new World(level), [x, z] = boots.at;
+    Object.assign(w, { x, z, y: h.floors[0].y, monsters: [] });
+    w.suit.rads = 40;
+    expect(w.usable).toBe('device');
+    w.update(1 / 60, use as never);
+    expect(w.events).toContainEqual({ type: 'device', id: 'boots' });
+    expect(w.suit.rads).toBeLessThan(31);
+    expect(w.usable).toBe(null);
+  });
+});
+
 describe('cars and lorries', () => {
   it('cannot be walked through from end to end', () => {
     const [x, z] = level.source.cars[0], { turn } = level.entities.find((e) => e.kind === 'car' && e.x === x && e.z === z)!;

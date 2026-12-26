@@ -8,6 +8,19 @@ import { canvas, foliage, grimeTexture, signTexture, streaks, type Ctx, type RGB
 /** What is put together here, and not loaded as a real 3D model. */
 export type Made = Omit<Furniture, 'kind'> & { kind: Exclude<FurnitureKind, RealKind> };
 
+/** A woven mat with a border and lozenges, trodden thin in the middle. */
+function matWeave(g: Ctx, r: () => number): void {
+  g.fillStyle = '#6e2a20'; g.fillRect(0, 0, 96, 60);
+  g.strokeStyle = '#c79a4c'; g.lineWidth = 2.4; g.strokeRect(5, 5, 86, 50);
+  g.strokeStyle = '#2c3a34'; g.lineWidth = 2; g.strokeRect(9, 9, 78, 42);
+  for (let i = 0; i < 4; i++) {
+    const x = 20 + i * 18.7;
+    for (const [size, colour] of [[12, '#c79a4c'], [8, '#2c3a34'], [4, '#d8c9a0']] as const) { g.fillStyle = colour; g.beginPath(); g.moveTo(x, 30 - size * 1.3); g.lineTo(x + size * 0.72, 30); g.lineTo(x, 30 + size * 1.3); g.lineTo(x - size * 0.72, 30); g.fill(); }
+  }
+  for (let y = 0; y < 60; y += 1.5) { g.fillStyle = `rgba(20,12,8,${0.08 + r() * 0.16})`; g.fillRect(0, y, 96, 0.7); }
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(${84 + r() * 40},${70 + r() * 30},${50 + r() * 20},${0.1 + r() * 0.2})`; g.beginPath(); g.ellipse(48 + (r() - 0.5) * 70, 30 + (r() - 0.5) * 40, 1 + r() * 7, 1 + r() * 4, r() * 3, 0, 7); g.fill(); }
+}
+
 const cloth = (rgb: RGB, seed: number) => daylit(new THREE.MeshLambertMaterial({ map: grimeTexture(rgb, seed) }));
 const picture = (map: THREE.Texture, cut = false) => daylit(new THREE.MeshLambertMaterial(cut ? { map, alphaTest: 0.5, side: THREE.DoubleSide } : { map }));
 
@@ -148,6 +161,7 @@ export function workshop() {
   const murals = lazy((i) => picture(canvas(128, 48, (g, r) => (i === 4 ? mailMural(g, r) : i === 5 ? taleMural(g, r) : mural(g, r, i)), 230 + i))), faces = lazy(() => picture(canvas(96, 32, portrait, 240))), boards = lazy(() => picture(canvas(96, 40, chalk, 241)));
   const windows = lazy(() => { const map = canvas(96, 96, stained, 242), m = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.32 }); return daylit(m); });
   const clocks = lazy(() => picture(canvas(48, 48, clockFace, 243), true));
+  const weave = lazy(() => picture(canvas(96, 60, matWeave, 38)));
   const words = new Map<string, THREE.Material>();
   const text = (line: string, ink: string, paper: string | null, bright: number): THREE.Material => {
     const key = `${line}/${ink}`;
@@ -303,6 +317,11 @@ export function workshop() {
     coats(g, f, n) {
       const w = 1.7 * (f.size ?? 1); for (const x of [-w / 2, w / 2]) { rod(g, M.steel, v(x, 0, 0), v(x, 1.6, 0), 0.02); rod(g, M.steel, v(x, 0.05, -0.24), v(x, 0.05, 0.24), 0.018); } rod(g, M.steel, v(-w / 2, 1.58, 0), v(w / 2, 1.58, 0), 0.016);
       const k = Math.round(w / 0.17); for (let i = 1; i < k; i++) { const q = odd(n * 3 + i); if (q < 0.25) continue; const x = -w / 2 + (i * w) / k, m = [M.khaki, M.dark, M.blue, M.cloth, M.red, M.green][Math.floor(q * 24) % 6], long = 0.6 + odd(i + n) * 0.45; const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, long, 10), m); body.scale.x = 0.27; body.position.set(x, 1.46 - long / 2, 0); body.rotation.y = (q - 0.6) * 0.5; g.add(body); for (const s of [-1, 1]) rod(g, m, v(x, 1.38, s * 0.15), v(x + 0.02, 0.95, s * 0.27), 0.045, 0.038, 7); rod(g, M.steel, v(x, 1.46, 0), v(x, 1.58, 0), 0.006); }
+    },
+    doormat(g) {
+      box(g, M.dark, [1.3, 0.02, 0.8], [0, 0.01, 0]);
+      const top = plate(g, weave(0), 1.28, 0.78, [0, 0.023, 0]); top.rotation.x = -Math.PI / 2;
+      for (const x of [-0.67, 0.67]) for (let i = 0; i < 14; i++) box(g, M.pale, [0.07, 0.008, 0.018], [x, 0.008, -0.36 + i * 0.055], [0, (odd(i + x) - 0.5) * 0.8, 0]);
     },
     wheelchair(g) { box(g, M.dark, [0.44, 0.05, 0.42], [0, 0.5, 0]); box(g, M.dark, [0.44, 0.44, 0.04], [0, 0.74, -0.22]); for (const x of [-0.27, 0.27]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.02, 6, 20), M.steel); w.rotation.y = Math.PI / 2; w.position.set(x, 0.31, -0.1); g.add(w); box(g, M.steel, [0.04, 0.03, 0.44], [x, 0.7, 0]); } },
     projector(g) { box(g, M.dark, [0.2, 0.24, 0.42], [0, 0.12, 0]); for (const z of [-0.12, 0.14]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14).rotateZ(Math.PI / 2), M.red); r.position.set(0.06, 0.36, z); g.add(r); } },
