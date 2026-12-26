@@ -163,6 +163,8 @@ export const PRIPYAT: LevelSource = {
   anomalies: [[-58, -111.3], [-66, -158]],
   // The road shows only one, behind the bridge and before a power cell. The other kinds are for the town to find.
   traps: { shock: [walk(1400, 0.6), [24, -28]], flame: [[-86, -135]], spring: [[52, 14]] },
+  /** One on the avenue into the town, one on the way to the pool and the school, and one on the pitch. */
+  stations: [{ id: 'morning', at: [290, 360] }, { id: 'numbers', at: [-300, -60] }, { id: 'exercise', at: [-146, -430] }],
   station: { corner: [46.5, 189.8], along: [55.3, 202.6] },
   monsters: [
     [303, 246], [444, 208], [536, 176], [588, 96],

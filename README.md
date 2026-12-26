@@ -62,6 +62,10 @@ the battery. Ground with glowing cracks sends up a jet of fire. Dust and stones 
 A bolt sets each of them off, and then it rests for a few seconds. The suit warns you, and its readouts break up as you come near.
 It cannot tell which kind it is until you have been caught by one, or have set one off with a bolt. After that it calls that kind by its name for the rest of the game.
 
+Seven radio stations are anomalies too, and they broadcast in Russian although nothing transmits them. An army set hangs in the air there, and dust hops around it to the sound.
+From about 38 metres the suit picks up static and a whistle, then a voice, and nearer by every word, which it translates on the screen. They do no harm. A bolt thrown through one silences it for seven seconds.
+Three are in Pripyat, and one each by the railway to the Red Forest, at the Duga radar, on the cooling channel and at Block Four.
+
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. You can carry three medkits. One is used by itself as soon as your health is below 50, and heals 50. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
 With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
@@ -98,6 +102,9 @@ Every line, and every note you find, is spoken. The voices are synthetic, made w
 Russian lines come from [Supertonic 3](https://github.com/supertone-inc/supertonic) (OpenRAIL-M, which asks to say that they are machine-made; the menu does). A line whose text has changed is only written until it is recorded again:
 `npm run voice-lines` lists what is said, and `tools/voices.py` explains the rest. `npm test` names the lines without a recording.
 
+The radio stations are acted by Qwen3-TTS as well, each by a voice of its own. Their music was written for the game and is played with the instruments of
+[FluidR3](https://packages.debian.org/fluid-soundfont-gm) (MIT). `tools/stations.py` holds what they say, with the English for the screen, and makes `public/stations` and `src/stations.json`.
+
 ## Real 3D models
 
 One classroom, the last one upstairs in School No. 3, has real models instead of furniture made by code: the
@@ -108,6 +115,8 @@ the [wooden TV](https://mint.gg/free-3d-models/wooden-crt-tv) by Gabriel Radić,
 the [armchair](https://mint.gg/free-3d-models/modern-oak-armchair) by Vibrant Nordic, the [table](https://mint.gg/free-3d-models/simple-wooden-table) by Serhii Khromov,
 the [kitchen chair](https://mint.gg/free-3d-models/painted-wood-dining-chair) by Kirill Sannikov and the [electric stove](https://mint.gg/free-3d-models/electric-stove) by Kuutti Siitonen.
 What can be opened there is still made by code.
+
+The radio stations are the [military radio transceiver](https://mint.gg/free-3d-models/military-radio-transceiver) by Mateusz Sadek (Poly Haven, CC0).
 
 `tools/model.mjs` makes them light enough for a phone.
 
@@ -126,7 +135,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | | Published version | Test version |
 | --- | --- | --- |
 | Made with | `npm run build` | `npm run build:test` |
-| Where it ends up | `dist`, and on GitHub Pages after every change on `main` | `dist-test`: one page to share privately, and the voices beside it |
+| Where it ends up | `dist`, and on GitHub Pages after every change on `main` | `dist-test`: one page to share privately, and the voices and radio stations beside it |
 | Chapters | In order. The browser remembers the chapter reached, and the menu can start over | A list in the menu starts any of them |
 
 `npm run dev` shows the list too. In the code, `import.meta.env.MODE` tells the versions apart: `production` or `trial`.
@@ -145,6 +154,11 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Which furniture stands along the walls of which building, and where vehicles open | `src/sim/fittings.ts` |
 | Where anomalies lie | `anomalies` (crushing) and `traps` (`shock`, `flame`, `spring`) in the file of each chapter. Springboards need open sky or a high ceiling |
 | What anomalies do: reach, damage, rest, how early the suit warns | `src/sim/anomalies.ts` |
+| What the radio stations say, their voices and their music | `tools/stations.py`, which also says how to record |
+| Where the radio stations are | `stations` in the file of each chapter |
+| How far a radio station reaches, and what a bolt does to it | `RADIO` in `src/sim/stations.ts` |
+| How the suit tunes in: static, whistle, voice | `src/radio.ts` |
+| What a radio station looks like | `src/render/stations.ts` |
 | What anomalies look like, and how they bend the picture | `src/render/anomalies.ts`, `lens` in `src/render/post.ts` |
 | Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
 | The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
@@ -231,7 +245,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | Touch controls | `src/touch.ts` and the end of `src/style.css` |
 
 The rules of the game live in `src/sim/` and know nothing about graphics. That lets the tests play the whole level
-without a screen. All pictures and sounds are generated by code, except for the two models in `src/render/models`. The voices are files in `public/voices`.
+without a screen. All pictures and sounds are generated by code, except for the models in `src/render/models`. The voices are files in `public/voices`, and the radio stations in `public/stations`.
 
 The story plan is in [docs/STORY.md](docs/STORY.md).
 

@@ -1,0 +1,291 @@
+{
+ "morning": {
+  "file": "morning.mp3",
+  "dial": "1152 kHz",
+  "seconds": 49.49,
+  "cues": [
+   {
+    "from": 5.33,
+    "to": 8.89,
+    "ru": "Доброе утро, товарищи! Говорит Припять.",
+    "en": "Good morning, comrades! This is Pripyat."
+   },
+   {
+    "from": 9.09,
+    "to": 15.61,
+    "ru": "Сегодня суббота, двадцать шестое апреля. Плюс двадцать два, ветра почти нет.",
+    "en": "Today is Saturday, the 26th of April. Twenty-two degrees, and hardly any wind."
+   },
+   {
+    "from": 15.91,
+    "to": 22.19,
+    "ru": "Первого мая в парке откроется колесо обозрения. Приходите всей семьёй.",
+    "en": "The Ferris wheel in the park opens on the first of May. Bring the whole family."
+   },
+   {
+    "from": 22.79,
+    "to": 25.49,
+    "ru": "Окна сегодня лучше не открывать.",
+    "en": "Today it is better not to open your windows."
+   },
+   {
+    "from": 26.39,
+    "to": 33.1,
+    "ru": "Детей со двора позовите домой. Всех. И тех, кого вы не узнаёте.",
+    "en": "Call the children in from the yard. All of them. The ones you do not recognise, too."
+   },
+   {
+    "from": 33.9,
+    "to": 36.19,
+    "ru": "А теперь музыка.",
+    "en": "And now, music."
+   }
+  ]
+ },
+ "exercise": {
+  "file": "exercise.mp3",
+  "dial": "873 kHz",
+  "seconds": 44.87,
+  "cues": [
+   {
+    "from": 0.7,
+    "to": 5.71,
+    "ru": "Здравствуйте, товарищи! Начинаем утреннюю гимнастику.",
+    "en": "Hello, comrades! We begin our morning exercises."
+   },
+   {
+    "from": 5.71,
+    "to": 11.63,
+    "ru": "Встаньте прямо. Плечи разверните. Дышите свободно.",
+    "en": "Stand up straight. Shoulders back. Breathe freely."
+   },
+   {
+    "from": 12.75,
+    "to": 22.22,
+    "ru": "Раз, два, три, четыре! Раз, два, три, четыре!",
+    "en": "One, two, three, four! One, two, three, four!"
+   },
+   {
+    "from": 22.52,
+    "to": 25.29,
+    "ru": "Глубокий вдох… и выдох.",
+    "en": "A deep breath in… and out."
+   },
+   {
+    "from": 25.39,
+    "to": 28.86,
+    "ru": "Вдох… и не выдыхайте.",
+    "en": "Breathe in… and do not breathe out."
+   },
+   {
+    "from": 29.86,
+    "to": 34.72,
+    "ru": "Не выдыхайте. Оно ещё в воздухе.",
+    "en": "Do not breathe out. It is still in the air."
+   },
+   {
+    "from": 36.12,
+    "to": 42.37,
+    "ru": "Раз. Два. Три. Вас стало меньше.",
+    "en": "One. Two. Three. There are fewer of you now."
+   }
+  ]
+ },
+ "numbers": {
+  "file": "numbers.mp3",
+  "dial": "4614 kHz",
+  "seconds": 42.26,
+  "cues": [
+   {
+    "from": 10.13,
+    "to": 14.04,
+    "ru": "Сапёр. Сапёр. Сапёр.",
+    "en": "Sapper. Sapper. Sapper."
+   },
+   {
+    "from": 14.74,
+    "to": 19.81,
+    "ru": "Двадцать шесть. Ноль четыре. Восемьдесят шесть.",
+    "en": "Two six. Zero four. Eight six."
+   },
+   {
+    "from": 20.71,
+    "to": 24.29,
+    "ru": "Ноль один. Двадцать три. Сорок.",
+    "en": "Zero one. Two three. Four zero."
+   },
+   {
+    "from": 25.19,
+    "to": 28.5,
+    "ru": "Шесть раз туда. Шесть раз обратно.",
+    "en": "Six times there. Six times back."
+   },
+   {
+    "from": 29.4,
+    "to": 33.3,
+    "ru": "Седьмой раз туда. Обратно: нет данных.",
+    "en": "The seventh time, there. Back: no data."
+   },
+   {
+    "from": 34.3,
+    "to": 35.86,
+    "ru": "Конец связи.",
+    "en": "End of transmission."
+   }
+  ]
+ },
+ "requests": {
+  "file": "requests.mp3",
+  "dial": "549 kHz",
+  "seconds": 50.21,
+  "cues": [
+   {
+    "from": 0.9,
+    "to": 3.85,
+    "ru": "В эфире концерт по вашим заявкам.",
+    "en": "You are listening to music at your request."
+   },
+   {
+    "from": 4.15,
+    "to": 11.11,
+    "ru": "Галя просит песню для мужа. Он сегодня в ночной смене, на четвёртом блоке.",
+    "en": "Galya asks for a song for her husband. He is on the night shift tonight, at Block Four."
+   },
+   {
+    "from": 11.41,
+    "to": 15.88,
+    "ru": "Она пишет: ужин на плите, я не сплю.",
+    "en": "She writes: supper is on the stove, and I am still awake."
+   },
+   {
+    "from": 37.24,
+    "to": 41.87,
+    "ru": "Галя пишет нам каждый вечер. Сорок лет.",
+    "en": "Galya writes to us every evening. For forty years."
+   },
+   {
+    "from": 42.47,
+    "to": 46.71,
+    "ru": "Если вы нас слышите, вас ждут дома.",
+    "en": "If you can hear us: somebody is waiting for you at home."
+   }
+  ]
+ },
+ "listener": {
+  "file": "listener.mp3",
+  "dial": "7020 kHz",
+  "seconds": 32.93,
+  "cues": [
+   {
+    "from": 1.1,
+    "to": 4.8,
+    "ru": "Пост номер семь. Принимаю сигнал.",
+    "en": "Post number seven. I am receiving a signal."
+   },
+   {
+    "from": 5.6,
+    "to": 11.32,
+    "ru": "Дыхание. Шаги. Тяжёлые, как у машины.",
+    "en": "Breathing. Footsteps. Heavy, like a machine’s."
+   },
+   {
+    "from": 12.02,
+    "to": 15.47,
+    "ru": "Объект идёт на сигнал. Он нас слышит.",
+    "en": "The subject is walking towards the signal. It can hear us."
+   },
+   {
+    "from": 16.47,
+    "to": 20.17,
+    "ru": "Дыхание одно. Сердца два.",
+    "en": "One breath. Two hearts."
+   },
+   {
+    "from": 21.97,
+    "to": 25.2,
+    "ru": "Сапёр, второе сердце не ваше.",
+    "en": "Sapper, the second heart is not yours."
+   },
+   {
+    "from": 26.4,
+    "to": 29.93,
+    "ru": "Не оборачивайтесь. Продолжаю запись.",
+    "en": "Do not turn round. I am still recording."
+   }
+  ]
+ },
+ "rivers": {
+  "file": "rivers.mp3",
+  "dial": "198 kHz",
+  "seconds": 36.6,
+  "cues": [
+   {
+    "from": 4.1,
+    "to": 7.22,
+    "ru": "Передаём уровень воды на реках.",
+    "en": "Here are the water levels of the rivers."
+   },
+   {
+    "from": 7.72,
+    "to": 13.94,
+    "ru": "Днепр, у Киева: девяносто один сантиметр. Без изменений.",
+    "en": "The Dnieper at Kyiv: 91 centimetres. No change."
+   },
+   {
+    "from": 14.54,
+    "to": 20.1,
+    "ru": "Припять, у Чернобыля: сто двенадцать. Без изменений.",
+    "en": "The Pripyat at Chernobyl: 112. No change."
+   },
+   {
+    "from": 20.8,
+    "to": 26.58,
+    "ru": "Пруд-охладитель: вода тёплая. Рыба поднялась и смотрит.",
+    "en": "The cooling pond: the water is warm. The fish have come up, and are watching."
+   },
+   {
+    "from": 27.78,
+    "to": 32.6,
+    "ru": "Под четвёртым блоком: воды нет. Уровень растёт.",
+    "en": "Under Block Four: no water. The level is rising."
+   }
+  ]
+ },
+ "time": {
+  "file": "time.mp3",
+  "dial": "171 kHz",
+  "seconds": 58.42,
+  "cues": [
+   {
+    "from": 5.98,
+    "to": 8.05,
+    "ru": "Говорит Москва.",
+    "en": "This is Moscow."
+   },
+   {
+    "from": 8.65,
+    "to": 13.95,
+    "ru": "Московское время: один час двадцать три минуты.",
+    "en": "Moscow time: one twenty-three."
+   },
+   {
+    "from": 20.47,
+    "to": 25.81,
+    "ru": "Московское время: один час двадцать три минуты.",
+    "en": "Moscow time: one twenty-three."
+   },
+   {
+    "from": 32.87,
+    "to": 38.49,
+    "ru": "Московское время: один час двадцать три минуты.",
+    "en": "Moscow time: one twenty-three."
+   },
+   {
+    "from": 46.09,
+    "to": 49.52,
+    "ru": "Следующая минута отменяется.",
+    "en": "The next minute is cancelled."
+   }
+  ]
+ }
+}

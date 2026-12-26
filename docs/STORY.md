@@ -52,6 +52,7 @@ Sources: [Elephant's Foot](https://en.wikipedia.org/wiki/Elephant%27s_Foot_(Cher
 - Once Sapper is one of the creatures, the armour is silent: no steps, no suit. What there is to say, the Voice says. It has no helmet and no readouts either: green fog lies around its view, and closes in as its strength goes.
 - Radio static is a warning: it grows near creatures, anomalies and radiation.
 - Anomalies can be woken with a thrown bolt, then crossed while they rest.
+- Radio stations of 1986 are still on the air at seven places, with no transmitter. They begin like that day, and then know what came after it, and who is listening. They always have static.
 - A radio without static is not a radio. What speaks clearly in the Zone is not a friend.
 - The Deadringer makes every creature louder and shows it as a red dot on the compass. Up close, creatures hurt its wearer more.
 - The Leshy, keeper of the forest, comes from Slavic folklore too. It looks like a dead tree and moves only while nobody watches it.

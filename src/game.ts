@@ -2,6 +2,7 @@ import { inDome } from './level/blockFour';
 import * as THREE from 'three';
 import { Sound } from './audio';
 import { Voices } from './voices';
+import { Radio } from './radio';
 import { Hud } from './hud';
 import { Input } from './input';
 import type { Chapter } from './chapters';
@@ -9,7 +10,8 @@ import { LANDING, buildCity, type Level } from './level/city';
 import { within } from './level/houses';
 import { nearestOn } from './level/shapes';
 import { beastActor, type BeastActor } from './render/beastActors';
-import { AnomalyField, CrushView } from './render/anomalies';
+import { AnomalyField, CrushView, LENSES } from './render/anomalies';
+import { StationField } from './render/stations';
 import { RingView, RootView, WallView, friendActor, type FriendActor } from './render/friendActors';
 import { Hag, Khort, Leshy, Likho, Vodyanoy } from './render/actors';
 import { SouthView } from './render/south';
@@ -34,7 +36,7 @@ import { jarModel } from './render/arsenal';
 import { BodyView } from './render/armour';
 import { tread } from './sim/gait';
 import { WeaponView } from './render/weapon';
-import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
+import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, RADIO_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
 import { SILENCE, sapper } from './story';
@@ -80,6 +82,7 @@ export class Game {
   world!: World;
   readonly sound = new Sound();
   readonly voices = new Voices(this.sound);
+  readonly radio = new Radio(this.sound);
   readonly hud = new Hud();
   readonly input: Input;
   calm = false;
@@ -133,6 +136,7 @@ export class Game {
   private leaving = 0;
   private readonly stashes = new Map<Stash, StashView>();
   private anomalies!: AnomalyField;
+  private stations!: StationField;
   /** Seconds until the nearest anomaly makes itself heard again. */
   private hum = 0;
   /** Seconds until the nearest creature is heard breathing again. */
@@ -143,7 +147,7 @@ export class Game {
   private thrown = new Map<number, { root: THREE.Object3D; update?: (time: number, dt: number) => void; open?: boolean }>();
   private played = new Set<string>();
   /** The kinds of anomalies that have caught the hero, or that a bolt has set off. The suit knows them for the rest of the game, whatever the chapter. */
-  readonly known = new Set<AnomalyKind>();
+  readonly known = new Set<AnomalyKind | 'radio'>();
   /** Called when there is a new one. */
   onKnown: () => void = () => {};
   /** Those of Vera's friends who have been laid to rest, in whatever chapter. The last chapters come back to them. */
@@ -329,8 +333,9 @@ export class Game {
     this.posts = w.beacons.map((b) => { const p = this.chapter.story.beacon ? new ValveView() : new PostView(); p.root.position.set(b.x, b.y, b.z); p.root.rotation.y = b.x + b.z; scene.add(p.root); return p; });
     this.stashes.clear();
     for (const s of w.stashes) this.stash(s);
-    if (this.grass) this.grass.bare = w.stashes;
+    if (this.grass) this.grass.bare = [...w.stashes, ...w.stations.map(({ x, z }) => ({ x, z, r: 4.3 }))];
     this.anomalies = new AnomalyField(scene, w.anomalies);
+    this.stations = new StationField(scene, w);
     const { opening: way, story } = this.chapter, floor = (x: number, z: number) => w.terrain.floorAt(x, z);
     this.intro = !opening || !way ? null : way === 'flight' ? new Briefing((line) => this.voices.say(line)) : new Climb(way, w.level.start, floor, this.chapter.title, story.ladder ?? [], (cue) => this.rung(cue), (line) => this.voices.say(line));
     if (this.intro) scene.add(this.intro.root);
@@ -385,6 +390,7 @@ export class Game {
   }
 
   private dispose(): void {
+    this.radio.leave();
     this.city.uncover(false);
     this.uncovered = false;
     this.sound.roar(0);
@@ -451,6 +457,7 @@ export class Game {
       if (this.burst && Math.random() < dt * 6) this.shake = Math.max(this.shake, 0.6);
       this.sound.keen = w.ringing;
       this.sound.update(w, this.south?.dose(w) ?? w.dose, Math.max(w.interference, Math.min(1, this.burst), this.view?.noise ?? 0));
+      this.receive(w, dt);
       this.sound.roar(w.dark && !(this.level.inside && w.reached !== 5) ? (w.shaded ? 0.45 : 1) : w.slip?.past ? 0.55 : 0);
       this.detect(dt);
       if (w.escape) this.sound.alarm(w.escape.clock > 3.2 ? 1 : 0.001, w.escape.home >= 0);
@@ -458,6 +465,19 @@ export class Game {
       this.works?.play(w, dt);
     }
     this.draw(dt);
+  }
+
+  /** What the suit picks up near a radio station. Only the first one has to be explained. */
+  private receive(w: World, dt: number): void {
+    const { radio } = this;
+    radio.update(w, dt, this.voices.speaking);
+    this.hud.tune(radio.heard, this.time);
+    if (this.known.has('radio')) return;
+    if ((radio.heard?.strength ?? 0) > 0.15) this.log('radio', RADIO_NOTES.found);
+    if (!radio.told) return;
+    this.known.add('radio');
+    this.onKnown();
+    this.hud.say([{ who: 'SUIT', clear: true, text: RADIO_NOTES.note }], true);
   }
 
   /** Some things draw the eye to them. */
@@ -735,6 +755,7 @@ export class Game {
       }
       // Nobody needs a warning of what lies behind them.
       case 'undetected': this.unwarn(); break;
+      case 'silenced': s.clink(e.at); s.act('static', e.at); fx.burst(e.at, 26, 0xffb347, 4, 0.03, 0.6, 7); break;
       case 'caught':
       case 'shown':
         // Whoever does not get out of it alive has nothing to tell.
@@ -1121,6 +1142,7 @@ export class Game {
     this.guide?.update(t, dt, w.led && !!inside?.plan.ghosts.length, w.led && (t < this.trailUntil || w.lost > RULES.lost), () => w.way());
     this.shift?.update(t, dt, w, this.dark, away);
     this.anomalies.update(w, dt, t, cam.position, (a) => w.distance(a) < SEEN && !away(a));
+    this.stations.update(w, dt, t, this.radio, SEEN, this.anomalies.bends, LENSES, this.calm);
     this.murmur(dt);
     for (const s of w.stashes) {
       // The body of a creature is there already.

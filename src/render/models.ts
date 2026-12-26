@@ -1,4 +1,4 @@
-/** Real 3D models, in one classroom and in the flats. `tools/model.mjs` makes the files from what was downloaded. */
+/** Real 3D models, in one classroom, in the flats and at the radio stations. `tools/model.mjs` makes the files from what was downloaded. */
 import * as THREE from 'three';
 import type { House, RealKind } from '../level/houses';
 import { daylit } from './linings';
@@ -9,6 +9,7 @@ import desk from './models/desk.json';
 import kitchenchair from './models/kitchen-chair.json';
 import stove from './models/stove.json';
 import kitchentable from './models/table.json';
+import radio from './models/radio.json';
 import tv from './models/tv.json';
 
 interface Stored { reach: number; parts: { corners: number; position: string; normal: string; uv: string; index: string; map: string | null; bumps: string | null; color: number[] }[] }
@@ -30,14 +31,15 @@ function picture(url: string | null, colours: boolean): THREE.Texture | null {
   if (colours) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const unpack = ({ reach, parts }: Stored): Part[] => parts.map((p) => {
+const unpack = ({ reach, parts }: Stored, indoors = true): Part[] => parts.map((p) => {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(new Int16Array(bytes(p.position))).map((v) => (v / 32767) * reach), 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(p.normal)), 3, true));
   geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(bytes(p.uv)), 2));
   geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(p.index)), 1));
   const [r, g, b] = p.color;
-  return { geometry, material: daylit(new THREE.MeshLambertMaterial({ map: picture(p.map, true), normalMap: picture(p.bumps, false), color: new THREE.Color(r, g, b) })) };
+  const material = new THREE.MeshLambertMaterial({ map: picture(p.map, true), normalMap: picture(p.bumps, false), color: new THREE.Color(r, g, b) });
+  return { geometry, material: indoors ? daylit(material) : material };
 });
 
 const FLAT: Record<RealKind, Stored> = { tv, daybed, armchair, kitchentable, kitchenchair, stove };
@@ -49,6 +51,10 @@ export function realModels(houses: House[]): Real {
   for (const { material } of flat.kitchentable) material.color.setRGB(0.6, 0.78, 0.85);
   return { ...flat, desk: school ? unpack(desk) : [], chair: school ? unpack(chair) : [] };
 }
+
+const LOOSE = { radio };
+/** Things that stand in the open, each drawn by itself. */
+export const loose = (kind: keyof typeof LOOSE): Part[] => unpack(LOOSE[kind], false);
 
 /** Many of the same thing, drawn at once. Each has its own daylight. */
 export function many(parts: Part[], places: { at: THREE.Matrix4; lit: number }[]): THREE.InstancedMesh[] {

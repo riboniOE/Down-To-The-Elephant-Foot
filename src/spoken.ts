@@ -1,5 +1,5 @@
 /** Lists everything that is said aloud, chapter by chapter. Used by `npm run voice-lines` and the tests, never by the game itself. */
-import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WARNING, WEAPON_NOTES } from './bestiary';
+import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, RADIO_NOTES, WARNING, WEAPON_NOTES } from './bestiary';
 import { CHAPTERS } from './chapters';
 import { buildCity } from './level/city';
 import { BRIEFING_LINES, INTRO_LINES, SILENCE, sapper, type Line } from './story';
@@ -35,6 +35,6 @@ export function spoken(sources: Record<string, string>): Spoken[] {
     if (id === 'defence') add({ who: 'THE VOICE', clear: true, text: 'Three of three.' });
     all.push(...found.values());
   }
-  for (const text of [...Object.values(BEAST_NOTES), ...Object.values(WEAPON_NOTES), ...Object.values(POWER_NOTES), WARNING, ...Object.values(ANOMALY_NOTES).flatMap(({ name, note }) => [name, note])]) all.push({ key: voiceKey('SUIT', text), chapter: 'common', who: 'SUIT', text, clear: true });
+  for (const text of [...Object.values(BEAST_NOTES), ...Object.values(WEAPON_NOTES), ...Object.values(POWER_NOTES), ...Object.values(RADIO_NOTES), WARNING, ...Object.values(ANOMALY_NOTES).flatMap(({ name, note }) => [name, note])]) all.push({ key: voiceKey('SUIT', text), chapter: 'common', who: 'SUIT', text, clear: true });
   return all;
 }

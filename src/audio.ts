@@ -18,6 +18,8 @@ export class Sound {
   private ear = { x: 0, z: 0, yaw: 0 };
   muted = false;
   get context(): AudioContext | null { return this.ctx; }
+  /** Where everything but the voices comes in. */
+  get bus(): GainNode | null { return this.ctx && this.master; }
   /** Where the voices come in. They stay as loud as they are when everything else falls silent. */
   speech: GainNode | null = null;
 

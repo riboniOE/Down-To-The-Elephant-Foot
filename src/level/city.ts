@@ -1,3 +1,4 @@
+import type { StationId } from '../sim/stations';
 import type { SlipPlan } from '../sim/slip';
 import { seeded } from '../random';
 import { Ground, STREET, rolling, type Bank, type Box, type Heights } from './ground';
@@ -221,6 +222,8 @@ export interface LevelSource {
   /** An Omni-Charge in a lead box, brought along from an earlier chapter: what it gives and costs per second. */
   carried?: { power: number; dose: number };
   anomalies: Spot[];
+  /** Radio stations that broadcast without a transmitter. */
+  stations?: { id: StationId; at: Spot }[];
   /** Electric ones, jets of fire and springboards. They need a high ceiling, or none, if they throw. */
   traps?: Partial<Record<Trap, Spot[]>>;
   /** Two corners of the wall that holds the pump station door. */

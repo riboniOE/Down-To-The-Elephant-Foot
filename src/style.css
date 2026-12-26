@@ -32,6 +32,17 @@ body { font: 14px/1.45 Menlo, Consolas, monospace; color: var(--amber); user-sel
 #postsLeft { left: 0; } #postsRight { right: 0; }
 #objective { margin-top: 6px; font-size: 13px; color: #ffd9a0; }
 #depth { color: #ffe2b4; }
+/* What the suit receives near a radio station: the dial with its needle, the words, and what they mean. */
+#tuner { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; align-items: center; margin: 9px auto 0; padding: 7px 12px 8px; text-align: left; background: rgba(15, 11, 6, .74); border-top: 1px solid var(--dim); opacity: 0; transition: opacity .35s; }
+#tuner.on { opacity: 1; }
+#tuner b { font-size: 12px; font-variant-numeric: tabular-nums; }
+#tuner i { position: relative; height: 9px; background: repeating-linear-gradient(90deg, var(--dim) 0 1px, transparent 1px 9px) 0 100% / 100% 5px no-repeat, repeating-linear-gradient(90deg, var(--dim) 0 1px, transparent 1px 45px); }
+#tuner s { position: absolute; top: -2px; bottom: -2px; left: calc(var(--at, 0) * 100%); width: 2px; margin-left: -1px; background: #fff3cf; box-shadow: 0 0 6px var(--amber); }
+#tuner span, #tuner p { grid-column: 1 / -1; }
+#tuner span { font-size: 13px; color: #d9a45c; }
+#tuner p { font-size: 15px; line-height: 1.35; color: #fff3cf; }
+#tuner :is(span, p):empty { display: none; }
+#hud:has(#alarm.on) #tuner { margin-top: 62px; }
 #height[hidden] { display: none; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px;
   background: linear-gradient(var(--amber), var(--amber)) 50% 0 / 2px 6px, linear-gradient(var(--amber), var(--amber)) 50% 100% / 2px 6px,
@@ -283,6 +294,9 @@ input { accent-color: var(--amber); }
 /* The lower corners belong to the thumbs, so the readouts move up. */
 .touch .top { top: 12px; width: min(420px, 34vw); }
 .touch #objective { font-size: 12px; }
+.touch #tuner { margin-top: 4px; padding: 4px 9px 5px; gap: 1px 10px; }
+.touch #tuner span { font-size: 11px; }
+.touch #tuner p { font-size: 13px; }
 .touch .panel { top: 12px; bottom: auto; padding: 6px 10px; font-size: 12px; }
 .touch .left { left: var(--l); width: min(190px, 25vw); }
 .touch .row { height: 18px; gap: 6px; }

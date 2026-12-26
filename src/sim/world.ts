@@ -8,6 +8,7 @@ import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
 import { LIFT_SPEED, aloft, handy, nextStop, toured, updateDevices, viaLadder, viaLift } from './devices';
 import { updateAnomalies, type Anomaly, type AnomalyKind, type Sensed } from './anomalies';
+import { updateStations, type Station, type StationId } from './stations';
 import { SLIP, updateSlip, type Slip } from './slip';
 import { builtIn, furniture, vehicles } from './fittings';
 import { boot, bury, isItem, rummage, search, stashAt, stashFor, updateBodies, type Holder, type Item, type Stash } from './loot';
@@ -70,6 +71,8 @@ export type GameEvent =
   /** The suit notices an anomaly of a kind that was not near before. `again` if it has warned of another one just now. */
   | { type: 'detected'; kind: Sensed; again: boolean }
   | { type: 'undetected' }
+  /** A bolt has gone through a radio station, which is quiet for a while. */
+  | { type: 'silenced'; id: StationId; at: Point }
   /** An anomaly has caught the player. */
   | { type: 'caught'; kind: AnomalyKind }
   /** A bolt has set one off, and the player was near enough to see what it does. */
@@ -247,6 +250,8 @@ export class World {
   monsters: Monster[] = [];
   readonly anomalies: Anomaly[] = [];
   readonly bolts: Bolt[] = [];
+  /** Radio stations without a transmitter. */
+  readonly stations: Station[];
   readonly jars: Jar[] = [];
   spits: Spit[] = [];
   /** What the friends of Vera do to the ground: roots, rings and low walls. */
@@ -424,6 +429,7 @@ export class World {
     this.ghosts = (level.inside?.plan.ghosts ?? []).map(({ at: [x, z] }) => ({ x, z, met: false, spoke: -99 }));
     this.awake = !level.source.town;
     this.beacons = level.beacons.map(({ x, z, y }) => ({ x, z, y, on: false }));
+    this.stations = (level.source.stations ?? []).map(({ id, at: [x, z] }) => ({ id, x, z, y: this.terrain.floorAt(x, z), quiet: 0 }));
     for (const [x, z] of level.source.watchers ?? []) this.spawn(x, z, 'khort').mood = 'shy';
     for (const [x, z] of level.source.still ?? []) this.spawn(x, z).mood = 'calm';
     if (level.source.knows) this.spawn(...level.source.knows, 'hag').mood = 'calm';
@@ -859,6 +865,7 @@ export class World {
     this.updateBolts(dt);
     this.updateJars(dt);
     updateAnomalies(this, dt);
+    updateStations(this, dt);
     summon(this);
     this.updateMonsters(dt);
     updateSpits(this, dt);

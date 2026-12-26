@@ -31,7 +31,7 @@ try {
 }
 
 // What the suit has learned about anomalies lasts until the game begins anew.
-for (const kind of store.get('anomalies')?.split(',') ?? []) if (kind in ANOMALIES) game.known.add(kind as AnomalyKind);
+for (const kind of store.get('anomalies')?.split(',') ?? []) if (kind in ANOMALIES || kind === 'radio') game.known.add(kind as AnomalyKind | 'radio');
 game.onKnown = () => store.set('anomalies', [...game.known].join());
 // So does which of Vera's friends are at rest, and which were helped, and whose names have been told.
 for (const kind of store.get('friends')?.split(',') ?? []) if (isFriend(kind)) game.laid.add(kind);
@@ -289,5 +289,5 @@ if (import.meta.env.MODE === 'trial') {
 // Lets tests and the browser console look inside a development build.
 if (import.meta.env.DEV) {
   Object.assign(window, { game, touch, choose });
-  void import('./shortcuts').then(({ meet, reveal, sitDown }) => Object.assign(window, { meet, reveal, sitDown }));
+  void import('./shortcuts').then(({ meet, reveal, sitDown, tuneIn }) => Object.assign(window, { meet, reveal, sitDown, tuneIn }));
 }
