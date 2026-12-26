@@ -1,15 +1,33 @@
-/** Real 3D models, in one classroom and in the flats. `tools/model.mjs` makes the files from what was downloaded. */
+/** Real 3D models, in one classroom, in the flats and in the houses that served the town. `tools/model.mjs` makes the files from what was downloaded. */
 import * as THREE from 'three';
 import type { House, RealKind } from '../level/houses';
 import { daylit } from './linings';
 import armchair from './models/armchair.json';
+import ball from './models/ball.json';
+import barberchair from './models/barber-chair.json';
+import cardindex from './models/card-index.json';
+import register from './models/cash-register.json';
 import chair from './models/chair.json';
 import daybed from './models/daybed.json';
 import desk from './models/desk.json';
+import duck from './models/duck.json';
+import globelamp from './models/globe-lamp.json';
+import kettle from './models/kettle.json';
 import kitchenchair from './models/kitchen-chair.json';
+import loungechair from './models/lounge-chair.json';
+import nightstand from './models/nightstand.json';
+import officedesk from './models/office-desk.json';
+import openshelf from './models/open-shelf.json';
+import parcel from './models/parcel.json';
+import photoscreen from './models/photo-screen.json';
+import sideboard from './models/sideboard.json';
+import smallchair from './models/small-chair.json';
+import smalltv from './models/small-tv.json';
+import sofa from './models/sofa.json';
 import stove from './models/stove.json';
 import kitchentable from './models/table.json';
 import tv from './models/tv.json';
+import wallunit from './models/wall-unit.json';
 
 interface Stored { reach: number; parts: { corners: number; position: string; normal: string; uv: string; index: string; map: string | null; bumps: string | null; color: number[] }[] }
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial }
@@ -40,7 +58,10 @@ const unpack = ({ reach, parts }: Stored): Part[] => parts.map((p) => {
   return { geometry, material: daylit(new THREE.MeshLambertMaterial({ map: picture(p.map, true), normalMap: picture(p.bumps, false), color: new THREE.Color(r, g, b) })) };
 });
 
-const FLAT: Record<RealKind, Stored> = { tv, daybed, armchair, kitchentable, kitchenchair, stove };
+const FLAT: Record<RealKind, Stored> = {
+  tv, daybed, armchair, kitchentable, kitchenchair, stove, barberchair, officedesk, wallunit, sideboard, sofa, loungechair, photoscreen, smalltv, register, cardindex, parcel, nightstand,
+  smallchair, openshelf, globelamp, kettle, ball, duck,
+};
 /** Only what these buildings need, because every picture takes memory. */
 export function realModels(houses: House[]): Real {
   const used = new Set(houses.flatMap((h) => h.plan.floors.flatMap((f) => (f.furniture ?? []).map((o) => o.kind as string)))), school = houses.some((h) => h.plan.name === ROOM.house);

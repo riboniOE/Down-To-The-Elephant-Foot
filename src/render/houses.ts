@@ -164,18 +164,18 @@ export function buildHouses(houses: House[], surfaces: Record<Surface, THREE.Mes
   return {
     root,
     update(x, y, z, reach = 1) {
-      // One floor at a time, so that nobody notices.
-      let busy = false;
+      // One floor at a time, so that nobody notices. The nearest building comes first.
+      const away = (h: House) => Math.hypot(h.middle[0] - x, h.middle[1] - z) - h.reach;
+      const next = views.filter((w) => w.floors.length < w.h.floors.length && away(w.h) < READY).sort((a, b) => away(a.h) - away(b.h))[0];
       for (const w of views) {
-        const { h } = w, d = Math.hypot(h.middle[0] - x, h.middle[1] - z) - h.reach, all = w.floors.length === h.floors.length;
+        const { h } = w, d = away(h);
         w.shell.visible = d < LOST * reach;
-        if (!all && !busy && d < READY) {
-          busy = true;
+        if (w === next) {
           const g = drawFloor(h, w.floors.length, w.light, lined, broken, shop.build, real);
           w.floors.push(g);
           w.rooms.add(g);
         }
-        const near = d < NEAR && all;
+        const near = d < NEAR && w.floors.length === h.floors.length;
         w.rooms.visible = near;
         w.dark.visible = !near && d < LOST * reach;
         if (!near) continue;

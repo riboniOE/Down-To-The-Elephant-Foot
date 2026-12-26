@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../level/city';
 import { rolling } from '../level/ground';
 import { SLAB, type Break } from '../level/roofs';
-import { within } from '../level/houses';
+import { within, type House } from '../level/houses';
 import { distanceTo, inside, middle, turning, type Prism, type Spot, type Surface } from '../level/shapes';
 import { buildHouses } from './houses';
 import { buildGround, buildRails, buildStreets, buildWater } from './groundMesh';
@@ -88,7 +88,9 @@ function railing(b: Prism, out: Triangles): void {
 }
 
 /** Balconies, entrances, a parapet and vents: what turns a box into a block of flats. */
-function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: number): void {
+function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: number, houses: House[] = []): void {
+  /** A shop under the flats reaches out from below them. Nothing of theirs may hang in its rooms. */
+  const indoors = (x: number, z: number, y: number) => houses.some((h) => y < h.base + h.floors.length * h.plan.storey && within(h, ...h.local(x, z), 0.3));
   const ring = turning(b.outline) > 0 ? [...b.outline].reverse() : b.outline;
   const odd = (n: number) => Math.abs(Math.sin(n * 91.7 + b.outline[0][0]) * 43758.5) % 1;
   const wall = pick('concrete'), metal = pick('metal'), dark = pick('dark');
@@ -114,7 +116,7 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
       const x = ax + dx * bay * (k + 0.5), z = az + dz * bay * (k + 0.5);
       if (yard && k % 6 === 3) {
         // Above rooms that can be walked into, the ground floor has a real entrance.
-        if (b.y0 > b.base + 1) continue;
+        if (b.y0 > b.base + 1 || indoors(x + nx, z + nz, b.base)) continue;
         dark.box(x, b.base - 0.6, z, nx, nz, 1.9, 3, 0.06, 4, [0.8, 0.8, 0.8]);
         wall.box(x, b.base + 2.45, z, nx, nz, 3, 0.18, 1.7, 3, pale, true);
         wall.box(x + dx * 1.3, b.base - 1.2, z + dz * 1.3, nx, nz, 0.2, 3.7, 1.5, 3, pale);
@@ -122,9 +124,10 @@ function flatsDetails(b: Prism, pick: (surface: Surface) => Triangles, fallen: n
       } else if (k % 6 === 1 || k % 6 === 4) {
         for (let f = 1; f < floors; f++) {
           const pickOne = odd(seed++), y = b.base + f * 3 - 0.12;
+          if (indoors(x + nx * 0.5, z + nz * 0.5, y)) continue;
           if (pickOne < fallen) {
             // A balcony that has come down lies at the foot of the wall.
-            if (pickOne < fallen * 0.4) wall.box(x + nx * (1.2 + pickOne * 9), b.base - 0.2, z + nz * (1.2 + pickOne * 9), nx + pickOne * 4, nz - pickOne * 3, bay * 0.8, 0.45, 0.9, 3, pale, true);
+            if (pickOne < fallen * 0.4 && !indoors(x + nx * 1.5, z + nz * 1.5, b.base)) wall.box(x + nx * (1.2 + pickOne * 9), b.base - 0.2, z + nz * (1.2 + pickOne * 9), nx + pickOne * 4, nz - pickOne * 3, bay * 0.8, 0.45, 0.9, 3, pale, true);
             continue;
           }
           const paint = pickOne < 0.3 ? [0.62, 0.86, 0.84] : pickOne < 0.45 ? [1.05, 0.82, 0.5] : pickOne < 0.55 ? [0.9, 0.5, 0.42] : pale;
@@ -225,7 +228,7 @@ export function buildCityMesh(level: Level): CityView {
     for (const o of b.breaks ?? []) fallenIn(b, o, pick);
     if (b.y0 > b.base + 1) flat(pick('concrete'), b.outline, b.y0, false, 'concrete', b.tint, 0.6);
     const near = source.regions ? distanceTo(source.perimeter, ...at) < DETAILED : at[0] > box.x0 - DETAILED && at[0] < box.x1 + DETAILED && at[1] > box.z0 - DETAILED && at[1] < box.z1 + DETAILED;
-    if (b.floors && near) flatsDetails(b, pick, source.growth ? 0.15 : 0.05);
+    if (b.floors && near) flatsDetails(b, pick, source.growth ? 0.15 : 0.05, level.houses);
   }
   for (const { p, side, tint, shelter } of level.slopes) {
     const [a, b, c, d] = p, [tw, th] = TILE[side], far = (m: number[], n: number[]) => Math.hypot(m[0] - n[0], m[1] - n[1], m[2] - n[2]);

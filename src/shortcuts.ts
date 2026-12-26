@@ -11,8 +11,16 @@ import { friendOf, type Friend } from './sim/friends';
 import { ARMS } from './sim/weapons';
 import type { World } from './sim/world';
 
-/** Rooms with real 3D models: the flats, and the last classrooms of the school, upstairs. The second classroom has the furniture made by code. */
+/** Rooms with real 3D models: the kindergarten, the shops, the dormitory, the flats, and the last classrooms of the school, upstairs. The second classroom has the furniture made by code. */
 const ROOMS: { name: string; house: string; floor: number; at: Spot; face: Spot }[] = [
+  { name: 'Kindergarten, playroom', house: 'Kindergarten', floor: 0, at: [24.6, 13.2], face: [16.4, 18] },
+  { name: 'Kindergarten, the beds', house: 'Kindergarten', floor: 0, at: [24.8, 21.4], face: [17, 28.6] },
+  { name: 'Post office', house: 'Post office', floor: 0, at: [26, 46.6], face: [26, 57] },
+  { name: 'Rainbow furniture shop', house: 'Rainbow shop', floor: 0, at: [20, 2], face: [17, 14] },
+  { name: 'Rainbow shop, television sets', house: 'Rainbow shop', floor: 0, at: [33, 9.6], face: [40, 14] },
+  { name: 'Services house, hairdresser', house: 'Services house', floor: 0, at: [17.2, 3.6], face: [23, 5.4] },
+  { name: 'Services house, tailors upstairs', house: 'Services house', floor: 1, at: [17.6, 3.4], face: [22, 10] },
+  { name: 'Dormitory 16, first floor', house: 'Dormitory No. 16', floor: 1, at: [27, 4.2], face: [28, 0.6] },
   { name: 'Flat 38, real 3D furniture', house: 'Block of flats', floor: 0, at: [39.4, 4.2], face: [42.5, 2] },
   { name: 'Block of flats, at the entrance', house: 'Block of flats', floor: 0, at: [35, -9], face: [35, 0] },
   { name: 'Classroom, real 3D desks', house: 'School No. 3', floor: 1, at: [2.6, 25.6], face: [9, 21.6] },
