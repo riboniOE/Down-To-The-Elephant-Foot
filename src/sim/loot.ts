@@ -23,24 +23,24 @@ export type Holder = 'chest' | 'crate' | 'toolbox' | 'cupboard' | 'locker' | 'dr
  * to change, is at https://claude.ai/artifact/3ZDN5KmbprGZaVzsutCa7x
  */
 export const LOOT: Record<Exclude<Holder, 'case' | 'armour' | 'picnic'>, Partial<Record<Item, number>>> = {
-  chest: { medkit: 50, iodine: 40, power: 10, ammo: 5 },
+  chest: { medkit: 70, iodine: 40, power: 10, rounds: 3, ammo: 5 },
   crate: { medkit: 5, rounds: 3, ammo: 50, scrap: 25, charge: 18, jars: 5, kuvalda: 2, groza: 1, samovar: 1 },
-  toolbox: { medkit: 5, power: 80, ammo: 20, scrap: 15, charge: 20 },
+  toolbox: { medkit: 5, power: 60, ammo: 20, scrap: 15, charge: 20 },
   cupboard: { medkit: 25, iodine: 20, power: 15, ammo: 35, scrap: 15, charge: 5, jars: 2, kuvalda: 1 },
   locker: { medkit: 20, iodine: 15, power: 40, rounds: 2, ammo: 35, scrap: 20, charge: 20, jars: 3, kuvalda: 1, groza: 1 },
-  drawers: { medkit: 10, iodine: 10, power: 5, rounds: 2, ammo: 10, scrap: 5 },
-  fridge: { medkit: 5, iodine: 5, power: 5, jars: 5 },
-  wardrobe: { medkit: 10, rounds: 2, ammo: 10, scrap: 10, kuvalda: 1 },
-  suitcase: { medkit: 20, iodine: 15, rounds: 2, ammo: 5 },
-  car: { medkit: 15, iodine: 5, power: 20, rounds: 2, ammo: 15, scrap: 10, charge: 5, jars: 5, kuvalda: 1 },
-  bus: { medkit: 15, iodine: 10, power: 10, rounds: 1, ammo: 10, scrap: 5, charge: 5, jars: 2 },
-  truck: { medkit: 10, iodine: 5, power: 15, rounds: 5, ammo: 40, scrap: 25, charge: 15, jars: 5, kuvalda: 2, groza: 1 },
-  engine: { medkit: 40, iodine: 30, power: 25, ammo: 5, scrap: 5 },
+  drawers: { medkit: 10, iodine: 10, power: 5, rounds: 6, ammo: 20, scrap: 5, charge: 1, jars: 1 },
+  fridge: { medkit: 5, iodine: 15, power: 5, jars: 5 },
+  wardrobe: { medkit: 10, rounds: 12, ammo: 20, scrap: 10, kuvalda: 1 },
+  suitcase: { medkit: 30, iodine: 15, rounds: 2, ammo: 5, charge: 1, jars: 1, groza: 1, samovar: 1 },
+  car: { medkit: 15, iodine: 25, power: 20, rounds: 10, ammo: 30, scrap: 10, charge: 5, jars: 5, kuvalda: 2, groza: 1, samovar: 1 },
+  bus: { medkit: 25, iodine: 10, power: 10, rounds: 1, ammo: 10, scrap: 5, charge: 5, jars: 2 },
+  truck: { medkit: 20, iodine: 15, power: 15, rounds: 5, ammo: 40, scrap: 25, charge: 15, jars: 5, kuvalda: 2, groza: 1 },
+  engine: { medkit: 40, iodine: 30, power: 25, rounds: 10, ammo: 5, scrap: 5, groza: 1, samovar: 1 },
   wagon: { medkit: 5, power: 20, ammo: 25, scrap: 25, charge: 20, jars: 5 },
   boat: { medkit: 5, power: 5, ammo: 25, scrap: 15 },
   person: { medkit: 20, iodine: 10, power: 15, rounds: 5, ammo: 40, scrap: 15, charge: 10, jars: 4, kuvalda: 4, groza: 2, samovar: 1 },
-  creature: { medkit: 5, iodine: 3, power: 3, ammo: 10, scrap: 6, charge: 3, jars: 1 },
-  volot: { medkit: 100, iodine: 20, power: 30, rounds: 10, ammo: 100, scrap: 100, charge: 40, jars: 25, kuvalda: 5, groza: 3, samovar: 2 },
+  creature: { medkit: 5, iodine: 3, power: 3, rounds: 1, ammo: 10, scrap: 6, charge: 3, jars: 1 },
+  volot: { medkit: 100, iodine: 20, power: 30, rounds: 10, ammo: 100, scrap: 100, charge: 40, jars: 25, kuvalda: 15, groza: 13, samovar: 12 },
 };
 /** Every so many places it is a fallen person, and not a box. */
 const FALLEN = 5;

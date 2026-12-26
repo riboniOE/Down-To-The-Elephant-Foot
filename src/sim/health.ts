@@ -4,17 +4,17 @@ import type { Monster } from './world';
 /**
  * How much a creature can take: the least and the most of its kind. Each one gets its own number between them when it appears,
  * and all numbers are equally likely. The six friends of Vera are people, not a kind, so theirs are fixed; see PERSON in friends.ts.
- * The same ranges, to read and to change, are at https://claude.ai/artifact/11GxA6aG1Yq9dHcyovmVPK
+ * The same ranges, to read and to change, are at https://claude.ai/artifact/PLBZonnx1gaq4EA67Tn9y1
  */
 export const HEALTH: Record<Exclude<Monster['kind'], Friend>, readonly [least: number, most: number]> = {
   anchutka: [20, 32],
   nav: [30, 55],
-  khort: [45, 72],
-  hag: [55, 90],
-  kikimora: [65, 110],
-  likho: [80, 140],
+  khort: [45, 100],
+  hag: [55, 100],
+  kikimora: [65, 130],
+  likho: [80, 160],
   vodyanoy: [90, 150],
-  leshy: [130, 200],
+  leshy: [200, 350],
   volot: [420, 620],
   guard: [100, 100],
 };

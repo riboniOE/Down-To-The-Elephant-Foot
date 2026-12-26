@@ -220,6 +220,7 @@ export const JUPITER: LevelSource = {
   traps: { shock: [[-66, 76.5], L(2, 73.4)], flame: [[-84, 100.5]] },
   monsters: [[-82, 84], [-56, 94], [13, 81], L(12, 82)],
   ambush: [],
+  khorts: [[-70, 84], [-66, 86], [-72, 80], [9, 79], [16, 84]],
   /** Pavel, with his face to the wall, where the corridor ends at the washroom. */
   friend: { kind: 'pavel', at: L(-16.5, 73.2), yaw: 0, after: (w) => during(w, 'lab') },
   beasts: { kikimora: [[-25, 62], [20, 81]], anchutka: [L(37, 65), L(35, 71)] },

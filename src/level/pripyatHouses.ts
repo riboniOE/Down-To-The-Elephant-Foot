@@ -117,7 +117,7 @@ const HOSPITAL: HousePlan = {
   things: [
     thing('beacon', 3, 35, 121.6, 'Hospital'),
     thing('medkit', 1, 36.6, 111.4), thing('medkit', 2, 45, 144.6), thing('iodine', 1, 45.6, 136.6), thing('iodine', 0, 40, 129.6), thing('ammo', 2, 36.6, 118), thing('ammo', 3, 46, 120), thing('power', 0, 34, 118.6),
-    thing('monster', 1, 39.5, 143.6), thing('monster', 2, 39.5, 113.6), thing('monster', 3, 35, 142), thing('kikimora', 3, 44, 116), thing('anchutka', 1, 44, 112.4), thing('anchutka', 1, 45.4, 113.6), thing('anchutka', 1, 43, 113), thing('scrap', 1, 46, 134),
+    thing('monster', 1, 39.5, 143.6), thing('monster', 2, 39.5, 113.6), thing('monster', 3, 35, 142), thing('kikimora', 3, 44, 116), thing('kikimora', 1, 44, 113), thing('hag', 0, 35, 125), thing('scrap', 1, 46, 134),
     thing('note', 1, 30, 124, 'Night register, 26 April', 'From three in the morning they came by ambulance, and they walked in on their own feet, joking. We took off their clothes and carried them to the cellar. '
       + 'My hands were red for a month. Do not go down there. If you must, count to ten and come up.'),
     thing('note', 0, 39.4, 124, 'Chalk on the cellar wall', 'Boots, jackets, helmets. They put out the fire. Leave these where they lie.'),
@@ -169,7 +169,7 @@ const CINEMA: HousePlan = {
     ],
   }],
   things: [
-    thing('beacon', 0, 2.4, 17, 'Prometheus'), thing('ammo', 0, 38.6, 36), thing('medkit', 0, 31.4, 25), thing('power', 0, 10.4, 1.4), thing('monster', 0, 8, 17), thing('monster', 0, 36, 31), thing('anchutka', 0, 12, 17), thing('anchutka', 0, 14, 16.6), thing('anchutka', 0, 16, 17.4), thing('anchutka', 0, 10, 16.4), thing('scrap', 0, 28.6, 24.6),
+    thing('beacon', 0, 2.4, 17, 'Prometheus'), thing('ammo', 0, 38.6, 36), thing('medkit', 0, 31.4, 25), thing('power', 0, 10.4, 1.4), thing('monster', 0, 8, 17), thing('monster', 0, 36, 31), thing('kikimora', 0, 14, 17), thing('scrap', 0, 28.6, 24.6),
     thing('note', 0, 28.6, 9.6, 'Ticket stub, 27 April 1986', 'Film cancelled. Buses instead. On the back, in another hand and much newer: the screen shows something when all seven posts hum. Do not wait to see what.'),
   ],
 };
@@ -393,7 +393,7 @@ const SCHOOL: HousePlan = {
   ],
   things: [
     thing('beacon', 1, 1.6, 19.6, 'School No. 3'), thing('medkit', 0, 83.6, 26), thing('ammo', 0, 61.4, 1.6), thing('ammo', 1, 48.6, 26), thing('iodine', 1, 31.6, 19.4), thing('medkit', 1, 58.6, 25.4),
-    thing('monster', 0, 74, 18), thing('anchutka', 0, 68, 21), thing('anchutka', 0, 73, 22), thing('anchutka', 0, 79, 18), thing('anchutka', 0, 76, 23), thing('scrap', 0, 48, 29), thing('monster', 0, 4, 29), thing('monster', 1, 12, 29), thing('monster', 1, 44, 29),
+    thing('monster', 0, 74, 18), thing('kikimora', 0, 73, 22), thing('scrap', 0, 48, 29), thing('monster', 0, 4, 29), thing('monster', 1, 12, 29), thing('monster', 1, 44, 29),
     thing('note', 0, 29, 25, 'Class register', 'Twenty-nine names, all ticked present on Saturday the 26th. Nobody told us to close the windows.'),
     thing('note', 1, 34.6, 21, 'Exercise book', 'Essay: What I want to be. "I want to build the sixth reactor."'),
   ],
