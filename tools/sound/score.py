@@ -207,8 +207,8 @@ def swell(d, at, seconds, gain):
     d.add(filtered(x / np.abs(x).max(), 'highpass', 500), at - len(x) / SR, gain, 0.2, 0.6)
 
 
-def checkpoint():
-    """Reached a checkpoint: safe for now, no more than that. Three low steps up in B minor, and a horn that stays on the last one."""
+def task():
+    """One step of a task is done. Three low steps up in B minor, and a horn that stays on the last one."""
     d = Desk(5.6)
     for i, m in enumerate((47, 50, 54)):
         d.play('piano', m, i * 0.24, 3.4, 0.42, -0.15 + i * 0.12, 0.45, 0.004, 1.6, 1900)
@@ -223,8 +223,8 @@ def checkpoint():
     yield d.mix(3.4, 2300, 1.0)
 
 
-def task():
-    """One step of a task is done: two low notes that fall to the ground note, over a dull thud."""
+def checkpoint():
+    """Reached a checkpoint: safe for now, no more than that. Two low notes that fall to the ground note, over a dull thud."""
     d = Desk(3.4)
     for at, m, v in ((0, 54, 0.8), (0.2, 47, 1)):
         d.play('piano', m, at, 2.2, 0.46 * v, -0.1, 0.4, 0.004, 1.2, 1700)
@@ -297,7 +297,7 @@ def dead():
 
 
 # How loud each one is made, in LUFS. The background is far below the voices, which lie near -18.
-LEVEL = {'day': -27, 'wheel': -27, 'hymn': -27, 'still': -28, 'deep': -28, 'danger': -22, 'checkpoint': -19, 'task': -22, 'mission': -17, 'chapter': -18, 'title': -17, 'dead': -20}
+LEVEL = {'day': -27, 'wheel': -27, 'hymn': -27, 'still': -28, 'deep': -28, 'danger': -22, 'checkpoint': -22, 'task': -19, 'mission': -17, 'chapter': -18, 'title': -17, 'dead': -20}
 PIECES = {f.__name__: f for f in (day, wheel, hymn, still, deep, danger, checkpoint, task, mission, chapter, title, dead)}
 
 
