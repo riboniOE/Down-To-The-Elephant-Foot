@@ -3,7 +3,7 @@ import { CHAPTERS } from '../src/chapters';
 import { buildCity } from '../src/level/city';
 import { roomOn, within } from '../src/level/houses';
 import { inside } from '../src/level/shapes';
-import { World } from '../src/sim/world';
+import { RULES, World } from '../src/sim/world';
 
 const [city] = CHAPTERS, level = buildCity(city.map, city.source), world = new World(level), houses = level.houses!;
 
@@ -28,6 +28,24 @@ describe('the buildings of Pripyat', () => {
       expect(free, `${h.plan.name}, floor ${n}, room at ${r.at}`).toBeGreaterThan(0);
     }));
   });
+
+  // The search for a way above only looks at the ground, and does not see a lintel that is too low.
+  it.each(houses.map((h) => [h.plan.name, h] as const))('%s: the armour fits through every door', (_, h) => h.plan.floors.forEach((f, n) => {
+    for (const { kind, at: [u, v] } of f.openings) {
+      // Doors to the outside upstairs may have nothing behind them.
+      if (kind !== 'door' || (n && [[u - 1, v], [u + 1, v], [u, v - 1], [u, v + 1]].some(([a, b]) => !roomOn(h, n, a, b)))) continue;
+      const along = f.rooms.some((r) => (r.at[0] === u || r.at[2] === u) && v > r.at[1] && v < r.at[3]);
+      for (const side of [-1, 1]) {
+        // A little to the left or right will do, because some doors open beside a stairwell.
+        const left = [-0.4, 0, 0.4].map((off) => {
+          const spot = (d: number) => (along ? h.place(u + d * side, v + off) : h.place(u + off, v + d * side)), [x0, z0] = spot(-0.9), [x1, z1] = spot(0.9);
+          const { x, z } = world.terrain.move(x0, z0, x1 - x0, z1 - z0, RULES.radius, h.floors[n].y);
+          return Math.hypot(x - x1, z - z1);
+        });
+        expect(Math.min(...left), `floor ${n}, door at ${u}, ${v}`).toBeLessThan(0.7);
+      }
+    }
+  }));
 
   it('keeps everything inside on the floor of its own storey', () => {
     for (const e of level.entities) {

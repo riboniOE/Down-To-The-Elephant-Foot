@@ -441,7 +441,8 @@ const FLAT: { at: Rect; wall: 'wallpaper' | 'tiles' | 'blue'; floor: 'parquet' |
 ];
 const FLAT_HOLES: Opening[] = [
   // Path-finding looks at whole metres and needs 0.7 on both sides, so doors have their middle on one.
-  door(37, 6, 1.7, 2.15), door(41, 5, 1.7, 2.15), door(45, 5, 1.7, 2.15), door(39, 8, 1.7, 2.15), door(44, 8, 1.7, 2.15),
+  // Anything lower than 2.2 stops the armour like a wall, so no door may be lower.
+  door(37, 6, 1.7, 2.25), door(41, 5, 1.7, 2.25), door(45, 5, 1.7, 2.25), door(39, 8, 1.7, 2.25), door(44, 8, 1.7, 2.25),
   { at: [40, 0], wide: 2.6, low: 0.9, high: 2.35, kind: 'window' }, { at: [45, 0], wide: 1.8, low: 0.9, high: 2.35, kind: 'window' },
   { at: [39, 13], wide: 1.8, low: 0.9, high: 2.35, kind: 'window' }, { at: [44, 13], wide: 2.4, low: 0.9, high: 2.35, kind: 'window' },
 ];
