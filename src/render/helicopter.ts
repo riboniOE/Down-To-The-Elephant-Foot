@@ -305,7 +305,7 @@ export class Helicopter {
     this.root.add(this.rotor, this.tail);
     for (const at of [[0, -1.42, -1], [0, 3.2, 13.02]] as P3[]) add(new THREE.SphereGeometry(0.1, 12, 8), this.beacon, at, [0, 0, 0], this.root);
     for (const [s, c] of [[-1, 0xff3020], [1, 0x30ff70]]) add(new THREE.SphereGeometry(0.055, 8, 6), glow(c, 1.6), [s * 1.4, 0.02, -2.72], [0, 0, 0], this.root);
-    this.hero.position.set(0.82, DOOR.y0, 0.5); this.hero.rotation.y = -Math.PI / 2;
+    this.hero.position.set(0.95, DOOR.y0, 0.68); this.hero.rotation.y = -Math.PI / 2;
     this.root.add(this.hero);
     this.root.rotation.order = 'YXZ';
     // Shadows are not redrawn every frame, so a moving one would freeze on the ground.
