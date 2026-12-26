@@ -1,7 +1,6 @@
 // @ts-expect-error The game itself has no use for the types of Node.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import options from '../options/music.json';
 import music from '../src/music.json';
 import { PERSON } from '../src/sim/friends';
 import { HEALTH } from '../src/sim/health';
@@ -40,6 +39,5 @@ describe('the music', () => {
   it('is there, and nothing else is', () => {
     const files = [...Object.values(music.songs).flatMap((s) => s.files), ...Object.values(music.tones)];
     expect(readdirSync('public/music').sort()).toEqual(files.sort());
-    for (const song of Object.values(options)) for (const f of song.files) expect(existsSync(`options/music/${f}`), f).toBe(true);
   });
 });

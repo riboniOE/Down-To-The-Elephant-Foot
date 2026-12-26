@@ -4,12 +4,11 @@ python3 tools/sound/pack.py <effects folder> <music folder> [main song]
 
 The folders are what `fx.py` and `score.py` wrote. Effects become a few packs in `public/sounds`, with `src/sounds.json`
 to find each one in them. The main song (`day` unless another is named) goes into `public/music` with everything else that
-is played in the game, and the other songs into `options/music`, where only the test version finds them.
+is played in the game.
 """
 import glob, hashlib, json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-SONGS = ['day', 'wheel', 'hymn', 'still']
 MOODS = {'deep': 26, 'danger': 32 * 60 / 92}
 TONES = ['checkpoint', 'task', 'mission', 'chapter', 'title', 'dead']
 # Loaded in this order: what is heard first comes first. Whatever fits no other pack is a creature.
@@ -66,13 +65,12 @@ def music(source, main):
     def song(name, folder, step):
         files = sorted(glob.glob(f'{source}/{name}-*.mp3'))
         return {'step': round(step, 4), 'files': [kept(open(f, 'rb').read(), os.path.basename(f)[:-4], folder) for f in files]}
-    out, options = emptied(f'{ROOT}/public/music'), emptied(f'{ROOT}/options/music')
+    out = emptied(f'{ROOT}/public/music')
     played = {'day': song(main, out, 26), **{n: song(n, out, s) for n, s in MOODS.items()}}
     tones = {n: kept(open(f'{source}/{n}.mp3', 'rb').read(), n, out) for n in TONES}
     written(f'{ROOT}/src/music.json', {'songs': played, 'tones': tones})
-    written(f'{ROOT}/options/music.json', {n: song(n, options, 26) for n in SONGS if n != main})
 
 
 if __name__ == '__main__':
     effects(sys.argv[1])
-    music(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else SONGS[0])
+    music(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else 'day')

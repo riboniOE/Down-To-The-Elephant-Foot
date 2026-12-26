@@ -1,5 +1,5 @@
 // @ts-expect-error The game itself has no use for the types of Node.
-import { cpSync, existsSync } from 'node:fs';
+import { cpSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /** Puts the whole test version into one HTML file, with only the recordings beside it, so that it can be shared as a private page. */
@@ -11,8 +11,6 @@ const onePage: Plugin = {
     .replace(/\s*<link rel="(icon|apple-touch-icon|manifest)"[^>]*>/g, ''),
   closeBundle() {
     for (const kind of ['voices', 'sounds', 'music']) cpSync(`public/${kind}`, `dist-test/${kind}`, { recursive: true });
-    // The other main songs, to choose from.
-    if (existsSync('options/music')) cpSync('options/music', 'dist-test/music', { recursive: true });
   },
   // Last of all, because Vite still changes the code at this stage.
   generateBundle: {

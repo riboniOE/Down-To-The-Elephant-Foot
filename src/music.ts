@@ -19,7 +19,7 @@ const TONE_LOUD = 0.95;
 
 /** Plays the music. Only one or two phrases are in memory at a time. */
 export class Music {
-  readonly songs: Record<Mood, Song> = { ...index.songs };
+  private readonly songs: Record<Mood, Song> = index.songs;
   private readonly at: Record<Mood, number> = { day: 0, deep: 0, danger: 0 };
   private readonly kept = new Map<string, Promise<ArrayBuffer | null>>();
   private bed: GainNode | null = null;
@@ -41,13 +41,6 @@ export class Music {
   set volume(v: number) {
     this.loud = v;
     if (!v) this.change(null);
-  }
-
-  /** The test version can put another main song here. */
-  set main(song: Song) {
-    this.songs.day = song;
-    this.at.day = 0;
-    if (this.mood === 'day') this.change(null);
   }
 
   /** Fetches what must be there at once when it is needed. */

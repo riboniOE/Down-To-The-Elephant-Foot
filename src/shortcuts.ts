@@ -1,8 +1,6 @@
 /** Buttons of a test version that begin chapter one farther on, or just before one of Vera's friends or a part of her secret. The published game does not contain them. */
 import { CHAPTERS, type Chapter } from './chapters';
 import type { Game } from './game';
-import type { Song } from './music';
-import options from '../options/music.json';
 import { LONG, RAILINGS, walk } from './level/roadIn';
 import { LAST, SLOTS } from './level/dome';
 import { INSIDE } from './level/inside';
@@ -92,29 +90,11 @@ export function meet(game: Game, kind: Friend): void {
   game.skipTold();
 }
 
-/** Options for the main song. The first one is what the published game plays. */
-function chooseSong(box: HTMLElement, label: HTMLElement, game: () => Game): void {
-  const songs: [string, Song][] = [['A: Forty Springs', game().sound.music.songs.day], ['B: The Wheel That Never Turned', options.wheel], ['C: For Those Who Stayed', options.hymn], ['D: Background Count', options.still]];
-  label.textContent = 'Main song, heard while you walk outside in daylight:';
-  const buttons = songs.map(([name, song], i) => {
-    const b = document.createElement('button');
-    b.textContent = name;
-    b.setAttribute('aria-pressed', String(!i));
-    b.addEventListener('click', () => {
-      game().sound.music.main = song;
-      for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
-    });
-    return b;
-  });
-  box.append(label, ...buttons);
-}
-
 /** Adds the buttons. `begin` starts a chapter from its beginning, without the flight. */
 export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter?: Chapter['id']) => void): void {
   const label = document.createElement('p');
   label.textContent = 'Test version. Start chapter one at:';
   label.style.cssText = 'flex-basis:100%;margin:4px 0 -2px';
-  chooseSong(box, label.cloneNode() as HTMLElement, game);
   box.append(label);
   for (const { name, at: [x, z], set } of STARTS) {
     const b = document.createElement('button');
