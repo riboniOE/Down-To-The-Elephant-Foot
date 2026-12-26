@@ -52,7 +52,7 @@ FIX = [
     ('1.90 metres', 'one metre ninety'), ('01:22:30', 'One twenty-two and thirty seconds'), ('01:23', 'One twenty-three'), ('01:24', 'one twenty-four'),
     ('14:00', 'fourteen hundred hours'), ('4,000', 'four thousand'), ('3,112', 'three thousand one hundred and twelve'), ('392 of 808', 'three hundred ninety-two of eight hundred and eight'),
     ('1986', 'nineteen eighty-six'), ('1998', 'nineteen ninety-eight'), ('286', 'Two hundred and eighty-six'), ('195', 'one hundred and ninety-five'), ('300', 'three hundred'),
-    ('110', 'a hundred and ten'), ('26th', 'twenty-sixth'), ('26 April', 'the twenty-sixth of April'), ('27 April', 'The twenty-seventh of April'), ('On the twenty', 'On twenty'),
+    ('110', 'a hundred and ten'), ('26th', 'twenty-sixth'), ('28th', 'twenty-eighth'), ('26 April', 'the twenty-sixth of April'), ('27 April', 'The twenty-seventh of April'), ('On the twenty', 'On twenty'),
     ('7 November', 'the seventh of November'), ('IT IS BLIND', 'It is blind'), ('Flat 38', 'Flat thirty-eight'), ('Seat 14', 'Seat fourteen'), (': 12,', ': twelve,'), (' V.', ' Vee.'), ('’', "'"), ('–', ','),
 ]
 

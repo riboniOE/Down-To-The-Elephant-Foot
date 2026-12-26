@@ -4,31 +4,12 @@
  *
  * A place in here is [u, v]: metres along the front and metres into the building. See houses.ts.
  */
-import type { Furnishing, Furniture, FurnitureKind, HousePlan, Opening, Stairs, Thing } from './houses';
-import type { Prism, Spot } from './shapes';
+import type { Furnishing, HousePlan, Opening, Stairs } from './houses';
+import { door, flight, frame, gap, grid, put, row, thing } from './planning';
+import { NEW_HOUSES } from './pripyatServices';
+import type { Prism } from './shapes';
 
 const WHITE: Prism['tint'] = [1.4, 1.4, 1.34];
-
-/** Windows (or other holes) in a row on one wall: `on` is the line v = at or u = at. */
-const row = (on: 'u' | 'v', at: number, from: number, to: number, step: number, wide: number, low = 0.95, high = 2.6, kind: Opening['kind'] = 'window'): Opening[] => {
-  const out: Opening[] = [];
-  for (let c = from; c <= to + 0.01; c += step) out.push({ at: on === 'v' ? [c, at] : [at, c], wide, low, high, kind });
-  return out;
-};
-const door = (u: number, v: number, wide = 2, high = 2.4): Opening => ({ at: [u, v], wide, high, kind: 'door' });
-const gap = (u: number, v: number, wide: number, high?: number): Opening => ({ at: [u, v], wide, high, kind: 'gap' });
-const put = (kind: FurnitureKind, u: number, v: number, turn = 0, size?: number, more: Partial<Furniture> = {}): Furniture => ({ kind, at: [u, v], turn, size, ...more });
-/** The same thing many times over, on a grid. A few are missing or have been moved. */
-const grid = (kind: FurnitureKind, us: number[], vs: number[], turn = 0, size?: number): Furniture[] =>
-  us.flatMap((u, i) => vs.flatMap((v, k) => {
-    const n = Math.abs(Math.sin(u * 12.9 + v * 78.2 + i * 3 + k)) * 9137 % 1;
-    return n < 0.12 ? [] : [put(kind, u, v, turn + (n > 0.75 ? (n - 0.87) * 1.6 : 0), size)];
-  }));
-const thing = (kind: string, floor: number, u: number, v: number, title?: string, text?: string): Thing => ({ kind, floor, at: [u, v], title, text });
-/** Two flights beside each other, with a landing at both ends. The first goes up along v. */
-const flight = (u0: number, v0: number, wide: number, long: number, even: boolean): Stairs =>
-  (even ? { at: [u0, v0, u0 + wide, v0 + long], up: 'v+' } : { at: [u0 + wide, v0, u0 + 2 * wide, v0 + long], up: 'v-' });
-const frame = (corner: Spot, [ux, uz]: Spot) => ({ corner, along: [corner[0] + ux * 40, corner[1] + uz * 40] as Spot });
 
 /** Hospital MSCh-126. Its end block held the outpatient clinic and the maternity ward. */
 const HOSPITAL: HousePlan = {
@@ -488,4 +469,4 @@ const FLATS: HousePlan = {
   }],
 };
 
-export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS, FACTORY, FLATS];
+export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS, FACTORY, FLATS, ...NEW_HOUSES];

@@ -8,8 +8,8 @@ import { World } from '../src/sim/world';
 const [city] = CHAPTERS, level = buildCity(city.map, city.source), world = new World(level), houses = level.houses!;
 
 describe('the buildings of Pripyat', () => {
-  it('has eleven that can be walked into', () => {
-    expect(houses.map((h) => h.plan.name)).toEqual(['Hospital', 'Café Pripyat', 'Prometheus', 'Music school', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Supermarket', 'Jupiter factory', 'Block of flats']);
+  it('has sixteen that can be walked into', () => {
+    expect(houses.map((h) => h.plan.name)).toEqual(['Hospital', 'Café Pripyat', 'Prometheus', 'Music school', 'Hotel Polissya', 'Palace of Culture', 'Azure pool', 'School No. 3', 'Supermarket', 'Jupiter factory', 'Block of flats', 'Kindergarten', 'Post office', 'Rainbow shop', 'Services house', 'Dormitory No. 16']);
   });
 
   it.each(houses.map((h) => [h.plan.name, h] as const))('%s: every room can be reached from the start and left again', (_, h) => {

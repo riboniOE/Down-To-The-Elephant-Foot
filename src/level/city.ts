@@ -499,6 +499,12 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   if (source.palace) buildPalace(source.palace, ground, prisms, decks, houses.find((h) => h.plan.name === 'Palace of Culture')?.base);
   const mall = houses.find((h) => h.plan.name === 'Supermarket');
   if (mall && source.shops) buildShops(map.buildings.find((b) => b.name === 'Shopping center')!.p as Spot[], source.shops, mall.base, prisms, true);
+  const post = houses.find((h) => h.plan.name === 'Post office'), postEnds = source.blank?.Post;
+  if (post && postEnds) {
+    // Its rooms are on the ground floor. The two floors above them stay shut.
+    buildHall(map.buildings.find((b) => b.name?.startsWith('Post'))!.p as Spot[], postEnds, 14.2, post.base, prisms, post.plan.storey);
+    mosaics.push(hangOn(postEnds[0], post.base + 7.4));
+  }
   for (const s of source.stands ?? []) buildStand(s, ground, prisms, decks);
   if (source.portal) {
     const { at: [x, z], turn, wide, high } = source.portal, cos = Math.cos(turn), sin = Math.sin(turn), base = ground.at(x + cos * 4, z - sin * 4);
@@ -634,7 +640,8 @@ export function buildCity(map: MapData, source: LevelSource): Level {
   for (const h of houses) furnish(level, h);
   beacons.push(...(source.beacons ?? []).map(({ at: [x, z], name, up }) => ({ x, z, name, y: up !== undefined && lift ? ground.at(...lift.at) + up : Math.max(ground.at(x, z), ...decks.filter((d) => !d.upper && inside(d.outline, x, z)).map((d) => d.y)) })));
   placeWagons(level, rnd);
-  if (houses.length) placeYards(level, buildings, clearOf);
+  // The playground of a kindergarten is there whether one can walk into the building or not.
+  if (houses.length) placeYards(level, map.buildings.filter((b) => buildings.includes(b) || b.kind === 'kindergarten'), clearOf);
   placeStreet(level, rnd, details);
   // The loudspeaker that somebody has something to say about is the one nearest to that place.
   const horns = level.entities.filter((e) => e.kind === 'horn');
@@ -719,7 +726,8 @@ function placeEntities(level: Level, rnd: () => number, ring: Spot[]): void {
   source.power.forEach(([x, z], i) => level.entities.push({ kind: 'power', x, z, turn: rnd() * 6.28, size: 1, sure: i < (source.sure ?? 0) }));
   for (const { at: [x, z], up } of source.notes) level.entities.push({ kind: 'note', x, z, turn: rnd() * 6.28, size: 1, ...up !== undefined && { y: level.ground.at(...source.lifts![0].at) + up } });
   put('barrel', source.barrels);
-  for (const at of source.cars) park(level, 'car', at, rnd() * 6.28);
+  // The first car keeps its boot towards whoever comes up the road, whatever else changes on the map.
+  source.cars.forEach((at, i) => { const turn = rnd() * 6.28; park(level, 'car', at, i === 0 && source.firstCar ? 4.98 : turn); });
   if (source.firstCar) level.entities.find((e) => e.kind === 'car')!.gives = source.firstCar;
   put('flagpole', source.flagpoles ?? []);
   put('leshy', source.leshies ?? []);

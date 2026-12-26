@@ -130,6 +130,17 @@ the [armchair](https://mint.gg/free-3d-models/modern-oak-armchair) by Vibrant No
 the [kitchen chair](https://mint.gg/free-3d-models/painted-wood-dining-chair) by Kirill Sannikov and the [electric stove](https://mint.gg/free-3d-models/electric-stove) by Kuutti Siitonen.
 What can be opened there is still made by code.
 
+The kindergarten, the post office, the furniture shop Rainbow, the services house and Dormitory No. 16 have eighteen more, again from Poly Haven and CC0:
+the [barber chair](https://mint.gg/free-3d-models/barber-chair) by Fernando Quinn, the [office desk](https://mint.gg/free-3d-models/metal-office-desk) by Ulan Cabanilla,
+the [wall unit](https://mint.gg/free-3d-models/modern-drawer-cabinet) by Ulan Cabanilla, the [sideboard](https://mint.gg/free-3d-models/painted-farmhouse-cabinet) by Kirill Sannikov,
+the [sofa](https://mint.gg/free-3d-models/painted-wooden-sofa) by Kirill Sannikov, the [nightstand](https://mint.gg/free-3d-models/blue-painted-nightstand) by Kirill Sannikov,
+the [lounge chair](https://mint.gg/free-3d-models/mid-century-lounge-chair) by Kuutti Siitonen, the [small chair](https://mint.gg/free-3d-models/white-painted-wooden-chair) by Kuutti Siitonen,
+the [screen](https://mint.gg/free-3d-models/portable-projector-screen) by PeterM, the [small TV](https://mint.gg/free-3d-models/retro-crt-tv) by Benny Weimer,
+the [cash register](https://mint.gg/free-3d-models/vintage-cash-register) by Joe Seabuhr, the [card index](https://mint.gg/free-3d-models/wooden-filing-cabinet) by James Ray Cock,
+the [globe lamp](https://mint.gg/free-3d-models/globe-ceiling-lamp) by James Ray Cock, the [parcel](https://mint.gg/free-3d-models/worn-cardboard-box) by Rahul Chaudhary,
+the [open shelf](https://mint.gg/free-3d-models/distressed-wooden-shelf) by Gabriel Radić, the [kettle](https://mint.gg/free-3d-models/vintage-electric-kettle) by SV Garip,
+the [ball](https://mint.gg/free-3d-models/dirty-soccer-ball) by Rohit Seervi, the [rubber duck](https://mint.gg/free-3d-models/rubber-duck) by Plat251.
+
 The radio stations are the [military radio transceiver](https://mint.gg/free-3d-models/military-radio-transceiver) by Mateusz Sadek (Poly Haven, CC0).
 
 `tools/model.mjs` makes them light enough for a phone.
@@ -174,7 +185,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How the suit tunes in: static, whistle, voice | `src/radio.ts` |
 | What a radio station looks like | `src/render/stations.ts` |
 | What anomalies look like, and how they bend the picture | `src/render/anomalies.ts`, `lens` in `src/render/post.ts` |
-| Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts` (places are metres along the front and the side of each building) |
+| Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts`, and `src/level/pripyatServices.ts` for the kindergarten, the post office, Rainbow, the services house and the dormitory (places are metres along the front and the side of each building) |
 | The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
 | The night that shows through on the bridge: when, how long, and how it slows the player | `src/sim/slip.ts` |
 | Its fire and its ash, and where its people stand | `src/render/slip.ts` |
@@ -303,8 +314,9 @@ In chapter one you start at the stone sign on the road from the plant, where the
 The Jupiter factory is where the map has it too, at the western edge of the town. Its gate, the switch box and the lamps along the footpath are invented.
 The arch that has covered reactor four since 2016 stands on the horizon in its true direction and size.
 
-Ten buildings of chapter one can be walked into: the hospital, Café Pripyat, the Prometheus cinema, the music school, Hotel Polissya, the Palace
-of Culture, the Azure pool, School No. 3, the supermarket and the gatehouse of the Jupiter factory. Where they stand and roughly how large they are comes from the map. The rooms are our own
+Sixteen buildings of chapter one can be walked into: the hospital, Café Pripyat, the Prometheus cinema, the music school, Hotel Polissya, the Palace
+of Culture, the Azure pool, School No. 3, the supermarket, the gatehouse of the Jupiter factory, a block of flats,
+a kindergarten, the post office, the furniture shop Rainbow, the services house and a dormitory. Where they stand and roughly how large they are comes from the map. The rooms are our own
 plans after published descriptions: which halls there are is mostly real, but their size, order, stairs and furniture are guessed. The seven listening posts,
 the goals and floodlights at the stadium, the wrecks and everything else that lies about are invented.
 
