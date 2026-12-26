@@ -63,12 +63,12 @@ export interface Story {
  */
 export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
   { at: 1.2, for: 9.4, who: 'VERA', text: 'Sapper, it is Vera. I’m glad you accepted the mission. You did not even ask what it pays. You never do.' },
-  { at: 11, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
-  { at: 16.5, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
-  { at: 26, for: 8.9, who: 'VERA', text: 'Things grow in there now... Things that should not exist. Animals that used to be something else, and even the ground is turning into something.' },
-  { at: 35.6, for: 6.7, who: 'VERA', text: 'Something under the reactor hums. People call it the Elephant’s Foot. Go down there, and silence it.' },
-  { at: 42.9, for: 10.1, who: 'VERA', text: 'I would go myself, but one of us has to guide you. The suit is old but will keep you alive. Please be careful, things are not what they look like there.' },
-  { at: 53.5, for: 6.9, who: 'VERA', text: 'In and out, like always. Then dinner is on me. You know I would not ask anybody else, my love.' },
+  { at: 11, for: 6.1, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
+  { at: 17.7, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
+  { at: 27.2, for: 8.9, who: 'VERA', text: 'Things grow in there now... Things that should not exist. Animals that used to be something else, and even the ground is turning into something.' },
+  { at: 36.8, for: 6.7, who: 'VERA', text: 'Something under the reactor hums. People call it the Elephant’s Foot. Go down there, and silence it.' },
+  { at: 44.1, for: 10.1, who: 'VERA', text: 'I would go myself, but one of us has to guide you. The suit is old but will keep you alive. Please be careful, things are not what they look like there.' },
+  { at: 54.7, for: 6.9, who: 'VERA', text: 'In and out, like always. Then dinner is on me. You know I would not ask anybody else, my love.' },
 ];
 
 /** Spoken during the opening flight: when, and for how many seconds. */

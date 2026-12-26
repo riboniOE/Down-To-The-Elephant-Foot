@@ -17,6 +17,8 @@ WHO = 'A British woman of about thirty-five with a clear, warm, mid-low voice, s
 MOODS = {
     'eft9s5': ("Sapper, it is Vera. I'm glad you accepted the mission. You did not even ask what it pays. You never do.",
         'Soft, tender and quiet, with a small smile, close to the microphone, unhurried.'),
+    'r0hxwh': ('Six times I have sent you somewhere bad. Six times I have brought you home.',
+        'Soft, tender and quiet, close to the microphone, unhurried, as if she went on from the sentence before. The first sentence is a little heavy, the second warm and proud, with a small smile.'),
     'ci0tv7': ('Things grow in there now... Things that should not exist. Animals that used to be something else, and even the ground is turning into something.',
         'Sad and tense. She speaks slowly and low, with dread in her voice, and hesitates before the word things.'),
     'cyqc5o': ("Something under the reactor hums. People call it the Elephant's Foot. Go down there, and silence it.",
