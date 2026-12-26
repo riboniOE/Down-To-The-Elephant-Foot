@@ -9,7 +9,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const menu = $('menu'), play = $<HTMLButtonElement>('play'), over = $<HTMLButtonElement>('over'), other = $<HTMLButtonElement>('other');
 /** The published game goes through the chapters in order. Only the test version and `npm run dev` offer a list of them. */
 const LIST = import.meta.env.MODE !== 'production';
-const sensitivity = $<HTMLInputElement>('sensitivity'), calm = $<HTMLInputElement>('calm'), voices = $<HTMLInputElement>('voices');
+const sensitivity = $<HTMLInputElement>('sensitivity'), calm = $<HTMLInputElement>('calm'), voices = $<HTMLInputElement>('voices'), music = $<HTMLInputElement>('music');
 
 // Remembered between visits. Storage can be blocked, which must not stop the game.
 const store = {
@@ -248,6 +248,7 @@ addEventListener('keydown', (e) => {
 
 sensitivity.value = store.get('sensitivity') ?? '1';
 voices.value = store.get('voices') ?? '1';
+music.value = store.get('music') ?? '1';
 calm.checked = (store.get('calm') ?? String(matchMedia('(prefers-reduced-motion: reduce)').matches)) === 'true';
 const applyOptions = () => {
   game.input.sensitivity = Number(sensitivity.value);
@@ -255,10 +256,13 @@ const applyOptions = () => {
   game.voices.volume = Number(voices.value);
   store.set('sensitivity', sensitivity.value);
   store.set('voices', voices.value);
+  game.sound.music.volume = Number(music.value);
+  store.set('music', music.value);
   store.set('calm', String(calm.checked));
 };
 sensitivity.addEventListener('input', applyOptions);
 voices.addEventListener('input', applyOptions);
+music.addEventListener('input', applyOptions);
 calm.addEventListener('change', applyOptions);
 applyOptions();
 

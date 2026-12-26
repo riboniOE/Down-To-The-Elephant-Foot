@@ -1,12 +1,22 @@
+import { Music } from './music';
+import { Recordings } from './recordings';
 import { FLAME, type AnomalyKind } from './sim/anomalies';
+import type { WeaponId } from './sim/weapons';
 type P = { x: number; z: number };
+/** How loud the recorded wind blows under the open sky. */
+const WIND = 0.24;
+/** The same for the recorded weapons and creatures. */
+const GUN = 1.35, BEAST = 0.8;
 /** How loud the hero's own steps are. */
 const LOUD = 1.5;
 
 /** The sounds that creatures make. */
 type Cry = 'breath' | 'chitter' | 'giggle' | 'roarAt' | 'alert' | 'growl' | 'howl' | 'bark' | 'yelp' | 'wail' | 'creak' | 'screech' | 'flap' | 'stomp' | 'gurgle' | 'monsterHurt' | 'monsterDead' | 'spit' | 'fizz';
 
-/** Every sound but the voices is synthesised here. The voices are in `voices.ts`. */
+/**
+ * Weapons, creatures and the wind are recordings (`recordings.ts`), and everything else is synthesised here. Whatever has a
+ * recording is synthesised too, as long as the recording is not loaded. The voices are in `voices.ts`, the music in `music.ts`.
+ */
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -17,6 +27,15 @@ export class Sound {
   private nextClick = 0;
   private ear = { x: 0, z: 0, yaw: 0 };
   muted = false;
+  private recordings: Recordings | null = null;
+  readonly music = new Music(this);
+  /** Where the music comes in. It steps back together with the rest of the world. */
+  get output(): GainNode | null { return this.ctx && this.master; }
+  /** Between walls the wind is far away, and a shot comes back from them. */
+  indoors = false;
+  private echo!: GainNode;
+  private breeze!: GainNode;
+  private nextFar = 0;
   get context(): AudioContext | null { return this.ctx; }
   /** Where the voices come in. They stay as loud as they are when everything else falls silent. */
   speech: GainNode | null = null;
@@ -36,22 +55,53 @@ export class Sound {
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
-    // Wind.
+    this.echo = ctx.createGain();
+    this.echo.gain.value = 0;
+    this.echo.connect(this.room(ctx)).connect(this.master);
+
+    // Wind, which the recorded one takes over from once it is there.
+    this.breeze = ctx.createGain();
+    this.breeze.connect(this.master);
     const wind = this.loop('bandpass', 260, 0.8, 0.12);
+    wind.gain.disconnect();
+    wind.gain.connect(this.breeze);
     this.wobble(wind.filter.frequency, 0.07, 130);
     this.wobble(wind.gain.gain, 0.11, 0.05);
-    // A low chord that never resolves.
-    for (const [f, g] of [[41.2, 0.09], [43.7, 0.06], [61.9, 0.035], [87.3, 0.012]]) {
-      const o = ctx.createOscillator(), a = ctx.createGain();
-      o.type = 'sawtooth'; o.frequency.value = f; a.gain.value = g;
-      const low = ctx.createBiquadFilter();
-      low.frequency.value = 190;
-      o.connect(low).connect(a).connect(this.master);
-      this.wobble(a.gain, 0.03 + f / 2000, g * 0.6);
-      o.start();
-    }
     // Radio static, turned up by interference.
     this.hiss = this.loop('highpass', 1800, 0.5, 0).gain;
+    this.recordings = new Recordings(ctx);
+    this.nextFar = ctx.currentTime + 20;
+    void this.recordings.load().then(() => this.blow(ctx, wind.gain));
+    void this.music.load();
+  }
+
+  /** The recorded wind. Its last second is its first one again. */
+  private async blow(ctx: AudioContext, before: GainNode): Promise<void> {
+    const take = await this.recordings!.take('wind');
+    if (!take) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+    s.buffer = take.buffer; s.loop = true; s.loopStart = 0.5; s.loopEnd = 18.5;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(WIND, t + 4);
+    s.connect(g).connect(this.breeze);
+    s.start(t, 0.5);
+    before.gain.setTargetAtTime(0, t, 1.5);
+    setTimeout(() => before.disconnect(), 9000);
+  }
+
+  /** How a bare hall answers: noise that dies away and loses its bright part first. */
+  private room(ctx: AudioContext): ConvolverNode {
+    const { sampleRate: rate } = ctx, answer = ctx.createBuffer(2, rate * 1.5, rate), hall = ctx.createConvolver();
+    for (let c = 0; c < 2; c++) {
+      const data = answer.getChannelData(c);
+      for (let i = Math.floor(rate * 0.012), low = 0; i < data.length; i++) {
+        const t = i / rate;
+        low += (Math.random() * 2 - 1 - low) * (0.08 + 0.5 * Math.exp(-t * 5));
+        data[i] = low * Math.exp(-t * 4.2);
+      }
+    }
+    hall.buffer = answer;
+    return hall;
   }
 
   pause(): void { void this.ctx?.suspend(); }
@@ -71,6 +121,9 @@ export class Sound {
     this.ducked = on;
     this.master.gain.setTargetAtTime(this.level, this.ctx.currentTime, on ? 0.08 : 0.3);
   }
+
+  /** Something near plays music of its own, such as a radio, and the song makes room for it. 0 is far away, 1 right beside it. */
+  yield(near: number): void { this.music.near = near; }
 
   /** Everything falls silent, as long as the choice is open. */
   private silent = false;
@@ -101,16 +154,17 @@ export class Sound {
   /** With the Deadringer the cries of creatures carry farther, are clearer, and tell better where they come from. */
   keen = false;
   private crying = false;
-  cry(what: Cry, at: P): void {
+  cry(what: Cry, at: P, kind?: string): void {
     this.crying = this.keen;
-    this[what](at);
+    this[what](at, kind);
     this.crying = false;
   }
 
   /** Volume and left-right position of something in the world. */
-  private out(at: P | undefined, level: number): AudioNode {
+  private out(at: P | undefined, level: number, recorded = false): AudioNode {
     const ctx = this.ctx!;
     const g = ctx.createGain();
+    if (recorded && this.indoors) g.connect(this.echo);
     if (!at) { g.gain.value = level; g.connect(this.master); return g; }
     const dx = at.x - this.ear.x, dz = at.z - this.ear.z, d = Math.hypot(dx, dz);
     g.gain.value = this.crying ? level * 1.3 / (1 + d * d * 0.003) : level / (1 + d * d * 0.012);
@@ -122,6 +176,23 @@ export class Sound {
       g.connect(clear).connect(pan).connect(this.master);
     } else g.connect(pan).connect(this.master);
     return g;
+  }
+
+  /** Plays a recording, each time a little higher or lower. Returns false if there is none, or not yet. */
+  private play(name: string, level: number, at?: P, delay = 0, vary = 0.04): boolean {
+    const ctx = this.ctx, take = this.recordings?.take(name);
+    if (!ctx || !take) return false;
+    const due = ctx.currentTime + delay, out = this.out(at, level, true);
+    void take.then((ready) => {
+      // What comes late belongs to nothing any more.
+      if (!ready || ctx.currentTime > due + 0.3) return;
+      const s = ctx.createBufferSource();
+      s.buffer = ready.buffer;
+      s.playbackRate.value = 1 + (Math.random() * 2 - 1) * vary;
+      s.connect(out);
+      s.start(due, ready.start);
+    });
+    return true;
   }
 
   private tone(type: OscillatorType, from: number, to: number, time: number, level: number, at?: P, delay = 0): void {
@@ -154,6 +225,13 @@ export class Sound {
     this.ear = ear;
     const ctx = this.ctx; if (!ctx) return;
     this.hiss.gain.setTargetAtTime(interference * interference * 0.13, ctx.currentTime, 0.08);
+    this.breeze.gain.setTargetAtTime(this.indoors ? 0.22 : 1, ctx.currentTime, 0.8);
+    this.echo.gain.setTargetAtTime(this.indoors ? 0.5 : 0, ctx.currentTime, 0.2);
+    if (ctx.currentTime > this.nextFar) {
+      this.nextFar = ctx.currentTime + 22 + Math.random() * 38;
+      const way = Math.random() * 6.3, at = { x: ear.x + Math.cos(way) * 12, z: ear.z + Math.sin(way) * 12 };
+      this.play(this.indoors || Math.random() < 0.5 ? 'metal' : 'gust', this.indoors ? 0.7 : 1, at, 0, 0.1);
+    }
     // A Geiger counter clicks at random, more often in a stronger field.
     const rate = 0.35 + dose * 9;
     while (this.nextClick < ctx.currentTime + 0.05) {
@@ -189,6 +267,7 @@ export class Sound {
   }
   jolt(): void { this.burst('lowpass', 500, 60, 0.6, 0.9); [0, 0.3, 0.6, 0.9].forEach((d) => this.tone('square', 880, 860, 0.14, 0.07, undefined, d)); }
   title(): void {
+    if (this.music.ring('title')) return;
     for (const f of [36.7, 55, 73.6, 110.4]) this.tone('sawtooth', f, f * 0.985, 4, 0.2);
     this.burst('lowpass', 900, 60, 2.2, 0.5);
   }
@@ -203,6 +282,7 @@ export class Sound {
   suitOn(): void { [220, 330, 440].forEach((f, i) => this.tone('square', f, f, 0.09, 0.07, undefined, i * 0.12)); this.tone('sawtooth', 60, 240, 0.9, 0.08); }
 
   shot(): void {
+    if (this.play('gvozd', GUN * 1.15)) return;
     this.burst('lowpass', 5200, 180, 0.3, 0.8);
     this.tone('sawtooth', 900, 45, 0.2, 0.45);
     this.tone('sine', 130, 35, 0.32, 0.7);
@@ -210,6 +290,7 @@ export class Sound {
   }
   /** The pistol: a hard crack, a deep push, the slide, and the echo between the houses. */
   pistol(): void {
+    if (this.play('eagle', GUN * 1.15)) { this.play('casing', 0.8, undefined, 0.5 + Math.random() * 0.12, 0.08); return; }
     this.burst('highpass', 2600, 1100, 0.05, 0.9);
     this.burst('lowpass', 4600, 120, 0.4, 1.25);
     this.tone('sine', 190, 32, 0.34, 1.1);
@@ -218,6 +299,7 @@ export class Sound {
   }
   /** The scatter gun. */
   blast(): void {
+    if (this.play('kuvalda', GUN * 1.2)) return;
     this.burst('lowpass', 3800, 90, 0.55, 1.3);
     this.burst('highpass', 1800, 900, 0.09, 0.5);
     this.tone('sine', 150, 24, 0.5, 1.2);
@@ -226,13 +308,14 @@ export class Sound {
     this.burst('bandpass', 1900, 1100, 0.06, 0.3, undefined, 0.52, 4);
   }
   arc(): void {
+    if (this.play('groza', GUN * 0.8, undefined, 0, 0.09)) return;
     const f = 90 + Math.random() * 60;
     this.tone('sawtooth', f * 9, f, 0.1, 0.2);
     this.burst('highpass', 2400 + Math.random() * 2600, 1500, 0.1, 0.4);
     if (Math.random() < 0.3) this.burst('bandpass', 5200, 800, 0.16, 0.6, undefined, 0, 2);
   }
-  lob(): void { this.burst('bandpass', 320, 1500, 0.22, 0.9, undefined, 0, 2); this.tone('sine', 190, 60, 0.25, 0.8); this.tone('triangle', 1900, 1500, 0.3, 0.07, undefined, 0.05); }
-  swap(): void { this.burst('bandpass', 700, 1500, 0.12, 0.3, undefined, 0, 3); this.tone('square', 210, 120, 0.05, 0.16, undefined, 0.24); this.burst('bandpass', 2200, 1200, 0.05, 0.3, undefined, 0.27, 4); }
+  lob(): void { if (this.play('samovar', GUN)) return; this.burst('bandpass', 320, 1500, 0.22, 0.9, undefined, 0, 2); this.tone('sine', 190, 60, 0.25, 0.8); this.tone('triangle', 1900, 1500, 0.3, 0.07, undefined, 0.05); }
+  swap(to: WeaponId): void { if (this.play(`swap_${to}`, 0.8)) return; this.burst('bandpass', 700, 1500, 0.12, 0.3, undefined, 0, 3); this.tone('square', 210, 120, 0.05, 0.16, undefined, 0.24); this.burst('bandpass', 2200, 1200, 0.05, 0.3, undefined, 0.27, 4); }
   /** Glass breaks, and the air begins to fold. */
   jarOpen(at: P): void {
     for (let i = 0; i < 5; i++) { const f = 2600 + Math.random() * 3000; this.tone('triangle', f, f * 0.8, 0.12, 0.22, at, i * 0.025); }
@@ -240,25 +323,27 @@ export class Sound {
     this.tone('sine', 48, 520, 1.1, 0.9, at);
     this.burst('bandpass', 160, 2600, 1.1, 0.8, at, 0, 4);
   }
-  spit(at: P): void { this.burst('bandpass', 420, 1300, 0.14, 0.8, at, 0, 2); this.tone('sine', 320, 130, 0.12, 0.35, at); }
-  splat(at: P): void { this.burst('lowpass', 1300, 200, 0.2, 0.7, at); this.burst('highpass', 3200, 5200, 0.7, 0.12, at, 0.06); }
+  spit(at: P): void { if (this.play('spit', BEAST, at)) return; this.burst('bandpass', 420, 1300, 0.14, 0.8, at, 0, 2); this.tone('sine', 320, 130, 0.12, 0.35, at); }
+  splat(at: P): void { if (this.play('splat', BEAST, at)) return; this.burst('lowpass', 1300, 200, 0.2, 0.7, at); this.burst('highpass', 3200, 5200, 0.7, 0.12, at, 0.06); }
   /** Dry clicks from something with too many joints. */
-  chitter(at: P): void { for (let i = 0; i < 9; i++) this.burst('bandpass', 1700 + Math.random() * 1500, 900, 0.03, 0.8, at, i * 0.045 + Math.random() * 0.02, 8); }
-  giggle(at: P): void { const f = 520 + Math.random() * 160; for (let i = 0; i < 4; i++) this.tone('sawtooth', f * (1.25 - i * 0.09), f * (0.95 - i * 0.07), 0.08, 0.17, at, i * 0.11); }
-  fizz(at: P): void { this.tone('sawtooth', 240, 1300, 0.55, 0.26, at); this.burst('highpass', 1500, 6000, 0.55, 0.45, at); }
-  pop(at: P): void { this.burst('lowpass', 2300, 90, 0.4, 1.3, at); this.tone('sine', 210, 34, 0.35, 1, at); this.burst('bandpass', 800, 260, 0.35, 0.6, at, 0.08, 3); }
-  screech(at: P): void { const f = 1150 + Math.random() * 200; this.tone('sawtooth', f, f * 1.7, 0.2, 0.2, at); this.tone('sawtooth', f * 1.7, f * 0.7, 0.55, 0.24, at, 0.18); this.burst('bandpass', 2600, 1700, 0.6, 0.4, at, 0.1, 5); }
-  flap(at: P): void { for (let i = 0; i < 7; i++) this.burst('lowpass', 700, 180, 0.12, 0.7, at, i * 0.13 + Math.random() * 0.04); }
-  stomp(at: P): void { [0, 0.4, 0.75].forEach((late) => { this.tone('sine', 85, 26, 0.3, 1, at, late); this.burst('lowpass', 600, 90, 0.2, 0.7, at, late); }); }
+  chitter(at: P): void { if (this.play('chitter', BEAST, at)) return; for (let i = 0; i < 9; i++) this.burst('bandpass', 1700 + Math.random() * 1500, 900, 0.03, 0.8, at, i * 0.045 + Math.random() * 0.02, 8); }
+  giggle(at: P): void { if (this.play('giggle', BEAST, at)) return; const f = 520 + Math.random() * 160; for (let i = 0; i < 4; i++) this.tone('sawtooth', f * (1.25 - i * 0.09), f * (0.95 - i * 0.07), 0.08, 0.17, at, i * 0.11); }
+  fizz(at: P): void { if (this.play('fizz', BEAST, at)) return; this.tone('sawtooth', 240, 1300, 0.55, 0.26, at); this.burst('highpass', 1500, 6000, 0.55, 0.45, at); }
+  pop(at: P): void { if (this.play('pop', BEAST * 1.4, at)) return; this.burst('lowpass', 2300, 90, 0.4, 1.3, at); this.tone('sine', 210, 34, 0.35, 1, at); this.burst('bandpass', 800, 260, 0.35, 0.6, at, 0.08, 3); }
+  screech(at: P): void { if (this.play('screech', BEAST, at)) return; const f = 1150 + Math.random() * 200; this.tone('sawtooth', f, f * 1.7, 0.2, 0.2, at); this.tone('sawtooth', f * 1.7, f * 0.7, 0.55, 0.24, at, 0.18); this.burst('bandpass', 2600, 1700, 0.6, 0.4, at, 0.1, 5); }
+  flap(at: P): void { if (this.play('flap', BEAST, at)) return; for (let i = 0; i < 7; i++) this.burst('lowpass', 700, 180, 0.12, 0.7, at, i * 0.13 + Math.random() * 0.04); }
+  stomp(at: P): void { if (this.play('stomp', BEAST * 1.4, at)) return; [0, 0.4, 0.75].forEach((late) => { this.tone('sine', 85, 26, 0.3, 1, at, late); this.burst('lowpass', 600, 90, 0.2, 0.7, at, late); }); }
   roarAt(at: P): void {
+    if (this.play('roar', BEAST * 1.4, at)) return;
     this.tone('sawtooth', 88, 41, 1.5, 0.55, at);
     this.tone('sawtooth', 93, 37, 1.4, 0.5, at, 0.04);
     this.burst('bandpass', 520, 170, 1.5, 0.9, at, 0, 3);
   }
   /** Something heavy meets a wall. */
   slam(at: P): void { this.tone('sine', 110, 18, 0.9, 1.4, at); this.burst('lowpass', 1500, 60, 0.8, 1.2, at); for (let i = 0; i < 5; i++) this.burst('bandpass', 1500, 500, 0.08, 0.5, at, 0.2 + Math.random() * 0.6, 3); }
-  dry(): void { this.tone('square', 320, 200, 0.04, 0.15); }
-  reload(): void {
+  dry(weapon: WeaponId): void { if (this.play(`dry_${weapon}`, 0.7)) return; this.tone('square', 320, 200, 0.04, 0.15); }
+  reload(weapon: WeaponId): void {
+    if (this.play(`reload_${weapon}`, 0.9, undefined, 0, 0.01)) return;
     this.burst('bandpass', 1500, 700, 0.09, 0.4, undefined, 0.1, 3);
     this.burst('bandpass', 900, 1900, 0.1, 0.5, undefined, 0.75, 3);
     this.tone('square', 190, 90, 0.07, 0.25, undefined, 1.25);
@@ -287,10 +372,13 @@ export class Sound {
     this.tone('sawtooth', 96 * f, 178 * f, 0.2, 0.022, undefined, 0.17);
     if (walls) { this.burst('lowpass', 420, 70, 0.55, 0.22 * hard, undefined, 0.07); this.tone('sine', 64, 38, 0.5, 0.16 * hard, undefined, 0.09); }
   }
-  hurt(): void { this.burst('lowpass', 1500, 120, 0.24, 0.7); this.tone('square', 150, 50, 0.22, 0.28); }
+  /** A shot or a blow lands in something soft. */
+  flesh(at: P): void { this.play('flesh', 0.9, at, 0, 0.1); }
+  hurt(): void { this.play('hurt', 0.6); this.burst('lowpass', 1500, 120, 0.24, 0.7); this.tone('square', 150, 50, 0.22, 0.28); }
   /** In and out, through something that is not a nose. */
-  breath(at: P): void { this.burst('bandpass', 380, 760, 0.55, 0.32, at, 0, 3); this.burst('bandpass', 620, 240, 0.75, 0.4, at, 0.62, 3); }
-  growl(at: P): void {
+  breath(at: P): void { if (this.play('breath', BEAST * 0.7, at)) return; this.burst('bandpass', 380, 760, 0.55, 0.32, at, 0, 3); this.burst('bandpass', 620, 240, 0.75, 0.4, at, 0.62, 3); }
+  growl(at: P, kind = 'likho'): void {
+    if (this.play(`growl_${kind}`, BEAST, at)) return;
     const f = 62 + Math.random() * 28;
     this.tone('sawtooth', f, f * 0.55, 0.9, 0.4, at);
     this.tone('sawtooth', f * 1.52, f * 0.7, 0.8, 0.25, at, 0.03);
@@ -298,6 +386,7 @@ export class Sound {
   }
   /** The pack gathers. A second voice answers the first. */
   howl(at: P): void {
+    if (this.play('howl', BEAST * 1.2, at)) return;
     const f = 270 + Math.random() * 50;
     [[1, 0], [1.26, 0.9]].forEach(([k, late]) => {
       this.tone('triangle', f * k, f * k * 2.1, 0.5, 0.34, at, late);
@@ -306,20 +395,23 @@ export class Sound {
     });
   }
   bark(at: P): void {
+    if (this.play('bark', BEAST * 0.7, at)) return;
     const f = 250 + Math.random() * 90;
     for (let i = 0; i < 1 + Math.random() * 2; i++) {
       this.tone('sawtooth', f * 1.6, f * 0.6, 0.13, 0.42, at, i * 0.21);
       this.burst('bandpass', 1300, 480, 0.12, 0.7, at, i * 0.21, 2);
     }
   }
-  yelp(at: P): void { this.tone('triangle', 620, 1250, 0.09, 0.45, at); this.tone('triangle', 1250, 430, 0.26, 0.45, at, 0.08); this.burst('lowpass', 1200, 200, 0.1, 0.4, at); }
+  yelp(at: P): void { if (this.play('yelp', BEAST, at)) return; this.tone('triangle', 620, 1250, 0.09, 0.45, at); this.tone('triangle', 1250, 430, 0.26, 0.45, at, 0.08); this.burst('lowpass', 1200, 200, 0.1, 0.4, at); }
   /** Wood under strain, when something that looks like a tree takes a step. */
   creak(at: P): void {
+    if (this.play('creak', BEAST, at)) return;
     const f = 150 + Math.random() * 90;
     for (let i = 0; i < 5; i++) this.burst('bandpass', f * (4 + i), f * (3 + i * 0.6), 0.06, 0.9, at, i * 0.07 + Math.random() * 0.03, 9);
     this.tone('sawtooth', f, f * 0.7, 0.4, 0.16, at);
   }
   alert(at: P): void {
+    if (this.play('alert', BEAST * 1.2, at)) return;
     this.tone('sawtooth', 210, 620, 0.5, 0.3, at);
     this.tone('sawtooth', 223, 90, 1, 0.3, at, 0.35);
     this.burst('bandpass', 800, 1700, 0.7, 0.45, at, 0, 6);
@@ -436,18 +528,20 @@ export class Sound {
   /** Somebody else's foot in the water, a moment after the hero's own. */
   second(at: P): void { this.burst('bandpass', 700, 330, 0.22, 0.5, at, 0.17); this.tone('sine', 68, 34, 0.14, 0.6, at, 0.17); }
   /** Something breathes out under the water. */
-  gurgle(at: P): void { for (let i = 0; i < 6; i++) this.tone('sine', 90 + Math.random() * 70, 190 + Math.random() * 160, 0.12, 0.6, at, i * 0.11 + Math.random() * 0.05); }
+  gurgle(at: P): void { if (this.play('gurgle', BEAST, at)) return; for (let i = 0; i < 6; i++) this.tone('sine', 90 + Math.random() * 70, 190 + Math.random() * 160, 0.12, 0.6, at, i * 0.11 + Math.random() * 0.05); }
   drip(): void { const f = 1100 + Math.random() * 900; this.tone('sine', f, f * 1.6, 0.07, 0.05); }
   dawn(): void { [392, 294, 220].forEach((f, i) => this.tone('sine', f, f * 0.99, 1.6, 0.07, undefined, i * 0.2)); }
   /** A night hag calls. */
   wail(at: P): void {
+    if (this.play('wail', BEAST, at)) return;
     const f = 420 + Math.random() * 120;
     this.tone('sine', f, f * 1.7, 0.6, 0.4, at);
     this.tone('sine', f * 1.7, f * 0.8, 1.1, 0.4, at, 0.55);
     this.burst('bandpass', f * 2, f * 1.4, 1.5, 0.35, at, 0.1, 9);
   }
-  monsterHurt(at: P): void { this.tone('sawtooth', 330, 120, 0.22, 0.35, at); this.burst('lowpass', 1200, 200, 0.13, 0.5, at); }
-  monsterDead(at: P): void {
+  monsterHurt(at: P, kind?: string): void { if (this.play(`hurt_${kind}`, BEAST, at)) return; this.tone('sawtooth', 330, 120, 0.22, 0.35, at); this.burst('lowpass', 1200, 200, 0.13, 0.5, at); }
+  monsterDead(at: P, kind?: string): void {
+    if (this.play(`dead_${kind}`, BEAST * 1.1, at)) return;
     this.tone('sawtooth', 270, 38, 1.2, 0.45, at);
     this.burst('bandpass', 1000, 150, 1.1, 0.5, at, 0, 3);
   }
@@ -493,6 +587,11 @@ export class Sound {
     this.tone('sawtooth', 58, 74, 2.2, 0.4, at);
     this.tone('sine', 90, 30, 0.5, 1, at, 2.1);
   }
+  /** Something big is done: what the chapter was about, or its last switch. */
+  mission(delay = 0): void { if (!this.music.ring('mission', delay)) this.artefact(); }
+  /** One step of many is done. */
+  task(delay = 0): void { this.music.ring('task', delay); }
+  checkpoint(): void { this.music.ring('checkpoint'); }
   artefact(): void { [262, 311, 392, 523, 622].forEach((f, i) => this.tone('sine', f, f * 1.003, 2.4, 0.16, undefined, i * 0.13)); }
   /** What one of Vera's six friends does. */
   friend(what: string, at: P): void {
@@ -673,5 +772,5 @@ export class Sound {
     }
   }
   detector(closeness: number): void { this.tone('sine', 640 + closeness * 700, 640 + closeness * 700, 0.07, 0.09); }
-  end(won: boolean): void { (won ? [196, 233, 294, 349] : [110, 104, 98, 55]).forEach((f, i) => this.tone('triangle', f, f, 2.6, 0.25, undefined, i * 0.4)); }
+  end(won: boolean): void { this.music.play(null); if (!this.music.ring(won ? 'chapter' : 'dead')) (won ? [196, 233, 294, 349] : [110, 104, 98, 55]).forEach((f, i) => this.tone('triangle', f, f, 2.6, 0.25, undefined, i * 0.4)); }
 }
