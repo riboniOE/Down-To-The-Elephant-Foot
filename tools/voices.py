@@ -110,9 +110,17 @@ def effects():
         b = int(.11 * SR); x[:b] += bp(noise(b), 1500, 3500) * .16 * np.hanning(b); return x
 
     def cockpit(x):
-        # Less dirt than the other radios, and no engine: the game has its own, and what he feels has to come through.
-        x = trim(x); y = np.tanh(bp(x, 260, 4300, 2) * 4.2) / 3.1 + .25 * bp(x, 1800, 5500, 2); b = int(.09 * SR)
-        y[:b] += bp(noise(b), 1500, 3500, 2) * .03 * np.hanning(b); return np.tanh((y + bp(noise(len(y)), 1500, 4200, 2) * .004) * 1.5) * 1.2
+        # An old set in a shaking helicopter: narrow, driven hard, and never quite silent. No engine, because the game has its own.
+        # He starts low and ends up shouting, so the noise stays where it is while he gets louder.
+        x = trim(x); a, z = int(.07 * SR), int(.13 * SR); loud = np.sqrt((x ** 2).mean()); x = np.pad(x, (a, z)); n = len(x); t = np.arange(n) / SR
+        y = np.tanh(bp(x, 400, 3400, 3) / loud * .55); y = .8 * y + .2 * bp(np.round(y * 7) / 7, 500, 3400, 2)
+        # The signal comes and goes a little, and where it is weak the static comes up.
+        weak = np.clip(.5 + lp(noise(n), 3) * 22, 0, 1); y *= 1 - .22 * weak
+        hiss = bp(noise(n), 900, 4200, 2) * (.05 + .06 * weak); crackle = bp((rng.random(n) < 14 / SR) * rng.uniform(-1, 1, n), 700, 4500, 1) * 1.6
+        y += hiss + crackle + .012 * np.sin(2 * np.pi * 400 * t)
+        # The key is pressed, and let go with a burst.
+        y[:a] += bp(noise(a), 1200, 3600, 2) * .3 * np.hanning(a); y[-z:] = y[-z:] * .3 + bp(noise(z), 1000, 3800, 2) * .3 * np.linspace(1, 0, z) ** 1.5
+        return np.tanh(y / np.sqrt((y ** 2).mean()) * (.13 + .85 * loud)) * .95
 
     def breath(sec, out):
         n = int(sec * SR); e = np.sin(np.pi * np.linspace(0, 1, n) ** (.6 if out else 1.3)) ** 1.5
