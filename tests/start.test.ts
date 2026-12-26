@@ -26,6 +26,12 @@ describe('the words on the first metres of the road', () => {
   it('wait for each other', () => {
     for (const id of ['square', 'car', 'charged', 'past-car', 'cell', 'plan']) expect(beat(id).calm, id).toBeTruthy();
   });
+  it('are over before somebody who walks gets to the card at the sign', () => {
+    const w = new World(level), card = source.notes.find((n) => n.title.includes('at the sign'))!, far = Math.hypot(w.x - card.at[0], w.z - card.at[1]);
+    // The suit and Vera finish while it still charges in the crater. Then come these two, and a second after each.
+    const talk = ['square', 'charged'].flatMap((id) => beat(id).lines).reduce((sum, l) => sum + INDEX.city.clips[voiceKey(l.who, l.text)][3] + 1, 0);
+    expect(far / RULES.walk).toBeGreaterThan(talk);
+  });
   it('send nobody to a car on the right that is behind them', () => {
     expect(due(AT - 30)).toContain('car');
     expect(due(AT - 30)).not.toContain('past-car');

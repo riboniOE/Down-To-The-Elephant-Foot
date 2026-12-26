@@ -60,7 +60,7 @@ describe('city', () => {
 
   it('stands on the road at the town sign, more than two kilometres from the way out', () => {
     const [x, z] = PRIPYAT.start.at, sign = PRIPYAT.stele!.at;
-    expect(Math.hypot(x - sign[0], z - sign[1])).toBeLessThan(80);
+    expect(Math.hypot(x - sign[0], z - sign[1])).toBeLessThan(130);
     expect(LONG).toBeGreaterThan(1600);
     const w = makeWorld(), dist = w.terrain.distancesTo(city.gate!.x + city.gate!.nx * -3, city.gate!.z + city.gate!.nz * -3, [], 60000);
     // The whole way can be walked, the fence never closes it.

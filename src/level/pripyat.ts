@@ -36,8 +36,9 @@ const lampsAlong = (from: number, to: number, step: number, side: number): Spot[
  */
 export const PRIPYAT: LevelSource = {
   name: 'The Dead City',
-  // The fall from the helicopter leaves the battery in the red.
-  start: { at: walk(4, -1), yaw: 0.52, power: 8, crater: true },
+  // The fall from the helicopter leaves the battery in the red. It ends on the road south of the junction, so far from
+  // the sign that Vera and the suit have finished before anybody who walks gets to the card there.
+  start: { at: [1402.9, 2136], yaw: 0.08, power: 8, crater: true },
   /** Going round this fence is the edge of the playable area. */
   perimeter: [
     // Down Lenin Avenue, and out through the checkpoint.
@@ -45,7 +46,7 @@ export const PRIPYAT: LevelSource = {
     walk(1480, -16), walk(1300, -24), walk(1150, -34), walk(RAILINGS[1] + 20, -16), walk(RAILINGS[1], -5.9), walk(RAILINGS[0], -5.9), walk(RAILINGS[0] - 20, -16),
     walk(700, -30), walk(560, -40), walk(430, -26), walk(330, -30), walk(200, -36), walk(90, -26),
     // Round the junction with the sign.
-    [1362, 2090], [1385, 2110], [1420, 2108], [1440, 2085], [1440, 2050], [1422, 2004], [1398, 1990],
+    [1362, 2090], [1380, 2108], [1382, 2168], [1391, 2177], [1414, 2177], [1424, 2168], [1426, 2108], [1440, 2085], [1440, 2050], [1422, 2004], [1398, 1990],
     walk(130, 26), walk(260, 34), walk(430, 28), walk(560, 36), walk(720, 26), walk(RAILINGS[0] - 20, 16), walk(RAILINGS[0], 5.9), walk(RAILINGS[1], 5.9), walk(RAILINGS[1] + 20, 16),
     walk(1180, 38), walk(1320, 24), walk(1480, 16),
     [505, 738], [512, 700], [480, 610], [420, 520], [362, 430], [338, 385], [405, 374], [520, 326], [612, 300], [645, 200], [665, 130], [672, -75],
@@ -65,7 +66,7 @@ export const PRIPYAT: LevelSource = {
   wire: [[420, 726], [440, 712], [540, 712], [1500, 1700], [1500, 2200], [1300, 2200]],
   regions: [
     { x0: -600, z0: -520, x1: 680, z1: 400 }, { x0: -1045, z0: -130, x1: -580, z1: 405 },
-    { x0: 100, z0: 380, x1: 560, z1: 800 }, { x0: 460, z0: 760, x1: 940, z1: 1400 }, { x0: 880, z0: 1300, x1: 1450, z1: 2115 },
+    { x0: 100, z0: 380, x1: 560, z1: 800 }, { x0: 460, z0: 760, x1: 940, z1: 1400 }, { x0: 880, z0: 1300, x1: 1450, z1: 2180 },
   ],
   town: [[-1100, -600], [720, -600], [720, 656], [-1100, 656]],
   growth: 1.3,
