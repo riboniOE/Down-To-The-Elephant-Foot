@@ -74,11 +74,11 @@ export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
   { at: 0.2, for: 8.9, who: 'PILOT', text: 'Approaching Pripyat square. That light behind us comes out of the dome. Do not look at it, it’s not natural. I never do. Never.' },
-  { at: 9.3, for: 4.8, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
+  { at: 9.3, for: 4.9, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
   { at: 14.3, for: 6.7, who: 'PILOT', text: 'What is that? Those aren’t supposed to be out here, and they’re all coming at us! I’m losing all instruments!' },
-  { at: 21.2, for: 6, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on! Hold on! We need to move now!' },
-  { at: 27.4, for: 7, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do!' },
-  { at: 34.6, for: 5.8, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
+  { at: 21.2, for: 5.2, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on! Hold on! We need to move now!' },
+  { at: 26.6, for: 7.4, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do!' },
+  { at: 34.2, for: 6.9, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
 
 /** The first car lies this many metres behind before the suit calls the player back. */

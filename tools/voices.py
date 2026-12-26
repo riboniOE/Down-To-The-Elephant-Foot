@@ -10,7 +10,7 @@
   python tools/voices.py pack lines.json CACHE                 (writes public/voices and src/voices.json)
 
 CACHE keeps finished recordings, so that only changed lines are recorded again. To start from what the game has already:
-  python tools/voices.py unpack lines.json CACHE               (before the other two; recordings of unchanged lines are taken over)
+  python tools/voices.py unpack lines.json CACHE               (before the other two, and before you change a take; recordings of unchanged lines are taken over)
 The pilot and the hero are recorded by tools/actors.py. Here their takes only get their effects.
 """
 import hashlib, json, os, re, subprocess, sys
