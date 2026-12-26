@@ -208,28 +208,31 @@ def swell(d, at, seconds, gain):
 
 
 def checkpoint():
-    """Reached a checkpoint: two seconds. The call turned around, so that it goes up and comes home."""
-    d = Desk(4.6)
-    for i, m in enumerate((62, 66, 69, 74)):
-        d.play('harp', m, i * 0.085, 2.6, 0.3, -0.3 + i * 0.2, 0.35, 0.003, 1.2)
-        d.play('piano_mf', m, i * 0.085, 2.6, 0.15, 0, 0.35, 0.003, 1.2)
-    d.play('glock', 86, 0.34, 2.4, 0.1, 0.3, 0.6, 0.002, 1)
-    for m, p in ((50, -0.4), (57, 0), (62, 0.3), (66, 0.5)):
-        d.play('violas' if m > 55 else 'cellos', m, 0.05, 1.5, 0.11, p, 0.5, 0.12, 1.5, 3800)
-    brass(d, 57, 0.0, 0.32, 0.13, -0.3)
-    brass(d, 62, 0.34, 1.3, 0.16, -0.3)
-    hit(d, 0.34, 0.2, 'bdrum_mp_1.wav')
-    yield d.mix(2.4, 5200, 0.9)
+    """Reached a checkpoint: safe for now, no more than that. Three low steps up in B minor, and a horn that stays on the last one."""
+    d = Desk(5.6)
+    for i, m in enumerate((47, 50, 54)):
+        d.play('piano', m, i * 0.24, 3.4, 0.42, -0.15 + i * 0.12, 0.45, 0.004, 1.6, 1900)
+        d.play('harp', m, i * 0.24, 3.2, 0.2, 0.25 - i * 0.12, 0.45, 0.003, 1.4, 1800)
+    for m, p in ((47, -0.4), (54, 0.1), (62, 0.45)):
+        d.play('cellos' if m < 57 else 'violas', m, 0.1, 2.7, 0.12, p, 0.5, 0.3, 2.0, 1700)
+    d.play('bass', 35, 0.0, 2.6, 0.16, 0, 0.4, 0.06, 1.8, 480)
+    brass(d, 54, 0.48, 1.9, 0.14, -0.3, 1300)
+    hit(d, 0.48, 0.3, 'bdrum_mp_1.wav')
+    # A ninth over the chord keeps it from sounding finished.
+    d.play('piano', 61, 1.25, 3.2, 0.15, 0.2, 0.6, 0.004, 1.6, 2200)
+    yield d.mix(3.4, 2300, 1.0)
 
 
 def task():
-    """One step of a task is done: a small nod."""
-    d = Desk(2.6)
-    for at, m, v in ((0, 69, 1), (0.13, 74, 1)):
-        d.play('harp', m, at, 1.4, 0.3 * v, 0.1, 0.4, 0.003, 0.9)
-        d.play('glock', m + 12, at, 1.2, 0.07, 0.2, 0.5, 0.002, 0.8)
-        d.play('piano_mf', m - 12, at, 1.4, 0.14, -0.1, 0.4, 0.003, 0.9)
-    yield d.mix(1.6, 5000, 0.8)
+    """One step of a task is done: two low notes that fall to the ground note, over a dull thud."""
+    d = Desk(3.4)
+    for at, m, v in ((0, 54, 0.8), (0.2, 47, 1)):
+        d.play('piano', m, at, 2.2, 0.46 * v, -0.1, 0.4, 0.004, 1.2, 1700)
+        d.play('harp', m, at, 2.0, 0.22 * v, 0.15, 0.4, 0.003, 1.1, 1700)
+    d.play('piano', 50, 0.2, 2.2, 0.2, 0.1, 0.45, 0.004, 1.2, 1700)
+    d.play('cellos', 47, 0.15, 1.1, 0.08, -0.3, 0.5, 0.15, 1.2, 1200)
+    hit(d, 0.2, 0.16, 'bdrum_mp_1.wav')
+    yield d.mix(2.4, 2100, 0.9)
 
 
 def mission():
