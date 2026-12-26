@@ -56,6 +56,8 @@ def cast(line):
     if line['who'] in FRIENDS and line['chapter'] == 'defence': effect = 'light'
     # She takes her time over these words. They should sound close, and a little too sweet.
     if line['chapter'] == 'city' and 'my love' in line['text']: speed = .87
+    # Kokoro cannot play a mood. Lines of hers that need one are acted and then turned into her voice; see tools/mood.py.
+    if line['who'] == 'VERA' and os.path.exists(take(line)): voice, speed = 'actor', 1.
     if line['who'] == 'VERA' and line['clear']:
         # What speaks without static in these chapters is not Vera. At the very end it is.
         if line['chapter'] in ('road', 'yaniv'): effect = 'near'

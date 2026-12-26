@@ -38,6 +38,10 @@ ACTORS = {
 }
 
 
+# How many lines are spoken together. More are faster, but six have been too much for 16 GB.
+AT_ONCE = 2
+
+
 def actor(line):
     """Which sample a line is spoken after."""
     who = line['who']
@@ -53,7 +57,7 @@ FIX = [
     ('14:00', 'fourteen hundred hours'), ('4,000', 'four thousand'), ('3,112', 'three thousand one hundred and twelve'), ('392 of 808', 'three hundred ninety-two of eight hundred and eight'),
     ('1986', 'nineteen eighty-six'), ('1998', 'nineteen ninety-eight'), ('286', 'Two hundred and eighty-six'), ('195', 'one hundred and ninety-five'), ('300', 'three hundred'),
     ('110', 'a hundred and ten'), ('26th', 'twenty-sixth'), ('28th', 'twenty-eighth'), ('26 April', 'the twenty-sixth of April'), ('27 April', 'The twenty-seventh of April'), ('On the twenty', 'On twenty'),
-    ('7 November', 'the seventh of November'), ('IT IS BLIND', 'It is blind'), ('Flat 38', 'Flat thirty-eight'), ('Seat 14', 'Seat fourteen'), (': 12,', ': twelve,'), (' V.', ' Vee.'), ('’', "'"), ('–', ','),
+    ('7 November', 'the seventh of November'), ('IT IS BLIND', 'It is blind'), ('WHAT THE HELL', 'What the hell'), ('HOLD ON', 'Hold on'), ('Flat 38', 'Flat thirty-eight'), ('Seat 14', 'Seat fourteen'), (': 12,', ': twelve,'), (' V.', ' Vee.'), ('’', "'"), ('–', ','),
 ]
 
 
@@ -82,13 +86,13 @@ def main(what, model, *rest):
         mine = sorted((l for l in lines if actor(l) == name), key=lambda l: len(l['text']))
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{V.TAKES}/{name}.mp3', '-ar', '24000', '-ac', '1', '-f', 'wav', '-'], capture_output=True, check=True).stdout
         voice = m.create_voice_clone_prompt(ref_audio=sf.read(io.BytesIO(raw)), ref_text=ACTORS[name][0])
-        for i in range(0, len(mine), 6):
-            some = mine[i:i + 6]; torch.manual_seed(int(take) * 100 + i)
+        for i in range(0, len(mine), AT_ONCE):
+            some = mine[i:i + AT_ONCE]; torch.manual_seed(int(take) * 100 + i)
             sound, sr = m.generate_voice_clone(text=[words(l['text']) for l in some], language=['English'] * len(some), voice_clone_prompt=voice, max_new_tokens=int(max(len(l['text']) for l in some) * 1.5) + 45)
             for l, x in zip(some, sound): save(f"{l['key']}", x, sr)
             del sound; gc.collect()
             if sys.platform == 'linux': ctypes.CDLL('libc.so.6').malloc_trim(0)
-            print(name, min(i + 6, len(mine)), 'of', len(mine), flush=True)
+            print(name, min(i + AT_ONCE, len(mine)), 'of', len(mine), flush=True)
 
 
 if __name__ == '__main__': main(*sys.argv[1:])

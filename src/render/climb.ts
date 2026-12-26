@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CLIMB_CUES, DOWN, RIM, UP, climbDown, climbUp, lidAt, manhole, type ClimbCue } from '../sim/climb';
 import type { Start } from '../sim/flight';
 import type { Line } from '../story';
+import { caption } from './caption';
 import { insideTexture } from './insideTextures';
 import type { Opening } from './intro';
 import { MAT, glow, rod, v } from './scenery';
@@ -72,8 +73,7 @@ export class Climb implements Opening {
 
     const { end } = this.part, line = this.lines.find((_, i) => t >= 1 + i * 3.4 && t < 4.2 + i * 3.4);
     if (line && line !== this.said) this.say(this.said = line);
-    $('introWho').textContent = line?.who ?? '';
-    $('introText').textContent = line?.text ?? '';
+    caption(line, line && t - 1 - this.lines.indexOf(line) * 3.4, 2.8);
     $('introPlace').classList.toggle('on', t > 0.9 && t < 4.4);
     $('intro').classList.toggle('open', t > end - 1);
     $('introBlack').style.opacity = String(Math.max(0, 1 - t / 1.4));

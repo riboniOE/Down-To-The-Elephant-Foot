@@ -1,4 +1,6 @@
-# Down To The Elephant's Foot
+# Sapper's Loop: Down To The Elephant's Foot
+
+Chapter 7 of Sapper's Loop: Vera has sent the hero on six jobs before this one. The chapters below are those inside this game.
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl forty years after the explosion.
 The first chapter leads along the real road, past the town sign, through the real city and into its buildings, and ends behind the gate of the Jupiter
@@ -98,7 +100,8 @@ in Safari, tap Share, then "Add to Home Screen", keep "Open as Web App" on, and 
 
 Every line, and every note you find, is spoken. The voices are synthetic, made with the open model
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The pilot, Vera's six friends, and the hero who reads the notes, are acted by
-[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0). No take of these comes out twice the same, so the chosen ones are kept in `tools/takes`. The few
+[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0). Where Vera needs a mood that Kokoro cannot act,
+Qwen3-TTS acts the line and [Chatterbox](https://github.com/resemble-ai/chatterbox) (MIT) turns the reading into her voice, with `tools/mood.py`. No take of these comes out twice the same, so the chosen ones are kept in `tools/takes`. The few
 Russian lines come from [Supertonic 3](https://github.com/supertone-inc/supertonic) (OpenRAIL-M, which asks to say that they are machine-made; the menu does). A line whose text has changed is only written until it is recorded again:
 `npm run voice-lines` lists what is said, and `tools/voices.py` explains the rest. `npm test` names the lines without a recording.
 
@@ -257,6 +260,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | How long the player stays in the crater, and how long the answers to Vera stay | `ready`, `crater` and `answer` in `RULES` in `src/sim/world.ts`, and `asks` on a line in `src/story.ts` |
 | Which lines wait until nobody speaks, as on the road into town | `calm` on a beat in `src/story.ts`, and `aside` on a place in `src/level/pripyat.ts` |
 | The climb down into the sewers and out of them | `src/sim/climb.ts` (path and timing), `src/render/climb.ts` |
+| What the helicopter looks like, inside and out | `src/render/helicopter.ts` |
 | The view from the helicopter behind the menu, and Vera's briefing | `src/sim/briefing.ts` (path and timing), `BRIEFING_LINES` in `src/story.ts` (what she says), `src/render/briefing.ts` |
 | The opening flight and the drop | `src/sim/flight.ts` (path and timing), `src/render/intro.ts` |
 | Textures | `src/render/textures.ts` |

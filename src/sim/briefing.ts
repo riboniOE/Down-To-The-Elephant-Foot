@@ -6,7 +6,7 @@
 import { towards, type Eye, type Pose } from './flight';
 
 /** When each shot begins, in seconds after the player has begun. */
-export const SHOT = { door: 0, avenue: 14.3, wheel: 23.8, plant: 32.4, cabin: 39.9, away: 50.3, end: 58 };
+export const SHOT = { door: 0, avenue: 17.3, wheel: 26.8, plant: 36.4, cabin: 43.6, away: 54.2, end: 62.2 };
 /** Seconds for which the picture goes black at the end. The flight begins out of black. */
 export const FADE = 1.1;
 
@@ -61,6 +61,6 @@ export function briefingEye(t: number, clock: number): Eye {
     const k = part(SHOT.plant, SHOT.cabin, t), from = { x: mix(40, 120, k), y: 66, z: mix(60, 112, k) };
     return { ...from, ...towards(from, PLANT), roll: 0, fov: mix(44, 24, ease(k)) };
   }
-  const from = { x: 236, y: 74, z: 128 };
+  const from = { x: 243, y: 67, z: 163 };
   return { ...from, ...towards(from, heli), roll: 0, fov: 46 };
 }

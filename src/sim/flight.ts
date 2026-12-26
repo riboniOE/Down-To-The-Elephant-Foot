@@ -12,7 +12,7 @@ export interface Eye extends Pose { fov: number }
 export interface Start { at: [number, number]; yaw: number; y: number; floor: (x: number, z: number) => number }
 
 /** When each part begins, in seconds. The picture cuts at most of them. */
-export const PART = { arrive: 0, descend: 9.2, ground: 14.1, touch: 15.7, roof: 18.4, hit: 21, lift: 21.6, flee: 25.2, bridge: 29.9, hover: 34.5, fall: 40.5, land: 44.9, end: 47.3 };
+export const PART = { arrive: 0, descend: 9.2, ground: 14.1, touch: 15.7, roof: 18.7, hit: 21.8, lift: 22.4, flee: 26.4, bridge: 31.7, hover: 36.9, fall: 42.9, land: 47.3, end: 49.7 };
 /** From the wheels to the point that the helicopter turns around. */
 export const WHEELS = 2.5;
 
@@ -41,10 +41,10 @@ export const towards = (from: Point, to: Point) => ({
 export function helicopterAt(t: number, start: Start): Pose {
   const pad = start.floor(LANDING.x, LANDING.z) + WHEELS;
   if (t < PART.descend) {
-    const k = t / PART.descend, d = mix(150, 13, k);
-    // A little to one side, so that it passes the watcher and does not hit them.
+    const k = t / PART.descend, d = mix(150, 2, k);
+    // A little to one side, so that it passes the watcher and does not hit them. The open door faces them.
     return {
-      x: WATCHER.x + FROM.x * d + FROM.z * 7, y: mix(50, 35, ease(k)), z: WATCHER.z + FROM.z * d - FROM.x * 7,
+      x: WATCHER.x + FROM.x * d - FROM.z * 9, y: mix(50, 30, ease(k)), z: WATCHER.z + FROM.z * d + FROM.x * 9,
       yaw: Math.atan2(FROM.x, FROM.z), pitch: -0.12, roll: Math.sin(t * 1.3) * 0.05,
     };
   }
