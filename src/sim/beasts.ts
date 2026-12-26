@@ -5,12 +5,12 @@ export type Beast = 'nav' | 'kikimora' | 'volot' | 'anchutka';
 export const BEASTS: Beast[] = ['nav', 'kikimora', 'volot', 'anchutka'];
 export const isBeast = (kind: Monster['kind']): kind is Beast => (BEASTS as string[]).includes(kind);
 
-/** Strength, and the size of the target. `head` is how much of the top counts as the head. */
-export const BODY: Record<Beast, { hp: number; height: number; radius: number; head: number }> = {
-  nav: { hp: 40, height: 1.1, radius: 0.75, head: 0 },
-  kikimora: { hp: 84, height: 1.75, radius: 0.6, head: 0.5 },
-  volot: { hp: 480, height: 3.3, radius: 1.05, head: 0 },
-  anchutka: { hp: 26, height: 0.95, radius: 0.42, head: 0 },
+/** The size of the target. `head` is how much of the top counts as the head. */
+export const BODY: Record<Beast, { height: number; radius: number; head: number }> = {
+  nav: { height: 1.1, radius: 0.75, head: 0 },
+  kikimora: { height: 1.75, radius: 0.6, head: 0.5 },
+  volot: { height: 3.3, radius: 1.05, head: 0 },
+  anchutka: { height: 0.95, radius: 0.42, head: 0 },
 };
 
 export const NAV = { speed: 9, dive: 15, ring: 10, high: 6.5, windup: 0.55, dash: 1.5, damage: 13 };

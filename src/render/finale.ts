@@ -193,7 +193,7 @@ export class DefenceView implements ActView {
       mirror.trail.push({ t: time, x: w.x, z: w.z, yaw: w.yaw, moving: w.speed > 0.5 });
       while (mirror.trail.length > 1 && mirror.trail[1].t < time - 0.45) mirror.trail.shift();
       const p = mirror.trail[0], u = mirror.sheet.material.uniforms, ahead = 1.35;
-      const m: Monster = { id: 1, kind: 'likho', x: p.x - Math.sin(p.yaw) * ahead, z: p.z - Math.cos(p.yaw) * ahead, y: 6.36, yaw: p.yaw + Math.PI, hp: 1, state: 'idle', timer: 0, cooldown: 0, moving: p.moving };
+      const m: Monster = { id: 1, kind: 'likho', x: p.x - Math.sin(p.yaw) * ahead, z: p.z - Math.cos(p.yaw) * ahead, y: 6.36, yaw: p.yaw + Math.PI, hp: 1, full: 1, state: 'idle', timer: 0, cooldown: 0, moving: p.moving };
       mirror.likho.update(m, dt, time);
       u.time.value = time % 1000;
       u.power.value = 0.85 * rise(act.stage ? act.mirrored : 0, 0, 1.6);

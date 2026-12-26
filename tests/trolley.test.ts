@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARMS } from '../src/sim/weapons';
+import { ARMS, FOLD } from '../src/sim/weapons';
 import { handy } from '../src/sim/devices';
 import { TROLLEY, lengthOf } from '../src/sim/trolley';
 import { IDLE, World, type Controls } from '../src/sim/world';
@@ -116,7 +116,7 @@ describe('what walkers find', () => {
     expect(row.every((m) => m.state === 'dead')).toBe(true);
     expect(beside.state).not.toBe('dead');
     expect(w.magazine).toBe(2);
-    run(w, 7);
+    run(w, FOLD.again + 1);
     expect(w.magazine).toBe(ARMS.skatert.magazine);
   });
   it('is heard from far off by whoever waits there', () => expect(TROLLEY.hears).toBeGreaterThan(30));

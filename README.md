@@ -130,6 +130,8 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | --- | --- |
 | Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
 | How likely each item is in each kind of box or body | `LOOT` in `src/sim/loot.ts`. The [loot chart](https://claude.ai/artifact/3ZDN5KmbprGZaVzsutCa7x) shows the same table |
+| The least and the most health of each kind of creature. Each one gets its own number in between | `HEALTH` in `src/sim/health.ts` |
+| How hard each weapon hits, and how fast. The [weapon chart](https://claude.ai/artifact/11GxA6aG1Yq9dHcyovmVPK) shows the same numbers, and the health | `ARMS` in `src/sim/weapons.ts` |
 | How much one box of ammunition holds | `box` and `found` in `src/sim/weapons.ts` |
 | Which kind of box stands where | `holderOf` in `src/sim/loot.ts`. The lists of items in each chapter say where there is something to open |
 | What boxes, cabinets and fallen people look like | `src/render/stash.ts`. The cars are in `src/render/car.ts` |
