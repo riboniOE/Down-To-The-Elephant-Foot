@@ -1,6 +1,8 @@
 // @ts-expect-error The game itself has no use for the types of Node.
 import { cpSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import door from './src/door.json' with { type: 'json' };
+import { seal } from './src/door.ts';
 
 /** Puts the whole test version into one HTML file, with only the recordings beside it, so that it can be shared as a private page. */
 const onePage: Plugin = {
@@ -32,7 +34,34 @@ const onePage: Plugin = {
   },
 };
 
+/** Puts the password screen before the published game, and seals the code of the game. Without that there is no build. */
+const locked: Plugin = {
+  name: 'locked',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) => html.replace('<body>', '<body class="closed waiting">').replace('/src/main.ts', '/src/lock.ts'),
+  },
+  buildStart() {
+    this.emitFile({ type: 'chunk', id: 'src/main.ts', name: 'game' });
+  },
+  generateBundle: {
+    order: 'post',
+    async handler(_, bundle) {
+      const page = bundle['index.html'], chunks = Object.values(bundle).filter((f) => f.type === 'chunk');
+      const game = chunks.find((c) => c.facadeModuleId?.endsWith('/src/main.ts'));
+      if (page?.type !== 'asset' || !game || chunks.length !== 2 || chunks.some((c) => c.imports.length + c.dynamicImports.length)) {
+        this.error('The game must be one file, and the password screen another, or it cannot be sealed.');
+      }
+      const { data, iv, key } = await seal(game.code, door);
+      delete bundle[game.fileName];
+      const file = this.getFileName(this.emitFile({ type: 'asset', name: 'game.bin', source: data }));
+      page.source = String(page.source).replace('</body>', () => `<script type="application/json" id="seal">${JSON.stringify({ file, iv, key })}</script>\n</body>`);
+    },
+  },
+};
+
 // Relative paths let the built game run from any folder or web host.
 export default defineConfig(({ mode }) => mode === 'trial'
   ? { base: './', publicDir: false, plugins: [onePage], build: { outDir: 'dist-test', chunkSizeWarningLimit: 2000, rolldownOptions: { output: { codeSplitting: false } } } }
-  : { base: './', build: { chunkSizeWarningLimit: 900 } });
+  : { base: './', plugins: [locked], build: { chunkSizeWarningLimit: 900 } });

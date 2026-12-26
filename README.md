@@ -25,7 +25,7 @@ down to the Elephant's Foot under reactor four.
 
 ## Play
 
-Play it at <https://ribonioe.github.io/Down-To-The-Elephant-Foot/>, on a computer, a phone or a tablet.
+Play it at <https://ribonioe.github.io/Down-To-The-Elephant-Foot/>, on a computer, a phone or a tablet. It asks for a password first.
 
 To run it yourself you need [Node.js](https://nodejs.org). The first time, in this folder:
 
@@ -165,12 +165,22 @@ GitHub Pages works for private repositories only on a paid plan. The published g
 
 For any other web host, run `npm run build` and upload what is in the `dist` folder.
 
+## The password
+
+Only the published game asks for a password. `npm run dev` and the test version do not. A device that has opened the game once does not ask again, until the password changes.
+
+To change it, run `npm run password`, type the new one, and put the changed `src/door.json` on `main`. The password itself is written nowhere, so nobody can look it up either.
+
+`npm run build` encrypts the code of the game, and only the password opens it (`src/door.ts` explains how, `src/lock.ts` is the screen). The recordings, the music and the 3D models are not encrypted.
+The password protects the published page, not this repository: while the repository is public, anybody can build the game from it without a password.
+
 ## Test version and published version
 
 | | Published version | Test version |
 | --- | --- | --- |
 | Made with | `npm run build` | `npm run build:test` |
 | Where it ends up | `dist`, and on GitHub Pages after every change on `main` | `dist-test`: one page to share privately, and the recordings and 3D models beside it |
+| Password | Asked once on each device | None |
 | Parts | In order. The browser remembers the part reached, and the menu can start over | A list in the menu starts any of them |
 
 `npm run dev` shows the list too. In the code, `import.meta.env.MODE` tells the versions apart: `production` or `trial`.
