@@ -11,7 +11,7 @@ import { ragged } from './roofs';
 import { block, type Prism, type Spot, type Surface } from './shapes';
 
 type Box = [u0: number, v0: number, u1: number, v1: number];
-export type Lining = 'paint' | 'blue' | 'rose' | 'tiles' | 'lino' | 'parquet' | 'plaster' | 'stone' | 'raw' | 'pool' | 'wood' | 'whitewash';
+export type Lining = 'wallpaper' | 'paint' | 'blue' | 'rose' | 'tiles' | 'lino' | 'parquet' | 'plaster' | 'stone' | 'raw' | 'pool' | 'wood' | 'whitewash';
 
 /** One room. Rooms may not overlap on the same floor. */
 export interface HouseRoom {
@@ -29,7 +29,10 @@ export interface HouseRoom {
   group?: string;
   /** There is no floor: whoever steps in falls to the one below. */
   hole?: boolean;
+  /** Which furniture that can be searched may stand here, if not that of the whole building. */
+  holds?: Furnishing[];
 }
+export type Furnishing = 'cupboard' | 'locker' | 'drawers' | 'fridge' | 'wardrobe' | 'suitcase';
 /** A hole in a wall. `at` lies on the wall, and the hole reaches `wide` / 2 to both sides. */
 export interface Opening { at: Spot; wide: number; low?: number; high?: number; kind: 'door' | 'window' | 'gap' | 'rail' }
 /** Stairs up to the next floor. They run in the direction `up`, from one end of `at` to the other. */
@@ -38,7 +41,10 @@ export interface Stairs { at: Box; up: 'u+' | 'u-' | 'v+' | 'v-' }
 export type FurnitureKind =
   | 'bed' | 'cot' | 'desk' | 'chair' | 'seats' | 'counter' | 'shelf' | 'trolley' | 'piano' | 'rubble' | 'column' | 'tree' | 'masks' | 'board'
   | 'screen' | 'portraits' | 'curtain' | 'mural' | 'glasswork' | 'hoop' | 'towers' | 'lanes' | 'clock' | 'cabinet' | 'rack' | 'gurney' | 'gear' | 'lamp' | 'papers'
-  | 'pipes' | 'table' | 'lockers' | 'floorsign' | 'exit' | 'fallen' | 'wallbars' | 'notice' | 'machine' | 'planter' | 'props' | 'hangsign' | 'mirror' | 'bath' | 'globe';
+  | 'pipes' | 'table' | 'lockers' | 'floorsign' | 'exit' | 'fallen' | 'wallbars' | 'notice' | 'machine' | 'planter' | 'props' | 'hangsign' | 'mirror' | 'bath' | 'globe'
+  | 'flatdoor' | RealKind;
+/** Furniture of the flats. It has real 3D models; see render/models.ts. */
+export type RealKind = 'tv' | 'daybed' | 'armchair' | 'kitchentable' | 'kitchenchair' | 'stove';
 export interface Furniture { kind: FurnitureKind; at: Spot; /** Quarter turns are most common: 0 looks at the street, in radians. */ turn?: number; size?: number; up?: number; text?: string }
 
 export interface HouseFloor {
@@ -65,7 +71,7 @@ export interface HousePlan {
   floors: HouseFloor[];
   skin: Surface; tint: Prism['tint'];
   /** Parts without rooms. `low` lifts them off the ground. */
-  mass?: { at: Box; high: number; low?: number; skin?: Surface; tint?: Prism['tint'] }[];
+  mass?: { at: Box; high: number; low?: number; skin?: Surface; tint?: Prism['tint']; /** Storeys of flats, with balconies. */ floors?: number }[];
   /** Holes in the roof, over a room without another one above it. Daylight falls in, and nobody can climb up there. */
   breaks?: { floor: number; at: Spot; r: number }[];
   /** Height of the wall that runs around the roof. */
@@ -302,6 +308,7 @@ export const SOLID: Partial<Record<FurnitureKind, [long: number, wide: number, h
   bed: [0.95, 2, 0.75], cot: [0.7, 1.2, 0.9], desk: [1.3, 0.6, 0.8], counter: [3, 0.8, 1.1], shelf: [2.4, 0.6, 2], trolley: [0.6, 1, 1], piano: [1.5, 1.9, 1.3],
   column: [0.5, 0.5, 9], cabinet: [1.1, 0.5, 1.9], rack: [3.4, 1, 2.2], gurney: [0.75, 2, 0.95], table: [1.4, 0.8, 0.8], lockers: [2, 0.5, 1.9], towers: [1.6, 2.6, 5], tree: [0.4, 0.4, 5],
   machine: [0.9, 0.8, 1.8], fallen: [3.4, 1.4, 1.5], bath: [0.8, 1.8, 0.7], planter: [1.6, 0.6, 0.6], seats: [4, 0.6, 0.85],
+  daybed: [1.97, 0.85, 0.5], armchair: [0.8, 0.9, 0.9], kitchentable: [1.13, 0.7, 0.8], stove: [0.5, 0.65, 0.86],
 };
 
 /** Everything that stops a body, a look or a shot. */
@@ -314,7 +321,7 @@ export function solidsOf(h: House): Prism[] {
   for (const { a, b, y0, y1, floor } of h.panes) if (y0 < h.floors[floor].y + 0.75) solid(box(a[0] === b[0] ? [a[0] - 0.06, a[1], a[0] + 0.06, b[1]] : [a[0], a[1] - 0.06, b[0], a[1] + 0.06]), y0, y1, true);
   for (const { a, b, y0, y1 } of h.rails) solid(box(a[0] === b[0] ? [a[0] - 0.04, a[1], a[0] + 0.04, b[1]] : [a[0], a[1] - 0.04, b[0], a[1] + 0.04]), y0, y1, true);
   for (const s of h.slabs) solid(box(s.at), s.y0, s.y1);
-  for (const m of plan.mass ?? []) out.push({ ...block(box(m.at), m.low ?? -2.5, m.high, m.skin ?? plan.skin, m.tint ?? plan.tint, h.base), house: true });
+  for (const m of plan.mass ?? []) out.push({ ...block(box(m.at), m.low ?? -2.5, m.high, m.skin ?? plan.skin, m.tint ?? plan.tint, h.base), house: true, floors: m.floors });
   for (const f of h.floors) for (const r of f.ramps) {
     // The space under stairs is closed, and a railing runs up on both sides.
     const [u0, v0, u1, v1] = r.at, N = 10;

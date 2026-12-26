@@ -11,15 +11,17 @@ import { friendOf, type Friend } from './sim/friends';
 import { ARMS } from './sim/weapons';
 import type { World } from './sim/world';
 
-/** The last classrooms of the school, upstairs: the first with real 3D models, the second with the furniture made by code. */
-const CLASSROOMS: { name: string; at: Spot; face: Spot }[] = [
-  { name: 'Classroom, real 3D desks', at: [2.6, 25.6], face: [9, 21.6] },
-  { name: 'Classroom next door, as before', at: [17.2, 25.6], face: [24.4, 21.6] },
+/** Rooms with real 3D models: the flats, and the last classrooms of the school, upstairs. The second classroom has the furniture made by code. */
+const ROOMS: { name: string; house: string; floor: number; at: Spot; face: Spot }[] = [
+  { name: 'Flat 38, real 3D furniture', house: 'Block of flats', floor: 0, at: [39.4, 4.2], face: [42.5, 2] },
+  { name: 'Block of flats, at the entrance', house: 'Block of flats', floor: 0, at: [35, -9], face: [35, 0] },
+  { name: 'Classroom, real 3D desks', house: 'School No. 3', floor: 1, at: [2.6, 25.6], face: [9, 21.6] },
+  { name: 'Classroom next door, as before', house: 'School No. 3', floor: 1, at: [17.2, 25.6], face: [24.4, 21.6] },
 ];
 /** Puts the player inside one of them. */
 export function sitDown(game: Game, name: string): void {
-  const { world: w } = game, h = w.level.houses!.find((o) => o.plan.name === 'School No. 3')!, { at, face } = CLASSROOMS.find((c) => c.name === name)!, [x, z] = h.place(...at), [fx, fz] = h.place(...face);
-  Object.assign(w, { x, z, y: h.floors[1].y, yaw: Math.atan2(x - fx, z - fz) });
+  const { world: w } = game, { house, floor, at, face } = ROOMS.find((c) => c.name === name)!, h = w.level.houses!.find((o) => o.plan.name === house)!, [x, z] = h.place(...at), [fx, fz] = h.place(...face);
+  Object.assign(w, { x, z, y: w.terrain.floorAt(x, z, h.floors[floor].y), yaw: Math.atan2(x - fx, z - fz) });
   game.input.yaw = w.yaw;
   w.suit.power = 100;
   armed(w);
@@ -108,7 +110,7 @@ export function addShortcuts(box: HTMLElement, game: () => Game, begin: (chapter
     });
     box.append(b);
   }
-  for (const { name } of CLASSROOMS) {
+  for (const { name } of ROOMS) {
     const b = document.createElement('button');
     b.textContent = name;
     b.addEventListener('click', () => { begin(); sitDown(game(), name); });
