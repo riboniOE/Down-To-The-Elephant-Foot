@@ -1,4 +1,6 @@
-# Down To The Elephant's Foot
+# Sapper's Loop: Down To The Elephant's Foot
+
+Chapter 7 of Sapper's Loop: Vera has sent the hero on six jobs before this one. The chapters below are those inside this game.
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl forty years after the explosion.
 The first chapter leads along the real road, past the town sign, through the real city and into its buildings, and ends behind the gate of the Jupiter
