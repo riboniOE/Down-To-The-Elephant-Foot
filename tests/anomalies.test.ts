@@ -101,7 +101,7 @@ describe('anomalies', () => {
     for (const kind of ['shock', 'flame', 'spring'] as const) {
       const { w, a } = facing(kind, 9), m = w.spawn(a.x, a.z);
       run(w, ANOMALIES[kind].fuse + 0.2 + (kind === 'flame' ? FLAME.every : 0));
-      expect(m.hp, kind).toBeLessThan(60);
+      expect(m.hp, kind).toBeLessThan(m.full - 45);
     }
   });
 

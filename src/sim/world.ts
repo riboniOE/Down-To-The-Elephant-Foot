@@ -124,6 +124,8 @@ export interface Monster {
    * A guard is no creature: a person of today, in a white suit.
    */
   kind: 'likho' | 'leshy' | 'hag' | 'vodyanoy' | 'khort' | 'guard' | Beast | Friend;
+  /** For a hag in a cellar: the height of its floor. */
+  cellar?: number;
   /** A shy one watches from afar and runs from the player. A calm one has something else on its mind. */
   mood?: 'shy' | 'calm';
   /** The place a nav dives at. */
@@ -170,6 +172,8 @@ export const RULES = {
   khortLeap: 4.4,
   khortFlight: 10.5,
   khortRing: 5.5,
+  /** How far a shot carries to everything that is not blind, in metres. */
+  shot: 65,
   /** How far a howl calls the pack. */
   khortCall: 26,
   vodyanoyHeight: 2.1,
@@ -426,7 +430,10 @@ export class World {
     for (const { kind, x, z, y: at, trap, sure } of level.entities) {
       const y = at ?? this.terrain.floorAt(x, z);
       if (kind === 'monster') this.spawn(x, z, 'likho', y);
-      else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort' || isBeast(kind as Beast)) this.spawn(x, z, kind as Monster['kind'], y);
+      else if (kind === 'leshy' || kind === 'hag' || kind === 'vodyanoy' || kind === 'khort' || isBeast(kind as Beast)) {
+        const m = this.spawn(x, z, kind as Monster['kind'], y);
+        if (kind === 'hag' && level.houses && at !== undefined) m.cellar = at;
+      }
       else if (kind === 'anomaly') this.anomalies.push({ kind: trap ?? 'crush', x, z, y, state: 'armed', timer: 0 });
       else if (kind === 'note') this.notes.push({ x, z, y, read: false });
       else if (isItem(kind)) this.stashes.push(stashFor(this, kind, { x, z, y, housed: at !== undefined, sure }, this.stashes.length));
@@ -658,7 +665,7 @@ export class World {
   }
 
   private get fighting(): boolean {
-    return this.monsters.some((m) => !m.mood && (m.state === 'chase' || m.state === 'attack') && (m.kind !== 'hag' || this.dark) && this.distance(m) < 14);
+    return this.monsters.some((m) => !m.mood && (m.state === 'chase' || m.state === 'attack') && this.risen(m) && this.distance(m) < 14);
   }
 
   /** The nearest place in sight that nobody has spoken about yet. */
@@ -771,12 +778,14 @@ export class World {
   get contacts(): Monster[] {
     if (!this.ringing) return [];
     const far = (m: Monster) => Math.hypot(m.x - this.x, m.y - this.y, m.z - this.z);
-    return this.monsters.filter((m) => m.state !== 'dead' && m.kind !== 'guard' && (m.kind !== 'hag' || this.dark) && (!this.level.inside || Math.abs(m.y - this.y) < 6) && far(m) < RULES.hears)
+    return this.monsters.filter((m) => m.state !== 'dead' && m.kind !== 'guard' && this.risen(m) && (!this.level.inside || Math.abs(m.y - this.y) < 6) && far(m) < RULES.hears)
       .sort((a, b) => far(a) - far(b));
   }
 
   /** Whether it is the night of the accident. */
   get dark(): boolean { return this.night?.phase === 'dark'; }
+  /** False for a hag who is only a heap of ash. One in a cellar gets up by day as well, when somebody comes near, but not in the light upstairs. */
+  risen(m: Monster): boolean { return m.kind !== 'hag' || this.dark || (m.cellar !== undefined && m.state !== 'idle' && m.y < m.cellar + 2); }
 
   /** Height above the floor of the turbine hall, as the signs in the plant count it. */
   get mark(): number { const r = this.ride; return r?.link.kind === 'lift' ? r.from.y + (r.link.down - r.from.y) * Math.min(1, r.time / this.span(r)) : this.y; }
@@ -1287,7 +1296,7 @@ export class World {
       this.events.push({ type: 'lob' });
     }
     this.noise(this, arm.loud);
-    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && !m.bond && m.state === 'idle' && !m.mood && this.near(m)) this.wake(m);
+    for (const m of this.monsters) if (m.kind !== 'vodyanoy' && !m.bond && m.state === 'idle' && !m.mood && this.hears(m)) this.wake(m);
   }
 
   /** Follows a shot to the first thing in its way. */
@@ -1302,13 +1311,13 @@ export class World {
         if (hit && hit.t < range) { range = hit.t; victim = m; head = hit.head; }
         continue;
       }
-      const t = rayCylinder(from, d, m, (isFriend(m.kind) ? PERSON[m.kind].radius : isBeast(m.kind) ? BODY[m.kind].radius : m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.dark));
+      const t = rayCylinder(from, d, m, (isFriend(m.kind) ? PERSON[m.kind].radius : isBeast(m.kind) ? BODY[m.kind].radius : m.kind === 'vodyanoy' ? 0.7 : 0.55) + help, heightOf(m, this.risen(m)));
       if (t !== null && t < range) { range = t; victim = m; }
     }
     const to = { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
     if (victim && victim.kind !== 'khort') {
-      const top = isFriend(victim.kind) ? PERSON[victim.kind].head : isBeast(victim.kind) ? BODY[victim.kind].head : victim.kind === 'hag' && !this.dark ? 0 : 0.55;
-      head = to.y - victim.y > heightOf(victim, this.dark) - top;
+      const top = isFriend(victim.kind) ? PERSON[victim.kind].head : isBeast(victim.kind) ? BODY[victim.kind].head : !this.risen(victim) ? 0 : 0.55;
+      head = to.y - victim.y > heightOf(victim, this.risen(victim)) - top;
     }
     const normal = wall && !victim ? { x: wall.nx, y: wall.ny, z: wall.nz } : { x: -d.x, y: -d.y, z: -d.z };
     return { trace: { to, hit: victim ? 'monster' : wall ? 'wall' : 'none', normal }, victim, head, range };
@@ -1354,20 +1363,20 @@ export class World {
       const { trace, victim } = this.trace(from, d, FOLD.reach, FOLD.wide, done);
       if (!victim) { this.events.push({ type: 'fold', from, to: trace.to, gone }); break; }
       done.add(victim);
-      gone.push({ x: victim.x, y: victim.y + heightOf(victim, this.dark) * 0.5, z: victim.z });
+      gone.push({ x: victim.x, y: victim.y + heightOf(victim, this.risen(victim)) * 0.5, z: victim.z });
       this.damageMonster(victim, ARMS.skatert.damage, true);
     }
   }
 
   private arc(from: Point, d: Point): void {
-    const middle = (m: Monster): Point => ({ x: m.x, y: m.y + heightOf(m, this.dark) * 0.6, z: m.z });
+    const middle = (m: Monster): Point => ({ x: m.x, y: m.y + heightOf(m, this.risen(m)) * 0.6, z: m.z });
     const path: Point[] = [{ x: from.x, y: from.y, z: from.z }], done = new Set<Monster>();
     let damage = ARMS.groza.damage;
     for (let i = 0; i <= ARC.jumps; i++) {
       const at = path[path.length - 1];
       let best: Monster | null = null, least = Infinity;
       for (const m of this.monsters) {
-        if (m.state === 'dead' || done.has(m) || (m.kind === 'hag' && !this.dark)) continue;
+        if (m.state === 'dead' || done.has(m) || !this.risen(m)) continue;
         const p = middle(m), dx = p.x - at.x, dy = p.y - at.y, dz = p.z - at.z, l = Math.hypot(dx, dy, dz) || 1;
         // The first jump needs aim, the others only something near.
         const off = i ? 0 : Math.acos(Math.min(1, (dx * d.x + dy * d.y + dz * d.z) / l));
@@ -1424,8 +1433,8 @@ export class World {
     remove(this.jars, (j) => j.open && j.timer <= 0);
   }
 
-  /** Close enough to hear a shot, and not behind the walls of another floor. */
-  private near(m: Monster): boolean { return this.distance(m) < (this.level.inside ? 15 : 24) && Math.abs(m.y - this.y) < (this.level.inside ? 6 : 2.5); }
+  /** A shot wakes whatever can get here, behind walls and on other floors too. */
+  private hears(m: Monster): boolean { return this.distance(m) < RULES.shot && (this.distance(m) < 24 || !!this.wayFrom(m)); }
 
   wake(m: Monster): void {
     if (m.bond) { rouse(this, m); return; }
@@ -1565,7 +1574,7 @@ export class World {
       // Everything else waits while two people talk.
       if (parley) continue;
       if (m.mood) { this.linger(m, d, dt); continue; }
-      if (m.kind === 'hag' && !this.dark) {
+      if (!this.risen(m) && !(m.cellar !== undefined && m.state === 'idle')) {
         if (m.state === 'attack') m.state = 'chase';
         continue;
       }
@@ -1574,7 +1583,7 @@ export class World {
       const sees = d < 32 && this.terrain.canSee(m.x, eye, m.z, this.x, this.y + 1.6, this.z);
 
       if (m.state === 'idle') {
-        if (sees && d < 24) this.wake(m);
+        if (sees && d < (m.cellar === undefined ? 24 : 9)) this.wake(m);
         continue;
       }
       if (m.state === 'stagger') {
@@ -1807,7 +1816,7 @@ export class World {
 
     let noise = Math.max(this.slip?.past ? 0.45 : 0, Math.min(0.75, this.dose / 8));
     for (const m of this.monsters) {
-      if (m.state === 'dead' || m.mood || m.kind === 'leshy' || (m.kind === 'hag' && !this.dark) || Math.abs(m.y - this.y) > (this.level.inside ? 6 : 4)) continue;
+      if (m.state === 'dead' || m.mood || m.kind === 'leshy' || !this.risen(m) || Math.abs(m.y - this.y) > (this.level.inside ? 6 : 4)) continue;
       noise = Math.max(noise, 0.7 * (1 - this.distance(m) / 13));
     }
     noise = Math.max(noise, this.unrest * 0.8);
@@ -1815,8 +1824,8 @@ export class World {
   }
 }
 
-const heightOf = (m: Monster, dark: boolean) =>
-  (isFriend(m.kind) ? PERSON[m.kind].height : isBeast(m.kind) ? BODY[m.kind].height : m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (dark ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
+const heightOf = (m: Monster, risen: boolean) =>
+  (isFriend(m.kind) ? PERSON[m.kind].height : isBeast(m.kind) ? BODY[m.kind].height : m.kind === 'vodyanoy' ? (m.state === 'idle' ? RULES.sunkHeight : RULES.vodyanoyHeight) : m.kind === 'leshy' ? RULES.leshyHeight : m.kind === 'hag' ? (risen ? RULES.hagHeight : RULES.ashHeight) : RULES.monsterHeight);
 
 function remove<T>(list: T[], when: (item: T) => boolean): void {
   for (let i = list.length - 1; i >= 0; i--) if (when(list[i])) list.splice(i, 1);

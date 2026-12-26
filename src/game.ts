@@ -1112,7 +1112,7 @@ export class Game {
       : !!houses && p.y !== undefined && Math.abs(p.y - w.y) > 6 && houses.some((h) => within(h, ...h.local(p.x, p.z))));
     for (const m of w.monsters) {
       const view = this.creature(m);
-      view.update(m, dt, t, m.kind === 'hag' && m.mood ? w.known > 0 && w.known < 6 : w.dark || !!w.act);
+      view.update(m, dt, t, m.kind === 'hag' && m.mood ? w.known > 0 && w.known < 6 : (m.kind === 'hag' ? w.risen(m) : w.dark) || !!w.act);
       // The opening brings its own creatures.
       if (flying || w.distance(m) > SEEN || away(m) || !AidView.stays(m)) view.root.visible = false;
       else if (m.state !== 'dead' || m.bond) view.root.visible = true;

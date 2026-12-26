@@ -100,6 +100,21 @@ const rifleCar = (w: World) => w.stashes.find((s) => s.only === 'gvozd' && s.loo
 /** Whoever has just switched on post `i`, and all before it, hears where the next one is. In another order Vera does not send anybody back. */
 const onward = (w: World, i: number): boolean => w.beacons.length > i + 1 && w.beacons.findIndex((b) => !b.on) === i + 1 && w.distance(w.beacons[i]) < 20;
 
+/** What the suit says when it meets these for the first time. */
+const LESHY: Beat = {
+  id: 'leshy',
+  when: (w) => w.monsters.some((m) => m.kind === 'leshy' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 26),
+  lines: [
+    { who: 'SUIT', text: 'Tree count has changed. One of them is a Leshy. It holds still while you watch it.' },
+    { who: 'SUIT', text: 'Keep it in view and shoot. If you hear wood creak behind you, turn round.' },
+  ],
+};
+const HAG: Beat = {
+  id: 'hag',
+  when: (w) => w.monsters.some((m) => m.kind === 'hag' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 30),
+  lines: [{ who: 'SUIT', text: 'Nochnitsa, the night hag. By day she is a heap of ash. Shoot the ash before she gets up.' }],
+};
+
 const CITY_BEATS: Beat[] = [
   {
     id: 'start',
@@ -192,7 +207,7 @@ const CITY_BEATS: Beat[] = [
   },
   {
     id: 'monster',
-    when: (w) => w.monsters.some((m) => m.kind === 'likho' && m.state === 'chase'),
+    when: (w) => w.monsters.some((m) => m.kind === 'likho' && m.state === 'chase' && w.distance(m) < 34),
     lines: [{ who: 'VERA', text: 'Static on your line means a Likho is near. One eye. Aim for it.' }],
   },
   {
@@ -203,6 +218,7 @@ const CITY_BEATS: Beat[] = [
       { who: 'VERA', text: 'They hunt in packs and circle you. When one crouches it is about to leap. Shoot it then, or step aside.' },
     ],
   },
+  LESHY, HAG,
   {
     id: 'post-hospital',
     hush: true,
@@ -600,14 +616,7 @@ const ROAD_BEATS: Beat[] = [
       { who: 'SUIT', text: 'Warning: that signal has no source. Radio: no carrier.' },
     ],
   },
-  {
-    id: 'leshy',
-    when: (w) => w.monsters.some((m) => m.kind === 'leshy' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 26),
-    lines: [
-      { who: 'SUIT', text: 'Tree count has changed. One of them is a Leshy. It holds still while you watch it.' },
-      { who: 'SUIT', text: 'Keep it in view and shoot. If you hear wood creak behind you, turn round.' },
-    ],
-  },
+  LESHY,
   {
     id: 'waiting',
     when: (w) => w.still > 10 && w.monsters.some((m) => m.kind === 'leshy' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 40),
@@ -744,11 +753,7 @@ const PLANT_BEATS: Beat[] = [
       { who: 'VERA', text: 'It repeats. The same minute for forty years, and now you are in it. Move by day. Hide when you hear the siren.' },
     ],
   },
-  {
-    id: 'hag',
-    when: (w) => w.monsters.some((m) => m.kind === 'hag' && m.state !== 'idle' && m.state !== 'dead' && w.distance(m) < 30),
-    lines: [{ who: 'SUIT', text: 'Nochnitsa, the night hag. By day she is a heap of ash. Shoot the ash before she gets up.' }],
-  },
+  HAG,
   {
     id: 'engines',
     when: (w) => w.reached >= 3 && !w.artefact.taken,

@@ -598,7 +598,7 @@ describe('khort', () => {
     expect(run(w, 0.5, { strafe: 1 })).not.toContain('strike');
   });
 
-  it('can be hit along its whole body, and dies of one shot to the head', () => {
+  it('can be hit along its whole body, and a weak one dies of one shot to the head', () => {
     const aimAt = (w: World, x: number, y: number, z: number) => ({ fire: true, yaw: facing(w, { x, z }), pitch: Math.atan2(y - w.y - RULES.eye, Math.hypot(x - w.x, z - w.z)) });
     for (const [ahead, up, shots] of [[0.95, 1.08, 1], [-0.4, 0.8, 2]]) {
       const w = arena();
@@ -606,10 +606,45 @@ describe('khort', () => {
       run(w, 0.5);
       const m = w.spawn(w.x, w.z - 8, 'khort');
       // Seen from the side.
-      m.yaw = Math.PI / 2; m.state = 'stagger'; m.timer = 9;
+      m.yaw = Math.PI / 2; m.state = 'stagger'; m.timer = 9; m.hp = 60;
       run(w, DT, aimAt(w, m.x - ahead, m.y + up, m.z));
       expect(m.state).toBe(shots === 1 ? 'dead' : 'stagger');
       expect(m.hp).toBeLessThan(m.full);
     }
+  });
+});
+
+describe('creatures of the town', () => {
+  const count = (kind: string) => makeWorld().monsters.filter((m) => m.kind === kind && !m.mood).length;
+
+  it('are as many as the monster chart says', () => {
+    const { ambush, khortAmbush, beastAmbush } = PRIPYAT;
+    expect({
+      anchutka: count('anchutka'), nav: count('nav'), khort: count('khort') + khortAmbush!.length, hag: count('hag'), kikimora: count('kikimora'),
+      likho: count('likho') + ambush.length, leshy: count('leshy'), volot: count('volot') + beastAmbush!.volot!.length,
+    }).toEqual({ anchutka: 0, nav: 10, khort: 33, hag: 1, kikimora: 16, likho: 55, leshy: 10, volot: 1 });
+  });
+
+  it('all wake when a shot is fired, except those that are far away', () => {
+    const w = arena(), near = w.spawn(w.x - 24, w.z + 46), far = w.spawn(300, 300);
+    run(w, DT * 2);
+    expect(near.state).toBe('idle');
+    run(w, DT * 2, { fire: true });
+    expect(near.state).toBe('chase');
+    expect(far.state).toBe('idle');
+  });
+
+  it('include a hag in the cellar of the hospital, who gets up for whoever comes near and is ash again upstairs', () => {
+    const w = makeWorld(), hag = w.monsters.find((m) => m.kind === 'hag')!;
+    w.monsters = [hag];
+    expect(w.dark).toBe(false);
+    [w.x, w.z, w.y] = [hag.x + 5, hag.z, hag.y];
+    const [x, z] = [hag.x, hag.z];
+    expect(w.risen(hag)).toBe(false);
+    run(w, 1);
+    expect(w.risen(hag)).toBe(true);
+    expect(Math.hypot(hag.x - x, hag.z - z)).toBeGreaterThan(1);
+    hag.y += 4;
+    expect(w.risen(hag)).toBe(false);
   });
 });
