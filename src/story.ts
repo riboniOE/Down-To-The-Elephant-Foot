@@ -62,23 +62,25 @@ export interface Story {
  * she should have told: nothing here may give away the expedition or whose suit it is.
  */
 export const BRIEFING_LINES: (Line & { at: number; for: number })[] = [
-  { at: 1.2, for: 7.4, who: 'VERA', text: 'Sapper, it is Vera. I’m glad you accepted the mission. You did not even ask what it pays. You never do.' },
-  { at: 9.1, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
-  { at: 14.7, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
-  { at: 24.2, for: 7.9, who: 'VERA', text: 'Things grow in there now that should not exist. Animals that used to be something else, and even the flora is turning.' },
-  { at: 32.8, for: 6.8, who: 'VERA', text: 'Something under the reactor hums. People call it the Elephant’s Foot. Go down there, and make it stop.' },
-  { at: 40.4, for: 9.5, who: 'VERA', text: 'I would go myself, but one of us has to guide. The suit is old but will keep you alive. Please be careful, things are not what they look like there.' },
-  { at: 50.8, for: 6.6, who: 'VERA', text: 'In and out, like always. Then dinner is on me. You know I would not ask anybody else, my love.' },
+  { at: 1.2, for: 9.4, who: 'VERA', text: 'Sapper, it is Vera. I’m glad you accepted the mission. You did not even ask what it pays. You never do.' },
+  { at: 11, for: 4.9, who: 'VERA', text: 'Six times I have sent you somewhere bad. Six times I have brought you home.' },
+  { at: 16.5, for: 8.8, who: 'VERA', text: 'That is Pripyat. Almost fifty thousand people left it in one afternoon, the day after reactor four exploded. That was forty years ago.' },
+  { at: 26, for: 8.9, who: 'VERA', text: 'Things grow in there now... Things that should not exist. Animals that used to be something else, and even the ground is turning into something.' },
+  { at: 35.6, for: 6.7, who: 'VERA', text: 'Something under the reactor hums. People call it the Elephant’s Foot. Go down there, and silence it.' },
+  { at: 42.9, for: 10.1, who: 'VERA', text: 'I would go myself, but one of us has to guide you. The suit is old but will keep you alive. Please be careful, things are not what they look like there.' },
+  { at: 53.5, for: 6.9, who: 'VERA', text: 'In and out, like always. Then dinner is on me. You know I would not ask anybody else, my love.' },
 ];
 
 /** Spoken during the opening flight: when, and for how many seconds. */
 export const INTRO_LINES: (Line & { at: number; for: number })[] = [
-  { at: 0.2, for: 8.9, who: 'PILOT', text: 'Approaching Pripyat square. That light behind us comes out of the dome. Do not look at it, it’s not natural. I never do. Never.' },
+  { at: 0.2, for: 8.9, who: 'PILOT', text: 'Approaching Pripyat square. That light behind us is coming out of the dome. Do not look at it, it’s not natural. I never do. Never.' },
   { at: 9.3, for: 4.9, who: 'PILOT', text: 'The square. There is room beside the hotel. I will put you down like a tourist.' },
-  { at: 14.3, for: 6.7, who: 'PILOT', text: 'What is that? Those aren’t supposed to be out here, and they’re all coming at us! I’m losing all instruments!' },
-  { at: 21.2, for: 5.2, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on! Hold on! We need to move now!' },
-  { at: 26.6, for: 7.4, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do!' },
-  { at: 34.2, for: 6.9, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
+  // He sees them while he sets down, and shouts once the wheels stand.
+  { at: 14.2, for: 4.7, who: 'PILOT', text: 'What is that? Those aren’t supposed to be out here, I’m losing all instruments!' },
+  { at: 19, for: 2.8, who: 'PILOT', text: 'WHAT THE HELL! They’re all coming at us!' },
+  { at: 21.9, for: 5.9, who: 'PILOT', text: 'No, no, no! It hit our tail! Hold on to something! HOLD ON! We need to move now!' },
+  { at: 27.8, for: 8.7, who: 'PILOT', text: 'I can’t go up, and I can’t stay here! There, the crossroads, by the town sign! It’s the best I can do for you!' },
+  { at: 36.6, for: 6.9, who: 'PILOT', text: 'This is as low as I go! Now it is on you! The suit will take the fall! Go! Go! Go!' },
 ];
 
 /** The first car lies this many metres behind before the suit calls the player back. */
@@ -120,8 +122,8 @@ const CITY_BEATS: Beat[] = [
     id: 'start',
     when: () => true,
     lines: [
-      { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. It is in the red. Please stop for a moment. While you stand still, I charge.' },
-      { who: 'VERA', asks: ['All good, no harm done.', 'Just a little fall.', 'Time to stretch my legs.', SILENCE], text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
+      { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. Please wait for a moment. While you stand still, I charge.' },
+      { who: 'VERA', asks: ['All good, no harm done.', 'Just a little fall, ready to go.', 'It’s time to stretch my legs.', SILENCE], text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
     ],
   },
   // Whatever Sapper has answered, and also if he has not, Vera goes on with this.
@@ -139,7 +141,7 @@ const CITY_BEATS: Beat[] = [
     calm: true,
     // It is "on the right" only for whoever still walks towards it.
     when: (w) => !w.awake && !!rifleCar(w) && w.distance(rifleCar(w)!) < 75 && w.z > rifleCar(w)!.z,
-    lines: [{ who: 'SUIT', clear: true, text: 'You brought your own pistol again. There is a car on the right. Something long and magnetic is in its trunk. Look inside.' }],
+    lines: [{ who: 'SUIT', clear: true, text: 'You brought your own pistol, cowboy. But you have only a few bullets. I’m registering something in the car on the right. That should help.' }],
   },
   // The road into the town teaches what power is for. Whoever runs gets to all of this within seconds, so one thing waits for the other.
   {
@@ -147,7 +149,7 @@ const CITY_BEATS: Beat[] = [
     calm: true,
     when: (w) => !w.flat && !w.awake,
     hint: ['Hold Shift to run', 'Push the left thumb far up to run'],
-    lines: [{ who: 'SUIT', clear: true, text: 'That is enough. Now you can run. Running costs power, and walking does not. When it runs low, stop again.' }],
+    lines: [{ who: 'SUIT', clear: true, text: 'Now you can run. Running costs power, and walking does not. When it runs low, stop again.' }],
   },
   {
     id: 'past-car',
@@ -159,7 +161,7 @@ const CITY_BEATS: Beat[] = [
     id: 'cell',
     calm: true,
     when: (w) => !w.awake && !!nextBox(w) && w.distance(nextBox(w)!) < 45,
-    lines: [{ who: 'SUIT', clear: true, text: 'The blue boxes along this road hold power cells. Open one and take it, and I charge at once, without a stop.' }],
+    lines: [{ who: 'SUIT', clear: true, text: 'The blue boxes hold what was left behind, maybe power cells, maybe other things. Open one and take it, you will need it.' }],
   },
   // The job itself. Between the second blue box and the bridge there is time for all of it, even for whoever runs.
   {

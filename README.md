@@ -98,7 +98,8 @@ in Safari, tap Share, then "Add to Home Screen", keep "Open as Web App" on, and 
 
 Every line, and every note you find, is spoken. The voices are synthetic, made with the open model
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0). The pilot, Vera's six friends, and the hero who reads the notes, are acted by
-[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0). No take of these comes out twice the same, so the chosen ones are kept in `tools/takes`. The few
+[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0). Where Vera needs a mood that Kokoro cannot act,
+Qwen3-TTS acts the line and [Chatterbox](https://github.com/resemble-ai/chatterbox) (MIT) turns the reading into her voice, with `tools/mood.py`. No take of these comes out twice the same, so the chosen ones are kept in `tools/takes`. The few
 Russian lines come from [Supertonic 3](https://github.com/supertone-inc/supertonic) (OpenRAIL-M, which asks to say that they are machine-made; the menu does). A line whose text has changed is only written until it is recorded again:
 `npm run voice-lines` lists what is said, and `tools/voices.py` explains the rest. `npm test` names the lines without a recording.
 

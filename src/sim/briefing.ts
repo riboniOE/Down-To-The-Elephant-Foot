@@ -6,7 +6,7 @@
 import { towards, type Eye, type Pose } from './flight';
 
 /** When each shot begins, in seconds after the player has begun. */
-export const SHOT = { door: 0, avenue: 14.3, wheel: 23.8, plant: 32.4, cabin: 39.9, away: 50.3, end: 58 };
+export const SHOT = { door: 0, avenue: 16.1, wheel: 25.6, plant: 35.2, cabin: 42.4, away: 53, end: 61 };
 /** Seconds for which the picture goes black at the end. The flight begins out of black. */
 export const FADE = 1.1;
 
