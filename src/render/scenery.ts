@@ -7,6 +7,7 @@ import { manhole } from '../sim/climb';
 import { car } from './car';
 import { FARTHEST } from './depth';
 import { misty } from './haze';
+import { detail, stand } from './library';
 import { buildPlant } from './plant';
 import { barrier, dome, horn, plug, stele, switchBox, turnAlong } from './visit';
 import { YARD } from './yard';
@@ -156,7 +157,9 @@ function swingBoats(): THREE.Group {
   return g;
 }
 
-function bumperCar(material: THREE.Material): THREE.Group {
+function bumperCar(material: THREE.Material, tint: number): THREE.Group {
+  const real = stand('bumper', tint);
+  if (real) return real;
   const g = new THREE.Group();
   box(g, MAT.dark, [1.3, 0.25, 2], [0, 0.2, 0]);
   box(g, material, [1.15, 0.45, 1.8], [0, 0.5, 0]);
@@ -178,6 +181,8 @@ function phoneBooth(): THREE.Group {
 }
 
 function bench(): THREE.Group {
+  const real = stand('bench');
+  if (real) return real;
   const g = new THREE.Group();
   for (const x of [-0.8, 0.8]) box(g, MAT.concrete, [0.14, 0.6, 0.5], [x, 0.2, 0]);
   for (const z of [-0.16, 0.02, 0.2]) box(g, MAT.blue, [2, 0.05, 0.13], [0, 0.52, z]);
@@ -186,6 +191,8 @@ function bench(): THREE.Group {
 }
 
 function bin(): THREE.Group {
+  const real = stand('bin');
+  if (real) return real;
   const g = new THREE.Group();
   rod(g, MAT.concrete, v(0, -0.1, 0), v(0, 0.75, 0), 0.24, 0.34, 7);
   return g;
@@ -226,7 +233,9 @@ function flagpole(): THREE.Group {
 
 /** A city bus with its windows gone. Buses like these took the people of Pripyat away. */
 function bus(rnd: () => number): THREE.Group {
-  const g = new THREE.Group(), body = rnd() < 0.6 ? MAT.yellow : MAT.white;
+  const old = rnd() < 0.6, real = stand(old ? 'bus' : 'bus2');
+  if (real) return real;
+  const g = new THREE.Group(), body = old ? MAT.yellow : MAT.white;
   box(g, body, [2.5, 1, 9.2], [0, 0.95, 0]);
   box(g, body, [2.5, 0.35, 9.2], [0, 2.75, 0]);
   box(g, MAT.white, [2.3, 0.1, 8.8], [0, 2.95, 0]);
@@ -242,6 +251,8 @@ function bus(rnd: () => number): THREE.Group {
 
 /** An army lorry with bows for a canvas that has rotted away. */
 export function truck(): THREE.Group {
+  const real = stand('truck');
+  if (real) return real;
   const g = new THREE.Group();
   box(g, MAT.olive, [2.2, 1.1, 1.5], [0, 1.75, 1.5]);
   box(g, MAT.dark, [2.05, 0.5, 1.52], [0, 1.98, 1.52]);
@@ -263,6 +274,8 @@ export function truck(): THREE.Group {
 
 /** A fire engine of the eighties, with its ladder on the roof. */
 export function fireEngine(): THREE.Group {
+  const real = stand('engine');
+  if (real) return real;
   const g = new THREE.Group();
   box(g, MAT.red, [2.3, 1.2, 1.9], [0, 1.7, 2.2]);
   box(g, MAT.dark, [2.15, 0.6, 1.92], [0, 2, 2.22]);
@@ -319,7 +332,9 @@ function bogies(g: THREE.Group): void {
 }
 
 export function boxcar(): THREE.Group {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), pair = [stand('wagon'), stand('wagon')];
+  // Two short ones, coupled, take the place of a long one.
+  if (pair[0] && pair[1]) { pair.forEach((w, i) => { w!.position.z = i ? 3.47 : -3.47; g.add(w!); }); g.userData.real = true; return g; }
   bogies(g);
   box(g, MAT.rust, [3.1, 3.05, 13.8], [0, 2.87, 0]);
   box(g, MAT.dark, [2.5, 0.34, 13.9], [0, 4.55, 0]);
@@ -331,6 +346,8 @@ export function boxcar(): THREE.Group {
 }
 
 function tanker(): THREE.Group {
+  const real = stand('tanker');
+  if (real) return real;
   const g = new THREE.Group();
   bogies(g);
   for (const [a, b, r0, r1] of [[-6, 6, 1.4, 1.4], [-6.4, -6, 0.9, 1.4], [6, 6.4, 1.4, 0.9]]) rod(g, MAT.steel, v(0, 2.75, a), v(0, 2.75, b), r0, r1, 12);
@@ -518,7 +535,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
 
   const still = new THREE.Group();
   /** What is only drawn within some distance of the viewer. */
-  const parts: { x: number; z: number; far: number; o: THREE.Object3D }[] = [];
+  const parts: { x: number; z: number; far: number; o: THREE.Object3D; /** Nearer than this it is drawn with all its triangles. */ near?: number }[] = [];
   const hatches: Scenery['hatches'] = [];
   const place = (o: THREE.Object3D, e: { x: number; z: number }, turn = 0, y = floor(e.x, e.z)) => {
     o.position.set(e.x, y, e.z);
@@ -578,8 +595,8 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
     }
     if (e.kind === 'barrel') {
       const g = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 10), MAT.rust);
-      b.position.y = 0.55;
+      const real = stand('drum'), b = real ?? new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 10), MAT.rust);
+      if (real) g.userData.real = true; else b.position.y = 0.55;
       g.add(b);
       place(g, e);
       for (let i = 0; i < 5; i++) {
@@ -608,7 +625,7 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   if (wheel) place(swingBoats(), SWINGS, wheel.turn);
   if (wheel) [MAT.red, MAT.yellow, MAT.blue, MAT.red, MAT.yellow, MAT.blue].forEach((m, i) => {
     const along = (i - 2.5) * 3.7, out = (i % 3 - 1) * 2.6;
-    place(bumperCar(m), { x: -128.2 + along * 0.494 + out * 0.87, z: -115 + along * 0.87 - out * 0.494 }, i * 1.9);
+    place(bumperCar(m, [0xffffff, 0xe0c060, 0x7090b8][i % 3]), { x: -128.2 + along * 0.494 + out * 0.87, z: -115 + along * 0.87 - out * 0.494 }, i * 1.9);
   });
 
   // The arms on the roofs, and the frames that hold the big letters.
@@ -652,6 +669,13 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
   }
   const squares = new Map<string, THREE.Group>();
   for (const o of [...still.children]) {
+    // Real models are too heavy to be copied into one piece. They are drawn one by one.
+    if (o.userData.real) {
+      const small = new THREE.Box3().setFromObject(o).getSize(v(0, 0, 0)).length() < 5;
+      scene.add(o);
+      parts.push({ x: o.position.x, z: o.position.z, far: small ? 170 : LOST, o, near: small ? 22 : 40 });
+      continue;
+    }
     const at = [o.position.x, o.position.z].map((n) => Math.floor(n / SQUARE)), key = at.join('/');
     if (!squares.has(key)) squares.set(key, new THREE.Group());
     squares.get(key)!.add(o);
@@ -664,7 +688,8 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
 
   // Street lamps are one shape, repeated.
   const repeat = (shape: THREE.Group, list: Entity[]) => {
-    const models = freeze(shape).children as THREE.Mesh[], groups = new Map<string, Entity[]>(), o = new THREE.Object3D();
+    const models: THREE.Mesh[] = [], groups = new Map<string, Entity[]>(), o = new THREE.Object3D();
+    if (shape.userData.real) { shape.updateMatrixWorld(true); shape.traverse((m) => { if (m instanceof THREE.Mesh) models.push(m); }); } else models.push(...freeze(shape).children as THREE.Mesh[]);
     for (const e of list) {
       const key = `${Math.floor(e.x / SQUARE / 2)}/${Math.floor(e.z / SQUARE / 2)}`;
       groups.set(key, [...groups.get(key) ?? [], e]);
@@ -676,12 +701,13 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
         o.rotation.set(Math.sin(e.x) * 0.04, e.turn, Math.cos(e.z) * 0.05);
         o.scale.setScalar(e.size);
         o.updateMatrix();
-        m.setMatrixAt(i, o.matrix);
+        m.setMatrixAt(i, o.matrix.multiply(part.matrixWorld));
       });
+      Object.assign(m.userData, part.userData);
       m.castShadow = m.receiveShadow = true;
       m.computeBoundingSphere();
       const { center: { x, z }, radius } = m.boundingSphere!;
-      parts.push({ x, z, far: LOST + radius, o: m });
+      parts.push({ x, z, far: LOST + radius, o: m, near: shape.userData.real ? radius + 25 : undefined });
       scene.add(m);
     }
   };
@@ -756,7 +782,11 @@ export function buildScenery(level: Level, scene: THREE.Scene, floor: (x: number
       uniforms.dark.value = this.dark;
       uniforms.yellow.value = this.yellow ?? 0;
       near?.update(time, this.dark);
-      for (const p of parts) p.o.visible = Math.hypot(p.x - camera.x, p.z - camera.z) < p.far;
+      for (const p of parts) {
+        const d = Math.hypot(p.x - camera.x, p.z - camera.z);
+        p.o.visible = d < p.far;
+        if (p.near && p.o.visible) detail(p.o, d < p.near);
+      }
       // Always in its true direction. The old ruin is larger than life, and grows on the way there.
       const [rx, rz] = level.source.reactor, dx = rx - camera.x, dz = rz - camera.z, far = Math.hypot(dx, dz);
       // On the night that shows through there is no arch.

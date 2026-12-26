@@ -1,6 +1,7 @@
 /** The small saloon and estate of the 1970s that stood in every yard. Drawn at its true size, 4.07 metres long, 1.61 wide and 1.44 high, and then enlarged by `CAR.scale`. */
 import * as THREE from 'three';
 import { CAR } from '../level/city';
+import { darken, lidOf, stand } from './library';
 import { MAT, box, freeze, rod, v } from './scenery';
 
 /** The middle of the front and rear wheels along the car, and how large they are. The nose points to minus z. */
@@ -24,10 +25,30 @@ function tapered(parent: THREE.Object3D, material: THREE.Material, [w0, y0, a0, 
 /** Where the boot of the saloon begins and ends along the car, how deep it is, and half the width of its lid. */
 const BOOT = { from: 1.25, to: 1.96, floor: 0.7, half: 0.6 };
 
+/** The same two cars as real models, in one of five colours. They are as large as those made by code. */
+function realCar(choice: number, estate: boolean): { root: THREE.Group; lid: THREE.Group } | null {
+  const name = estate ? 'estate' : 'car', tint = [0x9fc0e0, 0xffffff, 0xd07058, 0xa8b078, 0xe0c890][choice], root = stand(name, tint);
+  if (!root) return null;
+  // The hinge: under the rear window, or at the edge of the roof.
+  const at: [number, number, number] = estate ? [0, 1.62, 1.8] : [0, 1.08, 1.7], lid = new THREE.Group(), things = new THREE.Group();
+  darken(root, name);
+  // What was packed for three days: a suitcase and a blanket.
+  const y = 0.86, z = estate ? 1.75 : 2;
+  box(things, MAT.dark, [1.4, 0.03, estate ? 1.3 : 0.8], [0, y - 0.02, z]);
+  box(things, MAT.bark, [0.58, 0.17, 0.4], [-0.32, y + 0.08, z], [0, 0.12, 0]); box(things, MAT.olive, [0.45, 0.12, 0.38], [0.35, y + 0.05, z - 0.04], [0, -0.2, 0]);
+  root.add(freeze(things));
+  lid.position.set(...at);
+  lid.add(lidOf(name, at, tint));
+  root.add(lid);
+  return { root, lid };
+}
+
 /** `lid` is the boot lid, or the tailgate of the estate. Its only child is what turns when it opens: around x, to minus. */
 export function car(rnd: () => number, estate: boolean): { root: THREE.Group; lid: THREE.Group } {
+  const choice = Math.floor(rnd() * 5), real = realCar(choice, estate);
+  if (real) return real;
   const root = new THREE.Group(), g = new THREE.Group();
-  const paint = [MAT.blue, MAT.white, MAT.red, MAT.olive, MAT.rust][Math.floor(rnd() * 5)];
+  const paint = [MAT.blue, MAT.white, MAT.red, MAT.olive, MAT.rust][choice];
   root.add(g);
 
   // The body from the side, with an arch over each wheel.

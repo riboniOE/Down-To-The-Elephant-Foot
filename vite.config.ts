@@ -10,7 +10,7 @@ const onePage: Plugin = {
     .replace(/<title>.*?<\/title>/, '<title>Elephant’s Foot, test version</title>\n  <meta name="claude:search" content="Playable test version of a first-person shooter in the browser, set in Pripyat and Chernobyl. Its menu can start any chapter. Dark 3D graphics, keyboard and mouse or touch controls.">')
     .replace(/\s*<link rel="(icon|apple-touch-icon|manifest)"[^>]*>/g, ''),
   closeBundle() {
-    for (const kind of ['voices', 'sounds', 'music', 'stations']) cpSync(`public/${kind}`, `dist-test/${kind}`, { recursive: true });
+    for (const kind of ['voices', 'sounds', 'music', 'stations', 'models']) cpSync(`public/${kind}`, `dist-test/${kind}`, { recursive: true });
   },
   // Last of all, because Vite still changes the code at this stage.
   generateBundle: {
