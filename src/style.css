@@ -229,6 +229,13 @@ h1 small { display: block; margin-bottom: .3em; font-size: .5em; color: var(--am
 @media (max-width: 760px) { .waiting #episode { position: static; margin-top: 12px; } }
 h2 { font-size: 16px; font-weight: 400; margin: 10px 0 18px; }
 #message { font-size: 15px; color: #e9d3ae; max-width: 56ch; }
+/* The password screen of the published game. Until it is open, nothing else of the menu shows. */
+.closed .sheet > :not(#title, #episode, #lock) { display: none; }
+#lock { margin-top: 34px; }
+#lock label { display: block; margin-bottom: 8px; color: #e9d3ae; }
+#lock input { width: min(260px, 100%); margin-right: 12px; padding: 11px 14px; font: 16px Menlo, Consolas, monospace; color: #ffe2b4; background: rgba(15, 11, 6, .74); border: 1px solid #7a6038; border-radius: 4px; }
+#lock button { margin: 12px 0; } #lock button:disabled { opacity: .6; cursor: default; }
+#lock p { min-height: 1.5em; color: #ff8a6a; }
 button { margin: 22px 0; padding: 12px 26px; font: 700 16px Menlo, Consolas, monospace; color: var(--ink); background: var(--amber); border: 0; border-radius: 4px; cursor: pointer; }
 button:hover { background: #ffcb7d; }
 button:focus-visible, input:focus-visible { outline: 2px solid #fff3cf; outline-offset: 3px; }

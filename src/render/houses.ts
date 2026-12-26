@@ -1,6 +1,6 @@
 /** Draws the buildings that can be walked into. Rooms are built floor by floor when somebody comes near. */
 import * as THREE from 'three';
-import { floorOn, rampAt, roomOn, storeyOf, within, without, type Furniture, type House, type HouseRoom, type Lining, type RealKind } from '../level/houses';
+import { REACH_ROUND, floorOn, rampAt, roomOn, storeyOf, within, without, type Furniture, type House, type HouseRoom, type Lining, type RealKind } from '../level/houses';
 import { middle, turning, type Spot, type Surface } from '../level/shapes';
 import { workshop, type Made } from './furniture';
 import { daylit, linings, shards } from './linings';
@@ -313,7 +313,9 @@ function drawFloor(h: House, n: number, light: Daylight, lined: ReturnType<typeo
     for (const side of [-1, 1]) {
       const room = (side < 0) === flip ? right : left;
       if (!room || room.sky || dir <= 0) continue;
-      const off = side * h2, [p, q]: Spot[] = flip ? [[a[0] + off, a[1]], [b[0] + off, b[1]]] : [[a[0], a[1] + off], [b[0], b[1] + off]];
+      // Walls along the front reach round the corners. Where a thin wall ends at one, the lining must not come out on its other side.
+      const tucked = (u: number, s: number) => (!flip && h.walls.some((w) => w.floor === n && w.a[0] === w.b[0] && w.thick < thick && Math.abs(u - s * REACH_ROUND - w.a[0]) < 0.001 && w.a[1] < a[1] + 0.01 && w.b[1] > a[1] - 0.01) ? u - s * (REACH_ROUND - 0.1) : u);
+      const off = side * h2, [p, q]: Spot[] = flip ? [[a[0] + off, a[1]], [b[0] + off, b[1]]] : [[tucked(a[0], -1), a[1] + off], [tucked(b[0], 1), b[1] + off]];
       upright(room, p, q, y0, y1, flip ? side : 0, flip ? 0 : side, room.wall ?? 'whitewash', y);
     }
     const inner = left && !left.sky ? left : right && !right.sky ? right : null;

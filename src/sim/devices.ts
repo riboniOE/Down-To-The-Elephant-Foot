@@ -1,11 +1,12 @@
 /** Things to use that are no listening posts, no notes and no relics: lifts, a counter to put down, a button that does nothing. */
 import type { Spot } from '../level/shapes';
 import { over } from './friends';
+import { thank, type Gift } from './loot';
 import { boarding } from './trolley';
 import type { World } from './world';
 
 /** Something that is used once. What it means is up to the story, which finds the moment under its name in `World.marks`. */
-export interface Device { id: string; at: Spot; prompt: string; reach?: number; /** Height above the ground there. */ y?: number; /** Only there once this has happened. */ needs?: string; /** The player rests at it. */ rests?: boolean; /** Dust that comes off there: so much less dose. */ sheds?: number }
+export interface Device { id: string; at: Spot; prompt: string; reach?: number; /** Height above the ground there. */ y?: number; /** Only there once this has happened. */ needs?: string; /** The player rests at it. */ rests?: boolean; /** Dust that comes off there: so much less dose. */ sheds?: number; /** What somebody leaves for it nearby, on the same floor. */ gift?: Gift }
 
 /** A platform that carries the player between heights. It has no current until the Omni-Charge is put to it. */
 export interface Lift {
@@ -72,7 +73,7 @@ export function handy(w: World): Use | null {
   for (const d of devices) {
     if (d.id in w.marks || (d.needs && !(d.needs in w.marks)) || near(d.at) > (d.reach ?? NEAR)) continue;
     if (Math.abs(w.level.ground.at(...d.at) + (d.y ?? 0) - w.y) > 2) continue;
-    return { prompt: d.prompt, run: () => { mark(w, d.id); if (d.rests) { w.suit.decontaminate(30); w.suit.heal(100); } if (d.sheds) w.suit.decontaminate(d.sheds); w.events.push({ type: 'device', id: d.id }); } };
+    return { prompt: d.prompt, run: () => { mark(w, d.id); if (d.rests) { w.suit.decontaminate(30); w.suit.heal(100); } if (d.sheds) w.suit.decontaminate(d.sheds); if (d.gift) thank(w, d.gift); w.events.push({ type: 'device', id: d.id }); } };
   }
   return null;
 }

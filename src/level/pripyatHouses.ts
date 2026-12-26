@@ -473,7 +473,10 @@ const FLATS: HousePlan = {
   }],
 };
 
-/** Where the same mat lies on the map. */
-export const DOORMAT: Spot = placeHouse(FLATS, 0).place(...MAT);
+const flats = placeHouse(FLATS, 0);
+/** Where the same mat lies on the map, and where on the kitchen table the family leaves something for clean boots. */
+export const DOORMAT: Spot = flats.place(...MAT), KITCHEN_TABLE: Spot = flats.place(40.25, 11.7);
+/** The turn of a thing on that table that is seen from the door of the kitchen. */
+export const TOWARDS_DOOR = flats.turn + Math.PI;
 
 export const HOUSES: HousePlan[] = [HOSPITAL, CAFE, CINEMA, MUSIC, HOTEL, PALACE, POOL, SCHOOL, SHOPS, FACTORY, FLATS, ...NEW_HOUSES];

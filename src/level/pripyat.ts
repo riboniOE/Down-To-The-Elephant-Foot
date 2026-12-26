@@ -1,5 +1,5 @@
 import type { LevelSource } from './city';
-import { DOORMAT, HOUSES } from './pripyatHouses';
+import { DOORMAT, HOUSES, KITCHEN_TABLE, TOWARDS_DOOR } from './pripyatHouses';
 import { BANK, LONG, RAILINGS, RISE, ROAD_IN, walk } from './roadIn';
 import { along, strip, type Spot } from './shapes';
 
@@ -111,7 +111,7 @@ export const PRIPYAT: LevelSource = {
   ],
   houses: HOUSES,
   // The card at the town sign asks for it.
-  devices: [{ id: 'boots', at: DOORMAT, prompt: 'Wipe your boots', reach: 1.5, sheds: 10 }],
+  devices: [{ id: 'boots', at: DOORMAT, prompt: 'Wipe your boots', reach: 1.5, sheds: 10, gift: { at: KITCHEN_TABLE, up: 0.8, turn: TOWARDS_DOOR, holds: ['shield', 'medkit'] } }],
   beacons: [{ at: [-146, -485], name: 'Stadium' }], anyOrder: true,
   camps: [walk(330), walk(RISE - 20), walk(1210), walk(1600), [330, 500],
     [30, 60], [446, 212], [400, -24], [240, -102], [-236, 22], [-216, -162], [-147, -360]],

@@ -280,6 +280,17 @@ const MAKE: Partial<Record<Holder, (base: THREE.Group, lid: THREE.Group) => THRE
     box(lid, MAT.red, [1.86, 2.44, 0.05], [0, 2.7, 0.03]); for (const y of [1.75, 2.7, 3.65]) box(lid, MAT.rust, [1.86, 0.09, 0.03], [0, y, 0.06]); box(lid, MARK, [0.05, 0.3, 0.05], [0.76, 2, 0.07]);
     return v(-1.75, 0, 0);
   },
+  // A round biscuit tin, tied up with a ribbon.
+  tin(g, lid) {
+    rod(g, M.blue, v(0, 0, 0), v(0, 0.13, 0), 0.17, 0.17, 28); rod(g, M.inner, v(0, 0.13, 0), v(0, 0.132, 0), 0.16, 0.16, 28);
+    for (const y of [0.02, 0.105]) rod(g, MARK, v(0, y, 0), v(0, y + 0.01, 0), 0.172, 0.172, 28);
+    box(g, M.felt, [0.035, 0.13, 0.35], [0, 0.065, 0]); box(g, M.felt, [0.35, 0.13, 0.035], [0, 0.065, 0]);
+    lid.position.set(0, 0.13, -0.17);
+    rod(lid, M.blue, v(0, 0, 0.17), v(0, 0.035, 0.17), 0.178, 0.178, 28); rod(lid, MARK, v(0, 0.004, 0.17), v(0, 0.012, 0.17), 0.18, 0.18, 28);
+    box(lid, M.felt, [0.035, 0.006, 0.355], [0, 0.038, 0.17]); box(lid, M.felt, [0.355, 0.006, 0.035], [0, 0.038, 0.17]);
+    for (const s of [-1, 1]) round(lid, M.felt, 0.032, v(s * 0.035, 0.055, 0.17), [1.4, 0.7, 0.8]);
+    return v(-1.9, 0, 0);
+  },
   case(g, lid) {
     tray(g, MAT.dark, [1.36, 0.2, 0.46], 0.025);
     box(g, M.felt, [1.3, 0.02, 0.4], [0, 0.05, 0]);

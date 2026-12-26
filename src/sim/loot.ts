@@ -15,14 +15,14 @@ const ITEMS: string[] = ['medkit', 'iodine', 'power', ...Object.keys(FILLS), ...
 export const isItem = (kind: string): kind is Item => ITEMS.includes(kind);
 const isGun = (item: Item): item is Exclude<WeaponId, 'eagle'> => (WEAPONS as string[]).includes(item);
 
-/** What can be searched. The first nine are furniture, then come vehicles and three kinds of bodies, and the last three always hold the same. */
-export type Holder = 'chest' | 'crate' | 'toolbox' | 'cupboard' | 'locker' | 'drawers' | 'fridge' | 'wardrobe' | 'suitcase' | 'car' | 'bus' | 'truck' | 'engine' | 'wagon' | 'boat' | 'person' | 'creature' | 'volot' | 'case' | 'armour' | 'picnic';
+/** What can be searched. The first nine are furniture, then come vehicles and three kinds of bodies, and the last four always hold the same. */
+export type Holder = 'chest' | 'crate' | 'toolbox' | 'cupboard' | 'locker' | 'drawers' | 'fridge' | 'wardrobe' | 'suitcase' | 'car' | 'bus' | 'truck' | 'engine' | 'wagon' | 'boat' | 'person' | 'creature' | 'volot' | 'case' | 'armour' | 'picnic' | 'tin';
 
 /**
  * How likely each item is, in percent, when something is opened. Every item is rolled on its own. The same table, to read and
  * to change, is at https://claude.ai/artifact/3ZDN5KmbprGZaVzsutCa7x
  */
-export const LOOT: Record<Exclude<Holder, 'case' | 'armour' | 'picnic'>, Partial<Record<Item, number>>> = {
+export const LOOT: Record<Exclude<Holder, 'case' | 'armour' | 'picnic' | 'tin'>, Partial<Record<Item, number>>> = {
   chest: { medkit: 70, iodine: 40, power: 10, rounds: 3, ammo: 5 },
   crate: { medkit: 5, rounds: 3, ammo: 50, scrap: 25, charge: 18, jars: 5, kuvalda: 2, groza: 1, samovar: 1 },
   toolbox: { medkit: 5, power: 60, ammo: 20, scrap: 15, charge: 20 },
@@ -61,6 +61,8 @@ export interface Stash {
   loot: Item[] | null;
   /** Holds this for certain, and nothing else. */
   only?: Item;
+  /** The same for more than one thing. */
+  gifts?: Item[];
   /** The number of the creature, if this is its body, and since when it has been dead. */
   body?: number; since?: number;
   /** Where the car stands, if this is the boot of one. */
@@ -133,6 +135,12 @@ export function lay(w: World, kind: 'armour' | 'picnic', only: Item, x: number, 
   w.stashes.push({ kind, x, z, y: w.terrain.floorAt(x, z), turn: 0, wall: false, loot: null, only });
 }
 
+/** A biscuit tin on a table, from somebody who is grateful. `up` is the height of the table. */
+export function thank(w: World, { at: [x, z], up, turn, holds }: Gift): void {
+  w.stashes.push({ kind: 'tin', x, z, y: w.y + up, turn, wall: false, loot: null, gifts: [...holds] });
+}
+export interface Gift { at: [x: number, z: number]; up: number; turn: number; holds: Item[] }
+
 const empty = (s: Stash) => s.loot?.length === 0;
 
 /** What the use key would open, or the open one that it would empty. */
@@ -146,7 +154,9 @@ export function stashAt(w: World): Stash | null {
     const off = Math.atan2(-(s.x - w.x), -(s.z - w.z)) - w.yaw, side = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
     // What lies at the feet is hard to look at.
     if (d > 1.1 && side > ASIDE) continue;
-    if (d + side < near) { near = d + side; best = s; }
+    // A gift comes before the furniture around it.
+    const rank = d + side - (s.gifts ? 1.5 : 0);
+    if (rank < near) { near = rank; best = s; }
   }
   return best;
 }
@@ -197,7 +207,7 @@ export function search(w: World): void {
     return;
   }
   if (!s.loot) {
-    s.loot = s.only ? [s.only] : (Object.entries(LOOT[s.kind as keyof typeof LOOT]) as [Item, number][]).filter(([, chance]) => w.random() * 100 < chance).map(([item]) => item);
+    s.loot = s.gifts ? [...s.gifts] : s.only ? [s.only] : (Object.entries(LOOT[s.kind as keyof typeof LOOT]) as [Item, number][]).filter(([, chance]) => w.random() * 100 < chance).map(([item]) => item);
   }
   if (s.loot.length) w.open = s;
   w.events.push({ type: 'search', holder: s.kind, empty: !s.loot.length });

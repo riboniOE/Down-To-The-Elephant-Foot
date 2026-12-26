@@ -826,7 +826,7 @@ export class Game {
         break;
       }
       case 'device':
-        if (e.id === 'boots') { s.wipe(); fx.burst({ x: w.x, y: w.y + 0.08, z: w.z }, 26, 0x6a5a44, 1.4, 0.06, 0.9, 4); this.shake = Math.max(this.shake, 0.12); this.hud.toast('Boots wiped'); }
+        if (e.id === 'boots') { s.wipe(); fx.burst({ x: w.x, y: w.y + 0.08, z: w.z }, 26, 0x6a5a44, 1.4, 0.06, 0.9, 4); this.shake = Math.max(this.shake, 0.12); this.hud.toast('Boots wiped. Something clinks in the kitchen', 4); const tin = w.stashes.at(-1)!; s.clink(tin, 1.5); }
         this.south?.react(e.id, w); break;
       case 'hoist': this.south?.react('hoist', w); break;
       case 'trolley':

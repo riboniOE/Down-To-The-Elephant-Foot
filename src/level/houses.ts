@@ -171,6 +171,8 @@ export function storeyOf(h: House, y: number, u?: number, v?: number): number {
 export const within = (h: House, u: number, v: number, more = 0): boolean => h.outline.some((b) => has(b, u, v, more));
 
 const OUTER = 0.36, INNER = 0.24;
+/** How far walls along the front reach round a corner. */
+export const REACH_ROUND = OUTER / 2 - 0.01;
 
 /** Works out where a building stands. `base` is the height of its ground floor. */
 export function placeHouse(plan: HousePlan, base: number): House {
@@ -251,7 +253,7 @@ function buildWalls(h: House, n: number): void {
     const add = (c0: number, c1: number, y0: number, y1: number) => {
       if (c1 - c0 < 0.01 || y1 - y0 < 0.02) return;
       // Walls along u reach round the corners, almost to the far face of the walls they meet.
-      const more = flip ? 0 : OUTER / 2 - 0.01;
+      const more = flip ? 0 : REACH_ROUND;
       h.walls.push({ a: spot(c0 === from ? c0 - more : c0), b: spot(c1 === to ? c1 + more : c1), thick, y0, y1, left, right, floor: n });
     };
     let done = from;

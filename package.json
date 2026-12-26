@@ -10,6 +10,7 @@
     "preview": "vite preview --open",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --testTimeout=20000",
+    "password": "node tools/password.ts",
     "voice-lines": "node tools/voice-lines.mjs lines.json",
     "import-map": "node tools/import-map.mjs"
   },
