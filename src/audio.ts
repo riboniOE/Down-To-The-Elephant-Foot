@@ -352,7 +352,7 @@ export class Sound {
   }
   impact(at: P): void { this.burst('bandpass', 3400, 700, 0.12, 0.35, at, 0, 2); this.tone('triangle', 2900, 1300, 0.09, 0.12, at); }
   throwBolt(): void { this.burst('bandpass', 500, 1400, 0.16, 0.18); }
-  clink(at: P): void { this.tone('triangle', 3700, 2900, 0.11, 0.3, at); this.tone('triangle', 5300, 4400, 0.07, 0.18, at); }
+  clink(at: P, delay = 0): void { this.tone('triangle', 3700, 2900, 0.11, 0.3, at, delay); this.tone('triangle', 5300, 4400, 0.07, 0.18, at, delay); }
   /**
    * A boot as heavy as a car wheel. `weight` is 0 to 1, `side` which foot it is, and between walls the blow comes back.
    * The low end is what shakes; the middle is there for small loudspeakers, which cannot play the low end.

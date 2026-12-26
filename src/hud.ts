@@ -27,6 +27,7 @@ const HOLDERS: Record<Holder, [name: string, use: string]> = {
   drawers: ['Chest of drawers', 'Open the drawers'], fridge: ['Fridge', 'Open the fridge'], wardrobe: ['Wardrobe', 'Open the wardrobe'], suitcase: ['Suitcase', 'Open the suitcase'],
   car: ['Car', 'Search the car'], bus: ['Bus', 'Search the bus'], truck: ['Truck', 'Search the truck'], engine: ['Fire engine', 'Search the fire engine'], wagon: ['Goods wagon', 'Search the wagon'], boat: ['Tackle box', 'Search the boat'],
   armour: ['Broken armour', 'Search the broken armour'], picnic: ['What was left behind', 'Search the picnic'],
+  tin: ['For clean boots, from Flat 38', 'Open the biscuit tin'],
 };
 /** What can be in there: its name, and what it does. */
 const CONTENTS: Record<Item, [name: string, effect: string]> = {

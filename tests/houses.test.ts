@@ -99,6 +99,26 @@ describe('the mat before Flat 38', () => {
     expect(w.suit.rads).toBeLessThan(31);
     expect(w.usable).toBe(null);
   });
+
+  it('is rewarded with a tin on the kitchen table, which only clean boots find', () => {
+    const w = new World(level), tins = () => w.stashes.filter((s) => s.kind === 'tin');
+    Object.assign(w, { x: boots.at[0], z: boots.at[1], y: h.floors[0].y, monsters: [] });
+    expect(tins()).toEqual([]);
+    w.update(1 / 60, use as never);
+    w.update(1 / 60, use as never);
+    const [tin, ...more] = tins(), table = h.plan.floors[0].furniture!.find((f) => f.kind === 'kitchentable' && roomOn(h, 0, ...f.at)?.wall === 'tiles' && f.at[0] > 37)!, [u, v] = h.local(tin.x, tin.z);
+    expect(more).toEqual([]);
+    expect(Math.hypot(u - table.at[0], v - table.at[1])).toBeLessThan(0.2);
+    // From the door of the kitchen, walking up to it.
+    const [x, z] = h.place(39.4, 10.4), kits = w.suit.kits;
+    Object.assign(w, { x, z, y: h.floors[0].y });
+    const c = { ...use, yaw: Math.atan2(x - tin.x, z - tin.z) } as never;
+    w.update(1 / 60, c);
+    expect(w.open).toBe(tin);
+    w.update(1 / 60, c);
+    expect([w.suit.shield, w.suit.kits]).toEqual([100, kits + 1]);
+    expect(w.open).toBe(null);
+  });
 });
 
 describe('cars and lorries', () => {
