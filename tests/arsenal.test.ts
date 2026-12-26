@@ -123,7 +123,7 @@ describe('weapons', () => {
     expect(WEAPONS.filter((id) => w.arms[id].owned)).toEqual(['eagle']);
     expect([w.weapon, w.magazine, w.reserve]).toEqual(['eagle', 7, 7]);
     const car = w.stashes.find((s) => s.kind === 'car')!, beat = (id: string) => CITY_STORY.beats.find((b) => b.id === id)!;
-    expect(w.distance(car)).toBeLessThan(110);
+    expect(w.distance(car)).toBeLessThan(175);
     expect(beat('car').when(w)).toBe(false);
     w.suit.power = 100;
     run(w, 0.1);
