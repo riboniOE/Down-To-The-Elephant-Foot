@@ -2,41 +2,41 @@
  "morning": {
   "file": "morning.mp3",
   "dial": "1152 kHz",
-  "seconds": 49.49,
+  "seconds": 47.47,
   "cues": [
    {
     "from": 5.33,
-    "to": 8.89,
+    "to": 9.46,
     "ru": "Доброе утро, товарищи! Говорит Припять.",
     "en": "Good morning, comrades! This is Pripyat."
    },
    {
-    "from": 9.09,
-    "to": 15.61,
+    "from": 9.66,
+    "to": 16.15,
     "ru": "Сегодня суббота, двадцать шестое апреля. Плюс двадцать два, ветра почти нет.",
     "en": "Today is Saturday, the 26th of April. Twenty-two degrees, and hardly any wind."
    },
    {
-    "from": 15.91,
-    "to": 22.19,
+    "from": 16.45,
+    "to": 21.98,
     "ru": "Первого мая в парке откроется колесо обозрения. Приходите всей семьёй.",
     "en": "The Ferris wheel in the park opens on the first of May. Bring the whole family."
    },
    {
-    "from": 22.79,
-    "to": 25.49,
+    "from": 22.58,
+    "to": 25.31,
     "ru": "Окна сегодня лучше не открывать.",
     "en": "Today it is better not to open your windows."
    },
    {
-    "from": 26.39,
-    "to": 33.1,
+    "from": 26.21,
+    "to": 31.5,
     "ru": "Детей со двора позовите домой. Всех. И тех, кого вы не узнаёте.",
     "en": "Call the children in from the yard. All of them. The ones you do not recognise, too."
    },
    {
-    "from": 33.9,
-    "to": 36.19,
+    "from": 32.3,
+    "to": 34.17,
     "ru": "А теперь музыка.",
     "en": "And now, music."
    }
@@ -45,47 +45,47 @@
  "exercise": {
   "file": "exercise.mp3",
   "dial": "873 kHz",
-  "seconds": 44.87,
+  "seconds": 37.08,
   "cues": [
    {
     "from": 0.7,
-    "to": 5.71,
+    "to": 5.51,
     "ru": "Здравствуйте, товарищи! Начинаем утреннюю гимнастику.",
     "en": "Hello, comrades! We begin our morning exercises."
    },
    {
-    "from": 5.71,
-    "to": 11.63,
+    "from": 5.51,
+    "to": 9.84,
     "ru": "Встаньте прямо. Плечи разверните. Дышите свободно.",
     "en": "Stand up straight. Shoulders back. Breathe freely."
    },
    {
-    "from": 12.75,
-    "to": 22.22,
+    "from": 10.96,
+    "to": 18.17,
     "ru": "Раз, два, три, четыре! Раз, два, три, четыре!",
     "en": "One, two, three, four! One, two, three, four!"
    },
    {
-    "from": 22.52,
-    "to": 25.29,
+    "from": 18.47,
+    "to": 21.24,
     "ru": "Глубокий вдох… и выдох.",
     "en": "A deep breath in… and out."
    },
    {
-    "from": 25.39,
-    "to": 28.86,
+    "from": 21.34,
+    "to": 23.81,
     "ru": "Вдох… и не выдыхайте.",
     "en": "Breathe in… and do not breathe out."
    },
    {
-    "from": 29.86,
-    "to": 34.72,
+    "from": 24.81,
+    "to": 28.3,
     "ru": "Не выдыхайте. Оно ещё в воздухе.",
     "en": "Do not breathe out. It is still in the air."
    },
    {
-    "from": 36.12,
-    "to": 42.37,
+    "from": 29.7,
+    "to": 34.58,
     "ru": "Раз. Два. Три. Вас стало меньше.",
     "en": "One. Two. Three. There are fewer of you now."
    }
