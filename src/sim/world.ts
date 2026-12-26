@@ -639,7 +639,7 @@ export class World {
     let best: Level['sights'][number] | null = null, near = Infinity;
     for (const s of this.level.sights) {
       const d = this.distance({ x: s.at[0], z: s.at[1] });
-      if (d > s.reach || d >= near || !!s.late !== this.sealed || this.seen.includes(s.id) || (s.y !== undefined && !this.beholds(s, d))) continue;
+      if (d > s.reach || d >= near || !!s.late !== this.sealed || (s.aside && (this.voiced || this.time < 1)) || this.seen.includes(s.id) || (s.y !== undefined && !this.beholds(s, d))) continue;
       best = s; near = d;
     }
     return best;

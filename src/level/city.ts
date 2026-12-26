@@ -75,6 +75,8 @@ export interface Sight {
   reach: number;
   /** Only counts once the way down is known to be blocked. */
   late?: boolean;
+  /** A remark in passing: left out if somebody is speaking just then. */
+  aside?: boolean;
 }
 
 /**
