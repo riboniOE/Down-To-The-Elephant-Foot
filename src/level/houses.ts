@@ -11,7 +11,7 @@ import { ragged } from './roofs';
 import { block, type Prism, type Spot, type Surface } from './shapes';
 
 type Box = [u0: number, v0: number, u1: number, v1: number];
-export type Lining = 'wallpaper' | 'paint' | 'blue' | 'rose' | 'tiles' | 'lino' | 'parquet' | 'plaster' | 'stone' | 'raw' | 'pool' | 'wood' | 'whitewash';
+export type Lining = 'wallpaper' | 'paint' | 'blue' | 'rose' | 'tiles' | 'lino' | 'parquet' | 'plaster' | 'stone' | 'raw' | 'pool' | 'wood' | 'whitewash' | 'storks';
 
 /** One room. Rooms may not overlap on the same floor. */
 export interface HouseRoom {
@@ -42,7 +42,7 @@ export type FurnitureKind =
   | 'bed' | 'cot' | 'desk' | 'chair' | 'seats' | 'counter' | 'shelf' | 'trolley' | 'piano' | 'rubble' | 'column' | 'tree' | 'masks' | 'board'
   | 'screen' | 'portraits' | 'curtain' | 'mural' | 'glasswork' | 'hoop' | 'towers' | 'lanes' | 'clock' | 'cabinet' | 'rack' | 'gurney' | 'gear' | 'lamp' | 'papers'
   | 'pipes' | 'table' | 'lockers' | 'floorsign' | 'exit' | 'fallen' | 'wallbars' | 'notice' | 'machine' | 'planter' | 'props' | 'hangsign' | 'mirror' | 'bath' | 'globe'
-  | 'flatdoor' | 'toys' | 'doll' | 'kidlockers' | 'sinks' | 'phonebooth' | 'postboxes' | 'camera' | 'sewing' | 'dryer' | 'vanity' | 'coats' | 'wheelchair' | 'projector' | RealKind;
+  | 'flatdoor' | 'toys' | 'doll' | 'kidlockers' | 'sinks' | 'phonebooth' | 'postboxes' | 'camera' | 'sewing' | 'dryer' | 'vanity' | 'coats' | 'wheelchair' | 'projector' | 'doormat' | RealKind;
 /** Furniture that has real 3D models; see render/models.ts. */
 export type RealKind = 'tv' | 'daybed' | 'armchair' | 'kitchentable' | 'kitchenchair' | 'stove'
   | 'barberchair' | 'officedesk' | 'wallunit' | 'sideboard' | 'sofa' | 'loungechair' | 'photoscreen' | 'smalltv' | 'register' | 'cardindex' | 'parcel' | 'nightstand'

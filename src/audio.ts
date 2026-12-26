@@ -581,6 +581,15 @@ export class Sound {
     this.burst('lowpass', 700, 200, 0.12, 0.6, undefined, 0.22);
     if (!empty) this.burst('highpass', 3200, 2200, 0.05, 0.25, undefined, 0.3);
   }
+  /** Heavy soles on a stiff mat: left, right, and once more. */
+  wipe(): void {
+    for (let i = 0; i < 4; i++) {
+      const at = i * 0.34, out = i % 2 === 0;
+      this.burst('bandpass', out ? 700 : 1500, out ? 1600 : 800, 0.26, 0.55, undefined, at, 0.9);
+      this.burst('highpass', 3400, 2600, 0.2, 0.09, undefined, at + 0.03);
+      this.tone('sine', 74, 48, 0.12, 0.22, undefined, at);
+    }
+  }
   denied(): void { this.tone('square', 160, 150, 0.12, 0.2); this.tone('square', 130, 120, 0.18, 0.2, undefined, 0.14); }
   /** The suit runs out of breath: a hum that sinks. */
   powerDown(loud: number): void { this.tone('triangle', 620, 180, 0.5, 0.3 * loud); this.tone('sawtooth', 150, 45, 0.8, 0.22 * loud, undefined, 0.08); }

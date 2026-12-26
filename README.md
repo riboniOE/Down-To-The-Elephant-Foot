@@ -1,9 +1,9 @@
 # Sapper's Loop: Down To The Elephant's Foot
 
-Chapter 7 of Sapper's Loop: Vera has sent the hero on six jobs before this one. The chapters below are those inside this game.
+Chapter 7 of Sapper's Loop: Vera has sent the hero on six jobs before this one. The game itself is told in parts.
 
 A first-person shooter that runs in the browser, set in Pripyat and Chernobyl forty years after the explosion.
-The first chapter leads along the real road, past the town sign, through the real city and into its buildings, and ends behind the gate of the Jupiter
+The first part leads along the real road, past the town sign, through the real city and into its buildings, and ends behind the gate of the Jupiter
 factory. The second goes through that factory and down into its laboratory, the third through the sewers below, and the fourth through Yaniv,
 the railway station of the town. The fifth follows the real railway to the bridge and the Red Forest, and the sixth goes
 ten kilometres south to the Duga radar. The seventh comes back underground to the unfinished Reactor Five and walks on to the plant. The eighth leads under the steel dome
@@ -51,9 +51,9 @@ The game opens in your browser. Press `Ctrl+C` in the terminal to stop it.
 | Space | Jump, over low walls and onto the bonnet of a car, and from there onto its roof |
 | 1 to 6, or F, or the wheel | Choose a weapon, once you have found it |
 | R / E | Reload / open, search, read, take |
-| L | Lamp on or off, in every chapter |
+| L | Lamp on or off, in every part |
 | M / Esc | Sound / pause |
-| Enter | Skip the opening of a chapter, or go on to the next |
+| Enter | Skip the opening of a part, or go on to the next |
 
 Nothing lies about in the open. Medkits, ammunition and power cells are in crates, chests, cupboards, lockers, toolboxes, drawers, fridges, wardrobes and suitcases, in every vehicle, and on bodies, those of
 creatures too. E opens or searches, E once more takes all of it, and the number keys take single things. What you have no use for stays inside.
@@ -70,22 +70,22 @@ Three are in Pripyat, and one each by the railway to the Red Forest, at the Duga
 
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. You can carry three medkits. One is used by itself as soon as your health is below 50, and heals 50. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
-With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
+With the Omni-Charge, the stone of part one, it also comes back while you walk.
 The jump from the helicopter leaves it in the red. You cannot leave the crater before it is back at 80, and meanwhile you can answer Vera with the number keys or a tap. Sapper says the answer aloud, unless you choose silence.
 
-Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
+Echo shows how near the artefact of the part is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
 
-The Deadringer, the stone of chapter five, makes creatures louder and shows them as red dots on the compass, up to 45 metres away.
+The Deadringer, the stone of part five, makes creatures louder and shows them as red dots on the compass, up to 45 metres away.
 In return their blows hurt more.
 
 Six creatures come only once. They are the friends who went into the Zone with Vera: Pavel, Oksana, Marko, Taras, Nina and the doctor.
-Each waits in one chapter. They do not attack by themselves, and you can talk to them. Until they tell you their name, the screen only shows what you see. What you can say appears step by step: each answer
+Each waits in one part. They do not attack by themselves, and you can talk to them. Until they tell you their name, the screen only shows what you see. What you can say appears step by step: each answer
 opens the next choices, and help is only offered once you know what somebody needs. Pavel asks first. Oksana talks only while you stand still,
 and Marko listens only in the pause after his ten beats. Upsetting somebody twice, or a shot, starts the fight. Nina listens only while her flash is bright, and wants it dark: the lamp of the suit grows weak near her.
 
 ![What can be said to each of the six at different steps of their talks](docs/vera-friends-talk.jpg)
 
-Helping is a small task, a different one for each friend. Whoever is helped walks away as a person of light, and comes back in chapter ten
+Helping is a small task, a different one for each friend. Whoever is helped walks away as a person of light, and comes back in part ten
 to put out a lamp of the soldiers. Whoever is fought, or shot at, has a fight of their own, and the suit gives you a hint about it.
 Pavel has to find rest, one way or the other, before the drain opens, and Marko before the tunnel does. You can walk past the others,
 but Vera only gets the messages of Oksana and the doctor if you ended their wait.
@@ -112,7 +112,7 @@ The radio stations are acted by Qwen3-TTS as well, each by a voice of its own. T
 
 The music was written for this game: `tools/sound/score.py` holds the notes and plays them on recorded instruments of the
 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (CC0). The main song is played under the open sky in daylight, another one
-underground and at night, and a third while something hunts you. Short tones mark a checkpoint, a finished task, a finished mission and the end of a chapter.
+underground and at night, and a third while something hunts you. Short tones mark a checkpoint, a finished task, a finished mission and the end of a part.
 `src/music.ts` decides what is played, and the menu has a slider for it.
 
 Weapons, creatures and the wind are put together by `tools/sound/fx.py` from the
@@ -171,7 +171,7 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | --- | --- | --- |
 | Made with | `npm run build` | `npm run build:test` |
 | Where it ends up | `dist`, and on GitHub Pages after every change on `main` | `dist-test`: one page to share privately, and the recordings and 3D models beside it |
-| Chapters | In order. The browser remembers the chapter reached, and the menu can start over | A list in the menu starts any of them |
+| Parts | In order. The browser remembers the part reached, and the menu can start over | A list in the menu starts any of them |
 
 `npm run dev` shows the list too. In the code, `import.meta.env.MODE` tells the versions apart: `production` or `trial`.
 
@@ -179,23 +179,23 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 
 | To change | Edit |
 | --- | --- |
-| Creatures, items, anomalies, radiation, fences and signs of chapter one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
+| Creatures, items, anomalies, radiation, fences and signs of part one | `src/level/pripyat.ts` (places are metres east and south of the central square) |
 | How likely each item is in each kind of box or body | `LOOT` in `src/sim/loot.ts`. The [loot chart](https://claude.ai/artifact/3ZDN5KmbprGZaVzsutCa7x) shows the same table |
 | The least and the most health of each kind of creature. Each one gets its own number in between | `HEALTH` in `src/sim/health.ts` |
 | How hard each weapon hits, and how fast. The [weapon chart](https://claude.ai/artifact/11GxA6aG1Yq9dHcyovmVPK) shows the same numbers, and the health | `ARMS` in `src/sim/weapons.ts` |
 | How much one box of ammunition holds | `box` and `found` in `src/sim/weapons.ts` |
-| Which kind of box stands where | `holderOf` in `src/sim/loot.ts`. The lists of items in each chapter say where there is something to open |
+| Which kind of box stands where | `holderOf` in `src/sim/loot.ts`. The lists of items in each part say where there is something to open |
 | What boxes, cabinets and fallen people look like | `src/render/stash.ts`. The cars are in `src/render/car.ts` |
 | Which furniture stands along the walls of which building, and where vehicles open | `src/sim/fittings.ts` |
-| Where anomalies lie | `anomalies` (crushing) and `traps` (`shock`, `flame`, `spring`) in the file of each chapter. Springboards need open sky or a high ceiling |
+| Where anomalies lie | `anomalies` (crushing) and `traps` (`shock`, `flame`, `spring`) in the file of each part. Springboards need open sky or a high ceiling |
 | What anomalies do: reach, damage, rest, how early the suit warns | `src/sim/anomalies.ts` |
 | What the radio stations say, their voices and their music | `tools/stations.py`, which also says how to record |
-| Where the radio stations are | `stations` in the file of each chapter |
+| Where the radio stations are | `stations` in the file of each part |
 | How far a radio station reaches, and what a bolt does to it | `RADIO` in `src/sim/stations.ts` |
 | How the suit tunes in: static, whistle, voice | `src/radio.ts` |
 | What a radio station looks like | `src/render/stations.ts` |
 | What anomalies look like, and how they bend the picture | `src/render/anomalies.ts`, `lens` in `src/render/post.ts` |
-| Rooms, doors, stairs, furniture, creatures and notes inside the buildings of chapter one | `src/level/pripyatHouses.ts`, and `src/level/pripyatServices.ts` for the kindergarten, the post office, Rainbow, the services house and the dormitory (places are metres along the front and the side of each building) |
+| Rooms, doors, stairs, furniture, creatures and notes inside the buildings of part one | `src/level/pripyatHouses.ts`, and `src/level/pripyatServices.ts` for the kindergarten, the post office, Rainbow, the services house and the dormitory (places are metres along the front and the side of each building) |
 | The road into town, from the stone sign to the checkpoint | `src/level/roadIn.ts` |
 | The night that shows through on the bridge: when, how long, and how it slows the player | `src/sim/slip.ts` |
 | Its fire and its ash, and where its people stand | `src/render/slip.ts` |
@@ -209,37 +209,37 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What the rooms look like: daylight, broken glass, wall paint | `src/render/houses.ts`, `src/render/linings.ts` |
 | The hero's power armour: gauntlets, forearms, and the body you see when you look down | `src/render/armour.ts`; how the hands hold a weapon is in `src/render/weapon.ts` |
 | The rim of the helmet around the view | `src/helmet.ts` |
-| The green fog around the monster’s view, in chapters 10 and 11 | `src/render/post.ts` (`fog`) |
+| The green fog around the monster’s view, in parts 10 and 11 | `src/render/post.ts` (`fog`) |
 | How heavy a step is | `stride` in `RULES` in `src/sim/world.ts` (how far apart), `step` in `src/audio.ts` (sound), `stepped` in `src/game.ts` (shake and dust) |
 | Furniture | `src/render/furniture.ts` |
 | Furniture with real 3D models | `src/render/models.ts`. Its size for walls and shots is `SOLID` in `src/level/houses.ts` |
 | Real models of vehicles, furniture and boxes | `tools/library.json` (which ones, size, dirt), `src/render/library.ts` (loading), `OF` in `src/render/houses.ts` (which furniture) |
 | Playgrounds, kiosks, boats, floodlights and what lies about in the yards | `src/render/yard.ts` |
-| Rooms, switches, doors, goals, creatures and notes of the Jupiter factory, chapter two | `src/level/jupiter.ts` (places are metres from the front corner of its gatehouse) |
-| The same for Yaniv station, chapter four, and how the train moves | `src/level/yaniv.ts` (places are metres from the west end of the platform) |
-| What is said in those two chapters | `src/story/jupiter.ts`, `src/story/yaniv.ts` |
+| Rooms, switches, doors, goals, creatures and notes of the Jupiter factory, part two | `src/level/jupiter.ts` (places are metres from the front corner of its gatehouse) |
+| The same for Yaniv station, part four, and how the train moves | `src/level/yaniv.ts` (places are metres from the west end of the platform) |
+| What is said in those two parts | `src/story/jupiter.ts`, `src/story/yaniv.ts` |
 | How goals that follow one another, switches and doors work | `src/sim/tasks.ts` |
-| Furniture of those two chapters, and what moves there | `src/level/works.ts` (size), `src/render/works.ts` (shape), `src/render/tasks.ts` (doors, cloud, train, reflections) |
-| Tunnels, valves, water, lamps, creatures and notes of the sewers, chapter three | `src/level/sewer.ts` (places are metres from the shaft under the wheel) |
-| Creatures, items, anomalies, radiation, fences and signs of chapter five | `src/level/road.ts` (places are metres from the middle of that chapter, or along the avenue) |
-| The two halves of chapter six, the pipe and the Duga radar | `src/level/pipe.ts`, `src/level/duga.ts` (places are metres from the hatch in the Red Forest, and from a point 940 m east and 11,200 m south of the central square) |
-| The two halves of chapter seven, the tunnel with Reactor Five and the walk | `src/level/five.ts`, `src/level/walk.ts` |
-| What is said in those two chapters | `src/story/duga.ts`, `src/story/five.ts` |
+| Furniture of those two parts, and what moves there | `src/level/works.ts` (size), `src/render/works.ts` (shape), `src/render/tasks.ts` (doors, cloud, train, reflections) |
+| Tunnels, valves, water, lamps, creatures and notes of the sewers, part three | `src/level/sewer.ts` (places are metres from the shaft under the wheel) |
+| Creatures, items, anomalies, radiation, fences and signs of part five | `src/level/road.ts` (places are metres from the middle of that part, or along the avenue) |
+| The two halves of part six, the pipe and the Duga radar | `src/level/pipe.ts`, `src/level/duga.ts` (places are metres from the hatch in the Red Forest, and from a point 940 m east and 11,200 m south of the central square) |
+| The two halves of part seven, the tunnel with Reactor Five and the walk | `src/level/five.ts`, `src/level/walk.ts` |
+| What is said in those two parts | `src/story/duga.ts`, `src/story/five.ts` |
 | Lifts, the crane, the counter and the stops on the way | `src/sim/devices.ts` |
 | How steady the dot in the compass is, and how the numbers of the listening posts are shown | `src/sim/compass.ts` (`COMPASS`, `POSTS`) |
 | The trolley on the two long ways: speed, creatures that stop it, and what only walkers find | `src/sim/trolley.ts` (`TROLLEY`), its line and its `finds` in `src/level/pipe.ts` and `src/level/five.ts` |
 | What the trolley, the meal, the campfire and the broken armour look like | `src/render/finds.ts` |
-| What only those two chapters show | `src/render/south.ts`, `src/render/antenna.ts`, `src/render/longWay.ts` (pipe and tunnel), `src/render/lookout.ts` (what a hatch shows), `src/render/five.ts` (what the builders left) |
-| The same for chapter eight, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
-| Rooms, stairs, lamps, wreckage, creatures and items of chapter nine | `src/level/inside.ts` |
+| What only those two parts show | `src/render/south.ts`, `src/render/antenna.ts`, `src/render/longWay.ts` (pipe and tunnel), `src/render/lookout.ts` (what a hatch shows), `src/render/five.ts` (what the builders left) |
+| The same for part eight, and how often the night comes back | `src/level/plant.ts` (places are metres from reactor four) |
+| Rooms, stairs, lamps, wreckage, creatures and items of part nine | `src/level/inside.ts` |
 | What the night shift says, and the exit signs | `GHOSTS` and `EXITS` in `src/level/inside.ts` |
 | How that plan, and those of the factory, the sewers and the station, become walls and floors | `src/level/rooms.ts` |
 | What the inside of the plant and the sewers look like | `src/render/inside.ts`, `src/render/insideTextures.ts` |
-| Rooms and lamps of the last chapters, ten and eleven | `src/level/defence.ts`, `src/level/dome.ts`, `src/level/end.ts` |
+| Rooms and lamps of the last parts, ten and eleven | `src/level/defence.ts`, `src/level/dome.ts`, `src/level/end.ts` |
 | Their rules: rescue team, plates, the run | `src/sim/defence.ts`, `src/sim/domeWork.ts`, `src/sim/lastRun.ts` (timing in `TEAM`, `WORK` and `RUN`) |
 | What is said in them | `src/story/defence.ts`, `src/story/dome.ts`, `src/story/end.ts` |
 | What only they show, and the two closing films | `src/render/finale.ts`, `src/render/guard.ts`, `src/render/outside.ts` |
-| Which chapters there are, and their order | `src/chapters.ts` |
+| Which parts there are, and their order | `src/chapters.ts` |
 | How map data becomes a city | `src/level/city.ts` |
 | Hills, ditches, potholes, mounds and puddles | `src/level/ground.ts` |
 | The railway bridge | `src/level/bridge.ts` |
@@ -270,9 +270,9 @@ For any other web host, run `npm run build` and upload what is in the `dist` fol
 | What they ask for when you help them, and how the talk works | `src/sim/talk.ts`, and `src/render/aid.ts` for what you see |
 | What they say in the talk | `src/story/talks.ts` |
 | What stands on the screen until they have told their name | `src/story/names.ts` |
-| Where each of the six stands | the `friend` line of the chapter in `src/level/` |
+| Where each of the six stands | the `friend` line of the part in `src/level/` |
 | Their bodies, what they carry, and how they move | `src/render/friendShapes.ts`, `src/render/friendActors.ts` |
-| Their words, and the lines of Vera that only come if Sapper has met them | the story of the chapter, with the helpers in `src/story/friends.ts` |
+| Their words, and the lines of Vera that only come if Sapper has met them | the story of the part, with the helpers in `src/story/friends.ts` |
 | Vera's secret, told at the red button of Control Room 4, and which lines nothing may interrupt | `INSIDE_BEATS` in `src/story.ts`, and `tells` on a beat |
 | Her last question on the dome, and the knock that answers it | `src/sim/domeWork.ts` |
 | The same for the bird, the spitter, the giant and the imp | `src/render/beastActors.ts` (movement), `src/render/beastShapes.ts` (shape) |
@@ -297,10 +297,10 @@ The buildings and streets come from [OpenStreetMap](https://www.openstreetmap.or
 npm run import-map
 ```
 
-`src/level/outskirts-map.json` holds the road into the town and its west with the factory, also for chapter one. `src/level/road-map.json` holds the road to the power plant and
-`src/level/rails-map.json` the railway that leads there from the station, both for chapter five, `src/level/duga-map.json` the closed town and
-the antenna for chapter six, `src/level/walk-map.json` the way from Reactor Five for chapter seven, and `src/level/plant-map.json` the plant itself,
-for chapter eight. These are OpenStreetMap data too, read from the
+`src/level/outskirts-map.json` holds the road into the town and its west with the factory, also for part one. `src/level/road-map.json` holds the road to the power plant and
+`src/level/rails-map.json` the railway that leads there from the station, both for part five, `src/level/duga-map.json` the closed town and
+the antenna for part six, `src/level/walk-map.json` the way from Reactor Five for part seven, and `src/level/plant-map.json` the plant itself,
+for part eight. These are OpenStreetMap data too, read from the
 [Overture Maps](https://docs.overturemaps.org/) releases. To fetch it again you need [Python](https://www.python.org):
 
 ```bash
@@ -322,45 +322,45 @@ The map gives outlines, floor counts, tree rows, pools, lawns, ditches, crossing
 Building fronts, ruins, fences, single trees, potholes and burial mounds are invented. So are the small hills, which are
 rougher than the real, gentle land.
 
-In chapter one you start at the stone sign on the road from the plant, where the map has it, and walk about 1.6 km over the railway bridge to the checkpoint.
+In part one you start at the stone sign on the road from the plant, where the map has it, and walk about 1.6 km over the railway bridge to the checkpoint.
 The Jupiter factory is where the map has it too, at the western edge of the town. Its gate, the switch box and the lamps along the footpath are invented.
 The arch that has covered reactor four since 2016 stands on the horizon in its true direction and size.
 
-Sixteen buildings of chapter one can be walked into: the hospital, Café Pripyat, the Prometheus cinema, the music school, Hotel Polissya, the Palace
+Sixteen buildings of part one can be walked into: the hospital, Café Pripyat, the Prometheus cinema, the music school, Hotel Polissya, the Palace
 of Culture, the Azure pool, School No. 3, the supermarket, the gatehouse of the Jupiter factory, a block of flats,
 a kindergarten, the post office, the furniture shop Rainbow, the services house and a dormitory. Where they stand and roughly how large they are comes from the map. The rooms are our own
 plans after published descriptions: which halls there are is mostly real, but their size, order, stairs and furniture are guessed. The seven listening posts,
 the goals and floodlights at the stadium, the wrecks and everything else that lies about are invented.
 
-In chapter two, the gatehouse, the link behind it, the office block and the outer walls of the shop floor lie where the map has them, and every room
+In part two, the gatehouse, the link behind it, the office block and the outer walls of the shop floor lie where the map has them, and every room
 upstairs lies within those outlines. The rooms, the locked wing, the lift, the basement and the drain are invented.
 
-In chapter four, the number of tracks, the space between them, their direction and the side on which the station stands follow the map, and so does the distance
+In part four, the number of tracks, the space between them, their direction and the side on which the station stands follow the map, and so does the distance
 to the railway bridge. The real station lies under the open sky: the covered cutting, the crash, the trains and the signal room are invented.
 
-Chapter three, the sewers, is invented from the first shaft to the last, because no open map shows them. The two ends are about as far
+Part three, the sewers, is invented from the first shaft to the last, because no open map shows them. The two ends are about as far
 apart as on the map, 1.4 km.
 
-In chapter five the avenue, the bridge, the 900 metres of railway from the station, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
+In part five the avenue, the bridge, the 900 metres of railway from the station, the railway lines, the woods' outline and the buildings are where the map has them. The height of the
 bridge and its bank, the vehicles, the wagons, the trenches, the tunnel mouth and the last stretch of the heating main are invented. The valve house stands on
 a small fenced square that is on the map. Most of the real red pines were buried after the accident; in the game many still stand. The dome on the horizon
 stands in its true direction and size. The green cloud over the city is invented.
 
-In chapter six the streets and buildings of the town and the place, length and height of the antenna follow the map and published figures. The pipe is as long as the distance
-on the map. The pipe itself, the gate, the rooms, the lift and the platforms are invented. So are the rails and the trolley, here and in the tunnel of chapter seven.
+In part six the streets and buildings of the town and the place, length and height of the antenna follow the map and published figures. The pipe is as long as the distance
+on the map. The pipe itself, the gate, the rooms, the lift and the platforms are invented. So are the rails and the trolley, here and in the tunnel of part seven.
 
-In chapter seven the tunnel has the real distance and direction too, but nobody can walk through it in truth. Where Reactor Five, the cooling towers, the channel, the bridge and the roads
+In part seven the tunnel has the real distance and direction too, but nobody can walk through it in truth. Where Reactor Five, the cooling towers, the channel, the bridge and the roads
 lie comes from the map. The inside of the building is our own plan after that of Block Four.
 
-In chapter eight the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
+In part eight the outlines of the buildings, the railway lines, the pipes, the tanks and the cooling channel are where the map has them.
 The steel dome that has covered reactor four since 2016 has its real length, width and height, and by day the older shelter stands inside it.
 The small hole in the dome is invented. The exact shape of both, the west end of the turbine hall, the vehicles, the concrete slabs and the open reactor are our own work.
 
-Chapter nine uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
+Part nine uses no map, because no open map shows the inside of the plant. The heights of the floors, the order of the rooms, the way the melt took
 and the place of the Foot follow published descriptions. The size and shape of most rooms, the stairs, the ladder and the flooded corridors
 are our own guess. [docs/STORY.md](docs/STORY.md) lists which is which.
 
-The chapters after it are invented. Only the size of the dome (108 metres high, 162 long, 257 wide) and the two cranes under its roof are true.
+The parts after it are invented. Only the size of the dome (108 metres high, 162 long, 257 wide) and the two cranes under its roof are true.
 
 Land heights come from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), made from SRTM data courtesy of the
 U.S. Geological Survey.
@@ -375,4 +375,4 @@ npm test
 npm run build
 ```
 
-`npx vite build --mode trial` makes a test version whose menu can start chapter one farther on.
+`npx vite build --mode trial` makes a test version whose menu can start part one farther on.
