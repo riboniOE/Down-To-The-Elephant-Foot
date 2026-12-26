@@ -36,6 +36,7 @@ import { WeaponView } from './render/weapon';
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WEAPON_NOTES, WARNING } from './bestiary';
 import { ANOMALIES, type AnomalyKind } from './sim/anomalies';
 import { isBeast } from './sim/beasts';
+import { SILENCE, sapper } from './story';
 import { reply } from './story/talks';
 import { flashed, posing, unarmed } from './sim/talk';
 import { AidView } from './render/aid';
@@ -628,7 +629,8 @@ export class Game {
       }
       case 'lob': s.lob(); this.weapon.shot(); this.shake = Math.max(this.shake, 0.3); break;
       case 'swap': s.swap(); if (!w.events.some((o) => o.type === 'pickup')) this.hud.toast(ARMS[w.weapon].name); break;
-      case 'answer': s.tap(0.5); break;
+      // Vera finishes her sentence first.
+      case 'answer': s.tap(0.5); if (e.text !== SILENCE) this.hud.answer(sapper(e.text)); break;
       case 'lamp': s.tap(0.5); this.hud.toast(w.lamp ? 'Lamp on' : 'Lamp off'); break;
       case 'slip':
         if (e.past) { s.act('jump'); if (w.slip!.clock < 1 || (w.slip!.clock > 4 && w.slip!.clock < 5)) s.explosion(); this.shake = Math.max(this.shake, 0.7); this.scenery.flash(); }

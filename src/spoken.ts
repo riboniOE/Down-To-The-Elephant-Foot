@@ -2,7 +2,7 @@
 import { ANOMALY_NOTES, BEAST_NOTES, POWER_NOTES, WARNING, WEAPON_NOTES } from './bestiary';
 import { CHAPTERS } from './chapters';
 import { buildCity } from './level/city';
-import { BRIEFING_LINES, INTRO_LINES, type Line } from './story';
+import { BRIEFING_LINES, INTRO_LINES, SILENCE, sapper, type Line } from './story';
 import { talkLines } from './story/talks';
 import { voiceKey } from './voiceKey';
 
@@ -23,7 +23,7 @@ export function spoken(sources: Record<string, string>): Spoken[] {
     };
     if (id === 'city') for (const lines of [BRIEFING_LINES, INTRO_LINES]) lines.forEach((l, i) => add(l, (lines[i + 1]?.at ?? l.at + l.for + 0.6) - l.at - 0.1));
     for (const l of story.ladder ?? []) add(l, 3.3);
-    for (const b of story.beats) b.lines.forEach((l) => add(l));
+    for (const b of story.beats) for (const l of b.lines) { add(l); for (const text of l.asks ?? []) if (text !== SILENCE) add(sapper(text)); }
     if (source.friend) for (const l of talkLines(source.friend.kind)) add(l);
     for (const lines of Object.values(story.sights ?? {})) lines.forEach((l) => add(l));
     const level = buildCity(map, source);

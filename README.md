@@ -65,7 +65,7 @@ It cannot tell which kind it is until you have been caught by one, or have set o
 Power is the battery of the armour. While it lasts you can sprint, take less damage and absorb less than half of the radiation.
 Sprinting and hits use it up. It comes back when you stand still, and from the power cells you find. The suit warns you when it runs low.
 With the Omni-Charge, the stone of chapter one, it also comes back while you walk.
-The jump from the helicopter leaves it in the red. You cannot leave the crater before it is back at 80, and meanwhile you can answer Vera with the number keys or a tap.
+The jump from the helicopter leaves it in the red. You cannot leave the crater before it is back at 80, and meanwhile you can answer Vera with the number keys or a tap. Sapper says the answer aloud, unless you choose silence.
 
 Echo shows how near the artefact of the chapter is, in eight bars over the last 70 metres. It stays full once you carry the artefact.
 

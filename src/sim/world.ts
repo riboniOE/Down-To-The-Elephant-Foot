@@ -2,6 +2,7 @@ import type { Level } from '../level/city';
 import type { Line } from '../story';
 import type { Act } from './act';
 import { actOf } from './acts';
+import { CRATER } from '../level/ground';
 import type { Link } from '../level/rooms';
 import { distanceTo } from '../level/shapes';
 import { runForIt, seal, wakeTown, REST, type Escape } from './escape';
@@ -90,7 +91,8 @@ export type GameEvent =
   | { type: 'splash' | 'gurgle'; at: Point }
   /** The player has come past, or looked at, a place that somebody has something to say about. */
   | { type: 'sight'; id: string }
-  | { type: 'answer' }
+  /** Sapper has chosen what to say. */
+  | { type: 'answer'; text: string }
   /** Something of `LevelSource.devices` has been used, or a lift has been given current. */
   | { type: 'device'; id: string }
   | { type: 'hoist' }
@@ -865,8 +867,8 @@ export class World {
     if (!q) return c;
     if (q.opens > 0) { q.opens -= dt; return c; }
     if (!this.voiced) q.left -= dt;
-    const chosen = c.pick > 0 && c.pick <= q.answers.length;
-    if (chosen) this.events.push({ type: 'answer' });
+    const chosen = c.pick > 0 ? q.answers[c.pick - 1] : undefined;
+    if (chosen) this.events.push({ type: 'answer', text: chosen });
     if (chosen || q.left <= 0) this.question = null;
     return { ...c, pick: 0 };
   }
@@ -1732,7 +1734,10 @@ export class World {
   }
 
   /** After the fall nobody climbs out of the crater before the suit has enough power. */
-  get grounded(): boolean { return this.flat && !!this.level.source.start.crater; }
+  get grounded(): boolean {
+    const { crater, at } = this.level.source.start;
+    return this.flat && !!crater && Math.hypot(this.x - at[0], this.z - at[1]) < CRATER.r;
+  }
   /** Whether the suit gets its power back because the player stands still. */
   get resting(): boolean { return this.still > RULES.rest && this.suit.power < 100; }
 

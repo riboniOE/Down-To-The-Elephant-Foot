@@ -18,9 +18,14 @@ export interface Line {
   read?: boolean;
   /** Seconds it stays, if that is not left to its length. */
   for?: number;
-  /** What Sapper can answer. It is only written, because he never speaks. */
+  /** What Sapper can answer. He says it aloud, all but `SILENCE`. */
   asks?: string[];
 }
+/** The answer of somebody who would rather say nothing. */
+export const SILENCE = 'Silence';
+/** Sapper himself, inside his helmet. */
+export const sapper = (text: string): Line => ({ who: 'SAPPER', clear: true, read: true, text });
+
 export interface Beat { id: string; /** What to press for it, with keys and with thumbs. */ hint?: [keys: string, thumbs: string]; when: (w: World) => boolean; lines: Line[]; /** Drops lines that are still waiting. */ hush?: boolean; /** Breaks off whoever is speaking, because the moment does not wait. */ cut?: boolean; /** Comes only after everything that is still to be said. */ waits?: boolean; /** Comes only while nobody speaks and nothing waits to be said. If its moment is over by then, it does not come at all. A number is for how many seconds it has to be quiet before. */ calm?: true | number; /** Comes with a burst of static so loud that the picture shakes. */ burst?: boolean; /** Has to be heard to its end: nothing else that belongs to the story begins before that, and whoever dies in the middle hears it again. */ tells?: boolean; /** Lines that make no sense any more once this has happened. */ drops?: string[] }
 
 /** Everything a chapter says. */
@@ -93,7 +98,7 @@ const CITY_BEATS: Beat[] = [
     when: () => true,
     lines: [
       { who: 'SUIT', clear: true, text: 'The fall took almost all of my power. It is in the red. Please stop for a moment. While you stand still, I charge.' },
-      { who: 'VERA', asks: ['All good, no harm done.', 'Just a little fall.', 'Time to stretch my legs.', 'Silence'], text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
+      { who: 'VERA', asks: ['All good, no harm done.', 'Just a little fall.', 'Time to stretch my legs.', SILENCE], text: 'Sapper? Are you there? Say something. The road has a new hole in it and your suit is still sending signals, so I will call that a happy landing.' },
     ],
   },
   // Whatever Sapper has answered, and also if he has not, Vera goes on with this.
