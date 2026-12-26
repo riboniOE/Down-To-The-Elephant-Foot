@@ -113,6 +113,8 @@ export class Intro implements Opening {
     this.heli.root.position.set(h.x, h.y, h.z);
     this.heli.root.rotation.set(h.pitch, h.yaw, h.roll);
     this.heli.update(t);
+    // In these parts the picture is what the hero sees, and after the jump there is nobody left in the door.
+    this.heli.hero.visible = t < PART.descend || (t >= PART.ground && t < PART.hover);
     this.chase(t, dt, h);
     this.trail(t);
 

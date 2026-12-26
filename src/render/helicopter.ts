@@ -1,6 +1,7 @@
 /** An old Mi-8, the transport helicopter that also flew over the burning reactor. Everything is made here, because the cabin has to be hollow: the opening is filmed from inside it. */
 import * as THREE from 'three';
 import { seeded } from '../random';
+import { wearer } from './armour';
 import { MAT, box, freeze, glow, rod, v } from './scenery';
 import { speck, type Ctx } from './textures';
 
@@ -178,6 +179,13 @@ function materials(): NonNullable<typeof paints> {
     // The sliding windows of the pilots.
     const low = turnOf(-0.12), high = turnOf(0.86);
     for (const side of [0, 1]) { const [t0, t1] = side ? [1 - high, 1 - low] : [low, high], x0 = X(-4.72), x1 = X(-3.98), top = side ? Y(t0) : Y(t1), foot = side ? Y(t1) : Y(t0); glassOf(c, b, s, (g) => { g.beginPath(); g.rect(x0, Math.min(Y(t0), Y(t1)), x1 - x0, Math.abs(Y(t1) - Y(t0))); }, [0, top], [0, foot]); }
+    // The two pilots behind the glass, in helmets.
+    for (const side of [0, 1]) {
+      const y = Y(side ? 0.6 : 0.4), x = X(-5.35);
+      for (const [tone, dx, w, h] of [['#23271f', -34, 30, 46], ['#6e5a48', 2, 15, 13], ['#7b7d68', 13, 16, 17]] as const) { c.fillStyle = tone; c.beginPath(); c.ellipse(x + dx, y, w, h, 0, 0, 7); c.fill(); }
+      const up = side ? 1 : -1, wx = X(-4.36), wy = Y(side ? 1 - turnOf(0.36) : turnOf(0.36));
+      for (const [tone, dy, w, h] of [['#23271f', -34, 34, 24], ['#6e5a48', 0, 14, 15], ['#7b7d68', 9, 17, 14]] as const) { c.fillStyle = tone; c.beginPath(); c.ellipse(wx, wy + dy * up, w, h, 0, 0, 7); c.fill(); }
+    }
     // Round windows along the cabin.
     for (const [side, zs] of [[0, [-2.42, 2.62, 3.55]], [1, [-2.9, -1.75, -0.6, 0.55, 1.7, 2.85]]] as const) for (const z of zs) {
       const t = turnOf(0.42), y = Y(side ? 1 - t : t), x = X(z), rx = (0.23 / WAY.long) * W, ry = (0.23 / 8.1) * H, way = side ? -1 : 1;
@@ -189,7 +197,7 @@ function materials(): NonNullable<typeof paints> {
     c.fillStyle = '#5d6250'; c.fillRect(0, 0, X(-6.07), H); s.fillStyle = '#262626'; s.fillRect(0, 0, X(-6.07), H);
     // Numbers and warnings, readable from their own side.
     const write = (text: string, z: number, y: number, size: number, ink: string, side: number) => { c.save(); c.translate(X(z), Y(side ? 1 - turnOf(y) : turnOf(y))); c.scale(side ? 1 : -1, side ? -1 : 1); c.fillStyle = ink; c.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 0, 0); c.restore(); };
-    for (const side of [0, 1]) { write('07', side ? -3.35 : -3.3, -0.2, 118, '#c9c2a4', side); write('НЕ КУРИТЬ', 2.6, -0.35, 17, '#b8472c', side); }
+    for (const side of [0, 1]) { write('13', side ? -3.35 : -3.3, -0.2, 118, '#c9c2a4', side); write('НЕ КУРИТЬ', 2.6, -0.35, 17, '#b8472c', side); }
     write('АВАРИЙНЫЙ ВЫХОД', 1.7, 0.86, 14, '#b8472c', 1);
     c.fillStyle = '#c0392b'; for (const x of [X(10.95)]) c.fillRect(x, 0, 26, H);
     c.fillStyle = 'rgba(30,24,14,0.4)'; for (let i = 0; i < 60; i++) speck(c, X(10.95) + rnd() * 26, rnd() * H, 3 + rnd() * 8, 2 + rnd() * 6);
@@ -221,6 +229,8 @@ export class Helicopter {
   private readonly rotor = new THREE.Group();
   private readonly tail = new THREE.Group();
   private readonly beacon = glow(0xff2a14, 2);
+  /** The hero in the open door. Out of sight while the picture is what they see themselves. */
+  readonly hero = wearer();
 
   constructor() {
     const M = materials(), body = new THREE.Group(), dark = MAT.dark;
@@ -257,7 +267,7 @@ export class Helicopter {
     const wheel = (x: number, z: number, r = 0.42) => { add(new THREE.TorusGeometry(r * 0.68, r * 0.32, 12, 26).rotateY(Math.PI / 2).scale(1.05, 1, 1), M.rubber, [x, r - 2.5, z]); add(new THREE.CylinderGeometry(r * 0.48, r * 0.48, r * 0.42, 18).rotateZ(Math.PI / 2), MAT.steel, [x, r - 2.5, z]); };
     for (const s of [-1, 1]) {
       wheel(s * 2.08, 2.5); wheel(s * 0.2, -4, 0.3);
-      rod(body, MAT.steel, v(s * 1.35, 0.1, 2.45), v(s * 1.86, -1.2, 2.5), 0.085, 0.085, 12); rod(body, MAT.white, v(s * 1.86, -1.2, 2.5), v(s * 1.95, -1.95, 2.5), 0.05, 0.05, 12);
+      add(new THREE.SphereGeometry(0.15, 14, 10).scale(0.8, 1.2, 1), M.plate, [s * 1.4, 0.08, 2.45]); rod(body, MAT.steel, v(s * 1.38, 0.1, 2.45), v(s * 1.86, -1.2, 2.5), 0.085, 0.085, 12); rod(body, MAT.white, v(s * 1.86, -1.2, 2.5), v(s * 1.95, -1.95, 2.5), 0.05, 0.05, 12);
       rod(body, MAT.steel, v(s * 0.8, -1.2, 2.1), v(s * 2, -2.06, 2.5), 0.06, 0.05, 10); rod(body, MAT.steel, v(s * 0.8, -1.2, 3), v(s * 2, -2.06, 2.5), 0.05, 0.05, 10);
     }
     rod(body, MAT.steel, v(0, -1.1, -3.9), v(0, -2.14, -4), 0.075, 0.06, 12); rod(body, MAT.steel, v(0, -1.2, -3.1), v(0, -1.95, -3.95), 0.04, 0.04, 8); rod(body, MAT.steel, v(-0.26, -2.2, -4), v(0.26, -2.2, -4), 0.045, 0.045, 8);
@@ -295,6 +305,8 @@ export class Helicopter {
     this.root.add(this.rotor, this.tail);
     for (const at of [[0, -1.42, -1], [0, 3.2, 13.02]] as P3[]) add(new THREE.SphereGeometry(0.1, 12, 8), this.beacon, at, [0, 0, 0], this.root);
     for (const [s, c] of [[-1, 0xff3020], [1, 0x30ff70]]) add(new THREE.SphereGeometry(0.055, 8, 6), glow(c, 1.6), [s * 1.4, 0.02, -2.72], [0, 0, 0], this.root);
+    this.hero.position.set(0.82, DOOR.y0, 0.5); this.hero.rotation.y = -Math.PI / 2;
+    this.root.add(this.hero);
     this.root.rotation.order = 'YXZ';
     // Shadows are not redrawn every frame, so a moving one would freeze on the ground.
     this.root.traverse((o) => { o.castShadow = false; });

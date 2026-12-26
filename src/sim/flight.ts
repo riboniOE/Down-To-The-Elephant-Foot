@@ -41,10 +41,10 @@ export const towards = (from: Point, to: Point) => ({
 export function helicopterAt(t: number, start: Start): Pose {
   const pad = start.floor(LANDING.x, LANDING.z) + WHEELS;
   if (t < PART.descend) {
-    const k = t / PART.descend, d = mix(150, 13, k);
-    // A little to one side, so that it passes the watcher and does not hit them.
+    const k = t / PART.descend, d = mix(150, 2, k);
+    // A little to one side, so that it passes the watcher and does not hit them. The open door faces them.
     return {
-      x: WATCHER.x + FROM.x * d + FROM.z * 7, y: mix(50, 35, ease(k)), z: WATCHER.z + FROM.z * d - FROM.x * 7,
+      x: WATCHER.x + FROM.x * d - FROM.z * 9, y: mix(50, 30, ease(k)), z: WATCHER.z + FROM.z * d + FROM.x * 9,
       yaw: Math.atan2(FROM.x, FROM.z), pitch: -0.12, roll: Math.sin(t * 1.3) * 0.05,
     };
   }

@@ -61,6 +61,6 @@ export function briefingEye(t: number, clock: number): Eye {
     const k = part(SHOT.plant, SHOT.cabin, t), from = { x: mix(40, 120, k), y: 66, z: mix(60, 112, k) };
     return { ...from, ...towards(from, PLANT), roll: 0, fov: mix(44, 24, ease(k)) };
   }
-  const from = { x: 236, y: 74, z: 128 };
+  const from = { x: 243, y: 67, z: 163 };
   return { ...from, ...towards(from, heli), roll: 0, fov: 46 };
 }

@@ -53,6 +53,9 @@ export class Briefing implements Opening {
     this.heli.root.position.set(h.x, h.y, h.z);
     this.heli.root.rotation.set(h.pitch, h.yaw, h.roll);
     this.heli.update(this.clock);
+    // Above the town the picture is what one sees from the helicopter, so it must not be in it. From the door the hero looks out themselves.
+    this.heli.root.visible = this.time < SHOT.avenue || this.time >= SHOT.cabin;
+    this.heli.hero.visible = this.time >= SHOT.away;
     const wheel = this.time >= SHOT.wheel && this.time < SHOT.plant;
     this.focus.x = wheel ? eye.x : LANDING.x;
     this.focus.z = wheel ? eye.z : LANDING.z;

@@ -1,8 +1,9 @@
-/** The power armour, as far as whoever wears it can see it: gauntlets, forearms, and the body when they look down. */
+/** The power armour: gauntlets, forearms and the body, as whoever wears it sees them, and the whole of it as others do. */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { World } from '../sim/world';
 import { Bench, V, worn } from './bench';
+import { freeze } from './scenery';
 import type { P3, Sculpt } from './sculpt';
 import { canvas, type RGB } from './textures';
 
@@ -293,4 +294,56 @@ export class BodyView {
   render(renderer: THREE.WebGLRenderer): void { renderer.render(this.scene, this.camera); }
   /** Prepares the materials, so that the first look down does not stutter. */
   compile(renderer: THREE.WebGLRenderer): void { renderer.compile(this.scene, this.camera); }
+}
+
+/** The helmet: a boiler with a slit of thick glass, a filter on each cheek and a lamp beside the brow. Its middle is the neck. */
+function helmet(m: Paints, light: THREE.Material): THREE.Group {
+  const b = new Bench();
+  b.lathe(m.dark, [0, -0.04, 0], [0, 0.06, 0], [[0, 0.17], [1, 0.19]], 24);
+  b.lathe(m.olive, [0, 0.03, 0], [0, 0.42, 0], [[0, 0.17], [0, 0.205], [0.08, 0.222], [0.5, 0.226], [0.68, 0.212], [0.84, 0.165], [0.95, 0.09], [1, 0]], 32).scale.set(1, 1, 1.12);
+  b.lathe(m.steel, [0, 0.285, 0], [0, 0.312, 0], [[0, 0.2], [0, 0.236], [1, 0.234], [1, 0.2]], 32).scale.set(1, 1, 1.12);
+  b.plate(m.steel, [[-0.2, 0.39], [-0.1, 0.43], [0.06, 0.44], [0.2, 0.36], [0.2, 0.33], [0.06, 0.4], [-0.1, 0.39], [-0.2, 0.35]], 0.05, 0, 0.006);
+  // The slit, set back under the brow.
+  const arc = (r0: number, y: number, high: number, wide: number, material: THREE.Material) => b.add(material, new THREE.CylinderGeometry(r0, r0, high, 24, 1, true, Math.PI - wide / 2, wide).scale(1, 1, 1.12), [0, y, 0]);
+  arc(0.236, 0.215, 0.115, 1.9, m.dark); arc(0.24, 0.217, 0.062, 1.66, light);
+  b.block(m.olive, [0.3, 0.03, 0.09], [0, 0.29, -0.235], [0.22, 0, 0], 0.01);
+  b.block(m.steel, [0.12, 0.13, 0.07], [0, 0.1, -0.235], [-0.15, 0, 0], 0.016);
+  for (const y of [0.07, 0.1, 0.13]) b.block(m.dark, [0.085, 0.012, 0.02], [0, y, -0.272], [-0.15, 0, 0], 0.004);
+  for (const k of [-1, 1]) { b.tube(m.steel, [k * 0.12, 0.1, -0.17], [k * 0.19, 0.075, -0.29], 0.052, 20); b.tube(m.dark, [k * 0.186, 0.077, -0.283], [k * 0.195, 0.073, -0.298], 0.042, 20); b.cable(m.rubber, [[k * 0.15, 0.05, -0.16], [k * 0.27, -0.02, -0.12], [k * 0.27, -0.1, 0.1], [k * 0.2, -0.12, 0.22]], 0.02); }
+  b.tube(m.dark, [0.225, 0.31, -0.02], [0.235, 0.31, -0.17], 0.045, 20); b.tube(light, [0.235, 0.31, -0.168], [0.2355, 0.31, -0.178], 0.036, 20);
+  return b.done();
+}
+/** A closed fist, as seen from some way off. */
+function fist(m: Paints, at: P3, turn: P3): THREE.Group {
+  const b = new Bench();
+  b.block(m.olive, [0.13, 0.05, 0.12], [0, 0.045, 0], undefined, 0.016);
+  for (let i = 0; i < 4; i++) { const x = -0.05 + i * 0.034; b.tube(m.steel, [x, 0.035, -0.06], [x, -0.025, -0.075], 0.017, 10); b.tube(m.rubber, [x, -0.03, -0.075], [x, -0.05, -0.02], 0.016, 10); }
+  b.tube(m.steel, [-0.075, 0.02, 0], [-0.05, -0.045, -0.04], 0.019, 10);
+  const g = b.done(); g.position.set(...at); g.rotation.set(...turn);
+  return g;
+}
+/** The hero as others see them, standing with the right hand on a grip beside them. They look towards minus z, and their soles are at 0. */
+export function wearer(): THREE.Group {
+  // There is nothing for metal to mirror out there, so these paints are duller than those of the hands, and carry a little light of the sky.
+  const plain = (color: number, more = {}) => { const w = worn(color, { metal: 0.12, rough: 0.55, under: 0xa8a69a, rust: 0.55, ...more }); w.emissive.setHex(color); w.emissiveIntensity = 0.28; return w; };
+  const stripes = plain(0xffffff); stripes.map = (armourPaints().stripes as THREE.MeshStandardMaterial).map; stripes.emissiveIntensity = 0; stripes.customProgramCacheKey = () => 'worn tape';
+  const m: Paints = { olive: plain(0x62683a), steel: plain(0x6c6e6a), dark: plain(0x242526, { wear: 0.4 }), chrome: plain(0xb4b4ae), rubber: plain(0x1a1a1a, { wear: 0.2 }), brass: plain(0x8a6c34), stripes };
+  const light = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a3a).multiplyScalar(1.15) }), all = new THREE.Group();
+  const HIPS = THIGH + SHIN + ANKLE - 0.012, body = torso(m); body.position.set(0, HIPS - HIP, -0.36);
+  const head = helmet(m, light); head.position.set(0, 1.56 + HIPS - HIP, -0.02); head.rotation.set(0.1, 0.5, 0);
+  all.add(body, head);
+  for (const [k, ahead] of [[-1, 0.16], [1, -0.1]]) {
+    const leg = new THREE.Group(), low = new THREE.Group(), foot = boot(m), t = thigh(m);
+    leg.position.set(k * 0.19, HIPS, 0); leg.rotation.set(ahead, 0, k * 0.07); low.position.y = -THIGH; low.rotation.x = -ahead * 0.4; foot.position.y = -SHIN; foot.rotation.set(-ahead * 0.6, k * -0.12, k * -0.07);
+    low.add(shin(m), foot); leg.add(t, low); all.add(leg);
+  }
+  // One arm reaches for the grip, the other hangs.
+  for (const [elbow, wrist, turn] of [[[0.92, 1.24, 0.02], [1.13, 1.55, -0.24], [0.5, 0, 1.45]], [[-0.84, 1.12, 0.06], [-0.86, 0.76, -0.1], [1.3, 0, 0]]] as P3[][]) {
+    const b = new Bench(), shoulder: P3 = [Math.sign(elbow[0]) * 0.62, 1.46, 0];
+    shell(b, m.dark, shoulder, elbow, [[0, 0.11], [1, 0.1]], 12); shell(b, m.olive, between(shoulder, elbow, 0.25), between(shoulder, elbow, 0.9), [[0, 0.1], [0, 0.135], [0.5, 0.142], [1, 0.128], [1, 0.1]]);
+    b.add(m.steel, new THREE.SphereGeometry(0.125, 14, 10), elbow);
+    const number = forearm(b, m, { wrist, elbow }, new THREE.Vector3(Math.sign(elbow[0]), 0.2, -0.3), Math.sign(elbow[0])), reach = V(wrist).sub(V(elbow)).normalize();
+    all.add(b.done(), number, fist(m, V(wrist).addScaledVector(reach, 0.09).toArray() as P3, turn));
+  }
+  return freeze(all);
 }
