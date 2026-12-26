@@ -208,7 +208,7 @@ const lived = (n: number, more: Furniture[], keep: (i: number) => boolean = () =
     ...([[14, 0, 20, 5], [20, 0, 25, 5], [25, 0, 30, 5], [30, 0, 35, 5], [35, 0, 40, 5]] as Rect[]).map((at, i) => ({ at, wall: PAPER[(i + n) % 5], floor: 'parquet' as const })),
     { at: [14, 5, 40, 7], wall: 'paint', floor: 'lino', holds: [] }, WELL, { at: [33, 7, 40, 12], wall: 'tiles', floor: 'tiles', holds: ['fridge', 'cupboard'] }, { at: [14, 7, 21, 12], wall: PAPER[n % 5], floor: 'parquet' },
   ],
-  openings: [...[17, 22, 27, 32, 37].map((u) => door(u, 5, 1.7, 2.15)), gap(27, 7, 10, 2.4), door(37, 7, 1.7, 2.15), door(17, 7, 1.7, 2.15), ...row('v', 0, 17, 17, 1, 2.4), ...row('v', 0, 22.5, 37.5, 5, 2.2), ...wellLight, ...row('v', 12, 17, 17, 1, 2.6), ...row('v', 12, 36.5, 36.5, 1, 2.6)],
+  openings: [...[17, 22, 27, 32, 37].map((u) => door(u, 5, 1.7, 2.15)), gap(27, 7, 10, 2.4), door(37, 7, 1.7, 2.15), door(17, 7, 1.7, 2.15), ...row('v', 0, 17, 17, 1, 2.4), ...row('v', 0, 22.5, 37.5, 5, 2.2), ...wellLight, ...row('v', 12, 17, 17, 1, 2.6), ...row('v', 12, 35.2, 35.2, 1, 2.4)],
   stairs: n < 4 ? [climb(n)] : undefined,
   furniture: [
     ...[17, 22, 27, 32, 37].flatMap((u, i) => (keep(i) ? lodging(u, false, i + n) : [])), ...lodging(17, true, n),
@@ -233,7 +233,7 @@ const DORMITORY: HousePlan = {
       ],
       openings: [
         door(27, 0, 2.2, 2.4), gap(27, 5, 4, 2.4), door(24, 2, 1.7, 2.15), door(35, 5, 1.7, 2.15), door(17, 5, 1.7, 2.15), gap(27, 7, 10, 2.4), door(37, 7, 1.7, 2.15), door(17, 7, 1.7, 2.15),
-        ...row('v', 0, 17, 22, 5, 2.2), ...row('v', 0, 32.5, 37.5, 5, 2.4), ...wellLight, ...row('v', 12, 17, 17, 1, 2.6), ...row('v', 12, 36.5, 36.5, 1, 2.6),
+        ...row('v', 0, 17, 22, 5, 2.2), ...row('v', 0, 32.5, 37.5, 5, 2.4), ...wellLight, ...row('v', 12, 17, 17, 1, 2.6), ...row('v', 12, 35.2, 35.2, 1, 2.4),
       ],
       stairs: [climb(0)],
       furniture: [
